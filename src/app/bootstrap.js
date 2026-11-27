@@ -1,3 +1,4 @@
+import { API } from "../core/api.js";
 import { initLang } from "../i18n/index.js";
 import { createMapController } from "../map/mapController.js";
 import { createAppStore } from "../state/store.js";
@@ -64,6 +65,7 @@ export async function bootstrap() {
 
   initLang();
   ensureToastContainer();
+  API.tarife?.yukle?.({ canli: false }).catch(() => {});
   await settings.restore();
   liveUpdates.connectStream();
   ciz(true);

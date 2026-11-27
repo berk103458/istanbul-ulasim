@@ -13,7 +13,7 @@ import { iconSvg } from "../ui/icons.js";
 import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
-import { esc, bas, metre, saat, renkKod, hataMesaji } from "../map/mapController.js";
+import { esc, bas, metre, saat, renkKod, hataMesaji, summarizeOpenDataLayer } from "../map/mapController.js";
 import {
   describeEtaTrust,
   parseGpsAgeSec,
@@ -987,12 +987,46 @@ export function createStopModal(S, mc, callbacks = {}) {
     return rows.join("");
   }
 
+  function renderOpenDataLayerStatusHTML(summary, loading = false) {
+    if (loading) {
+      return `<div class="katman-durum"><span class="durum-rozet soluk">${esc(t("settings.layerLoading"))}</span></div>`;
+    }
+    if (!summary || !summary.loaded) {
+      return "";
+    }
+    if (summary.isSourceError) {
+      return `<div class="katman-durum" role="status"><span class="durum-rozet hata">${esc(t("settings.layerSourceError"))}</span></div>`;
+    }
+    if (summary.isMissing) {
+      return `<div class="katman-durum" role="status"><span class="durum-rozet hata">${esc(t("settings.layerMissing"))}</span></div>`;
+    }
+    const parts = [];
+    if (summary.isStale) {
+      parts.push(`<span class="durum-rozet uyari">${esc(t("settings.layerStaleWarn", { date: summary.updatedDate || "?" }))}</span>`);
+      parts.push(`<span>${esc(t("settings.layerCountOnly", { n: summary.count }))}</span>`);
+    } else {
+      const countLabel = summary.updatedDate
+        ? t("settings.layerCountDate", { n: summary.count, date: summary.updatedDate })
+        : t("settings.layerCountOnly", { n: summary.count });
+      parts.push(`<span class="durum-rozet iyi">${esc(countLabel)}</span>`);
+    }
+    const mobileNote =
+      summary.kind === "wifi" && summary.mobileExcludedCount > 0
+        ? `<div class="alt">${esc(t("settings.layerWifiMobileNote", { n: summary.mobileExcludedCount }))}</div>`
+        : "";
+    return `<div class="katman-durum" role="status">${parts.join("")}</div>${mobileNote}`;
+  }
+
   function openSettings(options = {}) {
     const tema = S.theme || "system";
     const stil = S.mapStyle || "standart";
     const proxy = S.proxyUrl || "";
     const lang = getLang();
     const counts = backupCounts(S);
+    const dolumAktif = Boolean(S.dolum);
+    const wifiAktif = Boolean(S.wifi);
+    const dolumSummary = typeof mc?.getDolumDurum === "function" ? mc.getDolumDurum() : summarizeOpenDataLayer("dolum", null);
+    const wifiSummary = typeof mc?.getWifiDurum === "function" ? mc.getWifiDurum() : summarizeOpenDataLayer("wifi", null);
 
     renderBox(
       `
@@ -1019,6 +1053,27 @@ export function createStopModal(S, mc, callbacks = {}) {
         <button type="button" data-stil="standart" class="${stil === "standart" ? "aktif" : ""}" aria-pressed="${stil === "standart" ? "true" : "false"}">${esc(t("settings.styleStandard"))}</button>
         <button type="button" data-stil="sade" class="${stil === "sade" ? "aktif" : ""}" aria-pressed="${stil === "sade" ? "true" : "false"}">${esc(t("settings.styleClean"))}</button>
         <button type="button" data-stil="osm" class="${stil === "osm" ? "aktif" : ""}" aria-pressed="${stil === "osm" ? "true" : "false"}">${esc(t("settings.styleOsm"))}</button>
+      </div>
+
+      <div class="baslik-satir"><h3>${esc(t("settings.mapLayers"))}</h3></div>
+      <div class="kart katman-kart" id="acikVeriKatmanKart">
+        <div class="katman-satir">
+          <div class="katman-bilgi">
+            <div class="katman-baslik">${iconSvg("card", 16)} <span>${esc(t("settings.layerDolum"))}</span></div>
+            <div class="alt">${esc(t("settings.layerDolumDesc"))}</div>
+            <div id="dolumKatmanDurum">${renderOpenDataLayerStatusHTML(dolumSummary)}</div>
+          </div>
+          <button type="button" class="btn kucuk ${dolumAktif ? "birincil" : ""}" id="katmanDolumBtn" aria-pressed="${dolumAktif ? "true" : "false"}">${esc(dolumAktif ? t("settings.layerOn") : t("settings.layerOff"))}</button>
+        </div>
+        <div class="katman-satir">
+          <div class="katman-bilgi">
+            <div class="katman-baslik">${iconSvg("wifi", 16)} <span>${esc(t("settings.layerWifi"))}</span></div>
+            <div class="alt">${esc(t("settings.layerWifiDesc"))}</div>
+            <div id="wifiKatmanDurum">${renderOpenDataLayerStatusHTML(wifiSummary)}</div>
+          </div>
+          <button type="button" class="btn kucuk ${wifiAktif ? "birincil" : ""}" id="katmanWifiBtn" aria-pressed="${wifiAktif ? "true" : "false"}">${esc(wifiAktif ? t("settings.layerOn") : t("settings.layerOff"))}</button>
+        </div>
+        <div class="katman-atif" id="ibbAcikVeriAtif">${esc(t("settings.layerIbbAttribution"))}</div>
       </div>
 
       <div class="baslik-satir"><h3>${esc(t("settings.providerHealth"))}</h3></div>
@@ -1082,6 +1137,10 @@ export function createStopModal(S, mc, callbacks = {}) {
         const nextLang = b.dataset.lang;
         setLang(nextLang);
         KV.set("lang", nextLang);
+        mc?.trafikBilgiYaz?.();
+        mc?.isparkBilgiYaz?.();
+        mc?.dolumBilgiYaz?.();
+        mc?.wifiBilgiYaz?.();
         openSettings({ focusSelector: `#langSegment button[data-lang="${nextLang}"]` });
         callbacks.ciz?.(false);
       });
@@ -1107,6 +1166,49 @@ export function createStopModal(S, mc, callbacks = {}) {
           x.setAttribute("aria-pressed", active ? "true" : "false");
         });
       });
+    });
+
+    const syncLayerToggleBtn = (btn, active) => {
+      if (!btn) return;
+      btn.classList.toggle("birincil", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      btn.textContent = active ? t("settings.layerOn") : t("settings.layerOff");
+    };
+
+    document.querySelector("#katmanDolumBtn")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget || document.querySelector("#katmanDolumBtn");
+      const next = !S.dolum;
+      resolvedStore.set({ dolum: next });
+      KV.set("dolum", next);
+      syncLayerToggleBtn(btn, next);
+      const statusBox = document.querySelector("#dolumKatmanDurum");
+      if (next) {
+        if (statusBox) statusBox.innerHTML = renderOpenDataLayerStatusHTML(null, true);
+        const summary = typeof mc?.dolumYukle === "function" ? await mc.dolumYukle() : summarizeOpenDataLayer("dolum", null);
+        const latestBox = document.querySelector("#dolumKatmanDurum");
+        if (latestBox) latestBox.innerHTML = renderOpenDataLayerStatusHTML(summary, false);
+      } else {
+        mc?.dolumKatmani?.clearLayers?.();
+        mc?.dolumBilgiYaz?.();
+      }
+    });
+
+    document.querySelector("#katmanWifiBtn")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget || document.querySelector("#katmanWifiBtn");
+      const next = !S.wifi;
+      resolvedStore.set({ wifi: next });
+      KV.set("wifi", next);
+      syncLayerToggleBtn(btn, next);
+      const statusBox = document.querySelector("#wifiKatmanDurum");
+      if (next) {
+        if (statusBox) statusBox.innerHTML = renderOpenDataLayerStatusHTML(null, true);
+        const summary = typeof mc?.wifiYukle === "function" ? await mc.wifiYukle() : summarizeOpenDataLayer("wifi", null);
+        const latestBox = document.querySelector("#wifiKatmanDurum");
+        if (latestBox) latestBox.innerHTML = renderOpenDataLayerStatusHTML(summary, false);
+      } else {
+        mc?.wifiKatmani?.clearLayers?.();
+        mc?.wifiBilgiYaz?.();
+      }
     });
 
     document.querySelector("#proxyKaydetBtn")?.addEventListener("click", () => {

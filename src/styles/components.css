@@ -1218,6 +1218,142 @@ table.tarife tr.siradaki td {
   margin-bottom: 0;
 }
 
+/* ============================================================
+   Faz 6A: Open Data Map Layers & Verified Fare UI
+   ============================================================ */
+
+.katman-kart {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.katman-satir {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.katman-satir:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.katman-bilgi {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.katman-baslik {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--yazi);
+}
+
+.katman-durum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--soluk);
+}
+
+.katman-atif {
+  font-size: 11.5px;
+  color: var(--soluk);
+  line-height: 1.4;
+  padding-top: 8px;
+  border-top: 1px solid var(--cizgi);
+}
+
+.ucret-kart-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ucret-kart-bar .cip {
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+
+.ucret-ozet-satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 12.5px;
+  color: var(--soluk);
+}
+
+.ucret-tutar {
+  font-weight: 700;
+  color: var(--yazi);
+  font-variant-numeric: tabular-nums;
+}
+
+.ucret-tarih {
+  font-size: 11.5px;
+  color: var(--soluk);
+}
+
+.ucret-detay-kart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ucret-detay-baslik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ucret-bacak-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--cizgi);
+}
+
+.ucret-bacak-satir {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+
+.ucret-not {
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--kart-2);
+  color: var(--yazi);
+}
+
+.ucret-not.uyari {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
 @media (max-width: 480px) {
   .klasor-form {
     flex-wrap: wrap;
@@ -1225,6 +1361,10 @@ table.tarife tr.siradaki td {
 
   .klasor-form .btn {
     flex: 1 1 auto;
+  }
+
+  .katman-satir {
+    flex-wrap: wrap;
   }
 }
 

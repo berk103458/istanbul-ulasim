@@ -29,6 +29,228 @@ const TUR_IKON = {
   son: "clock",
 };
 
+export const FARE_CARD_TYPES = ["tam", "ogrenci", "ogrenci30", "sosyal"];
+
+export function formatTL(value) {
+  return Number.isFinite(value) ? Number(value).toFixed(2) : null;
+}
+
+export function summarizeRouteFare(route, options = {}) {
+  const card = FARE_CARD_TYPES.includes(options.kartTipi) ? options.kartTipi : "tam";
+  const raw =
+    typeof Plan.ucretHesapla === "function"
+      ? Plan.ucretHesapla(route, { ...options, kartTipi: card })
+      : null;
+
+  if (!raw || typeof raw !== "object") {
+    return {
+      card,
+      isComplete: false,
+      hasVerifiedLegs: false,
+      verifiedSelectedTL: null,
+      verifiedFullTL: null,
+      verifiedStudentTL: null,
+      rankingFloorTL: Number.POSITIVE_INFINITY,
+      sortTL: Number.POSITIVE_INFINITY,
+      ucretsizAktarma: false,
+      transfers: 0,
+      transferWindowExceeded: false,
+      tariffDate: null,
+      tariffDecision: null,
+      tariffStale: false,
+      legs: [],
+      verifiedLegs: [],
+      unverifiedLegs: [],
+      refundItems: [],
+      marmarayRefund: null,
+      abonman: null,
+      warnings: ["tariff_unavailable"],
+    };
+  }
+
+  const legs = Array.isArray(raw.bacaklar) ? raw.bacaklar : [];
+  const verifiedLegs = legs.filter((b) => b.dogrulandi);
+  const unverifiedLegs = legs.filter((b) => !b.dogrulandi);
+  const warnings = Array.isArray(raw.tarifeMeta?.uyarilar) ? raw.tarifeMeta.uyarilar : [];
+  const hasUnverified =
+    unverifiedLegs.length > 0 ||
+    raw.tarifeMeta?.dogrulandi === false ||
+    raw.tarifeMeta?.tahmini === true;
+  const isComplete = !hasUnverified;
+  const hasVerifiedLegs = verifiedLegs.length > 0 || (isComplete && Number.isFinite(raw.tamTL));
+
+  const verifiedTotals = raw.dogrulanmisToplamlar || (isComplete
+    ? {
+        tam: raw.tamTL ?? 0,
+        ogrenci: raw.ogrenciTL ?? 0,
+        ogrenci30: raw.toplamlar?.ogrenci30 ?? raw.tamTL ?? 0,
+        sosyal: raw.toplamlar?.sosyal ?? raw.tamTL ?? 0,
+      }
+    : { tam: 0, ogrenci: 0, ogrenci30: 0, sosyal: 0 });
+
+  const verifiedSelectedTL = hasVerifiedLegs && Number.isFinite(verifiedTotals[card]) ? verifiedTotals[card] : null;
+  const verifiedFullTL = hasVerifiedLegs && Number.isFinite(verifiedTotals.tam) ? verifiedTotals.tam : null;
+  const verifiedStudentTL = hasVerifiedLegs && Number.isFinite(verifiedTotals.ogrenci) ? verifiedTotals.ogrenci : null;
+  const rankingFloorTL = Number.isFinite(raw.seciliTL)
+    ? raw.seciliTL
+    : Number.isFinite(raw.tamTL)
+    ? raw.tamTL
+    : Number.POSITIVE_INFINITY;
+
+  return {
+    card,
+    isComplete,
+    hasVerifiedLegs,
+    verifiedSelectedTL,
+    verifiedFullTL,
+    verifiedStudentTL,
+    rankingFloorTL,
+    sortTL: isComplete && Number.isFinite(verifiedSelectedTL) ? verifiedSelectedTL : Number.POSITIVE_INFINITY,
+    ucretsizAktarma: Boolean(raw.ucretsizAktarma),
+    transfers: raw.aktarmaSayisi || 0,
+    transferWindowExceeded: Boolean(raw.aktarmaSuresiAsildi),
+    tariffDate: raw.tarifeMeta?.yururlukTarihi || null,
+    tariffDecision: raw.tarifeMeta?.kararNo || null,
+    tariffStale: raw.tarifeMeta?.durum === "stale" || warnings.includes("stale_tariff"),
+    legs,
+    verifiedLegs,
+    unverifiedLegs,
+    refundItems: Array.isArray(raw.iade?.kalemler) ? raw.iade.kalemler : [],
+    marmarayRefund: raw.marmarayIade || null,
+    abonman: raw.abonman || null,
+    warnings,
+  };
+}
+
+export function renderCardTypeSelectorHTML(activeCard) {
+  const card = FARE_CARD_TYPES.includes(activeCard) ? activeCard : "tam";
+  return `
+    <div class="ucret-kart-bar" id="ucretKartSecici" role="group" aria-label="${esc(t("route.fareCardAria"))}">
+      ${FARE_CARD_TYPES.map(
+        (c) =>
+          `<button type="button" class="cip ${card === c ? "aktif" : ""}" data-kart-tipi="${c}" aria-pressed="${card === c ? "true" : "false"}">${esc(t(`route.card.${c}`))}</button>`
+      ).join("")}
+    </div>`;
+}
+
+export function renderFareSummaryInlineHTML(summary) {
+  const cardLabel = t(`route.card.${summary.card}`);
+  const parts = [];
+
+  if (summary.isComplete && summary.verifiedSelectedTL != null) {
+    if (summary.card === "tam") {
+      parts.push(`<span class="ucret-tutar">${esc(t("route.fareFull", { tl: formatTL(summary.verifiedFullTL) }))}</span>`);
+      if (summary.verifiedStudentTL != null) {
+        parts.push(`<span>· ${esc(t("route.fareStudent", { tl: formatTL(summary.verifiedStudentTL) }))}</span>`);
+      }
+    } else {
+      parts.push(`<span class="ucret-tutar">${esc(t("route.fareSelected", { card: cardLabel, tl: formatTL(summary.verifiedSelectedTL) }))}</span>`);
+      if (summary.verifiedFullTL != null) {
+        parts.push(`<span>· ${esc(t("route.fareFull", { tl: formatTL(summary.verifiedFullTL) }))}</span>`);
+      }
+    }
+  } else if (summary.hasVerifiedLegs && summary.verifiedSelectedTL != null) {
+    parts.push(`<span class="ucret-tutar">${esc(t("route.fareVerifiedOnly", { card: cardLabel, tl: formatTL(summary.verifiedSelectedTL) }))}</span>`);
+    parts.push(`<span class="durum-rozet uyari">${esc(t("route.fareIncompleteBadge"))}</span>`);
+  } else {
+    parts.push(`<span class="durum-rozet uyari">${esc(t("route.fareIncompleteBadge"))}</span>`);
+    parts.push(`<span>${esc(t("route.fareUnverifiedOnly"))}</span>`);
+  }
+
+  if (summary.transfers > 0) {
+    parts.push(`<span class="durum-rozet iyi">${esc(t("route.fareTransfersApplied", { n: summary.transfers }))}</span>`);
+  }
+  if (summary.ucretsizAktarma) {
+    parts.push(`<span class="durum-rozet iyi">${esc(t("route.freeTransfer"))}</span>`);
+  }
+  if (summary.tariffDate) {
+    parts.push(`<span class="ucret-tarih">${esc(t("route.fareTariffDate", { date: summary.tariffDate }))}</span>`);
+  }
+
+  return `<div class="ucret-ozet-satir">${parts.join("")}</div>`;
+}
+
+export function renderFareDetailCardHTML(summary) {
+  const tariffBadge = summary.tariffDate
+    ? `<span class="durum-rozet ${summary.tariffStale ? "uyari" : "soluk"}">${esc(t("route.fareTariffDate", { date: summary.tariffDate }))}</span>`
+    : `<span class="durum-rozet soluk">${esc(t("route.fareTariffDateUnknown"))}</span>`;
+
+  const notes = [];
+  if (!summary.isComplete) {
+    notes.push(`<div class="ucret-not uyari" role="status">${esc(t("route.fareIncompleteNote"))}</div>`);
+  }
+  if (summary.tariffStale) {
+    notes.push(`<div class="ucret-not uyari">${esc(t("route.fareTariffStale"))}</div>`);
+  }
+  if (summary.transferWindowExceeded) {
+    notes.push(`<div class="ucret-not">${esc(t("route.fareTransferWindowExceeded"))}</div>`);
+  }
+
+  for (const item of summary.refundItems) {
+    const hatLabel = item.hat || (item.tur === "marmaray" ? "Marmaray" : "Metrobüs");
+    if (item.tur === "marmaray" && !item.dogrulandi) {
+      notes.push(`<div class="ucret-not uyari" role="status">${esc(t("route.fareMarmarayUnverified", { tier: item.kademe || "?" }))}</div>`);
+    } else if (item.dogrulandi && item.iadeGerekli && item.girisBlokeTL != null && item.netUcretTL != null && item.iadeTL != null) {
+      notes.push(
+        `<div class="ucret-not">${esc(t("route.fareRefundVerified", {
+          hat: hatLabel,
+          entry: formatTL(item.girisBlokeTL),
+          net: formatTL(item.netUcretTL),
+          refund: formatTL(item.iadeTL),
+        }))}</div>`
+      );
+    } else if (item.dogrulandi && item.durum === "no_refund_night_flat" && item.netUcretTL != null) {
+      notes.push(`<div class="ucret-not">${esc(t("route.fareRefundNightFlat", { hat: hatLabel, net: formatTL(item.netUcretTL) }))}</div>`);
+    } else if (item.dogrulandi && item.durum === "no_refund_max_tier" && item.netUcretTL != null) {
+      notes.push(`<div class="ucret-not">${esc(t("route.fareRefundMaxTier", { hat: hatLabel, net: formatTL(item.netUcretTL) }))}</div>`);
+    }
+  }
+
+  const abonman = summary.abonman;
+  let maviKartHTML = "";
+  if (abonman && summary.legs.length) {
+    if (abonman.uygulanabilir && abonman.toplamGecis != null) {
+      maviKartHTML = `<div class="alt">${esc(t("route.fareMaviKart", { n: abonman.toplamGecis }))}</div>`;
+    } else if (abonman.dogrulanmisGecis > 0) {
+      maviKartHTML = `<div class="alt">${esc(t("route.fareMaviKartIncomplete", { n: abonman.dogrulanmisGecis }))}</div>`;
+    } else {
+      maviKartHTML = `<div class="alt">${esc(t("route.fareMaviKartUnverified"))}</div>`;
+    }
+  }
+
+  const legRows = summary.legs.length
+    ? `<div class="ucret-bacak-liste">
+        ${summary.legs
+          .map((leg) => {
+            const label = leg.hat || Plan.TUR_ADI?.[leg.tur] || leg.tur;
+            const tags = [];
+            if (leg.aktarmaIndirimi) tags.push(t("route.fareLegTransferTag"));
+            if (leg.geceTarifesi || leg.geceDuzTarife) tags.push(t("route.fareLegNightTag"));
+            const tagText = tags.length ? ` · ${tags.join(", ")}` : "";
+            const right =
+              leg.dogrulandi && leg.seciliTL != null
+                ? `<span class="ucret-tutar">${esc(t("route.fareLegVerified", { tl: formatTL(leg.seciliTL) }))}</span>`
+                : `<span class="durum-rozet uyari">${esc(t("route.fareMarmarayLegUnverified"))}</span>`;
+            return `<div class="ucret-bacak-satir"><span>${esc(label)}${esc(tagText)}</span>${right}</div>`;
+          })
+          .join("")}
+      </div>`
+    : "";
+
+  return `
+    <div class="kart ucret-detay-kart" id="rotaUcretKart">
+      <div class="ucret-detay-baslik">
+        <div class="bas">${iconSvg("card", 16)} <span>${esc(t("route.fareBreakdownTitle"))}</span></div>
+        ${tariffBadge}
+      </div>
+      ${renderCardTypeSelectorHTML(summary.card)}
+      ${renderFareSummaryInlineHTML(summary)}
+      ${maviKartHTML}
+      ${legRows}
+      ${notes.join("")}
+    </div>`;
+}
+
 export function yerAdi(y) {
   return !y ? "" : y.benim ? t("route.myLocation") : y.ad;
 }
@@ -700,25 +922,9 @@ export function createRouteView(S, mc, callbacks) {
   }
 
   function routeFare(r) {
-    if (r._fare) return r._fare;
-    if (typeof Plan.ucretHesapla === "function") {
-      try {
-        const f = Plan.ucretHesapla(r);
-        r._fare = {
-          tam: Number(f?.tamTL ?? f?.tam ?? 27),
-          ogrenci: Number(f?.ogrenciTL ?? f?.ogrenci ?? 13.18),
-          ucretsizAktarma: Boolean(f?.ucretsizAktarma),
-        };
-        return r._fare;
-      } catch {
-        // fallback below
-      }
-    }
-    const transitLegs = (r.bacaklar || []).filter((b) => b.tur !== "yuru").length;
-    const tam = Number((transitLegs * 27).toFixed(2));
-    const ogrenci = Number((transitLegs * 13.18).toFixed(2));
-    r._fare = { tam, ogrenci, ucretsizAktarma: false };
-    return r._fare;
+    const kartTipi = FARE_CARD_TYPES.includes(S.kartTipi) ? S.kartTipi : "tam";
+    const summary = summarizeRouteFare(r, { kartTipi });
+    return summary;
   }
 
   function filtreleSirala(sonuclar, filtre) {
@@ -727,6 +933,17 @@ export function createRouteView(S, mc, callbacks) {
     const kopya = gecerli.slice();
     const ti = mc.getTrafikIndeks?.()?.TI ?? 45;
     const trafficFactor = 1 + Math.max(0, (ti - 40) / 100);
+
+    if (filtre === "cheapest") {
+      kopya.sort((a, b) => {
+        const fa = routeFare(a);
+        const fb = routeFare(b);
+        if (fa.sortTL !== fb.sortTL) return fa.sortTL - fb.sortTL;
+        if (fa.rankingFloorTL !== fb.rankingFloorTL) return fa.rankingFloorTL - fb.rankingFloorTL;
+        return a.sure - b.sure;
+      });
+      return kopya.concat(gecersiz);
+    }
 
     if (typeof Plan.puanla === "function" && filtre !== "onerilen") {
       kopya.sort((a, b) => Plan.puanla(a, filtre, trafficFactor) - Plan.puanla(b, filtre, trafficFactor));
@@ -741,7 +958,6 @@ export function createRouteView(S, mc, callbacks) {
     else if (filtre === "fewest_transfers" || filtre === "az_aktarma") kopya.sort((a, b) => a.aktarma - b.aktarma || a.sure - b.sure);
     else if (filtre === "least_walking" || filtre === "az_yuru") kopya.sort((a, b) => a.yurumeM - b.yurumeM || a.sure - b.sure);
     else if (filtre === "least_waiting") kopya.sort((a, b) => waitMin(a) - waitMin(b) || a.sure - b.sure);
-    else if (filtre === "cheapest") kopya.sort((a, b) => routeFare(a).tam - routeFare(b).tam || a.sure - b.sure);
     else if (filtre === "traffic_resilient") kopya.sort((a, b) => roadShare(a) - roadShare(b) || a.sure - b.sure);
     return kopya.concat(gecersiz);
   }
@@ -795,11 +1011,7 @@ export function createRouteView(S, mc, callbacks) {
           ${gece ? `<b style="color:var(--yazi)">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
           <b style="color:var(--yazi)">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t("route.transfers", { n: r.aktarma })) : `<b style="color:var(--iyi)">${esc(t("route.direct"))}</b>`}
         </div>
-        <div class="alt" style="gap:6px;flex-wrap:wrap">
-          <span>${esc(t("route.fareFull", { tl: fare.tam.toFixed(2) }))}</span>
-          <span>· ${esc(t("route.fareStudent", { tl: fare.ogrenci.toFixed(2) }))}</span>
-          ${fare.ucretsizAktarma ? `<span class="durum-rozet iyi">${esc(t("route.freeTransfer"))}</span>` : ""}
-        </div>
+        ${renderFareSummaryInlineHTML(fare)}
         ${canli}
       </div>`;
   }
@@ -909,6 +1121,8 @@ export function createRouteView(S, mc, callbacks) {
               .join("")}
           </div>`;
 
+        html += renderCardTypeSelectorHTML(S.kartTipi || "tam");
+
         const sirali = filtreleSirala(R.sonuclar, filtre);
         R.gosterilenSonuclar = sirali;
 
@@ -916,8 +1130,15 @@ export function createRouteView(S, mc, callbacks) {
         if (gecerliler.length > 1) {
           const minDk = Math.round(Math.min(...gecerliler.map((x) => x.sure)));
           const minTr = Math.min(...gecerliler.map((x) => x.aktarma || 0));
-          const minTl = Math.min(...gecerliler.map((x) => routeFare(x).tam)).toFixed(2);
-          html += `<div class="karsilastirma-serit">${esc(t("route.compareStrip", { min: minDk, tr: minTr, tl: minTl }))}</div>`;
+          const verifiedFares = gecerliler
+            .map((x) => routeFare(x))
+            .filter((f) => f.isComplete && Number.isFinite(f.verifiedSelectedTL));
+          if (verifiedFares.length) {
+            const minTl = Math.min(...verifiedFares.map((f) => f.verifiedSelectedTL)).toFixed(2);
+            html += `<div class="karsilastirma-serit">${esc(t("route.compareStrip", { min: minDk, tr: minTr, tl: minTl }))}</div>`;
+          } else {
+            html += `<div class="karsilastirma-serit">${esc(t("route.compareStripIncomplete", { min: minDk, tr: minTr }))}</div>`;
+          }
         }
 
         if (!sirali.length) {
@@ -992,11 +1213,7 @@ export function createRouteView(S, mc, callbacks) {
     const paylasBtn = `<button type="button" class="btn kucuk" data-rota-paylas="${p.i}">${iconSvg("share", 14)} ${esc(t("common.share"))}</button>`;
     let html = callbacks.baslikHTML(`${Math.round(r.sure)} ${minUnit} · ${saat(r.varis)} ${esc(t("route.arrival"))}`, true, paylasBtn);
     html += `<div style="margin-bottom:8px">${zincirHTML(r)}</div>`;
-    html += `<div class="alt" style="margin-bottom:10px;gap:6px;flex-wrap:wrap">
-      <span>${esc(t("route.fareFull", { tl: fare.tam.toFixed(2) }))}</span>
-      <span>· ${esc(t("route.fareStudent", { tl: fare.ogrenci.toFixed(2) }))}</span>
-      ${fare.ucretsizAktarma ? `<span class="durum-rozet iyi">${esc(t("route.freeTransfer"))}</span>` : ""}
-    </div>`;
+    html += renderFareDetailCardHTML(fare);
     html += delayBanner;
     html += `<div class="kart">`;
 

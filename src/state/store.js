@@ -46,6 +46,9 @@ export function createAppStore() {
     aktifHatlar: new Set(),
     trafik: false,
     ispark: false,
+    dolum: false,
+    wifi: false,
+    kartTipi: "tam",
     filoRadar: false,
     theme: "system",
     mapStyle: "standart",
@@ -77,7 +80,7 @@ export function createAppStore() {
 export async function restorePreferences(store) {
   const [
     favorites, durak, sonYerler, savedPlaces,
-    theme, mapStyle, proxyUrl, trafik, ispark, lang,
+    theme, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang,
   ] = await Promise.all([
     KV.getFavorites(),
     KV.get("durak"),
@@ -88,6 +91,9 @@ export async function restorePreferences(store) {
     KV.get("proxyUrl"),
     KV.get("trafik"),
     KV.get("ispark"),
+    KV.get("dolum"),
+    KV.get("wifi"),
+    KV.get("kartTipi"),
     KV.get("lang"),
   ]);
 
@@ -101,6 +107,9 @@ export async function restorePreferences(store) {
   if (theme) patch.theme = theme;
   if (mapStyle) patch.mapStyle = mapStyle;
   if (proxyUrl) patch.proxyUrl = proxyUrl;
+  if (typeof dolum === "boolean") patch.dolum = dolum;
+  if (typeof wifi === "boolean") patch.wifi = wifi;
+  if (["tam", "ogrenci", "ogrenci30", "sosyal"].includes(kartTipi)) patch.kartTipi = kartTipi;
   store.set(patch);
 
   return { trafik: Boolean(trafik), ispark: Boolean(ispark) };

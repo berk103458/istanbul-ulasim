@@ -58,6 +58,143 @@ export const hataMesaji = (e) => {
 
 export { parseIettGpsTimestamp as iettZaman };
 
+// ---------------- Open Data Overlay Helpers (Top-Up Points & İBB Wi-Fi) ----------------
+export function formatDatasetDate(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  const match = raw.match(/^\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : raw.slice(0, 10);
+}
+
+export function summarizeOpenDataLayer(kind, dataset) {
+  const defaultAttr =
+    kind === "wifi"
+      ? "İBB Açık Veri Portalı — Bilgi İşlem Daire Başkanlığı"
+      : "İBB Açık Veri Portalı — BELBİM A.Ş.";
+  if (!dataset || typeof dataset !== "object") {
+    return {
+      kind,
+      loaded: false,
+      ok: false,
+      status: "idle",
+      count: 0,
+      updatedDate: "",
+      ageDays: null,
+      isStale: false,
+      isMissing: false,
+      isSourceError: false,
+      attribution: defaultAttr,
+      licenseName: "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+      licenseUrl: "https://data.ibb.gov.tr/license",
+      sourceUrl: "",
+      mobileExcludedCount: 0,
+      error: null,
+    };
+  }
+  const status = dataset.status || (dataset.ok ? "ok" : "missing");
+  const isStale = status === "stale" || Boolean(dataset.freshness?.bayat);
+  const isSourceError = status === "source_error";
+  const isMissing = !dataset.ok || status === "missing" || status === "corrupt" || isSourceError;
+  const count = Array.isArray(dataset.noktalar) ? dataset.noktalar.length : 0;
+  const meta = dataset.meta || {};
+  return {
+    kind,
+    loaded: true,
+    ok: Boolean(dataset.ok) && count > 0,
+    status,
+    count,
+    updatedDate: formatDatasetDate(meta.guncellemeTarihi || dataset.freshness?.tarih || ""),
+    ageDays: Number.isFinite(dataset.freshness?.yasGun) ? dataset.freshness.yasGun : null,
+    isStale,
+    isMissing,
+    isSourceError,
+    attribution: meta.kaynak || defaultAttr,
+    licenseName: meta.lisans?.ad || "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+    licenseUrl: meta.lisans?.url || "https://data.ibb.gov.tr/license",
+    sourceUrl: meta.kaynakUrl || "",
+    mobileExcludedCount: Number.isFinite(meta.kapsam?.mobilKoordinatsiz) ? meta.kapsam.mobilKoordinatsiz : 0,
+    error: dataset.error || null,
+  };
+}
+
+export function clusterOverlayPoints(points, bounds, zoom, limit = 240) {
+  if (!Array.isArray(points) || !points.length) return [];
+  const visible = [];
+  for (const pt of points) {
+    const lat = Number(pt?.lat);
+    const lon = Number(pt?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (bounds && typeof bounds.contains === "function" && !bounds.contains([lat, lon])) continue;
+    visible.push({ ...pt, lat, lon });
+  }
+  if (!visible.length) return [];
+
+  const z = Number.isFinite(zoom) ? zoom : 13;
+  if (z >= 14 || visible.length <= 60) {
+    return visible.slice(0, limit).map((point) => ({ type: "point", lat: point.lat, lon: point.lon, point }));
+  }
+
+  const cellDeg = z <= 10 ? 0.04 : z === 11 ? 0.02 : z === 12 ? 0.01 : 0.005;
+  const buckets = new Map();
+  for (const pt of visible) {
+    const key = `${Math.floor(pt.lat / cellDeg)}:${Math.floor(pt.lon / cellDeg)}`;
+    let b = buckets.get(key);
+    if (!b) {
+      b = { sumLat: 0, sumLon: 0, count: 0, sample: pt };
+      buckets.set(key, b);
+    }
+    b.sumLat += pt.lat;
+    b.sumLon += pt.lon;
+    b.count++;
+  }
+
+  const out = [];
+  for (const b of buckets.values()) {
+    const lat = b.sumLat / b.count;
+    const lon = b.sumLon / b.count;
+    if (b.count === 1) {
+      out.push({ type: "point", lat: b.sample.lat, lon: b.sample.lon, point: b.sample });
+    } else {
+      out.push({ type: "cluster", lat, lon, count: b.count });
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export function renderOpenDataPopupHTML(kind, point, summary) {
+  const isWifi = kind === "wifi";
+  const tipLabel = isWifi
+    ? point.grup || point.tip || "İBB Wi-Fi"
+    : /BILETMATIK/i.test(point.tip || "")
+    ? t("map.dolumTypeBiletmatik")
+    : t("map.dolumTypeBayi");
+  const title = isWifi ? bas(point.ad || "İBB Wi-Fi") : `${tipLabel}${point.ilce ? ` · ${bas(point.ilce)}` : ""}`;
+  const subParts = [];
+  if (isWifi) {
+    if (tipLabel) subParts.push(bas(tipLabel));
+    if (point.ilce) subParts.push(bas(point.ilce));
+  } else {
+    if (point.adet > 1) subParts.push(t("map.dolumTerminals", { n: point.adet }));
+    if (point.sonKayit) subParts.push(t("map.popupUpdated", { date: formatDatasetDate(point.sonKayit) }));
+    else if (summary?.updatedDate) subParts.push(t("map.popupUpdated", { date: summary.updatedDate }));
+  }
+  if (isWifi && summary?.updatedDate && !summary.isStale) {
+    subParts.push(t("map.popupUpdated", { date: summary.updatedDate }));
+  }
+
+  const staleWarn = summary?.isStale
+    ? `<div class="popup-uyari">${esc(t("map.popupStale", { date: summary.updatedDate || "?" }))}</div>`
+    : "";
+
+  return `
+    <div class="acikveri-popup">
+      <div class="popup-baslik">${esc(title)}</div>
+      ${subParts.length ? `<div class="popup-alt">${esc(subParts.join(" · "))}</div>` : ""}
+      ${staleWarn}
+      <div class="popup-atif">${esc(t("map.popupAttribution"))} · ${esc(summary?.attribution || "")}</div>
+    </div>`;
+}
+
 // ---------------- Tile Layer Definitions (100% Keyless) ----------------
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
 const TILE_LAYERS = {
@@ -143,6 +280,8 @@ export function createMapController(S, callbacks) {
   const trafikCizici = L.canvas({ padding: 0.3 });
   const trafikKatmani = L.layerGroup().addTo(map);
   const isparkKatmani = L.layerGroup().addTo(map);
+  const dolumKatmani = L.layerGroup().addTo(map);
+  const wifiKatmani = L.layerGroup().addTo(map);
   const filoKatmani = L.layerGroup().addTo(map);
   const katman = L.layerGroup().addTo(map);
   const aracKatmani = L.layerGroup().addTo(map);
@@ -948,6 +1087,214 @@ export function createMapController(S, callbacks) {
     }
   }
 
+  // ---------------- Open Data Overlays: Dolum Noktaları & İBB Wi-Fi ----------------
+  const Dolum = { dataset: null, summary: summarizeOpenDataLayer("dolum", null), yukleniyor: false };
+  const Wifi = { dataset: null, summary: summarizeOpenDataLayer("wifi", null), yukleniyor: false };
+
+  function buildOpenDataPopupElement(kind, point, summary) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = renderOpenDataPopupHTML(kind, point, summary);
+    if (typeof callbacks?.setRoutePlace === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn kucuk birincil";
+      btn.style.marginTop = "8px";
+      btn.textContent = t("map.popupRouteHere");
+      btn.onclick = () => {
+        map.closePopup();
+        const label =
+          kind === "wifi"
+            ? bas(point.ad || "İBB Wi-Fi")
+            : `${/BILETMATIK/i.test(point.tip || "") ? t("map.dolumTypeBiletmatik") : t("map.dolumTypeBayi")}${point.ilce ? " · " + bas(point.ilce) : ""}`;
+        callbacks.setRoutePlace("nereye", {
+          ad: label,
+          alt: kind === "wifi" ? t("settings.layerWifi") : t("settings.layerDolum"),
+          lat: point.lat,
+          lon: point.lon,
+          tur: "yer",
+        });
+      };
+      wrap.querySelector(".acikveri-popup")?.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  function dolumBilgiYaz(mesaj) {
+    const el = document.querySelector("#dolumBilgi");
+    if (!el) return;
+    if (!S.dolum) {
+      el.innerHTML = "";
+      el.classList.remove("bilgi-uyari");
+      return;
+    }
+    if (mesaj) {
+      el.classList.remove("bilgi-uyari");
+      el.textContent = mesaj;
+      return;
+    }
+    const s = Dolum.summary;
+    if (!s.loaded || s.isMissing) {
+      el.classList.add("bilgi-uyari");
+      el.innerHTML = `${iconSvg("alert", 14)} <span>${esc(t("map.dolumMissing"))}</span>`;
+      return;
+    }
+    el.classList.toggle("bilgi-uyari", s.isStale);
+    const label = s.isStale
+      ? t("map.dolumPillStale", { n: s.count, date: s.updatedDate || "?" })
+      : t("map.dolumPill", { n: s.count });
+    el.innerHTML = `${iconSvg("card", 14)} <span>${esc(label)}</span>`;
+  }
+
+  function dolumCiz() {
+    dolumKatmani.clearLayers();
+    if (!S.dolum || !Dolum.summary.ok || !Dolum.dataset?.noktalar?.length) return;
+    const z = map.getZoom();
+    const b = map.getBounds().pad(0.15);
+    const limit = z < 12 ? 90 : z < 14 ? 180 : 320;
+    const items = clusterOverlayPoints(Dolum.dataset.noktalar, b, z, limit);
+
+    for (const item of items) {
+      if (item.type === "cluster") {
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          html: `<div class="dolum-kume">${item.count}</div>`,
+        });
+        L.marker([item.lat, item.lon], { icon, zIndexOffset: 310 })
+          .on("click", () => map.setView([item.lat, item.lon], Math.min(16, z + 2), { animate: true }))
+          .addTo(dolumKatmani);
+      } else {
+        const pt = item.point;
+        const isBayi = !/BILETMATIK/i.test(pt.tip || "");
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          html: `<div class="dolum-pin${isBayi ? " bayi" : ""}">${iconSvg("card", 13)}</div>`,
+        });
+        L.marker([pt.lat, pt.lon], { icon, zIndexOffset: 320 })
+          .bindPopup(() => buildOpenDataPopupElement("dolum", pt, Dolum.summary))
+          .addTo(dolumKatmani);
+      }
+    }
+  }
+
+  async function dolumYukle(zorla = false) {
+    if (Dolum.yukleniyor) return Dolum.summary;
+    Dolum.yukleniyor = true;
+    dolumBilgiYaz(t("map.dolumLoading"));
+    try {
+      if (zorla || !Dolum.summary.ok) {
+        const res = typeof API.dolum?.liste === "function" ? await API.dolum.liste({ force: zorla }) : null;
+        Dolum.dataset = res;
+        Dolum.summary = summarizeOpenDataLayer("dolum", res || { ok: false, status: "missing", noktalar: [] });
+      }
+      dolumCiz();
+      dolumBilgiYaz();
+    } catch (e) {
+      Dolum.summary = summarizeOpenDataLayer("dolum", {
+        ok: false,
+        status: "source_error",
+        noktalar: [],
+        error: hataMesaji(e),
+      });
+      dolumKatmani.clearLayers();
+      dolumBilgiYaz();
+    } finally {
+      Dolum.yukleniyor = false;
+    }
+    return Dolum.summary;
+  }
+
+  function wifiBilgiYaz(mesaj) {
+    const el = document.querySelector("#wifiBilgi");
+    if (!el) return;
+    if (!S.wifi) {
+      el.innerHTML = "";
+      el.classList.remove("bilgi-uyari");
+      return;
+    }
+    if (mesaj) {
+      el.classList.remove("bilgi-uyari");
+      el.textContent = mesaj;
+      return;
+    }
+    const s = Wifi.summary;
+    if (!s.loaded || s.isMissing) {
+      el.classList.add("bilgi-uyari");
+      el.innerHTML = `${iconSvg("alert", 14)} <span>${esc(t("map.wifiMissing"))}</span>`;
+      return;
+    }
+    el.classList.toggle("bilgi-uyari", s.isStale);
+    const label = s.isStale
+      ? t("map.wifiPillStale", { n: s.count, date: s.updatedDate || "?" })
+      : t("map.wifiPill", { n: s.count });
+    el.innerHTML = `${iconSvg("wifi", 14)} <span>${esc(label)}</span>`;
+  }
+
+  function wifiCiz() {
+    wifiKatmani.clearLayers();
+    if (!S.wifi || !Wifi.summary.ok || !Wifi.dataset?.noktalar?.length) return;
+    const z = map.getZoom();
+    const b = map.getBounds().pad(0.15);
+    const limit = z < 12 ? 90 : z < 14 ? 180 : 320;
+    const items = clusterOverlayPoints(Wifi.dataset.noktalar, b, z, limit);
+
+    for (const item of items) {
+      if (item.type === "cluster") {
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          html: `<div class="wifi-kume">${item.count}</div>`,
+        });
+        L.marker([item.lat, item.lon], { icon, zIndexOffset: 300 })
+          .on("click", () => map.setView([item.lat, item.lon], Math.min(16, z + 2), { animate: true }))
+          .addTo(wifiKatmani);
+      } else {
+        const pt = item.point;
+        const staleCls = Wifi.summary.isStale ? " bayat" : "";
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          html: `<div class="wifi-pin${staleCls}">${iconSvg("wifi", 13)}</div>`,
+        });
+        L.marker([pt.lat, pt.lon], { icon, zIndexOffset: 315 })
+          .bindPopup(() => buildOpenDataPopupElement("wifi", pt, Wifi.summary))
+          .addTo(wifiKatmani);
+      }
+    }
+  }
+
+  async function wifiYukle(zorla = false) {
+    if (Wifi.yukleniyor) return Wifi.summary;
+    Wifi.yukleniyor = true;
+    wifiBilgiYaz(t("map.wifiLoading"));
+    try {
+      if (zorla || !Wifi.summary.ok) {
+        const res = typeof API.wifi?.liste === "function" ? await API.wifi.liste({ force: zorla }) : null;
+        Wifi.dataset = res;
+        Wifi.summary = summarizeOpenDataLayer("wifi", res || { ok: false, status: "missing", noktalar: [] });
+      }
+      wifiCiz();
+      wifiBilgiYaz();
+    } catch (e) {
+      Wifi.summary = summarizeOpenDataLayer("wifi", {
+        ok: false,
+        status: "source_error",
+        noktalar: [],
+        error: hataMesaji(e),
+      });
+      wifiKatmani.clearLayers();
+      wifiBilgiYaz();
+    } finally {
+      Wifi.yukleniyor = false;
+    }
+    return Wifi.summary;
+  }
+
   // ---------------- Live Fleet Radar (Clustered BBox İETT) ----------------
   const Filo = { araclar: [], zaman: 0, yukleniyor: false };
 
@@ -1017,6 +1364,8 @@ export function createMapController(S, callbacks) {
   map.on("moveend zoomend", () => {
     if (S.trafik) trafikCiz();
     if (S.ispark) isparkCiz();
+    if (S.dolum) dolumCiz();
+    if (S.wifi) wifiCiz();
     if (S.filoRadar) filoRadarYukle(false);
   });
 
@@ -1059,6 +1408,8 @@ export function createMapController(S, callbacks) {
     hedefKatmani,
     trafikKatmani,
     isparkKatmani,
+    dolumKatmani,
+    wifiKatmani,
     filoKatmani,
     updateBaseLayer,
     zoomAyarla,
@@ -1091,6 +1442,14 @@ export function createMapController(S, callbacks) {
     isparkYukle,
     isparkCiz,
     isparkBilgiYaz,
+    dolumYukle,
+    dolumCiz,
+    dolumBilgiYaz,
+    getDolumDurum: () => Dolum.summary,
+    wifiYukle,
+    wifiCiz,
+    wifiBilgiYaz,
+    getWifiDurum: () => Wifi.summary,
     filoRadarYukle,
     filoRadarCiz,
     getFiloCount: () => Filo.araclar.length,

@@ -101,26 +101,38 @@ body.tam #harita {
 }
 
 #trafikBilgi,
-#isparkBilgi {
+#isparkBilgi,
+#dolumBilgi,
+#wifiBilgi {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 13px;
-  border-radius: 999px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 7px 12px;
+  border-radius: 16px;
   background: var(--cam-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--cam-cizgi);
   box-shadow: var(--golge-hafif);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--yazi);
-  line-height: 1.2;
+  line-height: 1.25;
+  max-width: 100%;
+}
+
+#dolumBilgi.bilgi-uyari,
+#wifiBilgi.bilgi-uyari {
+  border-color: color-mix(in srgb, var(--uyari) 55%, var(--cam-cizgi));
+  background: color-mix(in srgb, var(--uyari) 12%, var(--cam-bg));
 }
 
 #trafikBilgi:empty,
-#isparkBilgi:empty {
+#isparkBilgi:empty,
+#dolumBilgi:empty,
+#wifiBilgi:empty {
   display: none;
 }
 
