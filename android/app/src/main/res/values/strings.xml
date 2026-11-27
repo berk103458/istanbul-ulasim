@@ -4,4 +4,12 @@
     <string name="title_activity_main">İstanbul Ulaşım</string>
     <string name="package_name">com.berk.istanbululasim</string>
     <string name="custom_url_scheme">com.berk.istanbululasim</string>
+    <string name="journey_tracking_channel">Yolculuk takibi</string>
+    <string name="journey_alarm_channel">İniş alarmı</string>
+    <string name="journey_tracking_title">Yolculuk takibi açık</string>
+    <string name="journey_tracking_text">Konumunuz yolculuk boyunca takip ediliyor.</string>
+    <string name="journey_cancel">İptal et</string>
+    <string name="journey_alarm_title">İniş durağınız yaklaşıyor</string>
+    <string name="journey_alarm_at">İniş durağı: %1$s</string>
+    <string name="journey_alarm_generic">İnmeye hazırlanın.</string>
 </resources>

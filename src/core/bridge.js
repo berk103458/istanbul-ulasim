@@ -1,6 +1,20 @@
 // ---- Birleşik Platform Köprüsü: Capacitor Android / Web Proxy / Node ----
 let customProxyBase = "";
 let proxyMissing = false;
+const unsupportedJourney = () => ({
+  status: "unsupported",
+  reason: "android-journey-unavailable",
+  gpsStatus: null,
+  gpsAgeMs: null,
+  progress: null,
+  alarm: null,
+  lastAlarm: null,
+});
+
+function androidJourney() {
+  if (typeof window === "undefined" || window.Capacitor?.getPlatform?.() !== "android") return null;
+  return window.Capacitor.Plugins?.Journey;
+}
 try {
   const saved = localStorage.getItem("ulasim.proxyUrl");
   if (saved) {
@@ -137,6 +151,24 @@ export const Bridge = {
     });
   },
 
+  // Android owns JourneyEngine-compatible progress and notification delivery for this session.
+  // Start from a visible user action. The legs are in travel order and include both endpoints.
+  async startJourney({ legs, alertStops = 1 } = {}) {
+    return (await androidJourney()?.start({ legs, alertStops })) ?? unsupportedJourney();
+  },
+
+  async getJourneyState() {
+    return (await androidJourney()?.getState()) ?? unsupportedJourney();
+  },
+
+  async cancelJourney() {
+    return (await androidJourney()?.cancel()) ?? unsupportedJourney();
+  },
+
+  async onJourneyState(listener) {
+    return (await androidJourney()?.addListener("journeyState", listener)) ?? { remove: async () => {} };
+  },
+
   async saveFile({ filename, content, mimeType = "application/json;charset=utf-8" } = {}) {
     if (typeof content !== "string" || !filename) {
       const err = new Error("Geçersiz dosya verisi");
@@ -218,6 +250,9 @@ export const Bridge = {
     if (kind === "http") return Bridge.http(args);
     if (kind === "location") return Bridge.location();
     if (kind === "saveFile") return Bridge.saveFile(args);
+    if (kind === "startJourney") return Bridge.startJourney(args);
+    if (kind === "getJourneyState") return Bridge.getJourneyState();
+    if (kind === "cancelJourney") return Bridge.cancelJourney();
     if (kind === "open") return Bridge.openUrl(args.url);
     throw new Error("Bilinmeyen istek: " + kind);
   },
