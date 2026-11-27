@@ -9,6 +9,7 @@ import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
 import { iconSvg } from "../ui/icons.js";
+import { esc } from "../ui/html.js";
 import { t } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
@@ -19,8 +20,7 @@ const RENKLER = ["#e4572e", "#0f62fe", "#0a8f4f", "#8e44ad", "#d97706", "#0891b2
 const TRAFIK_RENK = { 0: "#9ca3af", 1: "#16a34a", 2: "#84cc16", 3: "#f59e0b", 4: "#dc2626", 5: "#7f1d1d" };
 
 // ---------------- Shared Pure Helpers ----------------
-export const esc = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export { esc };
 
 export const bas = (s) =>
   String(s || "")

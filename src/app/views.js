@@ -25,5 +25,6 @@ export function createViews(S, mc, callbacks) {
     busView: lazyView(() => import("../views/busView.js").then((m) => m.createBusView(S, mc, callbacks))),
     railView: lazyView(() => import("../views/railView.js").then((m) => m.createRailView(S, mc, callbacks))),
     ferryView: lazyView(() => import("../views/ferryView.js").then((m) => m.createFerryView(S, mc, callbacks))),
+    disruptionView: lazyView(() => import("../views/disruptionView.js").then((m) => m.createDisruptionView(callbacks))),
   };
 }

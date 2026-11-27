@@ -7,7 +7,10 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
 
   function syncNav() {
     document.querySelectorAll("#sekmeler button").forEach((b) => {
-      b.classList.toggle("aktif", b.dataset.sekme === S.sekme);
+      const active = b.dataset.sekme === S.sekme;
+      b.classList.toggle("aktif", active);
+      if (active) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
     });
   }
 

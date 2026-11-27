@@ -22,7 +22,7 @@ export function onYukle(b, g) {
 }
 
 export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
-  const { nearbyView, routeView, busView, railView, ferryView } = views;
+  const { nearbyView, routeView, busView, railView, ferryView, disruptionView } = views;
   let cizimNo = 0;
   let nearbyCache = [];
 
@@ -52,6 +52,10 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       ist: async (x, i, n) => (await railView.get()).renderStation(x, i, n),
       vapur: async (x, i, n) => (await ferryView.get()).renderList(x, i, n),
       vhat: async (x, i, n) => (await ferryView.get()).renderLine(x, i, n),
+      kesinti: async (x, i, n) => {
+        const view = await disruptionView.get();
+        if (n === cizimNo) return view.render(x, i);
+      },
     };
 
     try {
@@ -66,8 +70,18 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         : [];
 
       ic.innerHTML = pwaInstall.renderBanner() + html;
+      const disruptionStatus = document.getElementById("disruptionStatus");
+      if (disruptionStatus) {
+        const status = ic.querySelector("[data-disruption-status]")?.textContent ?? "";
+        if (disruptionStatus.textContent !== status) disruptionStatus.textContent = status;
+      }
 
-      if (id) {
+      const disruptionFocus = p.tur === "kesinti" && (sayfaDegisti
+        ? aktif?.matches('#sekmeler button[data-sekme="kesinti"]')
+        : aktif?.matches(".disruption-panel"));
+      if (disruptionFocus) {
+        ic.querySelector(".disruption-panel")?.focus({ preventScroll: true });
+      } else if (id) {
         const el = document.getElementById(id);
         if (el && el.tagName === "INPUT") {
           el.focus();

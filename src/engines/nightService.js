@@ -7,6 +7,11 @@ const METRO_LINES = new Set(["M1A", "M1B", "M2", "M4", "M5", "M6", "M7"]);
 const IETT_LINES = new Set([
   "25G", "40", "11ÜS", "19S", "15F", "130A", "E-10", "H-2", "H-6", "KM13", "UM73", "50G", "55G",
 ]);
+export const NIGHT_SERVICE_LINES = Object.freeze({
+  metro: Object.freeze([...METRO_LINES]),
+  iett: Object.freeze([...IETT_LINES]),
+  sehirhatlari: Object.freeze(["768", "770"]),
+});
 const WEEKEND_NIGHTS = [5, 6];
 const MIDNIGHT = 24 * 60;
 const FERRY_FIRST_DEPARTURE = 23 * 60 + 45;
@@ -47,7 +52,7 @@ export function getNightService(operator, line, at = new Date(), { station } = {
     };
   }
 
-  if (operator === "sehirhatlari" && (code === "768" || code === "770")) {
+  if (operator === "sehirhatlari" && NIGHT_SERVICE_LINES.sehirhatlari.includes(code)) {
     if (serviceDate < "2026-09-07" || serviceDate > "2027-06-27") return null;
     return {
       serviceDate,

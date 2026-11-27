@@ -12,7 +12,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   const S = store.get();
   const { sayfa, git, geri, aracAc, selectTab } = navigation;
   const { ciz, getNearbyStop } = panelView;
-  const { modal, routeView } = views;
+  const { modal, routeView, disruptionView } = views;
 
   document.querySelector("#katmanBtn")?.addEventListener("click", async () => {
     (await modal.get()).openSettings();
@@ -37,6 +37,13 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   document.addEventListener("click", async (e) => {
     const installAction = pwaInstall.handleClick(e.target);
     if (installAction) return installAction;
+
+    const refreshDisruptions = e.target.closest("button[data-kesinti-yenile]");
+    if (refreshDisruptions) {
+      if (sayfa().tur !== "kesinti" || refreshDisruptions.getAttribute("aria-disabled") === "true") return;
+      disruptionView.peek()?.refresh();
+      return ciz(false);
+    }
 
     const ar = e.target.closest("[data-arac]");
     if (ar && sayfa().tur === "hat") {

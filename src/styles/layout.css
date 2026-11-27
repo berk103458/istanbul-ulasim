@@ -296,7 +296,7 @@ nav#sekmeler {
   padding: 4px var(--safe-right) var(--safe-bottom) var(--safe-left);
   z-index: 40;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
   background: var(--cam-bg);
   backdrop-filter: blur(18px);
@@ -324,6 +324,7 @@ nav#sekmeler button {
 
 nav#sekmeler button .nav-ikon {
   width: 48px;
+  max-width: 100%;
   height: 28px;
   border-radius: 999px;
   display: inline-flex;

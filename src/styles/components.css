@@ -23,6 +23,75 @@
   color: var(--uyari);
 }
 
+/* ---------------- Disruption and Night Transport ---------------- */
+.disruption-panel {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.disruption-panel h3,
+.disruption-panel h4,
+.disruption-panel p {
+  margin: 0;
+}
+
+.disruption-panel h3 {
+  font-size: 1rem;
+}
+
+.disruption-source,
+.disruption-night {
+  display: grid;
+  gap: 8px;
+}
+
+.disruption-source {
+  margin-top: 12px;
+}
+
+.disruption-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.disruption-card {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+}
+
+.disruption-kind {
+  color: var(--soluk);
+  font-size: 0.875rem;
+}
+
+.disruption-panel .disruption-warning {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--uyari-yumusak);
+}
+
+.disruption-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tap);
+  color: var(--vurgu);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.disruption-panel [aria-disabled="true"] {
+  cursor: wait;
+}
+
 /* ---------------- Buttons ---------------- */
 .btn {
   min-height: var(--tap);
