@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorite_widget_name">Favorites</string>
+    <string name="favorite_widget_timestamp">Saved %1$s</string>
+    <string name="favorite_widget_no_snapshot">Open the app to load your favorites.</string>
+    <string name="favorite_widget_empty">No favorite stops or lines yet.</string>
+    <string name="favorite_widget_stop_title">Stop · %1$s</string>
+    <string name="favorite_widget_line_title">Line · %1$s</string>
+    <string name="favorite_widget_no_eta">No arrival information</string>
+    <string name="favorite_widget_stale">Arrival information is out of date</string>
+    <string name="favorite_widget_off_route">Vehicle is off route</string>
+    <string name="favorite_widget_estimate">Saved estimate · %1$s</string>
+    <string name="favorite_widget_schedule">Saved schedule · %1$s</string>
+</resources>
