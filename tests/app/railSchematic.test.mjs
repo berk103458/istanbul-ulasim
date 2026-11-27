@@ -181,6 +181,29 @@ describe("Veri şeması, lisans ve çapraz referans bütünlüğü (public/data)
     const badExitRes = validateRailExitsData(dishonestExits, railSchematic);
     assert.equal(badExitRes.ok, false);
     assert.ok(badExitRes.errors.some((e) => e.includes("exitGuideStatus='missing'")));
+
+    // Bozuk/birleşik aktarma hat kodu (ör. ham XLSX 'M1Yenikapı') reddedilmeli
+    const dirtyTransferExits = {
+      ...railExits,
+      hubs: [
+        {
+          hubId: "dirty-code",
+          name: "Dirty Hub",
+          schematicNodeId: "node:yenikapi",
+          lines: ["M1A", "MR"],
+          transfers: [
+            { fromLine: "M1Yenikapı", toLine: "MR", verificationStatus: "official-open-data" },
+          ],
+          exits: [],
+          exitGuideStatus: "missing",
+          boardingGuides: [],
+          wagonGuideStatus: "missing",
+        },
+      ],
+    };
+    const dirtyTransferRes = validateRailExitsData(dirtyTransferExits, railSchematic);
+    assert.equal(dirtyTransferRes.ok, false);
+    assert.ok(dirtyTransferRes.errors.some((e) => e.includes("invalid transfer line code")));
   });
 });
 
@@ -545,6 +568,17 @@ describe("Viewport yakınlaştırma/kaydırma ve etkileşimli bağlama (mountRai
     assert.ok(ctrl.getState().zoom > 1.5, "pinch büyütme yakınlaştırmayı artırmalı");
     emit("pointerup", { pointerId: 1 });
     emit("pointerup", { pointerId: 2 });
+
+    // Tek parmakla kaydırma sonrası gelen yapay click istasyonu yanlışlıkla seçmemeli
+    emit("pointerdown", { pointerId: 3, clientX: 200, clientY: 200, target: {} });
+    emit("pointermove", { pointerId: 3, clientX: 240, clientY: 210, target: {} });
+    emit("pointerup", { pointerId: 3 });
+    emit("click", {
+      target: {
+        closest: (sel) => (sel === "[data-schematic-node]" ? { getAttribute: () => "node:yenikapi" } : null),
+      },
+    });
+    assert.equal(selections.length, 0, "kaydırma sonrası click yutulmalı");
 
     // İstasyon tıklaması
     emit("click", {

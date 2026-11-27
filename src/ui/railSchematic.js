@@ -13,6 +13,7 @@ import { accessibleBadgeStyle } from "../views/a11y.js";
 export const SCHEMA_VERSION = 1;
 export const RAIL_GROUPS = Object.freeze(["metro", "marmaray", "tram", "fun", "tf", "metrobus"]);
 export const VALID_CAR_POSITIONS = Object.freeze(["front", "middle", "rear"]);
+export const VALID_TRANSFER_LINE_RE = /^(M\d+[AB]?|T\d+|F\d+|TF\d+|MR|MB|YHT|Vapur|İETT)$/;
 
 const COPY = {
   tr: {
@@ -466,6 +467,10 @@ export function validateRailExitsData(data, schematicData = null, metroData = nu
       for (const tf of h.transfers) {
         if (!tf?.fromLine || !tf.toLine || !tf.verificationStatus) {
           errors.push(`rail-exits hub ${h.hubId} transfer missing fromLine/toLine/verificationStatus`);
+          continue;
+        }
+        if (!VALID_TRANSFER_LINE_RE.test(String(tf.fromLine)) || !VALID_TRANSFER_LINE_RE.test(String(tf.toLine))) {
+          errors.push(`rail-exits hub ${h.hubId} invalid transfer line code: ${tf.fromLine} -> ${tf.toLine}`);
         }
       }
     }
@@ -730,6 +735,10 @@ function buildLineColorMap(schematicData) {
   for (const l of schematicData?.lines || []) {
     if (l?.code && l.color) map.set(l.code, l.color);
   }
+  if (!map.has("M1") && map.has("M1A")) map.set("M1", map.get("M1A"));
+  if (!map.has("T2")) map.set("T2", "#b91c1c");
+  if (!map.has("Vapur")) map.set("Vapur", "#0284c7");
+  if (!map.has("YHT")) map.set("YHT", "#1d4ed8");
   return map;
 }
 
@@ -1287,10 +1296,12 @@ export function mountRailSchematic(container, schematicData, options = {}) {
   }
 
   // Click delegation (toolbar + station nodes)
+  let suppressNextClick = false;
   addListener(container, "click", (e) => {
     const target = e.target;
     const actionBtn = target?.closest?.("[data-schematic-action]");
     if (actionBtn) {
+      suppressNextClick = false;
       const action = actionBtn.getAttribute?.("data-schematic-action") || actionBtn.dataset?.schematicAction;
       if (action === "zoom-in") {
         viewport.zoomIn();
@@ -1302,6 +1313,10 @@ export function mountRailSchematic(container, schematicData, options = {}) {
         viewport.reset();
         updateSvgViewBox();
       }
+      return;
+    }
+    if (suppressNextClick) {
+      suppressNextClick = false;
       return;
     }
     const nodeEl = target?.closest?.("[data-schematic-node]");
@@ -1341,12 +1356,15 @@ export function mountRailSchematic(container, schematicData, options = {}) {
   const activePointers = new Map();
   let lastPinchDist = null;
   let lastSingle = null;
+  let singleDragDist = 0;
 
   addListener(container, "pointerdown", (e) => {
     if (e.target?.closest?.("[data-schematic-action]")) return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (activePointers.size === 1) {
       lastSingle = { x: e.clientX, y: e.clientY };
+      singleDragDist = 0;
+      suppressNextClick = false;
       lastPinchDist = null;
     } else if (activePointers.size === 2) {
       const [a, b] = [...activePointers.values()];
@@ -1366,9 +1384,13 @@ export function mountRailSchematic(container, schematicData, options = {}) {
     const scaleY = ((schematicData?.canvas?.height || 980) / st.zoom) / Math.max(1, rect.height);
 
     if (activePointers.size === 1 && lastSingle) {
-      const dx = (e.clientX - lastSingle.x) * scaleX;
-      const dy = (e.clientY - lastSingle.y) * scaleY;
+      const rawDx = e.clientX - lastSingle.x;
+      const rawDy = e.clientY - lastSingle.y;
+      singleDragDist += Math.hypot(rawDx, rawDy);
+      const dx = rawDx * scaleX;
+      const dy = rawDy * scaleY;
       lastSingle = { x: e.clientX, y: e.clientY };
+      if (singleDragDist > 6) suppressNextClick = true;
       if (Math.hypot(dx, dy) > 0.5) {
         viewport.panBy(dx, dy);
         updateSvgViewBox();
