@@ -60,9 +60,9 @@ export const MARMARAY_STATIONS = [
   ["Halkalı", 41.01784, 28.76644, 111.6, ["YHT"]],
 ];
 
-async function http(url, opt = {}) {
+async function http(url, { strict = false, ...opt } = {}) {
   const r = await Bridge.http({ url, ...opt });
-  if (!r || (r.status >= 400 && r.status !== 500)) {
+  if (!r || (r.status >= 400 && (strict || r.status !== 500))) {
     throw new Error(`Sunucu hatası (${r && r.status})`);
   }
   return r.text;
@@ -74,7 +74,7 @@ function extractTagText(xml, tag) {
   return m ? m[1] : "";
 }
 
-async function soap(path, method, params = {}) {
+async function soap(path, method, params = {}, strict = false) {
   const inner = Object.entries(params)
     .map(([k, v]) => `<${k}>${String(v).replace(/[<>&]/g, "")}</${k}>`)
     .join("");
@@ -88,6 +88,7 @@ async function soap(path, method, params = {}) {
       SOAPAction: `"http://tempuri.org/${method}"`,
     },
     body,
+    strict,
   });
 
   if (typeof DOMParser !== "undefined") {
@@ -126,6 +127,18 @@ async function cached(key, maxAge, fn) {
   }
   mem.set(key, { t: Date.now(), d });
   return d;
+}
+
+async function iettAnnouncements(strict = false) {
+  const res = await soap("/UlasimDinamikVeri/Duyurular.asmx", "GetDuyurular_json", {}, strict);
+  return JSON.parse(strict ? res.text : res.text || "[]").filter(Boolean).map((d) => ({
+    hat: String(d.HATKODU || "").trim(),
+    hatKod: String(d.HATKODU || "").trim(),
+    hatAdi: String(d.HAT || "").trim(),
+    tip: String(d.TIP || "Duyuru").trim(),
+    saat: String(d.GUNCELLEME_SAATI || "").trim(),
+    mesaj: String(d.MESAJ || "").trim(),
+  }));
 }
 
 const iett = {
@@ -260,18 +273,10 @@ const iett = {
       }
     }),
 
-  duyurular: () =>
-    cached("iett.duyurular", 3 * 60e3, async () => {
+  duyurular: ({ liveOnly = false } = {}) =>
+    liveOnly ? iettAnnouncements(true) : cached("iett.duyurular", 3 * 60e3, async () => {
       try {
-        const res = await soap("/UlasimDinamikVeri/Duyurular.asmx", "GetDuyurular_json", {});
-        return JSON.parse(res.text || "[]").map((d) => ({
-          hat: String(d.HATKODU || "").trim(),
-          hatKod: String(d.HATKODU || "").trim(),
-          hatAdi: String(d.HAT || "").trim(),
-          tip: String(d.TIP || "Duyuru").trim(),
-          saat: String(d.GUNCELLEME_SAATI || "").trim(),
-          mesaj: String(d.MESAJ || "").trim(),
-        }));
+        return await iettAnnouncements();
       } catch {
         return (await fetchStaticJson("iett-duyurular.json")) || [];
       }
@@ -284,8 +289,8 @@ const iett = {
   },
 };
 
-async function metroGet(p) {
-  const j = JSON.parse(await http(METRO + p));
+async function metroGet(p, strict = false) {
+  const j = JSON.parse(await http(METRO + p, { strict }));
   if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
   return j.Data;
 }
@@ -354,12 +359,18 @@ const metro = {
     return d ? { hedef: d.LastStation, saatler: d.TimeInfos?.Times || [] } : { hedef: "", saatler: [] };
   },
 
-  durum: async () => {
+  durum: async ({ liveOnly = false } = {}) => {
     try {
-      return (await metroGet("GetServiceStatuses"))
-        .filter((s) => s.IsActive)
-        .map((s) => ({ hatId: s.LineId, hat: s.LineName, metin: (s.Description || "").trim() }));
-    } catch {
+      return (await metroGet("GetServiceStatuses", liveOnly))
+        .filter((s) => s?.IsActive)
+        .map((s) => ({
+          hatId: s.LineId,
+          hat: s.LineName,
+          metin: typeof s.Description === "string" ? s.Description.trim() : "",
+          ...(liveOnly && { saat: s.UpdateDate }),
+        }));
+    } catch (error) {
+      if (liveOnly) throw error;
       return [];
     }
   },
