@@ -1,0 +1,482 @@
+/* ==========================================================================
+   İstanbul Ulaşım — Faz 6C Pilot Map Layers UI (Standalone Stylesheet)
+   Uses shared design tokens from src/styles/tokens.css without modifying
+   shared CSS files. All selectors are scoped under .pilot-* classes.
+   ========================================================================== */
+
+.pilot-control {
+  position: relative;
+  font-family: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  color: var(--yazi, #111827);
+  z-index: 620;
+}
+
+.pilot-control--floating {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pilot-control--inline {
+  width: 100%;
+}
+
+.pilot-trigger {
+  min-height: var(--tap, 44px);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cam-cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--cam-bg, rgba(255, 255, 255, 0.92));
+  color: var(--yazi, #111827);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--golge-hafif, 0 2px 10px rgba(15, 23, 42, 0.08));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.pilot-trigger:hover {
+  border-color: var(--vurgu, #0a56e0);
+}
+
+.pilot-trigger.pilot-trigger--active {
+  background: var(--vurgu, #0a56e0);
+  color: var(--vurgu-yazi, #ffffff);
+  border-color: transparent;
+}
+
+.pilot-trigger:focus-visible,
+.pilot-btn:focus-visible,
+.pilot-close:focus-visible,
+.pilot-link:focus-visible {
+  outline: 2px solid var(--odak, #0a56e0);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--odak-halka, rgba(10, 86, 224, 0.34));
+}
+
+.pilot-panel {
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(74vh, 560px);
+  overflow-y: auto;
+  border-radius: var(--radius, 16px);
+  border: 1px solid var(--cam-cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart, #ffffff);
+  box-shadow: var(--golge, 0 8px 28px rgba(15, 23, 42, 0.14));
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pilot-control--inline .pilot-panel {
+  width: 100%;
+  max-height: none;
+  box-shadow: none;
+  border-color: var(--cizgi, rgba(15, 23, 42, 0.1));
+}
+
+.pilot-panel[hidden] {
+  display: none;
+}
+
+.pilot-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pilot-heading-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pilot-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--yazi, #111827);
+}
+
+.pilot-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--vurgu-yumusak, rgba(10, 86, 224, 0.11));
+  color: var(--vurgu, #0a56e0);
+}
+
+.pilot-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pilot-close {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart-2, #eef2f7);
+  color: var(--yazi, #111827);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pilot-scope-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 12px);
+  background: var(--kart-2, #eef2f7);
+  color: var(--yazi, #111827);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.pilot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pilot-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius-sm, 12px);
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart, #ffffff);
+}
+
+.pilot-row--active {
+  border-color: var(--vurgu, #0a56e0);
+  background: color-mix(in srgb, var(--vurgu-yumusak, rgba(10, 86, 224, 0.11)) 45%, var(--kart, #ffffff));
+}
+
+.pilot-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pilot-row-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--yazi, #111827);
+}
+
+.pilot-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.22);
+}
+
+.pilot-swatch--dashed {
+  border-style: dashed;
+}
+
+.pilot-row-desc {
+  font-size: 12px;
+  color: var(--soluk, #525c6e);
+  line-height: 1.35;
+}
+
+.pilot-row-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--soluk, #525c6e);
+}
+
+.pilot-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  background: var(--kart-2, #eef2f7);
+  color: var(--yazi, #111827);
+}
+
+.pilot-chip--ok {
+  background: var(--iyi-yumusak, rgba(11, 122, 59, 0.12));
+  color: var(--iyi, #0b7a3b);
+}
+
+.pilot-chip--warn {
+  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
+  color: var(--uyari, #a15403);
+}
+
+.pilot-chip--err {
+  background: var(--hata-yumusak, rgba(200, 30, 30, 0.12));
+  color: var(--hata, #c81e1e);
+}
+
+.pilot-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pilot-btn {
+  min-height: 36px;
+  min-width: 68px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.14));
+  background: var(--kart-2, #eef2f7);
+  color: var(--yazi, #111827);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pilot-btn--primary {
+  background: var(--vurgu, #0a56e0);
+  color: var(--vurgu-yazi, #ffffff);
+  border-color: transparent;
+}
+
+.pilot-btn--ghost {
+  background: transparent;
+  min-width: auto;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.pilot-attribution {
+  padding-top: 10px;
+  border-top: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--soluk, #525c6e);
+}
+
+.pilot-attribution strong {
+  color: var(--yazi, #111827);
+  font-weight: 700;
+}
+
+.pilot-link {
+  color: var(--vurgu, #0a56e0);
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.pilot-live-region {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Floating compact status pill (for .harita-ust-sol or standalone status host) */
+.pilot-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(360px, calc(100vw - 92px));
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--cam-cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--cam-bg, rgba(255, 255, 255, 0.9));
+  color: var(--yazi, #111827);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--golge-hafif, 0 2px 10px rgba(15, 23, 42, 0.08));
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pilot-status-pill--warn {
+  border-color: var(--uyari, #a15403);
+  color: var(--uyari, #a15403);
+}
+
+.pilot-status-pill--err {
+  border-color: var(--hata, #c81e1e);
+  color: var(--hata, #c81e1e);
+}
+
+/* Map markers & clusters */
+.pilot-stop-pin,
+.pilot-cluster-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-family: var(--font, sans-serif);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
+}
+
+.pilot-stop-pin {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+.pilot-cluster-pin {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+
+.pilot-stop-pin--maritime,
+.pilot-cluster-pin--maritime {
+  background: #0369a1;
+}
+
+.pilot-stop-pin--minibus,
+.pilot-cluster-pin--minibus {
+  background: #b45309;
+}
+
+.pilot-stop-pin--taxi_dolmus,
+.pilot-cluster-pin--taxi_dolmus {
+  background: #0f766e;
+}
+
+/* Geometry-only Leaflet Popup */
+.pilot-popup {
+  min-width: 200px;
+  max-width: 280px;
+  font-family: var(--font, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--yazi, #111827);
+}
+
+.pilot-popup-mode {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 5px;
+}
+
+.pilot-popup-mode--maritime {
+  background: #0369a1;
+}
+
+.pilot-popup-mode--minibus {
+  background: #b45309;
+}
+
+.pilot-popup-mode--taxi_dolmus {
+  background: #0f766e;
+}
+
+.pilot-popup-title {
+  font-weight: 800;
+  font-size: 13.5px;
+  margin-bottom: 4px;
+}
+
+.pilot-popup-meta {
+  font-size: 12px;
+  color: var(--soluk, #525c6e);
+  margin-bottom: 4px;
+}
+
+.pilot-popup-warn {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--uyari, #a15403);
+  margin: 4px 0;
+}
+
+.pilot-popup-scope {
+  font-size: 11px;
+  color: var(--soluk, #525c6e);
+  background: var(--kart-2, #eef2f7);
+  padding: 5px 7px;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+
+.pilot-popup-attribution {
+  font-size: 10.5px;
+  color: var(--soluk, #525c6e);
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+}
+
+@media (max-width: 480px) {
+  .pilot-row {
+    flex-wrap: wrap;
+  }
+
+  .pilot-row-actions {
+    flex-direction: row;
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pilot-trigger,
+  .pilot-btn,
+  .pilot-close {
+    transition: none !important;
+  }
+}
