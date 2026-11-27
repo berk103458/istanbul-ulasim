@@ -1,0 +1,361 @@
+/* ==========================================================================
+   Faz 6B — Canlı Yolculuk & İniş Alarmı Paneli (Bağımsız Modül Stilleri)
+   Uses shared design tokens from src/styles/tokens.css (Light & Dark WCAG AA)
+   ========================================================================== */
+
+.jp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 10px;
+  border-radius: var(--radius, 16px);
+  background: var(--kart, #ffffff);
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  color: var(--yazi, #111827);
+  box-shadow: var(--golge-hafif, 0 2px 10px rgba(15, 23, 42, 0.06));
+}
+
+.jp-panel[data-status="active"] {
+  border-color: color-mix(in srgb, var(--vurgu, #0a56e0) 42%, var(--cizgi, rgba(15, 23, 42, 0.1)));
+}
+
+.jp-panel[data-status="completed"] {
+  border-color: color-mix(in srgb, var(--iyi, #0b7a3b) 42%, var(--cizgi, rgba(15, 23, 42, 0.1)));
+}
+
+.jp-panel[data-status="failed"] {
+  border-color: color-mix(in srgb, var(--hata, #c81e1e) 40%, var(--cizgi, rgba(15, 23, 42, 0.1)));
+}
+
+.jp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jp-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--yazi, #111827);
+}
+
+.jp-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.jp-badge--info {
+  background: var(--vurgu-yumusak, rgba(10, 86, 224, 0.11));
+  color: var(--vurgu, #0a56e0);
+}
+
+.jp-badge--good {
+  background: var(--iyi-yumusak, rgba(11, 122, 59, 0.12));
+  color: var(--iyi, #0b7a3b);
+}
+
+.jp-badge--warn {
+  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
+  color: var(--uyari, #a15403);
+}
+
+.jp-badge--estimated {
+  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
+  color: var(--uyari, #a15403);
+  border: 1px dashed color-mix(in srgb, var(--uyari, #a15403) 55%, transparent);
+}
+
+.jp-badge--error {
+  background: var(--hata-yumusak, rgba(200, 30, 30, 0.12));
+  color: var(--hata, #c81e1e);
+}
+
+.jp-badge--muted {
+  background: var(--kart-2, #eef2f7);
+  color: var(--soluk, #525c6e);
+}
+
+.jp-threshold {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jp-threshold-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soluk, #525c6e);
+}
+
+.jp-threshold-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jp-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--tap, 44px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart-2, #eef2f7);
+  color: var(--yazi, #111827);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.jp-chip.jp-chip--active,
+.jp-chip[aria-pressed="true"] {
+  background: var(--vurgu, #0a56e0);
+  border-color: var(--vurgu, #0a56e0);
+  color: var(--vurgu-yazi, #ffffff);
+}
+
+.jp-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.jp-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--soluk, #525c6e);
+}
+
+.jp-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 12px);
+  background: var(--kart-2, #eef2f7);
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+}
+
+.jp-progress--estimated {
+  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--uyari, #a15403) 50%, transparent);
+}
+
+.jp-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jp-leg-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--yazi, #111827);
+}
+
+.jp-gps-age {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--soluk, #525c6e);
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.jp-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--kart, #ffffff);
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+}
+
+.jp-metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--soluk, #525c6e);
+}
+
+.jp-metric-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--yazi, #111827);
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-stops {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  color: var(--yazi, #111827);
+}
+
+.jp-stop-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jp-stop-key {
+  color: var(--soluk, #525c6e);
+  font-weight: 600;
+}
+
+.jp-stop-val {
+  font-weight: 700;
+  color: var(--yazi, #111827);
+}
+
+.jp-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm, 12px);
+  font-size: 12.5px;
+  line-height: 1.45;
+  background: var(--kart-2, #eef2f7);
+  color: var(--yazi, #111827);
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+}
+
+.jp-notice--good {
+  background: var(--iyi-yumusak, rgba(11, 122, 59, 0.12));
+  border-color: color-mix(in srgb, var(--iyi, #0b7a3b) 42%, transparent);
+}
+
+.jp-notice--warn {
+  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
+  border-color: color-mix(in srgb, var(--uyari, #a15403) 42%, transparent);
+}
+
+.jp-notice--error {
+  background: var(--hata-yumusak, rgba(200, 30, 30, 0.12));
+  border-color: color-mix(in srgb, var(--hata, #c81e1e) 42%, transparent);
+}
+
+.jp-notice--alarm {
+  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
+  border: 1.5px solid var(--uyari, #a15403);
+}
+
+.jp-notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jp-notice-title {
+  font-weight: 700;
+  color: var(--yazi, #111827);
+}
+
+.jp-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1 1 160px;
+  min-height: var(--tap, 44px);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 12px);
+  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart-2, #eef2f7);
+  color: var(--yazi, #111827);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.jp-btn--primary {
+  background: var(--vurgu, #0a56e0);
+  border-color: var(--vurgu, #0a56e0);
+  color: var(--vurgu-yazi, #ffffff);
+}
+
+.jp-btn--danger {
+  background: var(--hata-yumusak, rgba(200, 30, 30, 0.12));
+  border-color: color-mix(in srgb, var(--hata, #c81e1e) 45%, transparent);
+  color: var(--hata, #c81e1e);
+}
+
+.jp-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.jp-btn:focus-visible,
+.jp-chip:focus-visible {
+  outline: 2.5px solid var(--odak, #0a56e0);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--odak-halka, rgba(10, 86, 224, 0.34));
+}
+
+@media (max-width: 480px) {
+  .jp-panel {
+    padding: 12px;
+  }
+
+  .jp-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .jp-btn {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-btn,
+  .jp-chip {
+    transition: none;
+  }
+}
