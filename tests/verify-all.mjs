@@ -178,21 +178,28 @@ async function runTests() {
     timeout: 60000,
   });
 
-  console.log("5. Engine tests...");
+  console.log("5. Core data & fare tests...");
+  execFileSync(process.execPath, ["--test", "tests/core/"], {
+    cwd: root,
+    stdio: "inherit",
+    timeout: 60000,
+  });
+
+  console.log("6. Engine tests...");
   execFileSync(process.execPath, ["--test", "tests/engines/"], {
     cwd: root,
     stdio: "inherit",
     timeout: 60000,
   });
 
-  console.log("6. App tests...");
+  console.log("7. App tests...");
   execFileSync(process.execPath, ["--test", "tests/app/"], {
     cwd: root,
     stdio: "inherit",
     timeout: 60000,
   });
 
-  console.log("7. Build & platform smoke tests...");
+  console.log("8. Build & platform smoke tests...");
   execFileSync(process.execPath, ["--test", "tests/smoke/"], {
     cwd: root,
     stdio: "inherit",

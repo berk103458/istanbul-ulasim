@@ -1,6 +1,7 @@
 import { Core } from "./geo.js";
 import { Zaman } from "./time.js";
 import { MARMARAY_STATIONS } from "./api.js";
+import { FareEngine } from "./fareEngine.js";
 
 // ---- Rota planlayıcı v5: otobüs + metrobüs + metro/tramvay/füniküler/teleferik + Marmaray + vapur ----
 export const Plan = (() => {
@@ -976,54 +977,15 @@ export const Plan = (() => {
   }
 
   /**
-   * Estimates 2026 Istanbulkart fare for a computed route.
-   * Tam bilet: 27.00 TL, 1. aktarma: 19.33 TL, 2. aktarma: 14.67 TL, 3.+ aktarma: 9.27 TL.
-   * Metrobus scales up to ~40.07 TL; Marmaray scales 27.00–59.76 TL by stop count.
+   * Computes data-driven Istanbulkart fare, transfer, Mavi Kart subscription,
+   * and Metrobüs/Marmaray refund breakdown for a computed route.
+   * Delegates to FareEngine (verified tariff data, no hardcoded legacy rates).
    * @param {object} route
-   * @returns {{ tamTL: number, ogrenciTL: number }}
+   * @param {object} [options]
+   * @returns {ReturnType<typeof FareEngine.hesaplaRotaUcreti>}
    */
-  function ucretHesapla(route) {
-    const AKTARMA_TARIFE = [27.0, 19.33, 14.67, 9.27];
-    const bacaklar = (route && route.bacaklar) || [];
-    const transit = bacaklar.filter((b) => b.tur && b.tur !== "yuru" && b.tur !== "dis");
-    if (!transit.length) return { tamTL: 0, ogrenciTL: 0 };
-
-    let tamTL = 0;
-    let ogrenciTL = 0;
-    let binisNo = 0;
-
-    for (const b of transit) {
-      const stops = Math.max(1, b.durakSayisi || (b.j != null && b.i != null ? b.j - b.i : 6));
-      let ucret;
-      if (b.tur === "marmaray") {
-        if (stops <= 7) ucret = 27.0;
-        else if (stops <= 14) ucret = 34.72;
-        else if (stops <= 21) ucret = 40.07;
-        else if (stops <= 28) ucret = 46.22;
-        else if (stops <= 35) ucret = 53.99;
-        else ucret = 59.76;
-        // Marmaray does not participate in standard transfer discount; student ~48.8%
-        tamTL += ucret;
-        ogrenciTL += ucret * 0.488;
-      } else if (b.tur === "mb") {
-        const oran = Math.min(1, Math.max(0, (stops - 1) / 33));
-        ucret = stops <= 3 ? 27.0 : 27.0 + oran * (40.07 - 27.0);
-        if (binisNo > 0) ucret = Math.max(19.33, ucret - (27.0 - 19.33));
-        tamTL += ucret;
-        ogrenciTL += ucret * 0.488;
-      } else {
-        const idx = Math.min(binisNo, AKTARMA_TARIFE.length - 1);
-        ucret = AKTARMA_TARIFE[idx];
-        tamTL += ucret;
-        ogrenciTL += ucret * 0.488;
-      }
-      binisNo++;
-    }
-
-    return {
-      tamTL: Math.round(tamTL * 100) / 100,
-      ogrenciTL: Math.round(ogrenciTL * 100) / 100,
-    };
+  function ucretHesapla(route, options) {
+    return FareEngine.hesaplaRotaUcreti(route, options);
   }
 
   /**

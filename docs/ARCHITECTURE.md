@@ -96,10 +96,13 @@ src/
 │                            delege edilmiş olaylar; panel fiziği; PWA; Capacitor backButton; periyodik döngüler (5s/1s/120s/60s);
 │                            NotificationEngine; lazy view yükleyiciler; surgicalLiveUpdate; applyTheme; KV hidrasyonu
 ├── core/
-│   ├── api.js               Sağlayıcılar + cache + SOAP + Transitous + fallback; MARMARAY_STATIONS; API.{iett,metro,marmaray,vapur,trafik,iskeleler,ispark,transitous,ag,http}
+│   ├── api.js               Sağlayıcılar + cache + SOAP + Transitous + fallback; MARMARAY_STATIONS; API.{iett,metro,marmaray,vapur,trafik,iskeleler,ispark,transitous,ag,tarife,dolum,wifi,http}
 │   ├── bridge.js            Bridge: runtime, http, proxy, location, openUrl
+│   ├── fareData.js          Doğrulanmış 2026-07-20 tarife çekirdeği, canlı Metro/Şehir Hatları ayrıştırıcıları ve doğrulama
+│   ├── fareEngine.js        Veri odaklı ücret, 120 dk aktarma, Mavi Kart abonman, Metrobüs ve Marmaray iade motoru
 │   ├── geo.js               Core: mesafe (haversine, R=6371000), yonAcisi, geometri; saf hesap
-│   ├── router.js            Plan (rota v5): graf kurulumu Plan.kur, Plan.ara, buildStopLinesIndex; otobüs/metrobüs/rayli/vapur/yürüme; A*; aktarma; ETA; i18n adları
+│   ├── openData.js          İBB Açık Veri dolum noktası ve İBB Wi-Fi normalizasyon, yakınlık ve tazelik (fresh/stale) çekirdeği
+│   ├── router.js            Plan (rota v5): graf kurulumu Plan.kur, Plan.ara, buildStopLinesIndex; ucretHesapla → FareEngine; A*; aktarma; ETA
 │   ├── storage.js           KV: IndexedDB `istanbul-ulasim-v4`/`kv`, localStorage fallback, PREF_KEYS, SWR `get(key,maxAge)`, `set`
 │   └── time.js              Zaman: dk, saatFormat, simdi (+1440 gece yarısı), kalanYazi, yerelISO, siraKarsilastir, gün tipleri
 ├── engines/
@@ -124,7 +127,7 @@ src/
 └── styles/                  tokens.css, layout.css, components.css, map.css
 
 public/
-├── data/                    iett-hatlar.json, iett-ag.json, iett-duyurular.json, iett-sefer-populer.json, vapur.json, ispark.json
+├── data/                    iett-hatlar.json, iett-ag.json, iett-duyurular.json, iett-sefer-populer.json, vapur.json, ispark.json, dolum-noktalari.json, ibb-wifi.json, tarife.json
 ├── icons/                   PWA ikonları
 ├── manifest.webmanifest
 └── sw.js                    service worker
@@ -177,7 +180,18 @@ assets-src/                  ikon kaynağı
 
 ### Statik fallback (`public/data`)
 
-Üretici: `scripts/build-static-data.mjs`. Tüketici: `fetchStaticJson()` (`./data/<relPath>`, `staticMem`) + `DataProvider` SWR. Dosyalar: `iett-hatlar.json`, `iett-ag.json`, `iett-duyurular.json`, `iett-sefer-populer.json`, `vapur.json`, `ispark.json`. **Canlı veri tercih edilir; statik yalnızca hata/offline içindir.**
+Üretici: `scripts/build-static-data.mjs` (atomik doğrulamalı yazım ve `--only=dolum,wifi,tarife` desteği; kaynak hatasında mevcut geçerli dosya korunur). Tüketici: `fetchStaticJson()` (`./data/<relPath>`, `staticMem`) + `OpenData` + `API.tarife` + `DataProvider` SWR. Dosyalar: `iett-hatlar.json`, `iett-ag.json`, `iett-duyurular.json`, `iett-sefer-populer.json`, `vapur.json`, `ispark.json`, `dolum-noktalari.json`, `ibb-wifi.json`, `tarife.json`. **Canlı veri tercih edilir; statik yalnızca hata/offline ve doğrulanmış açık veri anlık görüntüleri içindir.**
+
+### Faz 6A — İBB Açık Veri ve yetkili tarife kaynak doğrulaması (2026-11-27)
+
+| Katman | Kaynak | Erişim | Kapsam | Lisans | Güncelleme / Not |
+| --- | --- | --- | --- | --- | --- |
+| **Dolum noktaları** | `data.ibb.gov.tr` CKAN `istanbulkart-dolum-merkezi-bilgileri` (BELBİM A.Ş.) | `HTTP 200` (`datastore_search`) | 2025 (35) + 2024 (236) + 2023 (32.039) birleşimi → 28.321 geçerli terminal, 6.757 tekil konum (kaba/bbox dışı elenir) | `ibb-license` (`data.ibb.gov.tr/license`, atıf zorunlu) | Paket `2026-03-02`; taze (`status: ok`) |
+| **İBB Wi-Fi** | `data.ibb.gov.tr` CKAN `ibb-wi-fi-lokasyon` (`ibb_wifi_location.csv`) | `HTTP 200` (CSV / `datastore_search`) | 4.978 ham kayıt → 1.353 sabit İstanbul konumu; 3.623 `(0,0)` mobil otobüs/metrobüs/vapur kaydı ayrılır | `ibb-license` (`data.ibb.gov.tr/license`, atıf zorunlu) | `2023-03-15` (**eski anlık görüntü** → `status: stale`, `stale_data`) |
+| **Metro İstanbul tarife API** | `api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetTicketPrice/TR` | `HTTP 200` JSON | Tam `46,20`, Öğrenci `22,55`, Sosyal `33,08`; Mavi Kart aylık (`3.628/180`, `653/200`, `2.256/200`); elektronik biletler | `ibb-license` (CKAN web servisi) | Canlı API (`2026-07-20` tarife ile uyumlu) |
+| **İETT ücret tarifesi** | `iett.istanbul/icerik/iett-toplu-ulasim-ucret-tarifesi` | `HTTP 200` (gömülü JPEG duyuru; HTML tablo yok) | 17.07.2026 / 813 sayılı Meclis Kararı, 20.07.2026 yürürlük: taban, 1–5 aktarma (120 dk), Mavi Kart, Metrobüs 9 kademe + 120 dk iade + 01:00–06:00 gece düz tarife | İETT / İBB resmi duyuru | Yürürlük `2026-07-20` |
+| **Şehir Hatları tarife** | `sehirhatlari.istanbul/tr/ucret-tarifeleri` | `HTTP 200` HTML tablo | 20 merkez/Boğaz/Haliç/Adalar hattı, 1–5 aktarma, abonman limitleri (1/2/4), gece 00:30–05:30 2x | Şehir Hatları A.Ş. / İBB resmi yayın | Canlı HTML (`2026-07-20` tarife dönemi) |
+| **TCDD / Marmaray** | `tcddtasimacilik.gov.tr/marmaray-ucretlendirme` | **Erişim engelli** (HTTP 302 oturum çerezi / zaman aşımı; `marmaray.gov.tr` TLS hatası) | 6 kademeli çıkış iade hesaplama modeli (`FareEngine.hesaplaMarmarayIade`) hazır; güncel TL kademeleri birincil kaynaktan doğrulanamadığı için `dogrulandi: false`, `kademeler: []` tutulur | TCDD Taşımacılık A.Ş. | Otomatik doğrulanamadı (`unverified_tariff`) |
 
 ---
 

@@ -1,6 +1,9 @@
 import { Bridge } from "./bridge.js";
 import { KV } from "./storage.js";
 import { Zaman } from "./time.js";
+import { OpenData } from "./openData.js";
+import { mergeVerifiedTarife, parseMetroTicketPriceResponse, validateTarife } from "./fareData.js";
+import { setActiveTarife } from "./fareEngine.js";
 
 const IETT = "https://api.ibb.gov.tr/iett";
 const METRO = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/";
@@ -764,4 +767,43 @@ const ag = {
   },
 };
 
-export const API = { iett, metro, marmaray, vapur, trafik, iskeleler, ispark, transitous, ag, http };
+const tarife = {
+  async canliMetro() {
+    try {
+      const json = JSON.parse(await http(METRO + "GetTicketPrice/TR"));
+      return parseMetroTicketPriceResponse(json);
+    } catch {
+      return null;
+    }
+  },
+
+  async yukle({ canli = false, now = Date.now() } = {}) {
+    const statik = await fetchStaticJson("tarife.json");
+    let checked = validateTarife(statik, { now, allowFallback: true });
+    if (canli) {
+      const liveMetro = await tarife.canliMetro();
+      if (liveMetro) {
+        const merged = mergeVerifiedTarife({
+          metroApi: liveMetro,
+          baseTarife: checked.tarife,
+          fetchedAt: new Date(now).toISOString(),
+        });
+        checked = validateTarife(merged, { now, allowFallback: true });
+      }
+    }
+    setActiveTarife(checked.tarife, { now });
+    return checked;
+  },
+};
+
+const dolum = {
+  liste: (opts) => OpenData.dolumNoktalari(opts),
+  yakinlar: (pt, opts) => OpenData.yakinDolum(pt, opts),
+};
+
+const wifi = {
+  liste: (opts) => OpenData.ibbWifi(opts),
+  yakinlar: (pt, opts) => OpenData.yakinWifi(pt, opts),
+};
+
+export const API = { iett, metro, marmaray, vapur, trafik, iskeleler, ispark, transitous, ag, tarife, dolum, wifi, http };
