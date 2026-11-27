@@ -673,6 +673,88 @@ describe("Faz 6A — Favori klasörleri ve hesapsız JSON yedekleme arayüzü", 
     assert.equal(dom.getActive().dataset.lang, "en");
   });
 
+  test("Android Capacitor köprüsü gerçek yazma sonrası başarı gösterir; iptal, hata ve eksik köprü başarı gibi gösterilmez", async (t) => {
+    const prevLang = getLang();
+    t.after(() => setLang(prevLang));
+    setLang("tr");
+
+    stubLocalStorage(t);
+    stubFetch(t, async () => Response.json({ googleMapsConfigured: false }));
+    const dom = createFakeDom(t);
+
+    const store = createAppStore();
+    const stop = { kod: "224672", ad: "Kadıköy Çarşı", lat: 40.9905, lon: 29.0238, tur: "otobus" };
+    await KV.set("favoriler", ["34"]);
+    await KV.set("favoriDuraklar", [stop]);
+    await restorePreferences(store);
+    await saveFavoriteFolders(store, [{ id: "qa", name: "Android QA", lines: ["34"], stops: ["kod:224672"] }]);
+
+    const { createStopModal } = await import("../../src/views/stopModal.js");
+    const stopModal = createStopModal(store.get(), {}, { store });
+
+    // 1) Başarılı gerçek yazma (bekleyen Promise çözülmeden başarı görünmez, <a download> kullanılmaz)
+    let resolveWrite;
+    const calls = [];
+    globalThis.window.Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: {
+        FileExport: {
+          saveJson: (args) => {
+            calls.push(args);
+            return new Promise((resolve) => {
+              resolveWrite = resolve;
+            });
+          },
+        },
+      },
+    };
+
+    stopModal.openSettings();
+    const downloadBtn = dom.doc.querySelector("#favYedekIndirBtn");
+    const pendingClick = downloadBtn.click();
+    assert.equal(calls.length, 1);
+    assert.equal(dom.downloads.length, 0, "Android Capacitor akışı WebView <a download> kullanmamalı");
+    assert.equal(calls[0].mimeType, "application/json");
+    assert.match(calls[0].filename, /^istanbul-ulasim-favoriler-\d{4}-\d{2}-\d{2}\.json$/);
+    assert.equal(calls[0].content, exportFavoriteBackup(store));
+    assert.equal(dom.doc.querySelector("#favYedekDurum").textContent.trim(), "", "Yazma tamamlanmadan başarı mesajı görünmemeli");
+
+    resolveWrite({ saved: true, cancelled: false, uri: "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fqa.json", filename: calls[0].filename, bytes: calls[0].content.length });
+    await pendingClick;
+    assert.equal(dom.doc.querySelector("#favYedekDurum").getAttribute("role"), "status");
+    assert.match(dom.doc.querySelector("#favYedekDurum").className, /\bbilgi\b/);
+    assert.match(dom.doc.querySelector("#favYedekDurum").textContent, /indirildi/i);
+
+    // 2) Kullanıcı dosya kaydetmeyi iptal ederse başarı gibi gösterilmez
+    globalThis.window.Capacitor.Plugins.FileExport.saveJson = async () => ({ saved: false, cancelled: true });
+    await downloadBtn.click();
+    assert.equal(dom.doc.querySelector("#favYedekDurum").getAttribute("role"), "status");
+    assert.doesNotMatch(dom.doc.querySelector("#favYedekDurum").className, /\bbilgi\b/);
+    assert.match(dom.doc.querySelector("#favYedekDurum").textContent, /iptal edildi/i);
+    assert.doesNotMatch(dom.doc.querySelector("#favYedekDurum").textContent, /indirildi/i);
+
+    // 3) Yazma hatası veya 0 bayt yazımı hata uyarısı olarak gösterilir
+    globalThis.window.Capacitor.Plugins.FileExport.saveJson = async () => {
+      throw new Error("disk full");
+    };
+    await downloadBtn.click();
+    assert.equal(dom.doc.querySelector("#favYedekDurum").getAttribute("role"), "alert");
+    assert.match(dom.doc.querySelector("#favYedekDurum").className, /\bhata\b/);
+    assert.match(dom.doc.querySelector("#favYedekDurum").textContent, /oluşturulamadı/i);
+
+    globalThis.window.Capacitor.Plugins.FileExport.saveJson = async () => ({ saved: true, cancelled: false, bytes: 0 });
+    await downloadBtn.click();
+    assert.equal(dom.doc.querySelector("#favYedekDurum").getAttribute("role"), "alert");
+    assert.match(dom.doc.querySelector("#favYedekDurum").className, /\bhata\b/);
+
+    // 4) Native köprü yoksa sessiz başarı yerine hata gösterilir
+    globalThis.window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+    await downloadBtn.click();
+    assert.equal(dom.doc.querySelector("#favYedekDurum").getAttribute("role"), "alert");
+    assert.match(dom.doc.querySelector("#favYedekDurum").className, /\bhata\b/);
+    assert.equal(dom.downloads.length, 0);
+  });
+
   test("mevcut favori görünümleri (nearbyView & busView) klasör filtresi ve yönetim bağlantısı sunar", async (t) => {
     const prevLang = getLang();
     t.after(() => setLang(prevLang));

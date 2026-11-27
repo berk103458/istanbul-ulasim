@@ -8,6 +8,7 @@ import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
 import { exportFavoriteBackup, importFavoriteBackup, saveFavoriteFolders } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
 import { API } from "../core/api.js";
+import { Bridge } from "../core/bridge.js";
 import { iconSvg } from "../ui/icons.js";
 import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
@@ -106,24 +107,12 @@ function formatBackupFilename() {
   return `istanbul-ulasim-favoriler-${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}.json`;
 }
 
-function downloadJsonFile(filename, content) {
-  const blob = new Blob([content], { type: "application/json;charset=utf-8" });
-  const urlApi = typeof URL !== "undefined" ? URL : globalThis.URL;
-  const url = urlApi?.createObjectURL?.(blob);
-  if (!url) throw new Error("object-url-unavailable");
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.rel = "noopener";
-  if (link.style) link.style.display = "none";
-  document.body?.appendChild?.(link);
-  try {
-    link.click();
-  } finally {
-    link.remove?.();
-    const timer = setTimeout(() => urlApi.revokeObjectURL?.(url), 1000);
-    timer?.unref?.();
-  }
+async function saveJsonBackupFile(filename, content) {
+  return Bridge.saveFile({
+    filename,
+    content,
+    mimeType: "application/json;charset=utf-8",
+  });
 }
 
 async function readFileText(file) {
@@ -1127,13 +1116,16 @@ export function createStopModal(S, mc, callbacks = {}) {
       if (btn) btn.textContent = t("common.saved");
     });
 
-    function showBackupStatus(message, isError = false) {
+    function showBackupStatus(message, tone = "success") {
       const statusEl = document.querySelector("#favYedekDurum");
       if (!statusEl) return;
-      statusEl.className = `duyuru yedek-durum ${isError ? "hata" : "bilgi"}`;
+      const mode = typeof tone === "boolean" ? (tone ? "error" : "success") : tone;
+      const isError = mode === "error";
+      const cls = isError ? "hata" : mode === "success" ? "bilgi" : "";
+      statusEl.className = `duyuru yedek-durum${cls ? ` ${cls}` : ""}`;
       statusEl.setAttribute("role", isError ? "alert" : "status");
       statusEl.setAttribute("aria-live", isError ? "assertive" : "polite");
-      statusEl.innerHTML = `<span class="duyuru-ikon">${iconSvg(isError ? "alert" : "check", 16)}</span><span>${esc(message)}</span>`;
+      statusEl.innerHTML = `<span class="duyuru-ikon">${iconSvg(mode === "success" ? "check" : "alert", 16)}</span><span>${esc(message)}</span>`;
     }
 
     function updateBackupSummary() {
@@ -1146,13 +1138,27 @@ export function createStopModal(S, mc, callbacks = {}) {
       openFavoriteFolders({ returnToSettings: true });
     });
 
-    document.querySelector("#favYedekIndirBtn")?.addEventListener("click", () => {
+    const exportBtn = document.querySelector("#favYedekIndirBtn");
+    exportBtn?.addEventListener("click", async () => {
+      if (exportBtn.disabled || exportBtn.hasAttribute?.("disabled")) return;
+      exportBtn.disabled = true;
+      exportBtn.setAttribute?.("disabled", "");
       try {
         const json = exportFavoriteBackup(resolvedStore);
-        downloadJsonFile(formatBackupFilename(), json);
-        showBackupStatus(t("settings.backupExportDone", backupCounts(S)), false);
+        const result = await saveJsonBackupFile(formatBackupFilename(), json);
+        if (result?.cancelled) {
+          showBackupStatus(t("settings.backupExportCancelled"), "warning");
+        } else if (result?.saved) {
+          showBackupStatus(t("settings.backupExportDone", backupCounts(S)), "success");
+        } else {
+          showBackupStatus(t("settings.backupExportError"), "error");
+        }
       } catch (err) {
-        showBackupStatus(err?.code ? backupErrorMessage(err) : t("settings.backupExportError"), true);
+        const knownImportErr = ["invalid-json", "unsupported-version", "invalid-data", "storage-failed"].includes(err?.code);
+        showBackupStatus(knownImportErr ? backupErrorMessage(err) : t("settings.backupExportError"), "error");
+      } finally {
+        exportBtn.disabled = false;
+        exportBtn.removeAttribute?.("disabled");
       }
     });
 
