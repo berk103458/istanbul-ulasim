@@ -1,4 +1,8 @@
 import { KV } from "../core/storage.js";
+import {
+  FavoriteBackupError, decodeFavoriteBackup, encodeFavoriteBackup, favoriteFoldersFor,
+  mergeFavorites, validateFavoriteFolders,
+} from "../core/favorites.js";
 import { setLang } from "../i18n/index.js";
 
 export function createStore(initial = {}) {
@@ -34,6 +38,7 @@ export function createAppStore() {
     semt: null,
     favoriler: ["18K", "14BK"],
     favoriDuraklar: [],
+    favoriteFolders: [],
     durak: {},
     savedPlaces: { ev: null, is: null },
     hatVeri: {},
@@ -71,11 +76,10 @@ export function createAppStore() {
 
 export async function restorePreferences(store) {
   const [
-    favoriler, favoriDuraklar, durak, sonYerler, savedPlaces,
+    favorites, durak, sonYerler, savedPlaces,
     theme, mapStyle, proxyUrl, trafik, ispark, lang,
   ] = await Promise.all([
-    KV.get("favoriler"),
-    KV.get("favoriDuraklar"),
+    KV.getFavorites(),
     KV.get("durak"),
     KV.get("sonYerler"),
     KV.get("savedPlaces"),
@@ -89,9 +93,8 @@ export async function restorePreferences(store) {
 
   if (lang === "tr" || lang === "en") setLang(lang);
 
-  const patch = {};
-  if (Array.isArray(favoriler)) patch.favoriler = favoriler;
-  if (Array.isArray(favoriDuraklar)) patch.favoriDuraklar = favoriDuraklar;
+  const patch = withStoredFavorites(store.get(), favorites);
+  patch.favoriteFolders = favoriteFoldersFor(patch);
   if (durak && typeof durak === "object") patch.durak = durak;
   if (Array.isArray(sonYerler)) patch.rota = { ...store.get().rota, son: sonYerler };
   if (savedPlaces && typeof savedPlaces === "object") patch.savedPlaces = savedPlaces;
@@ -101,4 +104,36 @@ export async function restorePreferences(store) {
   store.set(patch);
 
   return { trafik: Boolean(trafik), ispark: Boolean(ispark) };
+}
+
+function withStoredFavorites(state, stored) {
+  return {
+    favoriler: Array.isArray(stored.favoriler) ? stored.favoriler : state.favoriler,
+    favoriDuraklar: Array.isArray(stored.favoriDuraklar) ? stored.favoriDuraklar : state.favoriDuraklar,
+    favoriteFolders: Array.isArray(stored.favoriteFolders) ? stored.favoriteFolders : state.favoriteFolders,
+  };
+}
+
+export async function saveFavoriteFolders(store, folders) {
+  const validated = validateFavoriteFolders(folders, store.get());
+  const saved = await KV.updateFavorites((stored) => {
+    const current = withStoredFavorites(store.get(), stored);
+    return { ...current, favoriteFolders: validateFavoriteFolders(validated, current) };
+  });
+  if (!saved) throw new FavoriteBackupError("storage-failed");
+  store.set({ favoriteFolders: saved.favoriteFolders });
+  return saved.favoriteFolders;
+}
+
+export function exportFavoriteBackup(store) {
+  const state = store.get();
+  return encodeFavoriteBackup({ ...state, favoriteFolders: favoriteFoldersFor(state) });
+}
+
+export async function importFavoriteBackup(store, json) {
+  const incoming = decodeFavoriteBackup(json);
+  const saved = await KV.updateFavorites((stored) => mergeFavorites(withStoredFavorites(store.get(), stored), incoming));
+  if (!saved) throw new FavoriteBackupError("storage-failed");
+  store.set(saved);
+  return saved;
 }

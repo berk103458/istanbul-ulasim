@@ -10,23 +10,24 @@ const favoriteStops = [
 ];
 const cacheKey = "iett.ag.v1";
 
-function stubIndexedDB(t, records) {
+function stubIndexedDB(t, records, { abortWrites = () => false } = {}) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
   Object.defineProperty(globalThis, "indexedDB", {
     configurable: true,
     value: {
       open() {
         return request({
-          transaction() {
+          transaction(_name, mode) {
+            const aborted = mode === "readwrite" && abortWrites();
             const tx = {
               objectStore: () => ({
                 get: (key) => request(structuredClone(records.get(key))),
                 getAllKeys: () => request([...records.keys()]),
-                put: (record, key) => records.set(key, structuredClone(record)),
-                delete: (key) => records.delete(key),
+                put: (record, key) => { if (!aborted) records.set(key, structuredClone(record)); },
+                delete: (key) => { if (!aborted) records.delete(key); },
               }),
             };
-            queueMicrotask(() => tx.oncomplete?.());
+            queueMicrotask(() => aborted ? tx.onabort?.() : tx.oncomplete?.());
             return tx;
           },
         });
@@ -90,17 +91,36 @@ test("yeni favori duraklar IndexedDB ve localStorage yedeğine kaydedilir, yedek
   const kv = await openStorage();
   await kv.set("favoriDuraklar", favoriteStops);
   await kv.set(cacheKey, { hatlar: [] });
-  const backup = ls.getItem("ulasim.favoriDuraklar");
-  assert.deepEqual(records.get("favoriDuraklar"), JSON.parse(backup));
-  assert.deepEqual(records.get("favoriDuraklar").d, favoriteStops);
+  const backup = ls.getItem("ulasim.favorites");
+  assert.deepEqual(records.get("favorites"), JSON.parse(backup));
+  assert.deepEqual(records.get("favorites").d.favoriDuraklar, favoriteStops);
 
   await kv.clearCache();
 
-  assert.equal(ls.getItem("ulasim.favoriDuraklar"), backup);
+  assert.equal(ls.getItem("ulasim.favorites"), backup);
   assert.deepEqual(await (await openStorage()).get("favoriDuraklar"), favoriteStops);
-  assert.deepEqual([...records.keys()], ["favoriDuraklar"]);
+  assert.deepEqual([...records.keys()], ["favorites"]);
   records.clear();
   assert.deepEqual(await (await openStorage()).get("favoriDuraklar"), favoriteStops);
+});
+
+test("başarısız IndexedDB yazısından sonra güncel yerel yedek okunur ve sonraki yazıda korunur", { timeout: 5000 }, async (t) => {
+  const ls = stubLocalStorage(t);
+  const records = new Map();
+  let abort = false;
+  stubIndexedDB(t, records, { abortWrites: () => abort });
+  const kv = await openStorage();
+  assert.equal(await kv.set("favoriler", ["500T"]), true);
+
+  abort = true;
+  assert.equal(await kv.set("favoriDuraklar", favoriteStops), true);
+  assert.equal(records.get("favorites").d.favoriDuraklar, null);
+  assert.deepEqual(await (await openStorage()).get("favoriDuraklar"), favoriteStops);
+
+  abort = false;
+  assert.equal(await kv.set("favoriler", []), true);
+  assert.deepEqual(records.get("favorites"), JSON.parse(ls.getItem("ulasim.favorites")));
+  assert.deepEqual(await kv.getFavorites(), { favoriler: [], favoriDuraklar: favoriteStops, favoriteFolders: null });
 });
 
 test("IndexedDB kullanılamadığında eski ve güncellenmiş localStorage favorileri yeniden okunur", { timeout: 5000 }, async (t) => {
