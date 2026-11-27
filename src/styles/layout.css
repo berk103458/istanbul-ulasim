@@ -360,6 +360,7 @@ nav#sekmeler button:focus-visible {
   width: 100%;
   max-width: 560px;
   max-height: 84vh;
+  max-height: 84dvh;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;

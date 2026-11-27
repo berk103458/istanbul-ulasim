@@ -1079,6 +1079,155 @@ table.tarife tr.siradaki td {
   flex-wrap: wrap;
 }
 
+/* ============================================================
+   Faz 6A: Favorite Folders & Local JSON Backup UI
+   ============================================================ */
+
+.btn.tehlike {
+  color: var(--hata);
+  border-color: color-mix(in srgb, var(--hata) 32%, var(--cizgi));
+}
+
+.klasor-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.klasor-form input.giris {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.klasor-kart {
+  gap: 10px;
+}
+
+.klasor-baslik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.klasor-bilgi {
+  min-width: 0;
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.klasor-aksiyonlar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.klasor-uyeler {
+  border-top: 1px solid var(--cizgi);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.klasor-uye-grup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.klasor-uye-baslik {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--soluk);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.klasor-uye-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.klasor-uye-cip {
+  min-height: 40px;
+  padding: 6px 12px;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.klasor-durak-serit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+}
+
+.klasor-etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.klasor-etiket {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--vurgu-yumusak);
+  color: var(--vurgu);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.yedek-kart {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.yedek-aksiyonlar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yedek-aksiyonlar .btn {
+  flex: 1 1 150px;
+}
+
+.yedek-durum:empty {
+  display: none;
+}
+
+.yedek-durum {
+  margin-bottom: 0;
+}
+
+@media (max-width: 480px) {
+  .klasor-form {
+    flex-wrap: wrap;
+  }
+
+  .klasor-form .btn {
+    flex: 1 1 auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .canli::before,
   .skeleton::after {

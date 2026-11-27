@@ -20,6 +20,7 @@ export async function bootstrap() {
 
   // Keep the callback interface used by the view and map factories.
   const callbacks = {
+    store,
     sayfa: () => navigation.sayfa(),
     getCizimNo: () => panelView.getCizimNo(),
     baslikHTML,
@@ -31,6 +32,7 @@ export async function bootstrap() {
     geri: (fromPop) => navigation.geri(fromPop),
     aracAc: (hat, kapino) => navigation.aracAc(hat, kapino),
     openStopBoard: async (stop) => (await views.modal.get()).openStopBoard(stop),
+    openFavoriteFolders: async (options) => (await views.modal.get()).openFavoriteFolders(options),
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
     openSettings: async () => (await views.modal.get()).openSettings(),
     setRoutePlace: async (alan, yer) => (await views.routeView.get()).setRoutePlace(alan, yer),
