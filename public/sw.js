@@ -1,6 +1,6 @@
 const CACHE_VERSION = "v5.0.0";
 const CACHE_PREFIX = "istanbul-ulasim-";
-const APP_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
+const APP_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}-pilot`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
 const TILE_CACHE = `${CACHE_PREFIX}tiles-v1`;
 const VALID_CACHES = new Set([APP_CACHE, DATA_CACHE, TILE_CACHE]);
@@ -188,9 +188,9 @@ self.addEventListener("fetch", (event) => {
       caches.open(DATA_CACHE).then(async (cache) => {
         const cached = await cache.match(request, { ignoreVary: true });
         const networkPromise = fetch(request)
-          .then((res) => {
+          .then(async (res) => {
             if (res && res.ok) {
-              cache.put(request, res.clone());
+              await cache.put(request, res.clone()).catch(() => {});
             }
             return res;
           })

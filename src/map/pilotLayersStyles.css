@@ -22,6 +22,22 @@
   width: 100%;
 }
 
+#pilotLayersControl {
+  pointer-events: auto;
+}
+
+#pilotLayersStatus:empty {
+  display: none;
+}
+
+#pilotLayersControl .pilot-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(360px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  max-height: min(560px, calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom)));
+}
+
 .pilot-trigger {
   min-height: var(--tap, 44px);
   padding: 0 14px;

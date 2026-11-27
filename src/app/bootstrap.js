@@ -1,6 +1,10 @@
+import L from "leaflet";
 import { API } from "../core/api.js";
+import { KV } from "../core/storage.js";
 import { initLang } from "../i18n/index.js";
 import { createMapController } from "../map/mapController.js";
+import { createPilotLayersController } from "../map/pilotLayersController.js";
+import "../map/pilotLayersStyles.css";
 import { createAppStore } from "../state/store.js";
 import { createBottomSheet } from "./bottomSheet.js";
 import { createLiveUpdates } from "./liveUpdates.js";
@@ -67,6 +71,14 @@ export async function bootstrap() {
   ensureToastContainer();
   API.tarife?.yukle?.({ canli: false }).catch(() => {});
   await settings.restore();
+  const pilotLayers = createPilotLayersController({
+    map: mc.map,
+    leaflet: L,
+    storage: KV,
+    container: document.querySelector("#pilotLayersControl"),
+    statusContainer: document.querySelector("#pilotLayersStatus"),
+  });
+  void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
 }

@@ -6,7 +6,7 @@ const STORE_NAME = "kv";
 const LS_PREFIX = "ulasim.";
 const PREF_KEYS = new Set([
   FAVORITES_KEY, ...FAVORITE_FIELDS, "durak", "sonYerler", "savedPlaces",
-  "tema", "theme", "mapStyle", "proxyUrl", "trafik", "ispark", "dolum", "wifi", "kartTipi", "lang",
+  "tema", "theme", "mapStyle", "proxyUrl", "trafik", "ispark", "dolum", "wifi", "kartTipi", "lang", "pilotLayers",
 ]);
 
 let dbPromise = null;

@@ -9,8 +9,8 @@
  *   loadOfflinePilotManifest, queryPilotFeaturesInBbox, guardPilotScheduleOutput)
  * - Yalnızca hat/durak geometrisi ve İBB kaynak/lisans atfı gösterir.
  * - Sefer saati, canlı araç konumu ve rota üretimi kesin olarak kapalıdır.
- * - Ortak harita denetleyicisi, i18n, CSS, uygulama girişi ve service worker'a dokunmaz.
  */
+import * as defaultPilotCore from "../core/transitPilotLayers.js";
 import {
   PILOT_IBB_LICENSE_URL,
   resolvePilotLang,
@@ -851,16 +851,6 @@ export function renderPilotStatusPillHTML(snapshot, langOverride = null) {
   return `<div class="pilot-status-pill" role="status" aria-live="polite">${escHtml(tPilot("pilot.pill.active", { layers: layerNames, summary: parts.join(" · ") }, lang))}</div>`;
 }
 
-let cachedDefaultCorePromise = null;
-
-async function resolveDefaultPilotCore() {
-  if (!cachedDefaultCorePromise) {
-    const coreSpec = "../core/" + "transitPilotLayers.js";
-    cachedDefaultCorePromise = import(coreSpec).catch(() => null);
-  }
-  return cachedDefaultCorePromise;
-}
-
 async function resolveDefaultLeaflet() {
   if (globalThis.L && typeof globalThis.L.layerGroup === "function") {
     return globalThis.L;
@@ -912,7 +902,7 @@ export function createPilotLayersController(options = {}) {
   } = options;
 
   let L = providedLeaflet || (globalThis.L && typeof globalThis.L.layerGroup === "function" ? globalThis.L : null);
-  let resolvedCore = providedCore || null;
+  const resolvedCore = providedCore || defaultPilotCore;
   let langOverride = initialLang === "tr" || initialLang === "en" ? initialLang : null;
   let panelOpen = mode === "inline" ? true : Boolean(initialOpen);
   let announcement = "";
@@ -1174,15 +1164,6 @@ export function createPilotLayersController(options = {}) {
     }
   }
 
-  async function ensureDependencies() {
-    if (!L) {
-      L = await resolveDefaultLeaflet();
-    }
-    if (!resolvedCore) {
-      resolvedCore = await resolveDefaultPilotCore();
-    }
-  }
-
   async function loadLayer(layerId, { force = false } = {}) {
     const entry = entries.get(layerId);
     if (!entry) {
@@ -1205,9 +1186,7 @@ export function createPilotLayersController(options = {}) {
 
     const task = (async () => {
       try {
-        if (!L || !resolvedCore) {
-          await ensureDependencies();
-        }
+        if (!L) L = await resolveDefaultLeaflet();
         let rawResult;
         if (!resolvedCore || typeof resolvedCore.loadOfflinePilotLayer !== "function") {
           rawResult = {
@@ -1305,7 +1284,7 @@ export function createPilotLayersController(options = {}) {
     const entry = entries.get(layerId);
     const nextEnabled = typeof forceEnabled === "boolean" ? forceEnabled : !entry.enabled;
     entry.enabled = nextEnabled;
-    persistActiveLayers();
+    if (opts.persist !== false) persistActiveLayers();
 
     if (!nextEnabled) {
       entry.loadSeq++;
@@ -1414,16 +1393,12 @@ export function createPilotLayersController(options = {}) {
     if (!storage || typeof storage.get !== "function") return [];
     let saved = [];
     try {
-      saved = await storage.get(storageKey, []);
+      saved = await storage.get(storageKey);
     } catch {
       saved = [];
     }
-    const validIds = Array.isArray(saved) ? saved.filter((id) => PILOT_LAYER_IDS.includes(id)) : [];
-    const results = [];
-    for (const id of validIds) {
-      results.push(await toggleLayer(id, true));
-    }
-    return results;
+    const validIds = Array.isArray(saved) ? PILOT_LAYER_IDS.filter((id) => saved.includes(id)) : [];
+    return Promise.all(validIds.map((id) => toggleLayer(id, true, { persist: false })));
   }
 
   // Event handlers
