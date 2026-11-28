@@ -41,13 +41,15 @@ try {
           "ulasim.savedPlaces",
           JSON.stringify({ t: Date.now(), d: { ev: end } }),
         );
-        if (lang === "tr") {
-          window.Worker = undefined;
-          return;
-        }
         window.searches = [];
         const NativeWorker = Worker;
         window.Worker = class extends NativeWorker {
+          constructor(url, options) {
+            if (lang === "tr" && new URL(url, location.href).pathname.includes("/router.worker")) {
+              throw new Error("Simulated route worker unavailable");
+            }
+            super(url, options);
+          }
           postMessage(message) {
             if (message.type === "COMPUTE") {
               window.searches.push(message.payload.opt);
@@ -242,7 +244,8 @@ try {
     assert.equal(await page.locator("[data-rota] .canli").count(), 0);
     await page.locator("[data-rota]").filter({ hasText: "T1" }).first().focus();
     await page.keyboard.press("Enter");
-    await page.locator("#icerik [data-geri]").waitFor();
+    const back = page.locator("[data-geri]:visible");
+    await back.waitFor();
     assert.ok(
       (
         await page.locator(".route-accessibility-summary p").first().innerText()
@@ -251,7 +254,7 @@ try {
     assert.ok(
       (await page.locator(".route-accessibility-summary a").count()) >= 3,
     );
-    await page.locator("#icerik [data-geri]").click();
+    await back.click();
     if (lang === "tr") await check.uncheck();
     await page.locator("[data-rotabul]").click();
     await card.waitFor().catch(async (e) => {
@@ -265,13 +268,13 @@ try {
     assert.equal(await page.locator(".route-accessibility-summary").count(), 0);
     await card.focus();
     await page.keyboard.press("Space");
-    await page.locator("#icerik [data-geri]").waitFor();
+    await back.waitFor();
     assert.equal(await page.locator(".route-accessibility-summary").count(), 0);
     if (lang === "en") {
       const requests = await page.evaluate(() => window.searches);
       assert.deepEqual(requests.slice(-2), [{ accessible: true }, {}]);
     }
-    await page.locator("#icerik [data-geri]").click();
+    await back.click();
     await page.locator("[data-route-park-ride-toggle]").focus();
     await page.keyboard.press("Enter");
     const openPark = page.locator('[data-pr-park-id="3401"]');
