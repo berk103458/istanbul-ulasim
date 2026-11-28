@@ -8,6 +8,7 @@ export const RouteEngine = (() => {
   let worker = null;
   let workerFailed = false;
   let mainThreadAg = null;
+  let graphData = null;
   let reqSeq = 0;
   const pending = new Map();
 
@@ -59,6 +60,8 @@ export const RouteEngine = (() => {
    * @returns {Promise<{ durakCount: number, desenCount: number, stopLinesIndex: Object<string, string[]>, buildMs: number }>}
    */
   async function initGraph(data) {
+    graphData = data || {};
+    mainThreadAg = null;
     try {
       const res = await callWorker("INIT_GRAPH", data);
       return {
@@ -70,7 +73,7 @@ export const RouteEngine = (() => {
     } catch {
       workerFailed = true;
       const t0 = performance.now();
-      mainThreadAg = Plan.kur(data || {});
+      mainThreadAg = Plan.kur(graphData);
       const stopLinesIndex = Plan.buildStopLinesIndex(mainThreadAg);
       return {
         durakCount: mainThreadAg.duraklar.length,
@@ -100,8 +103,9 @@ export const RouteEngine = (() => {
       }
     }
 
-    if (!mainThreadAg) return { sonuc: [], computeMs: 0 };
+    if (!graphData) return { sonuc: [], computeMs: 0 };
     const start = performance.now();
+    mainThreadAg ??= Plan.kur(graphData);
     return {
       sonuc: Plan.hesapla(mainThreadAg, a, b, t0, opt, adet),
       computeMs: Math.round(performance.now() - start),
@@ -123,7 +127,9 @@ export const RouteEngine = (() => {
         workerFailed = true;
       }
     }
-    return mainThreadAg ? Plan.yerAra(mainThreadAg, q, adet) : [];
+    if (!graphData) return [];
+    mainThreadAg ??= Plan.kur(graphData);
+    return Plan.yerAra(mainThreadAg, q, adet);
   }
 
   /**

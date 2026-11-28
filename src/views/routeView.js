@@ -8,7 +8,8 @@ import { KV } from "../core/storage.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
 import { iconSvg } from "../ui/icons.js";
-import { t } from "../i18n/index.js";
+import { getLang, t } from "../i18n/index.js";
+import { routeAccessibilityPreferenceLabel, createRouteAccessibilitySummary } from "../ui/routeAccessibility.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc, bas, metre, saat, renkKod, hataMesaji } from "../map/mapController.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
@@ -28,6 +29,9 @@ const TUR_IKON = {
   harita: "katman",
   son: "clock",
 };
+
+const ACCESSIBILITY_INPUT = "route-accessibility-preference";
+const accessibilityRank = { verified: 0, unknown: 1, blocked: 2 };
 
 export const FARE_CARD_TYPES = ["tam", "ogrenci", "ogrenci30", "sosyal"];
 
@@ -267,6 +271,18 @@ export function createRouteView(S, mc, callbacks) {
   let yerAramaZaman = null;
   let secimAlani = null;
   let kaydedilenAlan = null; // "ev" | "is" when user is setting a saved place
+  let accessibilityPreference = false;
+  let searchOptions = {};
+
+  document.addEventListener("change", ({ target }) => {
+    if (target.id === ACCESSIBILITY_INPUT) accessibilityPreference = target.checked;
+  });
+
+  function accessibilityHTML(route, compact = false) {
+    return createRouteAccessibilitySummary(route, {
+      enabled: route.accessibleSearch, compact, lang: getLang(),
+    })?.outerHTML || "";
+  }
 
   const gunTipiPlan = () => PLAN_ZAMAN.gunTipi || Zaman.gunTipi();
   const seferAl = (hat) => SEFER.get(gunTipiPlan() + "|" + hat);
@@ -613,6 +629,11 @@ export function createRouteView(S, mc, callbacks) {
   async function rotaBul(sessiz = false) {
     const R = S.rota;
     const no = ++rotaNo;
+    const options = sessiz ? searchOptions : (accessibilityPreference ? { accessible: true } : {});
+    searchOptions = options;
+    const compareAccess = (x, y) => options.accessible
+      ? (accessibilityRank[x.accessibility?.status] ?? 1) - (accessibilityRank[y.accessibility?.status] ?? 1)
+      : 0;
     if (!sessiz) {
       R.sonuclar = null;
       R.durum = t("route.calculating");
@@ -656,7 +677,7 @@ export function createRouteView(S, mc, callbacks) {
       let etiketler = null;
       if (typeof RouteEngine?.compute === "function") {
         try {
-          const workerRes = await RouteEngine.compute(a, b, t0, {}, 7);
+          const workerRes = await RouteEngine.compute(a, b, t0, options, 7);
           if (workerRes && Array.isArray(workerRes.sonuc)) {
             sonuc = workerRes.sonuc;
             etiketler = workerRes.etiketler || null;
@@ -668,8 +689,9 @@ export function createRouteView(S, mc, callbacks) {
 
       if (!sonuc.length && ag?.duraklar) {
         for (let tur = 0; tur < 4; tur++) {
-          ({ sonuc, etiketler } = Plan.alternatifler(ag, a, b, t0, { bekleme: seferBekleme }, 7));
-          sonuc = Plan.direkler(ag, a, b, t0, { bekleme: seferBekleme }).concat(sonuc);
+          const localOptions = { ...options, bekleme: seferBekleme };
+          ({ sonuc, etiketler } = Plan.alternatifler(ag, a, b, t0, localOptions, 7));
+          sonuc = Plan.direkler(ag, a, b, t0, localOptions).concat(sonuc);
           const yeni = [...new Set(sonuc.flatMap((r) => r.bacaklar.filter((x) => x.iett).map((x) => x.hat)))].filter(
             (h) => !SEFER.has(gunTipiPlan() + "|" + h)
           );
@@ -711,7 +733,7 @@ export function createRouteView(S, mc, callbacks) {
               })
             )
           ).filter(Boolean);
-          if (tohumlar.length) adaylar.push(...Plan.alternatifler(ag, a, b, t0, { tohumlar }, 3).sonuc);
+          if (tohumlar.length) adaylar.push(...Plan.alternatifler(ag, a, b, t0, { ...options, tohumlar }, 3).sonuc);
         }
         if (uzak(b) && etiketler) {
           const ekler = await Promise.all(
@@ -732,10 +754,10 @@ export function createRouteView(S, mc, callbacks) {
       adaylar.push(...(await trDirekt));
       if (no !== rotaNo) return;
 
-      adaylar = adaylar.filter((r) => r && r.bacaklar.length);
+      adaylar = adaylar.filter((r) => r?.bacaklar.length && (!options.accessible || r.accessibility?.status !== "blocked"));
       const tekil0 = [];
       const im0 = new Set();
-      for (const r of adaylar.sort((x, y) => (x.aktarma - y.aktarma) * 15 + x.varis - y.varis)) {
+      for (const r of adaylar.sort((x, y) => compareAccess(x, y) || (x.aktarma - y.aktarma) * 15 + x.varis - y.varis)) {
         if (im0.has(r.imza)) continue;
         im0.add(r.imza);
         tekil0.push(r);
@@ -753,11 +775,12 @@ export function createRouteView(S, mc, callbacks) {
         return iA >= 0 ? r.bacaklar[0].kalkis : r.kalkis;
       };
       const puan = (r) => r.varis + r.aktarma * 12 + (Plan.yurumeMaliyet(yuruDk(r)) - yuruDk(r)) + (r.varis - cikis(r)) * 0.05;
-      let gecerli = tekil0.filter((r) => !r.gecersiz).sort((x, y) => puan(x) - puan(y));
+      let gecerli = tekil0.filter((r) => !r.gecersiz).sort((x, y) => compareAccess(x, y) || puan(x) - puan(y));
 
       const birlesik = new Map();
       for (const r of gecerli) {
-        const k = r.bacaklar.filter((x) => x.tur !== "yuru").map((x) => `${x.tur}:${x.from?.ad}>${x.to?.ad}`).join("|");
+        const k = options.accessible ? r.imza : r.bacaklar.filter((x) => x.tur !== "yuru")
+          .map((x) => `${x.tur}:${x.from?.ad}>${x.to?.ad}`).join("|");
         const e = birlesik.get(k);
         if (!e) {
           birlesik.set(k, r);
@@ -784,7 +807,7 @@ export function createRouteView(S, mc, callbacks) {
       }
 
       const gecersizler = tekil0.filter((r) => r.gecersiz).slice(0, 5);
-      R.sonuclar = tekil.concat(gecersizler);
+      R.sonuclar = tekil.concat(gecersizler).map((r) => ({ ...r, accessibleSearch: options.accessible === true }));
       const geceMi =
         !ileri &&
         tekil.length &&
@@ -803,6 +826,7 @@ export function createRouteView(S, mc, callbacks) {
 
       if (["rota", "rdetay"].includes(callbacks.sayfa().tur)) callbacks.ciz();
     } catch (e) {
+      if (no !== rotaNo) return;
       R.durum = t("route.computeError", { msg: hataMesaji(e) });
       R.sonuclar = [];
       callbacks.ciz();
@@ -1012,6 +1036,7 @@ export function createRouteView(S, mc, callbacks) {
           <b style="color:var(--yazi)">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t("route.transfers", { n: r.aktarma })) : `<b style="color:var(--iyi)">${esc(t("route.direct"))}</b>`}
         </div>
         ${renderFareSummaryInlineHTML(fare)}
+        ${accessibilityHTML(r, true)}
         ${canli}
       </div>`;
   }
@@ -1095,6 +1120,13 @@ export function createRouteView(S, mc, callbacks) {
     if (AG.indirme && AG.indirme.toplam) {
       const pct = Math.round((100 * AG.indirme.bitti) / AG.indirme.toplam);
       html += `<div class="alt" style="margin-bottom:8px">${esc(t("route.busGraphProgress", { done: AG.indirme.bitti, total: AG.indirme.toplam, pct }))}</div>`;
+    }
+
+    if (!R.aktif) {
+      html += `<div style="margin-bottom:10px"><label class="route-accessibility-preference">
+        <input type="checkbox" id="${ACCESSIBILITY_INPUT}"${accessibilityPreference ? " checked" : ""}>
+        ${esc(routeAccessibilityPreferenceLabel(getLang()))}
+      </label></div>`;
     }
 
     if (R.nereden && R.nereye && !R.aktif) {
@@ -1215,6 +1247,7 @@ export function createRouteView(S, mc, callbacks) {
     html += `<div style="margin-bottom:8px">${zincirHTML(r)}</div>`;
     html += renderFareDetailCardHTML(fare);
     html += delayBanner;
+    html += accessibilityHTML(r);
     html += `<div class="kart">`;
 
     r.bacaklar.forEach((b, i) => {

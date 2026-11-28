@@ -10,6 +10,7 @@ const COPY = {
     boarding: "Biniş",
     vehicle: "Araç",
     alighting: "İniş",
+    source: "Kaynak",
     walking: "Yaya yolu ve aktarmalar",
     walkingUnknown: "Basamaksız geçiş bilgisi eksik",
     walkingNotApplicable: "Yaya veya aktarma etabı yok",
@@ -26,6 +27,7 @@ const COPY = {
     boarding: "Boarding",
     vehicle: "Vehicle",
     alighting: "Alighting",
+    source: "Source",
     walking: "Walking and transfers",
     walkingUnknown: "Step-free path information incomplete",
     walkingNotApplicable: "No walking or transfer leg",
@@ -35,6 +37,10 @@ const COPY = {
 
 const STAGES = ["boarding", "vehicle", "alighting"];
 const language = (lang) => lang === "en" ? "en" : "tr";
+
+export function routeAccessibilityPreferenceLabel(lang) {
+  return COPY[language(lang)].preference;
+}
 
 /** Create once per planner and remount element after a planner redraw. */
 export function createRouteAccessibilityPreference({
@@ -50,7 +56,7 @@ export function createRouteAccessibilityPreference({
 
   function setLanguage(nextLang) {
     element.lang = language(nextLang);
-    caption.textContent = COPY[element.lang].preference;
+    caption.textContent = routeAccessibilityPreferenceLabel(element.lang);
   }
   setLanguage(lang);
   input.addEventListener("change", () => onChange?.(input.checked));
@@ -73,7 +79,7 @@ function evidenceStatus(evidence) {
 
 /** Render the evidence for a completed search. `enabled` is its opt.accessible snapshot. */
 export function createRouteAccessibilitySummary(route, {
-  enabled = false, lang = "tr", document: doc = globalThis.document,
+  enabled = false, compact = false, lang = "tr", document: doc = globalThis.document,
 } = {}) {
   if (enabled !== true || !route) return null;
 
@@ -107,6 +113,7 @@ export function createRouteAccessibilitySummary(route, {
   }
 
   appendText(element, "p", `${copy.transit} · ${noTransit ? copy.noTransit : copy[transitStatus]}`);
+  if (compact) return element;
   if (transitLegs.length) {
     const list = doc.createElement("ol");
     transitLegs.forEach((leg, index) => {
@@ -114,7 +121,14 @@ export function createRouteAccessibilitySummary(route, {
       const stages = doc.createElement("dl");
       STAGES.forEach((stage, i) => {
         appendText(stages, "dt", copy[stage]);
-        appendText(stages, "dd", copy[legStatuses[index][i]]);
+        const description = appendText(stages, "dd", copy[legStatuses[index][i]]);
+        const source = leg.accessibility?.[stage]?.source;
+        if (typeof source === "string" && source.startsWith("https://")) {
+          const link = appendText(description, "a", ` · ${copy.source}`);
+          link.href = source;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+        }
       });
       item.append(stages);
     });
