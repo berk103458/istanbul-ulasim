@@ -6,8 +6,8 @@ her adım sıra sıra anlatılmıştır.
 
 - **Uygulama adı:** İstanbul Ulaşım
 - **Paket kimliği (Bundle ID):** `com.berk.istanbululasim`
-- **Sürüm:** 1.0
-- **Dosya:** `IstanbulUlasim-unsigned.ipa` (imzasız / "unsigned" IPA)
+- **Sürüm:** 1.1 (derleme 2)
+- **Dosya:** [IstanbulUlasim.ipa](https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa) (imzasız IPA)
 - **İmzalama:** Bu dosya **Apple tarafından imzalanmamıştır**; kurulumu kendi
   **ücretsiz Apple ID'nizle**, bilgisayarda **Sideloadly** ile (veya bilgisayarsız
   **SideStore** ile) yaparsınız.
@@ -47,7 +47,7 @@ her adım sıra sıra anlatılmıştır.
    Bilgisayarınızda internet olmalı. Bilgisayarsız seçenek için aşağıdaki
    **SideStore** bölümüne bakın.
 4. **USB kablosu.** iPhone'u bilgisayara bağlamak için Lightning veya USB-C kablo.
-5. **`IstanbulUlasim-unsigned.ipa` dosyası.** Size verilen imzasız uygulama dosyası.
+5. **`IstanbulUlasim.ipa` dosyası.** Yukarıdaki bağlantıdan indirebilirsiniz.
 
 ---
 
@@ -60,9 +60,9 @@ her adım sıra sıra anlatılmıştır.
 3. İlk açılışta, ekrandaki yönergeleri izleyin. iPhone sürücüsü sorulursa
    **Apple Devices** veya **iTunes**'un kurulmasını onaylayın.
 
-### Adım 2 — `IstanbulUlasim-unsigned.ipa` dosyasını hazırlayın
+### Adım 2 — `IstanbulUlasim.ipa` dosyasını hazırlayın
 
-1. Size verilen `IstanbulUlasim-unsigned.ipa` dosyasını bilgisayarınıza indirin
+1. [IstanbulUlasim.ipa](https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa) dosyasını bilgisayarınıza indirin
    (örneğin Masaüstü'ne kaydedin).
 2. Dosya adını **değiştirmeyin**, içine girmeye çalışmayın; `.ipa` bir klasör
    değildir.
@@ -78,7 +78,7 @@ her adım sıra sıra anlatılmıştır.
 
 ### Adım 4 — Uygulamayı kurun
 
-1. Sideloadly'de ortadaki kutuya `IstanbulUlasim-unsigned.ipa` dosyasını
+1. Sideloadly'de ortadaki kutuya `IstanbulUlasim.ipa` dosyasını
    **sürükleyip bırakın** (veya kutuya tıklayıp dosyayı seçin).
 2. **Apple ID** kutusuna **kendi ücretsiz Apple ID e-postanızı** yazın.
 3. **Start** düğmesine basın.
@@ -126,7 +126,7 @@ Kullanın**'a izin verin.
 sonunda uygulama **açılmaz**. Yenilemek için:
 
 1. iPhone'u kabloyla bilgisayara bağlayın ve kilidini açın.
-2. Bilgisayarda **Sideloadly**'yi açın, aynı `IstanbulUlasim-unsigned.ipa` dosyasını
+2. Bilgisayarda **Sideloadly**'yi açın, aynı `IstanbulUlasim.ipa` dosyasını
    seçin, **aynı Apple ID** ile tekrar **Start** deyin.
 3. Kurulum bitince imza süresi yeniden 7 gün olur; Geliştirici Modu ve güven
    ayarları **kalır**, tekrar yapmanız gerekmez.
@@ -155,9 +155,10 @@ yenilemenizi sağlayan ücretsiz bir alternatiftir.
    kalmaz. Yine de **7 günlük sınır** ve **3 uygulama sınırı** geçerlidir; 7 gün
    dolmadan SideStore'tan yenileyin.
 
-SideStore seçeneği **Sideloadly'nin yerine geçmez**; Sideloadly ile kurulum için
-Windows bilgisayar kullanmaya devam edebilir, sadece **yenileme** adımını SideStore'a
-bırakabilirsiniz.
+SideStore kurulup eşleştirildikten sonra [İstanbul Ulaşım kaynağını SideStore'da açın](sidestore://source?url=https%3A%2F%2Fistanbul-ulasim.pages.dev%2Faltstore-source.json)
+ve kaynağı ekleyin. Adresi elle eklemek için SideStore'un kaynak ekleme ekranına
+`https://istanbul-ulasim.pages.dev/altstore-source.json` yapıştırın. Listeden
+**İstanbul Ulaşım** uygulamasını seçerek kurabilir veya güncelleyebilirsiniz.
 
 ---
 
