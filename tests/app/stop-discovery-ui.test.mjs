@@ -15,7 +15,7 @@ import {
 } from "../../src/map/transitMap.js";
 import { createAppStore } from "../../src/state/store.js";
 import { renderHomeHeader } from "../../src/ui/appearance.js";
-import { stubLocalStorage } from "../fixtures/helpers.mjs";
+import { freezeTime, stubLocalStorage } from "../fixtures/helpers.mjs";
 
 function createMinimalDom(t) {
   const listeners = new Map();
@@ -560,9 +560,18 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
     assert.match(govde.innerHTML, /Yenikapı/);
 
     // 3) Anadolu Tuzla Marmaray -> sefer saatleri
+    const marmarayStop = { id: "mr:Tuzla", stopId: "mr:Tuzla", idx: 5, ad: "Tuzla", lat: 40.82995, lon: 29.32236, tur: "marmaray" };
+    freezeTime(t, Date.parse("2026-11-26T02:15:00+03:00"));
     favListeners.length = 0;
-    await stopModal.openStopBoard({ id: "mr:Tuzla", stopId: "mr:Tuzla", idx: 5, ad: "Tuzla", lat: 40.82995, lon: 29.32236, tur: "marmaray" });
-    assert.match(govde.innerHTML, /Halkalı|Gebze/);
+    await stopModal.openStopBoard(marmarayStop);
+    assert.match(govde.innerHTML, /06:00 – 00:00/);
+    assert.doesNotMatch(govde.innerHTML, /Halkalı Yönü|Gebze Yönü/);
+
+    t.mock.timers.setTime(Date.parse("2026-11-26T12:00:00+03:00"));
+    favListeners.length = 0;
+    await stopModal.openStopBoard(marmarayStop);
+    assert.match(govde.innerHTML, /Halkalı Yönü/);
+    assert.match(govde.innerHTML, /Gebze Yönü/);
 
     // 4) Adalar Büyükada vapur iskelesi -> sefer hatları
     favListeners.length = 0;
