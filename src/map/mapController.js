@@ -249,6 +249,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   const wifiKatmani = mapGraphics.layerGroup().addTo(map);
   const filoKatmani = mapGraphics.layerGroup().addTo(map);
   const katman = mapGraphics.layerGroup().addTo(map);
+  const kesifKatmani = mapGraphics.layerGroup().addTo(map);
   const aracKatmani = mapGraphics.layerGroup().addTo(map);
   const durakKatmani = mapGraphics.layerGroup();
   const hedefKatmani = mapGraphics.layerGroup().addTo(map);
@@ -278,6 +279,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   function haritaTemizle() {
     katman.clearLayers();
+    kesifKatmani.clearLayers();
     durakKatmani.clearLayers();
     hedefKatmani.clearLayers();
     hedefGor.clear();
@@ -286,6 +288,42 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     aracKatmani.clearLayers();
     tahminiIsaret.clear();
     tahminiKaynak = null;
+  }
+
+  function kesifRenk(stop) {
+    if (stop?.renk && !String(stop.renk).startsWith("var(")) return stop.renk;
+    if (stop?.tur === "vapur") return "#0369a1";
+    if (stop?.tur === "marmaray") return "#1d4ed8";
+    if (stop?.tur === "rayli") return "#0a56e0";
+    return "#b45309";
+  }
+
+  function kesifDuraklariCiz(stops, onSelect) {
+    kesifKatmani.clearLayers();
+    if (!Array.isArray(stops) || !stops.length) return;
+    const seen = new Set();
+    for (const d of stops) {
+      if (!Core.gecerliKonum(d)) continue;
+      const key = d.kod || d.stopId || d.id || `${d.ad}:${d.lat.toFixed(5)}:${d.lon.toFixed(5)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const isMajor = d.tur === "rayli" || d.tur === "marmaray" || d.tur === "vapur";
+      const tooltip = d.alt ? `${esc(d.ad)} · ${esc(d.alt)}` : esc(d.ad);
+      const marker = mapGraphics.circleMarker([d.lat, d.lon], {
+        radius: isMajor ? 7 : 5.5,
+        color: "#fff",
+        weight: 2,
+        fillColor: kesifRenk(d),
+        fillOpacity: 0.96,
+      }).bindTooltip(tooltip);
+      if (typeof onSelect === "function") {
+        marker.on("click", () => {
+          map.closePopup();
+          onSelect(d);
+        });
+      }
+      marker.addTo(kesifKatmani);
+    }
   }
 
   function sigdir(noktalar, zoom = 16, padding) {
@@ -1366,6 +1404,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   return {
     map,
     katman,
+    kesifKatmani,
     aracKatmani,
     durakKatmani,
     hedefKatmani,
@@ -1379,6 +1418,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     mountStopMap,
     zoomAyarla,
     haritaTemizle,
+    kesifDuraklariCiz,
     sigdir,
     benCiz,
     ucIsaret,

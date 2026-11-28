@@ -4,7 +4,10 @@
 import { mapGraphics } from "../map/transitMap.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
+import { createCurrentStopTracker } from "../core/currentStop.js";
+import { collectAreaStops } from "../core/stopDiscovery.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
+import { renderHomeHeader } from "../ui/appearance.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
@@ -103,6 +106,7 @@ export function createNearbyView(S, mc, callbacks) {
   let gpsPending = false;
   let shortcutHandled = false;
   let corridorCache = { data: null, incidents: [], ts: 0 };
+  const currentStopTracker = createCurrentStopTracker();
 
   function handleManifestShortcut() {
     if (shortcutHandled || typeof window === "undefined") return false;
@@ -123,11 +127,11 @@ export function createNearbyView(S, mc, callbacks) {
   }
 
   function triggerBackgroundGps() {
-    if (gpsPending || S.ben || S.semt) return;
+    if (gpsPending || S.ben || S.semt || S.kesifBolge) return;
     gpsPending = true;
     mc.benimKonum(true)
       .then((pos) => {
-        if (pos && !S.semt && callbacks.sayfa().tur === "yakin") {
+        if (pos && !S.semt && !S.kesifBolge && callbacks.sayfa().tur === "yakin") {
           callbacks.ciz(true);
         }
       })
@@ -298,7 +302,9 @@ export function createNearbyView(S, mc, callbacks) {
     // Non-blocking GPS: fire in background, render immediately with fallback hub
     triggerBackgroundGps();
 
-    const refPoint = S.semt || S.ben || DEFAULT_HUB;
+    const remoteArea = S.kesifBolge || S.semt || null;
+    const isRemote = Boolean(remoteArea);
+    const refPoint = remoteArea || S.ben || DEFAULT_HUB;
     const allFavs = S.favoriler.slice();
     const folders = favoriteFoldersFor(S);
     const activeFolder = S.favKlasor ? folders.find((f) => f.id === S.favKlasor) || null : null;
@@ -371,10 +377,10 @@ export function createNearbyView(S, mc, callbacks) {
 
     // Header & Fleet Radar Quick Toggle
     const fleetBtn = `<button type="button" class="btn kucuk ${S.filoRadar ? "birincil" : ""}" data-filo-toggle aria-pressed="${S.filoRadar ? "true" : "false"}">${iconSvg("otobus", 14)} ${esc(S.filoRadar ? t("nearby.fleetOn") : t("nearby.fleetOff"))}${S.filoRadar && mc.getFiloCount() ? ` (${mc.getFiloCount()})` : ""}</button>`;
-    let html = callbacks.baslikHTML(esc(t("nearby.title")), false, fleetBtn);
+    let html = callbacks.baslikHTML(esc(t("nearby.quickHubsTitle")), false, fleetBtn);
 
-    if (S.semt) {
-      html += `<div class="alt" style="margin-bottom:8px">${iconSvg("konum", 14)} <b style="color:var(--yazi)">${esc(S.semt.ad)}</b> ${esc(t("nearby.hubSelected"))} · <button type="button" class="btn kucuk" data-semt-temizle>${esc(t("nearby.backToLocation"))}</button></div>`;
+    if (isRemote) {
+      html += `<div class="alt" style="margin-bottom:8px">${iconSvg("konum", 14)} <b style="color:var(--yazi)">${esc(remoteArea.ad || t("nearby.thisArea"))}</b> ${esc(t("nearby.hubSelected"))} · <button type="button" class="btn kucuk" data-semt-temizle>${esc(S.ben ? t("nearby.backToLocation") : t("common.clear"))}</button></div>`;
     } else if (S.ben) {
       html += `<div class="alt" style="margin-bottom:8px">${esc(t("nearby.locLive", { acc: Math.round(S.ben.acc || 0) }))} <span class="canli">${esc(t("common.live"))}</span></div>`;
     } else if (gpsPending) {
@@ -394,7 +400,7 @@ export function createNearbyView(S, mc, callbacks) {
     html += `
       <div class="hizli-yerler" role="group" aria-label="${esc(t("nearby.quickHubsAria"))}">
         ${HIZLI_SEMTLER.map((s) => {
-          const aktif = S.semt?.ad === s.ad || (refPoint.varsayilan && s.ad === refPoint.ad);
+          const aktif = remoteArea?.ad === s.ad || (!isRemote && refPoint.varsayilan && s.ad === refPoint.ad);
           return `<button type="button" class="cip ${aktif ? "aktif" : ""}" data-semt="${esc(s.ad)}" aria-pressed="${aktif ? "true" : "false"}">${esc(s.ad)}</button>`;
         }).join("")}
       </div>`;
@@ -408,110 +414,80 @@ export function createNearbyView(S, mc, callbacks) {
     const favStopsResult = buildFavoriteStopsHTML(folders, activeFolder);
     html += favStopsResult.html;
 
-    // Nearby Stops & Stations around refPoint
-    let yakinHTML = "";
-    const [trStops, metroIst, metroHat, mrIst, iskeleler] = await Promise.all([
-      API.transitous?.yakinDuraklar ? API.transitous.yakinDuraklar(refPoint.lat, refPoint.lon).catch(() => []) : Promise.resolve([]),
-      API.metro.istasyonlar().catch(() => []),
-      API.metro.hatlar().catch(() => []),
-      typeof API.marmaray?.istasyonlar === "function"
-        ? API.marmaray.istasyonlar().catch(() => [])
-        : Promise.resolve(API.marmaray?.istasyonlar || []),
-      API.iskeleler().catch(() => []),
-    ]);
+    // Nearby or Remote Area Stops & Stations around refPoint
+    const yakinDuraklar = await collectAreaStops(refPoint, {
+      radiusM: 1200,
+      railRadiusM: 1500,
+      limit: 12,
+      state: S,
+    });
 
     if (no !== callbacks.getCizimNo()) return null;
 
-    const yakinDuraklar = [];
-    for (const st of trStops || []) {
-      const lat = Number(st.lat);
-      const lon = Number(st.lon);
-      if (!isFinite(lat) || !isFinite(lon)) continue;
-      const m = Core.mesafe(refPoint, { lat, lon });
-      if (m > 1200) continue;
-      const isFerry = st.modlar?.includes("FERRY");
-      yakinDuraklar.push({
-        tur: isFerry ? "vapur" : "otobus",
-        ad: bas(st.name || st.ad || t("common.stop")),
-        kod: st.code || st.kod || "",
-        stopId: st.stopId || st.id || "",
-        lat,
-        lon,
-        m,
-        alt: t(isFerry ? "nav.vapur" : "nav.otobus"),
-        renk: isFerry ? "var(--mod-vapur)" : "var(--mod-otobus)",
-      });
+    // Evaluate current stop with hysteresis when GPS is active (and not exploring a remote area)
+    let currentState;
+    if (!S.ben) {
+      currentState = currentStopTracker.reset();
+    } else if (!isRemote) {
+      currentState = currentStopTracker.update(S.ben, yakinDuraklar);
+    } else {
+      currentState = currentStopTracker.getState();
     }
+    S.bulundugumDurak = !isRemote && currentState.status === "at-stop" ? currentState.currentStop : null;
+    S.enYakinDurak = !isRemote ? currentState.nearestStop || null : null;
+    S.enYakinMesafeM = !isRemote ? currentState.nearestDistanceM ?? null : null;
+    renderHomeHeader(S, "yakin", DEFAULT_HUB);
 
-    const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
-    for (const s of metroIst || []) {
-      const m = Core.mesafe(refPoint, s);
-      if (m > 1500) continue;
-      const h = hatMap.get(s.hatId);
-      yakinDuraklar.push({
-        tur: "rayli",
-        id: s.id,
-        ad: s.ad,
-        hat: s.hat,
-        lat: s.lat,
-        lon: s.lon,
-        m,
-        alt: `${s.hat} · ${t("nav.rayli")}`,
-        renk: h?.renk || "var(--mod-metro)",
-      });
-    }
-
-    for (const s of mrIst || []) {
-      const m = Core.mesafe(refPoint, s);
-      if (m > 1500) continue;
-      yakinDuraklar.push({
-        tur: "marmaray",
-        id: "mr:" + s.ad,
-        ad: s.ad,
-        hat: "MR",
-        lat: s.lat,
-        lon: s.lon,
-        m,
-        alt: "Marmaray",
-        renk: "var(--mod-marmaray)",
-      });
-    }
-
-    for (const pier of iskeleler || []) {
-      const m = Core.mesafe(refPoint, pier);
-      if (m > 1500) continue;
-      yakinDuraklar.push({
-        tur: "vapur",
-        ad: pier.ad,
-        hat: t("nav.vapur"),
-        lat: pier.lat,
-        lon: pier.lon,
-        m,
-        alt: pier.op || "Şehir Hatları",
-        renk: "var(--mod-vapur)",
-      });
-    }
-
-    yakinDuraklar.sort((a, b) => a.m - b.m);
-    const gosterilen = yakinDuraklar.slice(0, 8);
+    const gosterilen = yakinDuraklar.slice(0, isRemote ? 12 : 8);
     callbacks.setNearbyCache(gosterilen);
 
-    if (gosterilen.length) {
-      if (ilk) {
-        for (const d of gosterilen) {
-          noktalar.push([d.lat, d.lon]);
-          mapGraphics.circleMarker([d.lat, d.lon], {
-            radius: 6,
-            color: "#fff",
-            weight: 2,
-            fillColor: d.renk.startsWith("var(") ? "#0f62fe" : d.renk,
-            fillOpacity: 0.95,
-          })
-            .bindTooltip(esc(d.ad))
-            .addTo(mc.katman);
-        }
+    for (const d of gosterilen) {
+      noktalar.push([d.lat, d.lon]);
+    }
+    mc.kesifDuraklariCiz?.(gosterilen, (st) => {
+      void callbacks.openStopBoard?.(st);
+    });
+
+    let yakinHeaderHTML = "";
+    if (isRemote) {
+      const areaLabel = remoteArea.ad || t("nearby.thisArea");
+      yakinHeaderHTML = `
+        <div class="baslik-satir nearby-stops-head">
+          <div class="nearby-head-stack">
+            <h2>${esc(t("discovery.areaStopsTitle"))}</h2>
+            <div class="alt nearby-area-meta">${iconSvg("konum", 13)} <b>${esc(areaLabel)}</b> · ${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</div>
+          </div>
+          <button type="button" class="btn kucuk" data-semt-temizle>${esc(S.ben ? t("nearby.backToLocation") : t("common.clear"))}</button>
+        </div>`;
+    } else if (currentState.status === "at-stop" && currentState.currentStop) {
+      const cs = currentState.currentStop;
+      yakinHeaderHTML = `
+        <div class="baslik-satir nearby-stops-head is-current-stop">
+          <h2 class="current-stop-h2">
+            <button type="button" class="current-stop-heading tik" data-bulundugum-durak aria-label="${esc(t("nearby.atStopAria", { ad: cs.ad }))}">
+              <span class="current-stop-eyebrow"><span class="canli-nokta" aria-hidden="true"></span> ${esc(t("nearby.atStopBadge", { m: metre(currentState.distanceM) }))}</span>
+              <span class="current-stop-title">${esc(t("nearby.atStopHeading", { ad: cs.ad }))}</span>
+              <span class="current-stop-hint">${esc(t("nearby.tapStopDetail"))} ${iconSvg("chevronRight", 15)}</span>
+            </button>
+          </h2>
+        </div>`;
+    } else {
+      yakinHeaderHTML = `
+        <div class="baslik-satir nearby-stops-head">
+          <h2>${esc(t("nearby.title"))}</h2>
+          <span class="soluk">${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</span>
+        </div>`;
+      if (currentState.status === "nearby" && currentState.nearestStop) {
+        yakinHeaderHTML += `
+          <button type="button" class="nearest-stop-bar tik" data-en-yakin-durak>
+            <span class="nearest-stop-label">${iconSvg("konum", 14)} <span>${esc(t("nearby.nearestStopSummary", { ad: currentState.nearestStop.ad, m: metre(currentState.nearestDistanceM) }))}</span></span>
+            ${iconSvg("chevronRight", 15)}
+          </button>`;
       }
-      yakinHTML += `<section class="nearby-stops"><div class="baslik-satir"><h2>${esc(t("nearby.title"))}</h2><span class="soluk">${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</span></div>`;
+    }
+
+    let yakinHTML = `<section class="nearby-stops">${yakinHeaderHTML}`;
+    if (gosterilen.length) {
       yakinHTML += `<div class="liste">${gosterilen
         .map((d, idx) => {
           const ikonAd = d.tur === "vapur" ? "vapur" : d.tur === "marmaray" ? "marmaray" : d.tur === "rayli" ? "metro" : "busStop";
@@ -528,8 +504,11 @@ export function createNearbyView(S, mc, callbacks) {
               </div>
             </div>`;
         })
-        .join("")}</div></section>`;
+        .join("")}</div>`;
+    } else if (isRemote) {
+      yakinHTML += `<div class="bos">${esc(t("discovery.areaEmpty"))}</div>`;
     }
+    yakinHTML += `</section>`;
 
     // Favorite Lines
     const favLineFilterHTML = !hasAnyFavStops ? buildFolderFilterHTML(folders, activeFolder) : "";

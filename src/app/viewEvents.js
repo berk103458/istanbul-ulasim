@@ -7,7 +7,7 @@ import { iconSvg } from "../ui/icons.js";
 import { HIZLI_SEMTLER } from "../views/nearbyView.js";
 import { toggleStopWatch } from "./notifications.js";
 
-export function bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall }) {
+export function bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch }) {
   const S = store.get();
   const { sayfa, git, geri, aracAc, selectTab } = navigation;
   const { ciz, getNearbyStop } = panelView;
@@ -18,7 +18,9 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   });
 
   document.querySelector("#konumBtn")?.addEventListener("click", async () => {
-    store.set({ konumHata: null, semt: null });
+    store.set({ konumHata: null, semt: null, kesifBolge: null, haritaAlanDegisti: false });
+    homeSearch?.clearSearch?.();
+    homeSearch?.syncAreaSearchButton?.();
     try {
       await mc.benimKonum(false);
       if (S.ben) mc.map.setView([S.ben.lat, S.ben.lon], 15);
@@ -71,7 +73,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
 
     const el = e.target.closest(
-      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-bacak-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
+      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-bacak-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
     );
     if (!el) return;
     const d = el.dataset;
@@ -231,25 +233,37 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     if (d.semt) {
       const hub = HIZLI_SEMTLER.find((s) => s.ad === d.semt);
       if (!hub) return;
-      store.set({ semt: S.semt?.ad === hub.ad ? null : hub });
-      if (S.semt) mc.map.setView([hub.lat, hub.lon], 15);
-      return ciz(true);
+      const same = S.semt?.ad === hub.ad || S.kesifBolge?.ad === hub.ad;
+      const nextHub = same ? null : hub;
+      store.set({
+        semt: nextHub,
+        kesifBolge: nextHub ? { ...nextHub, zoom: 15, kaynak: "semt" } : null,
+        haritaAlanDegisti: false,
+      });
+      homeSearch?.syncAreaSearchButton?.();
+      if (nextHub) mc.map.setView([hub.lat, hub.lon], 15);
+      else if (S.ben) mc.map.setView([S.ben.lat, S.ben.lon], 15);
+      return ciz(false);
     }
     if ("semtTemizle" in d) {
-      store.set({ semt: null });
+      store.set({ semt: null, kesifBolge: null, haritaAlanDegisti: false });
+      homeSearch?.clearSearch?.();
+      homeSearch?.syncAreaSearchButton?.();
       if (S.ben) mc.map.setView([S.ben.lat, S.ben.lon], 15);
-      return ciz(true);
+      return ciz(false);
+    }
+    if ("bulundugumDurak" in d) {
+      if (S.bulundugumDurak) return (await modal.get()).openStopBoard(S.bulundugumDurak);
+      return;
+    }
+    if ("enYakinDurak" in d) {
+      if (S.enYakinDurak) return (await modal.get()).openStopBoard(S.enYakinDurak);
+      return;
     }
     if (d.yakinDurak != null) {
       const st = getNearbyStop(+d.yakinDurak);
       if (!st) return;
-      if (st.tur === "otobus") return (await modal.get()).openStopBoard(st);
-      if (st.tur === "rayli" || st.tur === "marmaray") return git({ tur: "ist", id: st.id });
-      if (st.tur === "vapur") {
-        if (st.stopId) return (await modal.get()).openStopBoard(st);
-        selectTab("vapur");
-        return ciz(true);
-      }
+      return (await modal.get()).openStopBoard(st);
     }
     if (d.favDurak != null) {
       const st = S.favoriDuraklar?.[+d.favDurak];

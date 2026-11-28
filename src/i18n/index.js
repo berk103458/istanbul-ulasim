@@ -15,7 +15,7 @@ const STRINGS = {
     "appearance.hint": "Görünümü daha sonra Ayarlar’dan değiştirebilirsin.",
     "appearance.continue": "Devam et",
     "appearance.skip": "Şimdilik geç",
-    "appearance.search": "Durak veya adres ara",
+    "appearance.search": "Semt, mahalle veya durak ara",
     "appearance.nextDeparture": "Sıradaki kalkış",
     "appearance.departures": "Kalkışlar",
     "appearance.routeResult": "Rota sonucu",
@@ -103,7 +103,14 @@ const STRINGS = {
 
     // Nearby View
     "nearby.title": "Yakınımda",
+    "nearby.quickHubsTitle": "Hızlı Semtler",
     "nearby.quickHubsAria": "Hızlı Semt Seç",
+    "nearby.thisArea": "Bu bölge",
+    "nearby.atStopHeading": "Şu an {ad} durağındasın",
+    "nearby.atStopBadge": "Bulunduğun durak · {m}",
+    "nearby.atStopAria": "Şu an {ad} durağındasın — durak detayını aç",
+    "nearby.tapStopDetail": "Durak detayını aç",
+    "nearby.nearestStopSummary": "En yakın durak: {ad} · {m}",
     "nearby.hubSelected": "merkezi seçili",
     "nearby.backToLocation": "Konumuma dön",
     "nearby.locLive": "Konumunuz ±{acc} m",
@@ -132,6 +139,15 @@ const STRINGS = {
     "nearby.fleetOff": "Filoyu Göster",
     "nearby.fleetCount": "{n} araç",
     "nearby.etaFootnote": "Otobüs süreleri canlı GPS yaşı, hız, trafik yoğunluğu ve durak beklemesine göre hesaplanır; eski sinyaller ve tarife saatleri ayrıca belirtilir.",
+
+    // Remote Stop Discovery
+    "discovery.searchThisArea": "Bu alanda ara",
+    "discovery.areaStopsTitle": "Bu bölgedeki duraklar",
+    "discovery.areaEmpty": "Bu bölgede durak bulunamadı. Haritayı kaydırıp başka bir alan seçin.",
+    "discovery.noMatches": "Eşleşen semt veya durak bulunamadı.",
+    "discovery.areaTag": "Bölge",
+    "discovery.districtLabel": "İlçe · Semt",
+    "discovery.neighborhoodLabel": "Mahalle / Semt",
 
     // Traffic & Corridors
     "traffic.title": "Trafik Yoğunluğu",
@@ -403,6 +419,10 @@ const STRINGS = {
     "modal.routeFrom": "Buradan Rota",
     "modal.routeTo": "Hedef Yap",
     "modal.noDepartures": "Bu durak için yaklaşan sefer bilgisi bulunamadı.",
+    "modal.passingLines": "Bu duraktan geçen hatlar",
+    "modal.stopAlerts": "Durak ve hat duyuruları",
+    "modal.fullStationSchedule": "Tüm istasyon seferleri",
+    "modal.ferryLinesFromPier": "Bu iskeleden kalkan hatlar",
     "modal.favStopAdd": "Favori Durak Ekle",
     "modal.favStopRemove": "Favori Durak ✓",
     "modal.isparkEmpty": "Boş Kapasite",
@@ -525,7 +545,7 @@ const STRINGS = {
     "appearance.hint": "You can change the look later in Settings.",
     "appearance.continue": "Continue",
     "appearance.skip": "Skip for now",
-    "appearance.search": "Search for a stop or address",
+    "appearance.search": "Search district, neighborhood or stop",
     "appearance.nextDeparture": "Next departure",
     "appearance.departures": "Departures",
     "appearance.routeResult": "Route result",
@@ -613,7 +633,14 @@ const STRINGS = {
 
     // Nearby View
     "nearby.title": "Nearby",
+    "nearby.quickHubsTitle": "Quick Hubs",
     "nearby.quickHubsAria": "Quick district hubs",
+    "nearby.thisArea": "This area",
+    "nearby.atStopHeading": "You're at {ad} stop",
+    "nearby.atStopBadge": "Current stop · {m}",
+    "nearby.atStopAria": "You're at {ad} stop — open stop details",
+    "nearby.tapStopDetail": "Open stop details",
+    "nearby.nearestStopSummary": "Nearest stop: {ad} · {m}",
     "nearby.hubSelected": "hub selected",
     "nearby.backToLocation": "My location",
     "nearby.locLive": "Your location ±{acc} m",
@@ -642,6 +669,15 @@ const STRINGS = {
     "nearby.fleetOff": "Show Fleet",
     "nearby.fleetCount": "{n} buses",
     "nearby.etaFootnote": "Bus ETAs reflect GPS freshness, live speed, traffic, and dwell time; stale signals and scheduled times are labeled separately.",
+
+    // Remote Stop Discovery
+    "discovery.searchThisArea": "Search this area",
+    "discovery.areaStopsTitle": "Stops in this area",
+    "discovery.areaEmpty": "No stops found in this area. Pan the map to explore another area.",
+    "discovery.noMatches": "No matching district or stop found.",
+    "discovery.areaTag": "Area",
+    "discovery.districtLabel": "District",
+    "discovery.neighborhoodLabel": "Neighborhood",
 
     // Traffic & Corridors
     "traffic.title": "Traffic Density",
@@ -913,6 +949,10 @@ const STRINGS = {
     "modal.routeFrom": "Route From Here",
     "modal.routeTo": "Set Destination",
     "modal.noDepartures": "No upcoming departures found for this stop.",
+    "modal.passingLines": "Passing lines",
+    "modal.stopAlerts": "Stop & line alerts",
+    "modal.fullStationSchedule": "Full station timetable",
+    "modal.ferryLinesFromPier": "Ferry lines from this pier",
     "modal.favStopAdd": "Save Stop",
     "modal.favStopRemove": "Saved Stop ✓",
     "modal.isparkEmpty": "Available Spaces",
@@ -1072,6 +1112,20 @@ function syncDomLang() {
   if (secimYazi) secimYazi.textContent = t("route.tapMapHint");
   const secimIptal = document.querySelector("#secimIptal");
   if (secimIptal) secimIptal.textContent = t("common.cancel");
+  const homeSearchInput = document.querySelector("#homeSearchInput");
+  if (homeSearchInput) {
+    const label = t("appearance.search");
+    homeSearchInput.placeholder = label;
+    homeSearchInput.setAttribute?.("aria-label", label);
+  }
+  const homeSearchClear = document.querySelector("#homeSearchClear");
+  if (homeSearchClear) homeSearchClear.setAttribute?.("aria-label", t("common.clear"));
+  const areaBtn = document.querySelector("#haritaAlanAraBtn");
+  if (areaBtn) {
+    const span = areaBtn.querySelector?.("span");
+    if (span) span.textContent = t("discovery.searchThisArea");
+    areaBtn.setAttribute?.("aria-label", t("discovery.searchThisArea"));
+  }
 }
 
 export function initLang() {

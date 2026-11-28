@@ -461,7 +461,17 @@ export class TransitMap extends Evented {
     });
     map.getCanvas().addEventListener("mouseleave", () => this.clearHover());
     map.on("move", () => this.clearHover());
-    for (const type of ["moveend", "zoomend", "dragstart"]) map.on(type, () => this.fire(type));
+    this._userMoved = false;
+    map.on("movestart", (event) => {
+      if (event?.originalEvent) this._userMoved = true;
+    });
+    for (const type of ["moveend", "zoomend", "dragstart"]) {
+      map.on(type, (event) => {
+        const userInitiated = type === "dragstart" ? true : Boolean(event?.originalEvent || this._userMoved);
+        if (type === "moveend") this._userMoved = false;
+        this.fire(type, { originalEvent: event?.originalEvent || null, userInitiated });
+      });
+    }
   }
 
   clearHover() {
@@ -541,6 +551,15 @@ export class TransitMap extends Evented {
   getContainer() { return this.container; }
   getZoom() { return this.native ? this.native.getZoom() + 1 : this.zoom; }
 
+  getCenter() {
+    if (this.native && typeof this.native.getCenter === "function") {
+      const { lat, lng } = this.native.getCenter();
+      return { lat, lon: lng, lng };
+    }
+    const [lon, lat] = position(this.center);
+    return { lat, lon, lng: lon };
+  }
+
   getBounds() {
     if (this.native) return paddedBounds(this.native.getBounds());
     const [lon, lat] = position(this.center);
@@ -551,6 +570,7 @@ export class TransitMap extends Evented {
   setView(point, zoom, { animate = false } = {}) {
     const center = position(point);
     if (!valid(center)) return;
+    this._userMoved = false;
     this.center = point;
     this.zoom = zoom;
     this.native?.[animate ? "easeTo" : "jumpTo"]({ center, zoom: zoom - 1 });
@@ -558,12 +578,16 @@ export class TransitMap extends Evented {
 
   panTo(point, { duration = 0.8 } = {}) {
     const center = position(point);
-    if (valid(center)) this.native?.easeTo({ center, duration: duration * 1000 });
+    if (valid(center)) {
+      this._userMoved = false;
+      this.native?.easeTo({ center, duration: duration * 1000 });
+    }
   }
 
   fitPoints(points, maxZoom, padding = 28) {
     const bounds = boundsFor(points);
     if (bounds.isEmpty()) return;
+    this._userMoved = false;
     this.invalidateSize();
     if (bounds.getWest() === bounds.getEast() && bounds.getSouth() === bounds.getNorth()) {
       this.setView(bounds.getCenter(), maxZoom);
