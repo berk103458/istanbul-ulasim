@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faz 8A-1 / İstanbul Ulaşım tasarım yönleri</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f0f3f5; color: #172434; font: 16px/1.55 "Segoe UI", sans-serif; }
+  main { max-width: 1260px; margin: auto; padding: 38px clamp(16px, 4vw, 54px) 45px; }
+  h1, h2 { line-height: 1.12; letter-spacing: -.03em; margin: 0 0 14px; }
+  h1 { font-size: clamp(32px, 5vw, 56px); }
+  h2 { font-size: 32px; }
+  p { margin: 0 0 14px; max-width: 76ch; }
+  a { color: #1e4ca8; text-underline-offset: 3px; }
+  nav { display: flex; flex-wrap: wrap; gap: 9px 20px; }
+  section { margin-top: 36px; padding-top: 22px; border-top: 1px solid #aebbc7; }
+  .phase { font-weight: 700; color: #415467; }
+  .board { width: 100%; display: block; border: 1px solid #bdc7d0; margin-top: 14px; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 18px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px 17px; padding: 0; margin: 12px 0 18px; list-style: none; }
+  .swatches li { display: flex; align-items: center; gap: 6px; }
+  .swatches i { background: var(--color); display: block; width: 14px; height: 14px; border: 1px solid #37434c40; }
+  dl { margin: 0; max-width: 78ch; }
+  dt { font-weight: 700; margin-top: 10px; }
+  dd { margin-left: 0; }
+  code { overflow-wrap: anywhere; }
+  @media print {
+    body { background: white; font-size: 11pt; }
+    main { padding: 0; }
+    .direction { break-before: page; break-inside: avoid; }
+    .board { max-height: 123mm; width: auto; max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="phase">Faz 8A-1 / Tasarım karşılaştırması</p>
+  <h1>İstanbul Ulaşım</h1>
+  <p>Üç yön aynı yolculuğu gösteriyor. Kadıköy’den Karaköy’e vapur, Şişhane’ye yürüyüş ve M2 ile Taksim’e varış. Her yönde ana ekran, durak panosu, rota sonucu ve ana ekranın gece görünümü yer alıyor.</p>
+  <nav aria-label="Rapor bölümleri"><a href="#denetim">Denetim</a><a href="#A">A / Harita öncelikli</a><a href="#B">B / İskele tabelası</a><a href="#C">C / Aktarma akışı</a><a href="#kaynak">Kaynaklar ve üretim</a></nav>
+</header>
+
+<section id="denetim">
+  <h2>Kısa denetim</h2>
+  <dl>
+    <dt>Marka ve durum renkleri</dt>
+    <dd><code>src/styles/tokens.css</code> açık ve karanlık temayı, odak halkasını ve taşıt renklerini merkezileştiriyor. Marka vurgusu ile metro rozeti aynı mavi değeri kullanıyor. Eylem ve hat kimliği aynı anda gösterildiğinde renk tek başına hangi görevi üstlendiğini açıklamıyor.</dd>
+    <dt>İlk görünümde öncelik</dt>
+    <dd><code>src/styles/layout.css</code> normal durumda haritayı ekran yüksekliğinin %44’üne, panel başlangıcını %41’ine yerleştiriyor. <code>index.html</code> üstte durum ve katman kontrollerini, altta çok sayıda sekmeyi bir araya getiriyor. <code>src/views/nearbyView.js</code> durakları, kayıtlı hatları ve önerileri aynı panelde sunuyor. Küçük ekranda adres arama, yakındaki durak ve harita araçları aynı anda dikkat istiyor.</dd>
+    <dt>Durak ve rota taranabilirliği</dt>
+    <dd><code>src/styles/components.css</code> içindeki kart, rozet ve ETA sınıfları çok sayıda iç içe görsel yüzey üretiyor. <code>src/views/stopModal.js</code> GPS yaşı, tahmin ve güven durumunu zaten taşıyor. <code>src/views/routeView.js</code> ise rota özeti, ücret, ilk biniş ve etapları ayrı bölgelerde gösteriyor. Panoda saat, süre ve veri kaynağı tek satırda, rotada ilk biniş toplam sürenin hemen yanında daha hızlı taranabilir.</dd>
+    <dt>Harita hiyerarşisi</dt>
+    <dd><code>src/styles/map.css</code> araç, konum ve katman işaretlerine ayrı efektler, gölgeler ve ölçekler uyguluyor. <code>src/map/mapController.js</code> Leaflet üzerinde açık ve karanlık raster altlıklar kullanıyor. Sonraki fazdaki vektör stili, su, yol, yazı ve seçili rotanın zıtlığını aynı tema içinde ayarlamaya olanak verir.</dd>
+  </dl>
+</section>
+
+<section id="A" class="direction">
+  <h2>A / Harita öncelikli</h2>
+  <p>Haritayı açıp bir konum arayan veya en yakın durağı bulmak isteyen yolcu için sade, geniş yüzeyli bir yön.</p>
+  <img class="board" src="A-summary.png" alt="A yönünün dört mobil ekranı yan yana">
+  <div class="files"><a href="A-home.png">A-home.png</a><a href="A-stop.png">A-stop.png</a><a href="A-route.png">A-route.png</a><a href="A-dark.png">A-dark.png</a><a href="A-summary.png">A-summary.png</a></div>
+  <ul class="swatches"><li><i style="--color:#fcfdfd"></i>Yüzey #FCFDFD</li><li><i style="--color:#152132"></i>Metin #152132</li><li><i style="--color:#2456ca"></i>Kobalt #2456CA</li><li><i style="--color:#b5d7e8"></i>Su #B5D7E8</li><li><i style="--color:#111b27"></i>Gece #111B27</li></ul>
+  <dl>
+    <dt>Tipografi</dt><dd>Segoe UI Variable, Segoe UI yedeğiyle. 34 px ekran başlığı, 21 px bölüm başlığı, 15 px satır metni. Dakika ve saatlerde sabit genişlikli rakamlar.</dd>
+    <dt>Bileşenler</dt><dd>Arama ve harita araçları yüzeyin üzerinde. Yakın duraklar tek bir alt panelde. Durak panosunda canlı tahmin yeşil ile ve metinle belirtiliyor. Rota ekranı geniş haritayı, süreyi ve üç adımlı zaman çizelgesini sırayla gösteriyor.</dd>
+    <dt>Seçim ölçütü</dt><dd>Ürün önce keşif sunacaksa bu yön uygun. Haritaya ayrılan alan, ilk görünümde listelenen durak sayısını sınırlar.</dd>
+  </dl>
+</section>
+
+<section id="B" class="direction">
+  <h2>B / İskele tabelası</h2>
+  <p>İskele ve semt adlarını İstanbul’un fiziksel yönlendirme tabelaları gibi ele alan yer kimliği odaklı bir yön.</p>
+  <img class="board" src="B-summary.png" alt="B yönünün dört mobil ekranı yan yana">
+  <div class="files"><a href="B-home.png">B-home.png</a><a href="B-stop.png">B-stop.png</a><a href="B-route.png">B-route.png</a><a href="B-dark.png">B-dark.png</a><a href="B-summary.png">B-summary.png</a></div>
+  <ul class="swatches"><li><i style="--color:#123a47"></i>İskele laciverti #123A47</li><li><i style="--color:#faf5e8"></i>Krem #FAF5E8</li><li><i style="--color:#87362f"></i>Kiremit #87362F</li><li><i style="--color:#bad6d8"></i>Su #BAD6D8</li><li><i style="--color:#1a2728"></i>Gece #1A2728</li></ul>
+  <dl>
+    <dt>Tipografi</dt><dd>Yer adları 34–43 px Georgia. Satırlar ve saatler Segoe UI Variable. Vapurun kalkış saati pano başlığında 34 px.</dd>
+    <dt>Bileşenler</dt><dd>Kemer, vapur ve dalgadan çizilen özgün işaret başlığa yerleşiyor. Çerçeveli harita yer gösteriyor. Koyu iskele panosu sıradaki kalkışı öne çıkarıyor. Rota adımları ince çizgilerle ayrılmış sefer satırları halinde.</dd>
+    <dt>Seçim ölçütü</dt><dd>Marka yer kimliğiyle ayırt edilecekse bu yön uygun. Başlığın başka semt ve uzun istasyon adlarıyla ölçeklenmesi uygulama fazında sınanmalı.</dd>
+  </dl>
+</section>
+
+<section id="C" class="direction">
+  <h2>C / Aktarma akışı</h2>
+  <p>Birden çok araç kullanırken yolcunun bir sonraki eylemi ve kalan zamanı görmesini sağlayan görev odaklı yön.</p>
+  <img class="board" src="C-summary.png" alt="C yönünün dört mobil ekranı yan yana">
+  <div class="files"><a href="C-home.png">C-home.png</a><a href="C-stop.png">C-stop.png</a><a href="C-route.png">C-route.png</a><a href="C-dark.png">C-dark.png</a><a href="C-summary.png">C-summary.png</a></div>
+  <ul class="swatches"><li><i style="--color:#261b33"></i>Mürekkep #261B33</li><li><i style="--color:#5d2c98"></i>Mor #5D2C98</li><li><i style="--color:#efe5fc"></i>Lila #EFE5FC</li><li><i style="--color:#dff2e9"></i>Raylı hat #DFF2E9</li><li><i style="--color:#21192e"></i>Gece #21192E</li></ul>
+  <dl>
+    <dt>Tipografi</dt><dd>Bahnschrift başlık ve önemli sayılarda, Segoe UI açıklamalarda. 38 px ana başlık. Panoda 86 px geri sayım, hemen altında kalkış saati.</dd>
+    <dt>Bileşenler</dt><dd>Öne çıkan bağlantı satırı hedefi ve ETA kaynağını birlikte gösteriyor. Rota şeridi vapur, yürüyüş ve M2 sırasını kodluyor. Haritanın altındaki talimat biniş saatini yineliyor. 500T, konumdan bağımsız kayıtlı hat olarak yer alıyor.</dd>
+    <dt>Seçim ölçütü</dt><dd>Ürün önce günlük aktarmayı kolaylaştıracaksa bu yön uygun. Canlı tahmin geciktiğinde veya sonraki adım değiştiğinde geri sayımın davranışı uygulama fazında tanımlanmalı.</dd>
+  </dl>
+</section>
+
+<section id="kaynak">
+  <h2>Kaynaklar ve üretim</h2>
+  <p><strong>Kurulan Codex becerisi.</strong> Anthropic’in resmî <code>frontend-design</code> becerisi. Sürüm ayrı bir semver etiketi yerine <code>e4bb5d960d87126ff3b3a8af1a104b7db67560ba</code> commit’iyle sabitlendi. Kurulum yerleşik OpenAI <code>skill-installer</code> ile yapıldı. <a href="https://github.com/anthropics/skills/tree/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/frontend-design">Anthropic kaynak dosyaları</a></p>
+  <p><strong>Harita ve senaryo.</strong> MapLibre için görsel referans, OpenFreeMap’in <code>20261122_124456_pt</code> vektör verisini yerel Canvas çizimine dönüştürüyor. Durak adları ve rota çizgileri prototip için yerleştirildi. Ekranlardaki ETA, sefer saatleri ve yolculuk süreleri örnek senaryo değerleri. Düğmeler görsel etkileşim öğeleri. <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları</a> · <a href="https://sehirhatlari.istanbul/tr/seferler/ic-hatlar/istanbul-ici-hatlar/kadikoy-karakoy-eminonu-163/">Şehir Hatları</a> · <a href="https://www.metro.istanbul/Hatlarimiz/HatDetay?hat=M2">Metro İstanbul</a> · <a href="https://iett.istanbul/Announcement/Detail/3115">İETT 500T</a></p>
+  <p><strong>Dosya yolları.</strong> Yukarıda listelenen 15 PNG ve bu rapor worktree’de <code>design/mockups/</code> altında, ayrıca cockpit’in Assets bölümünde aynı dosya adlarıyla yer alıyor. 12 ekran 390 × 844, dört ekranı yan yana gösteren 3 pano 1696 × 1036 piksel.</p>
+  <p><strong>Yeniden üretim.</strong> HTML giriş dosyası <code>design/mockups/index.html</code>. <code>?direction=B&amp;screen=stop</code> tek ekranı, <code>?direction=B&amp;summary</code> panoyu açar. <code>node design/mockups/render.mjs</code> kurulu Chrome Headless ile boyutları doğrulayarak 15 PNG üretir. Chrome yolu gerektiğinde <code>MOCKUP_CHROME</code> ortam değişkeniyle verilebilir. İşlem haritayı yerel veriden çizer.</p>
+</section>
+</main>
+</body>
+</html>

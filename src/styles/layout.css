@@ -34,6 +34,16 @@ textarea {
   color: inherit;
 }
 
+/* Prevent iOS Safari auto-zoom on form field focus (requires >= 16px) */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+body input:not([type="checkbox"]):not([type="radio"]),
+body .yer-giris input,
+body .offline-rail-screen select {
+  font-size: max(16px, 1rem);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -69,6 +79,7 @@ table.tarife td,
   left: 0;
   right: 0;
   height: 44vh;
+  height: 44dvh;
   z-index: 1;
   background: var(--kart-2);
   transition: height 0.28s var(--ease-sheet);
@@ -76,14 +87,17 @@ table.tarife td,
 
 body.genis #harita {
   height: 14vh;
+  height: 14dvh;
 }
 
 body.harita-buyuk #harita {
   height: 72vh;
+  height: 72dvh;
 }
 
 body.tam #harita {
   height: 100vh;
+  height: 100dvh;
 }
 
 /* ---------------- Floating Map Controls (Glassmorphism) ---------------- */
@@ -214,13 +228,14 @@ body.tam #harita {
   left: 0;
   right: 0;
   top: 41vh;
+  top: 41dvh;
   bottom: calc(var(--sekme) + var(--safe-bottom));
   z-index: 15;
   background: var(--bg);
   border-top-left-radius: var(--radius-lg);
   border-top-right-radius: var(--radius-lg);
   border-top: 1px solid var(--cizgi);
-  box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--golge-panel);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -233,14 +248,17 @@ body.tam #harita {
 
 body.genis #panel {
   top: 12vh;
+  top: 12dvh;
 }
 
 body.harita-buyuk #panel {
   top: 69vh;
+  top: 69dvh;
 }
 
 body.tam #panel {
   top: calc(100vh - var(--sekme) - var(--safe-bottom) - 44px);
+  top: calc(100dvh - var(--sekme) - var(--safe-bottom) - 44px);
 }
 
 #tutamak {
@@ -284,6 +302,87 @@ body.tam #panel {
   overscroll-behavior-y: contain;
   padding: 2px calc(14px + var(--safe-right)) 24px calc(14px + var(--safe-left));
   user-select: text;
+}
+
+/* ---------------- PWA Install & Update Banners ---------------- */
+.pwa-banner {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--vurgu-yumusak);
+  border: 1px solid color-mix(in srgb, var(--vurgu) 28%, var(--cizgi));
+  color: var(--yazi);
+}
+
+.pwa-banner-ikon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  color: var(--vurgu);
+  border: 1px solid color-mix(in srgb, var(--vurgu) 20%, var(--cizgi));
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
+.pwa-banner-metin {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.pwa-banner-baslik {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--yazi);
+}
+
+.pwa-banner-alt {
+  color: var(--soluk);
+}
+
+.pwa-banner-aksiyon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.pwa-update-banner .pwa-banner-metin {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pwa-kapat-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  line-height: 1;
+  font-size: 18px;
+  flex: 0 0 auto;
+}
+
+[data-theme="b"] .pwa-banner {
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  border-left: 3px solid var(--vurgu);
+  box-shadow: var(--golge-hafif);
+}
+
+[data-theme="b"] .pwa-banner-ikon {
+  background: var(--vurgu-yumusak);
+  border-color: color-mix(in srgb, var(--vurgu) 30%, var(--cizgi));
 }
 
 /* ---------------- Bottom Tab Navigation ---------------- */

@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -17,6 +19,57 @@ import java.util.Date;
 
 /** Renders only the last local snapshot whenever the host or the app requests an update. */
 public final class FavoriteWidgetProvider extends AppWidgetProvider {
+    private static final String APPEARANCE = "appearance";
+    private static final int[] PRIMARY_TEXT = {
+        R.id.favorite_widget_heading, R.id.favorite_widget_empty,
+        R.id.favorite_widget_stop_title, R.id.favorite_widget_line_title
+    };
+    private static final int[] SECONDARY_TEXT = {
+        R.id.favorite_widget_timestamp, R.id.favorite_widget_stop_eta, R.id.favorite_widget_line_eta
+    };
+
+    private static SharedPreferences preferences(Context context) {
+        return context.getSharedPreferences("favorite_widget_appearance", Context.MODE_PRIVATE);
+    }
+
+    static void setAppearance(Context context, String appearance) {
+        SharedPreferences prefs = preferences(context);
+        if (appearance.equals(prefs.getString(APPEARANCE, null))) return;
+        prefs.edit().putString(APPEARANCE, appearance).apply();
+        refreshAll(context);
+    }
+
+    private enum Palette {
+        A_LIGHT(R.drawable.favorite_widget_a_light, 0xff152132, 0xff526476),
+        A_DARK(R.drawable.favorite_widget_a_dark, 0xfff3f7ff, 0xffaebed1),
+        B_LIGHT(R.drawable.favorite_widget_b_light, 0xff19343a, 0xff50635f),
+        B_DARK(R.drawable.favorite_widget_b_dark, 0xfff9efd9, 0xffcccebd);
+
+        final int background;
+        final int text;
+        final int secondary;
+
+        Palette(int background, int text, int secondary) {
+            this.background = background;
+            this.text = text;
+            this.secondary = secondary;
+        }
+    }
+
+    private static void applyAppearance(Context context, RemoteViews views) {
+        boolean night = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        Palette palette = switch (preferences(context).getString(APPEARANCE, night ? "a-dark" : "a-light")) {
+            case "a-dark" -> Palette.A_DARK;
+            case "b-light" -> Palette.B_LIGHT;
+            case "b-dark" -> Palette.B_DARK;
+            default -> Palette.A_LIGHT;
+        };
+        views.setInt(android.R.id.background, "setBackgroundResource", palette.background);
+        for (int id : PRIMARY_TEXT) views.setTextColor(id, palette.text);
+        for (int id : SECONDARY_TEXT) views.setTextColor(id, palette.secondary);
+    }
+
     /** Refresh the launcher after a successful snapshot replacement. */
     public static void refreshAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
@@ -37,6 +90,7 @@ public final class FavoriteWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews render(Context context, FavoriteWidgetSnapshot snapshot, long nowMs) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.favorite_widget);
+        applyAppearance(context, views);
         Intent launch = Intent.makeMainActivity(new ComponentName(context, MainActivity.class));
         views.setOnClickPendingIntent(android.R.id.background,
                 PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE));

@@ -1,0 +1,44 @@
+{
+  "name": "İstanbul Ulaşım",
+  "identifier": "com.berk.istanbululasim.source",
+  "subtitle": "İstanbul için canlı ulaşım ve akıllı rota",
+  "description": "İstanbul Ulaşım’ın ücretsiz iOS test sürümleri için SideStore ve AltStore kaynağı.",
+  "iconURL": "https://istanbul-ulasim.pages.dev/icons/icon-512.png",
+  "website": "https://istanbul-ulasim.pages.dev",
+  "sourceURL": "https://istanbul-ulasim.pages.dev/altstore-source.json",
+  "tintColor": "#0F62FE",
+  "featuredApps": [
+    "com.berk.istanbululasim"
+  ],
+  "apps": [
+    {
+      "name": "İstanbul Ulaşım",
+      "bundleIdentifier": "com.berk.istanbululasim",
+      "developerName": "İstanbul Ulaşım",
+      "subtitle": "Canlı ulaşım ve akıllı rota",
+      "localizedDescription": "Canlı İETT ve Metrobüs takibi, Metro, Marmaray ve Vapur seferleri, İSPARK doluluk bilgisi ve akıllı rota planlama.",
+      "iconURL": "https://istanbul-ulasim.pages.dev/icons/icon-512.png",
+      "tintColor": "#0F62FE",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.1",
+          "buildVersion": "2",
+          "date": "2026-11-28T17:04:00Z",
+          "localizedDescription": "İki seçilebilir tema, MapLibre harita ve iOS iyileştirmeleri.",
+          "downloadURL": "https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa",
+          "size": 4351106,
+          "sha256": "499c871f3a82ce5ca7a42e80a228d430160adfe0ba9d0d19bb16a8e6def94d73",
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocationWhenInUseUsageDescription": "Konumunuzu, size en yakın durakları ve istasyonları göstermek ve rota planlamak için kullanıyoruz."
+        }
+      }
+    }
+  ],
+  "news": []
+}

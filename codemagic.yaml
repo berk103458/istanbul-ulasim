@@ -1,0 +1,83 @@
+# Codemagic CI — iOS TestFlight (Mac'siz derleme)
+# Faz 8C-2 / İstanbul Ulaşım
+#
+# Gizli bilgi POLİTİKASI:
+#   Depoya hiçbir anahtar, sertifika veya kimlik bilgisi KONULMAZ.
+#   Tüm gizli değerler Codemagic ortam değişkeni / gizli grup veya
+#   entegrasyon adı olarak Codemagic UI'da saklanır.
+#
+# App Store Connect API Key entegrasyonu (Codemagic UI'da bir kez kurulur):
+#   Team settings → Team integrations → Developer Portal → Add key
+#   "App Store Connect API key name" (aşağıda integration name olarak referans)
+#   + Issuer ID + Key ID + App Store Connect API Key (.p8) dosyası.
+#   Gerekli yetki: App Manager.
+#   Ayrıntılar: docs/ios-testflight.md
+#
+# Gizli ortam değişkenleri kullanılacaksa (entegrasyon yerine), Codemagic'te
+# secret environment group içinde tanımlanır ve aşağıdaki referanslarla
+# okunur — repo'ya değer girilmez:
+#   APP_STORE_CONNECT_PRIVATE_KEY     (.p8 dosyasının içeriği; Codemagic secret)
+#   APP_STORE_CONNECT_KEY_IDENTIFIER  (Key ID)
+#   APP_STORE_CONNECT_ISSUER_ID       (Issuer ID)
+# Örnek (entegrasyon yerine env var kullanımı için publishing bölümünü değiştirin):
+#   environment:
+#     groups:
+#       - appstore_credentials
+#   publishing:
+#     app_store_connect:
+#       api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+#       key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+#       issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+#       submit_to_testflight: true
+
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    # App Store Connect API Key entegrasyonu (Codemagic UI'daki entegrasyon adı;
+    # gizli değer repo'da değil, Codemagic'de saklanır).
+    integrations:
+      app_store_connect: app_store_connect_api_key
+
+    environment:
+      xcode: latest # Xcode 26 veya daha yeni; Capacitor 8 Xcode 26.0+ ister
+      node: 22
+      ios_signing:
+        # App Store / TestFlight dağıtımı için distribution profili
+        distribution_type: app_store
+        bundle_identifier: com.berk.istanbululasim
+      environment_variables:
+        # Gizli değil; yalnızca log gürültüsünü azaltır.
+        FASTLANE_DISABLE_COLORS: "1"
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+
+      - name: Build web assets
+        script: npm run build
+
+      - name: Sync Capacitor iOS
+        script: npx cap sync ios
+
+      - name: Set up code signing settings on Xcode project (automatic signing)
+        script: xcode-project use-profiles
+
+      - name: Build IPA
+        script: xcode-project build-ipa
+
+    publishing:
+      app_store_connect:
+        # Kayıtlı App Store Connect API Key entegrasyonunu kullan
+        auth: integration
+        # Yüklenen build'i TestFlight'a otomatik gönder
+        submit_to_testflight: true

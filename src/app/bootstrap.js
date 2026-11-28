@@ -1,4 +1,3 @@
-import L from "leaflet";
 import { API } from "../core/api.js";
 import { androidFavoriteWidget } from "../core/favoriteWidget.js";
 import { KV } from "../core/storage.js";
@@ -7,7 +6,9 @@ import { createMapController } from "../map/mapController.js";
 import { createPilotLayersController } from "../map/pilotLayersController.js";
 import "../map/pilotLayersStyles.css";
 import { createAppStore } from "../state/store.js";
+import { showAppearanceWelcome } from "../ui/appearance.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";
+import { createAppearance } from "./appearance.js";
 import { createBottomSheet } from "./bottomSheet.js";
 import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
 import { createLiveUpdates } from "./liveUpdates.js";
@@ -15,7 +16,7 @@ import { createNavigation } from "./navigation.js";
 import { ensureToastContainer } from "./notifications.js";
 import { baslikHTML, createPanelView, onYukle } from "./panelView.js";
 import { bindPlatformEvents } from "./platformEvents.js";
-import { createPwaInstall } from "./pwa.js";
+import { createPwaInstall, syncThemeMeta } from "./pwa.js";
 import { createSettings } from "./settings.js";
 import { bindViewEvents } from "./viewEvents.js";
 import { createViews } from "./views.js";
@@ -44,12 +45,37 @@ export async function bootstrap() {
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
     openSettings: async () => (await views.modal.get()).openSettings(),
     setRoutePlace: async (alan, yer) => (await views.routeView.get()).setRoutePlace(alan, yer),
-    applyTheme: (theme) => settings.applyTheme(theme),
+    applyTheme: (mode) => {
+      const result = appearance.setColorMode(mode);
+      const state = store.get();
+      syncThemeMeta({
+        theme: state.appearance.theme,
+        colorMode: document.documentElement.dataset.colorMode || (state.theme === "dark" ? "dark" : "light"),
+        modePreference: state.theme,
+      });
+      return result;
+    },
+    selectAppearance: (theme) => appearance.select(theme),
     setNearbyCache: (list) => panelView.setNearbyCache(list),
   };
 
   const mc = createMapController(S, callbacks);
   const widgetPlugin = androidFavoriteWidget();
+  const appearance = createAppearance(store, {
+    root: document.documentElement,
+    systemDark: window.matchMedia("(prefers-color-scheme: dark)"),
+    onChange(change) {
+      mc.onThemeChange(change);
+      syncThemeMeta({
+        theme: change.theme,
+        colorMode: change.colorMode,
+        modePreference: store.get().theme,
+      });
+      widgetPlugin?.setAppearance?.({ theme: change.theme, colorMode: change.colorMode })
+        .catch((error) => console.warn("Favorite widget appearance could not be saved", error));
+    },
+  });
+  new ResizeObserver(() => mc.map.invalidateSize({ animate: false, debounceMoveend: true })).observe(mc.map.getContainer());
   const favoriteWidget = widgetPlugin && createFavoriteWidgetSync({
     plugin: widgetPlugin,
     state: S,
@@ -71,7 +97,15 @@ export async function bootstrap() {
   const pwaInstall = createPwaInstall(S, { sayfa: navigation.sayfa, panelYenile });
   const panelView = createPanelView(S, mc, views, navigation, pwaInstall);
   const settings = createSettings(store, mc);
+  const welcome = document.querySelector("#appearanceWelcome");
+  let skipWelcome;
 
+  document.querySelector("#homeSearch").addEventListener("click", async () => {
+    Object.assign(S.rota, { aktif: "nereye", metin: "", oneriler: [] });
+    navigation.selectTab("rota");
+    await ciz(true);
+    document.querySelector("#yer_nereye")?.focus();
+  });
   settings.bind();
   bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall });
   bottomSheet.bind();
@@ -81,6 +115,11 @@ export async function bootstrap() {
     geri: navigation.geri,
     panelKonum: bottomSheet.panelKonum,
     panelAyarla: bottomSheet.panelAyarla,
+    dismissWelcome() {
+      if (!welcome.open) return false;
+      skipWelcome();
+      return true;
+    },
   });
   pwaInstall.bind();
   liveUpdates.startTimers();
@@ -89,13 +128,13 @@ export async function bootstrap() {
   ensureToastContainer();
   API.tarife?.yukle?.({ canli: false }).catch(() => {});
   await settings.restore();
+  skipWelcome = showAppearanceWelcome(welcome, appearance);
   if (favoriteWidget) {
     KV.onFavoritesSaved(favoriteWidget.save);
     void favoriteWidget.save(S);
   }
   const pilotLayers = createPilotLayersController({
     map: mc.map,
-    leaflet: L,
     storage: KV,
     container: document.querySelector("#pilotLayersControl"),
     statusContainer: document.querySelector("#pilotLayersStatus"),

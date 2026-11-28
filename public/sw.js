@@ -1,6 +1,6 @@
 const CACHE_VERSION = "v5.0.0";
 const CACHE_PREFIX = "istanbul-ulasim-";
-const APP_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}-rail`;
+const APP_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}-appearance`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
 const TILE_CACHE = `${CACHE_PREFIX}tiles-v1`;
 const VALID_CACHES = new Set([APP_CACHE, DATA_CACHE, TILE_CACHE]);

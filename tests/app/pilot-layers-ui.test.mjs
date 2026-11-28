@@ -17,7 +17,7 @@ import {
   clusterPilotStops,
   createPilotLayersController,
   enforceGeometryOnlyBundle,
-  leafletBoundsToViewBbox,
+  mapBoundsToViewBbox,
   renderPilotRoutePopupHTML,
   renderPilotSelectorHTML,
   renderPilotStatusPillHTML,
@@ -276,7 +276,7 @@ function createFakeDom() {
   };
 }
 
-// ---------------- Mock Leaflet & Map Harness ----------------
+// ---------------- Mock map graphics & Map Harness ----------------
 function createMockBounds({ minLat, maxLat, minLon, maxLon }) {
   return {
     getSouth: () => minLat,
@@ -296,7 +296,7 @@ function createMockBounds({ minLat, maxLat, minLon, maxLon }) {
   };
 }
 
-function createMockLeaflet() {
+function createMockMapGraphics() {
   const created = { groups: [], polylines: [], markers: [] };
 
   const makeLayerGroup = () => {
@@ -673,12 +673,12 @@ describe("Faz 6C Pilot UI — TR/EN i18n parity & bilingual rendering", () => {
       const host = dom.createElement("div");
       const statusHost = dom.createElement("div");
       const map = createMockMap();
-      const { L, created } = createMockLeaflet();
+      const { L, created } = createMockMapGraphics();
       const core = createFakePilotCore({ deniz: makeDenizBundle() });
 
       const ctrl = createPilotLayersController({
         map,
-        leaflet: L,
+        graphics: L,
         container: host,
         statusContainer: statusHost,
         pilotCore: core,
@@ -721,7 +721,7 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
     const host = dom.createElement("div");
     const statusHost = dom.createElement("div");
     const map = createMockMap();
-    const { L } = createMockLeaflet();
+    const { L } = createMockMapGraphics();
 
     let resolveLoad;
     const core = createFakePilotCore({
@@ -733,7 +733,7 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
 
     const ctrl = createPilotLayersController({
       map,
-      leaflet: L,
+      graphics: L,
       container: host,
       statusContainer: statusHost,
       pilotCore: core,
@@ -770,7 +770,7 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
       bounds: { minLat: 40.98, maxLat: 41.05, minLon: 28.95, maxLon: 29.05 },
       zoom: 13,
     });
-    const { L } = createMockLeaflet();
+    const { L } = createMockMapGraphics();
     const core = createFakePilotCore({
       deniz: makeDenizBundle(),
       taksi_dolmus: makeTaxiDolmusBundle(),
@@ -778,7 +778,7 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
 
     const ctrl = createPilotLayersController({
       map,
-      leaflet: L,
+      graphics: L,
       pilotCore: core,
       lang: "tr",
     });
@@ -817,12 +817,12 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
       bounds: { minLat: 40.98, maxLat: 41.06, minLon: 28.95, maxLon: 29.06 },
       zoom: 11,
     });
-    const { L, created } = createMockLeaflet();
+    const { L, created } = createMockMapGraphics();
     const core = createFakePilotCore({ minibus_duraklar: makeMinibusStopsBundle(150) });
 
     const ctrl = createPilotLayersController({
       map,
-      leaflet: L,
+      graphics: L,
       pilotCore: core,
       lang: "tr",
     });
@@ -868,7 +868,7 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
       });
     }
     const bundle = enforceGeometryOnlyBundle({ ok: true, status: "ready", layerId: "minibus_hatlar", mode: "minibus", routes, stops: [] });
-    const viewBbox = leafletBoundsToViewBbox({ minLat: 40.94, maxLat: 41.1, minLon: 28.95, maxLon: 29.05 }, 0);
+    const viewBbox = mapBoundsToViewBbox({ minLat: 40.94, maxLat: 41.1, minLon: 28.95, maxLon: 29.05 }, 0);
     const res = selectVisiblePilotFeatures(bundle, viewBbox, 11);
 
     assert.equal(res.visibleRouteCount, 120);
@@ -885,7 +885,7 @@ describe("Faz 6C Pilot UI — Missing, corrupt, stale data & İBB attribution", 
     const host = dom.createElement("div");
     const statusHost = dom.createElement("div");
     const map = createMockMap();
-    const { L } = createMockLeaflet();
+    const { L } = createMockMapGraphics();
 
     let attempt = 0;
     const core = createFakePilotCore({
@@ -911,7 +911,7 @@ describe("Faz 6C Pilot UI — Missing, corrupt, stale data & İBB attribution", 
 
     const ctrl = createPilotLayersController({
       map,
-      leaflet: L,
+      graphics: L,
       container: host,
       statusContainer: statusHost,
       pilotCore: core,
@@ -959,7 +959,7 @@ describe("Faz 6C Pilot UI — Missing, corrupt, stale data & İBB attribution", 
       },
     });
     const map = createMockMap();
-    const { L, created } = createMockLeaflet();
+    const { L, created } = createMockMapGraphics();
     const core = createFakePilotCore({
       deniz: staleBundle,
       minibus_hatlar: { ok: false, status: "corrupt", layerId: "minibus_hatlar", routes: [], stops: [] },
@@ -967,7 +967,7 @@ describe("Faz 6C Pilot UI — Missing, corrupt, stale data & İBB attribution", 
 
     const ctrl = createPilotLayersController({
       map,
-      leaflet: L,
+      graphics: L,
       pilotCore: core,
       initialOpen: true,
       lang: "tr",
@@ -1011,7 +1011,7 @@ describe("Faz 6C Pilot UI — Keyboard accessibility & ARIA semantics", () => {
     try {
       const host = dom.createElement("div");
       const map = createMockMap();
-      const { L } = createMockLeaflet();
+      const { L } = createMockMapGraphics();
       const core = createFakePilotCore({ deniz: makeDenizBundle(), taksi_dolmus: makeTaxiDolmusBundle() });
 
       const persisted = new Map();
@@ -1022,7 +1022,7 @@ describe("Faz 6C Pilot UI — Keyboard accessibility & ARIA semantics", () => {
 
       const ctrl = createPilotLayersController({
         map,
-        leaflet: L,
+        graphics: L,
         container: host,
         pilotCore: core,
         storage,
@@ -1084,7 +1084,7 @@ describe("Faz 6C Pilot UI — Keyboard accessibility & ARIA semantics", () => {
       // New controller restores persisted active layers
       const ctrl2 = createPilotLayersController({
         map,
-        leaflet: L,
+        graphics: L,
         pilotCore: core,
         storage,
         mode: "inline",
