@@ -1,6 +1,7 @@
 import { Bridge } from "../core/bridge.js";
 import { favoriteFoldersFor } from "../core/favorites.js";
 import { KV } from "../core/storage.js";
+import { placeLabel, routePlace } from "../core/savedPlaces.js";
 import { t } from "../i18n/index.js";
 import { hataMesaji } from "../map/mapController.js";
 import { iconSvg } from "../ui/icons.js";
@@ -36,6 +37,16 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   document.addEventListener("click", async (e) => {
     const installAction = pwaInstall.handleClick(e.target);
     if (installAction) return installAction;
+
+    if (e.target.closest("[data-yeri-yonet]")) return (await modal.get()).savedPlacesList();
+    const placeShortcut = e.target.closest("[data-kayitli]");
+    if (placeShortcut) {
+      const { kayitli: id, kayitliAlan: field = "nereye" } = placeShortcut.dataset;
+      const place = S.placeList?.find((entry) => entry.id === id);
+      if (place) return (await routeView.get()).setRoutePlace(field, routePlace(place, placeLabel(place.type, place.name)));
+      if (id === "ev" || id === "is") return (await modal.get()).savedPlaceEditor(id);
+      return;
+    }
 
     if (sayfa().tur === "rayli" && e.target.closest("button[data-ray-sema]")) {
       return git({ tur: "raysem" });
@@ -211,8 +222,6 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
     if (d.rotaPaylas != null) return (await routeView.get()).shareRoute(+d.rotaPaylas);
-    if (d.kayitli) return (await routeView.get()).handleSavedPlace(d.kayitli, false);
-    if (d.kayitliDuzenle) return (await routeView.get()).handleSavedPlace(d.kayitliDuzenle, true);
     if (d.akilliRota) {
       const target = S.savedPlaces?.[d.akilliRota];
       if (target) return (await routeView.get()).setRoutePlace("nereye", target);

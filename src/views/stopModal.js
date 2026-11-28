@@ -10,6 +10,7 @@ import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
 import { API } from "../core/api.js";
 import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../core/favoriteWidget.js";
 import { Bridge } from "../core/bridge.js";
+import { createPlacesPanel } from "./placesPanel.js";
 import { iconSvg } from "../ui/icons.js";
 import { appearanceOptions } from "../ui/appearance.js";
 import { t, getLang, setLang } from "../i18n/index.js";
@@ -180,6 +181,14 @@ export function createStopModal(S, mc, callbacks = {}) {
   const resolvedStore = resolveStore(S, callbacks);
   let previousFocus = null;
   let disposeStopMap;
+  const places = callbacks.savedPlaces && createPlacesPanel({
+    saved: callbacks.savedPlaces, state: S, openSettings,
+    show(html) {
+      renderBox(html, { kind: "places", focusSelector: "#modalBaslik" });
+      return modalEl().querySelector(".modal-places");
+    },
+    setDisposer(dispose) { disposeStopMap = dispose; },
+  });
 
   function setBackgroundHidden(hidden) {
     for (const sel of BACKGROUND_REGIONS) {
@@ -1071,6 +1080,11 @@ export function createStopModal(S, mc, callbacks = {}) {
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
       </div>
 
+      ${places ? `<div class="places-shortcuts">
+        <button type="button" class="btn" id="settingsAccount">${esc(t(callbacks.savedPlaces.hasSession ? "account.title" : "account.open"))}</button>
+        <button type="button" class="btn" id="settingsPlaces">${esc(t("places.title"))}</button>
+      </div>` : ""}
+
       <fieldset class="appearance-options settings-appearance">
         <legend>${esc(t("appearance.title"))}</legend>
         ${appearanceOptions("settings-theme", S.appearance?.theme || "a")}
@@ -1162,6 +1176,8 @@ export function createStopModal(S, mc, callbacks = {}) {
       { ...options, kind: "settings" }
     );
 
+    document.querySelector("#settingsAccount")?.addEventListener("click", () => places.account());
+    document.querySelector("#settingsPlaces")?.addEventListener("click", () => places.list(openSettings));
     document.querySelectorAll('input[name="settings-theme"]').forEach((input) => {
       input.addEventListener("change", () => callbacks.selectAppearance?.(input.value));
     });
@@ -1356,5 +1372,7 @@ export function createStopModal(S, mc, callbacks = {}) {
     openFavoriteFolders,
     openIspark,
     openSettings,
+    savedPlaceEditor: (type) => places?.edit(type),
+    savedPlacesList: () => places?.list(),
   };
 }

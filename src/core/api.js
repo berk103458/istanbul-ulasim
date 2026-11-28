@@ -667,19 +667,24 @@ const transitous = {
   },
 
   async yerAra(metin, yakin) {
+    const l = await transitous.geocode(metin, yakin);
+    return l.map((x) => ({
+      ad: x.name,
+      alt: x.type === "STOP" ? "Durak" : x.type === "ADDRESS" ? "Adres" : "Yer",
+      lat: x.lat,
+      lon: x.lon,
+      tur: x.type === "STOP" ? "durak" : "yer",
+    }));
+  },
+
+  async geocode(metin, yakin, language = "tr", useProxyFallback = false) {
     const u =
-      `${TR}geocode?text=${encodeURIComponent(metin)}&language=tr` +
+      `${TR}geocode?text=${encodeURIComponent(metin)}&language=${language === "en" ? "en" : "tr"}` +
       (yakin ? `&place=${yakin.lat},${yakin.lon}` : "&place=41.01,28.98");
-    const l = JSON.parse(await http(u));
-    return l
-      .filter((x) => x.lat > 40.7 && x.lat < 41.4 && x.lon > 27.9 && x.lon < 29.95)
-      .map((x) => ({
-        ad: x.name,
-        alt: x.type === "STOP" ? "Durak" : x.type === "ADDRESS" ? "Adres" : "Yer",
-        lat: x.lat,
-        lon: x.lon,
-        tur: x.type === "STOP" ? "durak" : "yer",
-      }));
+    const direct = () => http(u, { strict: useProxyFallback }).then(JSON.parse);
+    const l = useProxyFallback && Bridge.runtime !== "node" ? await direct().catch(async () =>
+      JSON.parse(await http(u, { forceProxy: true, strict: true }))) : await direct();
+    return l.filter((x) => x.lat > 40.7 && x.lat < 41.4 && x.lon > 27.9 && x.lon < 29.95);
   },
 
   async yakinDuraklar(lat, lon, yaricapM = 650) {

@@ -141,7 +141,10 @@ export function createNearbyView(S, mc, callbacks) {
     const hour = new Date().getHours();
     const ev = S.savedPlaces?.ev;
     const is = S.savedPlaces?.is;
-    const items = [];
+    const items = [`<div class="places-shortcuts" role="group" aria-label="${esc(t("route.savedPlacesAria"))}">
+      <button type="button" class="cip" data-kayitli="ev" ${ev ? `title="${esc(ev.ad)}"` : ""}>${iconSvg("home", 16)} ${esc(t("route.home"))}${ev ? "" : ` · ${esc(t("places.noAddress"))}`}</button>
+      <button type="button" class="cip" data-kayitli="is" ${is ? `title="${esc(is.ad)}"` : ""}>${iconSvg("work", 16)} ${esc(t("route.work"))}${is ? "" : ` · ${esc(t("places.noAddress"))}`}</button>
+    </div>`];
 
     if (hour >= 6 && hour < 12 && is) {
       items.push(`

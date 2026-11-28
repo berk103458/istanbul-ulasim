@@ -8,6 +8,7 @@ import { KV } from "../core/storage.js";
 import { API } from "../core/api.js";
 import { Bridge } from "../core/bridge.js";
 import { Plan } from "../core/router.js";
+import { placeLabel } from "../core/savedPlaces.js";
 import { iconSvg } from "../ui/icons.js";
 import { getLang, t } from "../i18n/index.js";
 import { routeAccessibilityPreferenceLabel, createRouteAccessibilitySummary } from "../ui/routeAccessibility.js";
@@ -273,7 +274,6 @@ export function createRouteView(S, mc, callbacks) {
   let yerAramaNo = 0;
   let yerAramaZaman = null;
   let secimAlani = null;
-  let kaydedilenAlan = null; // "ev" | "is" when user is setting a saved place
   let accessibilityPreference = false;
   let searchOptions = {};
   let journeyPanel;
@@ -994,13 +994,6 @@ export function createRouteView(S, mc, callbacks) {
       lon: e.latlng.lng,
       tur: "harita",
     };
-    if (kaydedilenAlan) {
-      S.savedPlaces[kaydedilenAlan] = yer;
-      KV.set("savedPlaces", S.savedPlaces);
-      kaydedilenAlan = null;
-      callbacks.ciz(true);
-      return;
-    }
     S.rota.aktif = alan;
     yerSec(yer);
   }
@@ -1032,19 +1025,6 @@ export function createRouteView(S, mc, callbacks) {
     const secilen = y.benim
       ? { benim: true, ad: t("route.myLocation") }
       : { ad: y.ad, alt: y.alt, lat: y.lat, lon: y.lon, tur: y.tur, durak, kod: y.kod };
-
-    if (kaydedilenAlan) {
-      if (!secilen.benim) {
-        S.savedPlaces[kaydedilenAlan] = secilen;
-        KV.set("savedPlaces", S.savedPlaces);
-      }
-      kaydedilenAlan = null;
-      R.aktif = null;
-      R.metin = "";
-      R.oneriler = [];
-      callbacks.ciz(true);
-      return;
-    }
 
     const alan = R.aktif || "nereye";
     R[alan] = secilen;
@@ -1169,15 +1149,10 @@ export function createRouteView(S, mc, callbacks) {
     let html = callbacks.baslikHTML(esc(t("route.title")), false);
     html += '<div data-route-journey="planner" hidden></div>';
 
-    // Quick Ev & İş Saved Places
-    const ev = S.savedPlaces?.ev;
-    const is = S.savedPlaces?.is;
+    const places = S.placeList || [];
     html += `
-      <div class="hizli-yerler" role="group" aria-label="${esc(t("route.savedPlacesAria"))}">
-        <button type="button" class="cip" data-kayitli="ev">${iconSvg("home", 15)} ${esc(t("route.home"))}${ev ? ` · ${esc(ev.ad.slice(0, 14))}` : ` ${esc(t("route.add"))}`}</button>
-        ${ev ? `<button type="button" class="cip" data-kayitli-duzenle="ev" title="${esc(t("route.editHome"))}" aria-label="${esc(t("route.editHome"))}">${esc(t("common.edit"))}</button>` : ""}
-        <button type="button" class="cip" data-kayitli="is">${iconSvg("work", 15)} ${esc(t("route.work"))}${is ? ` · ${esc(is.ad.slice(0, 14))}` : ` ${esc(t("route.add"))}`}</button>
-        ${is ? `<button type="button" class="cip" data-kayitli-duzenle="is" title="${esc(t("route.editWork"))}" aria-label="${esc(t("route.editWork"))}">${esc(t("common.edit"))}</button>` : ""}
+      <div class="places-shortcuts">
+        <button type="button" class="cip" data-yeri-yonet>${iconSvg("konum", 15)} ${esc(t("places.title"))}</button>
       </div>`;
 
     const giris = (alan, labelKey, phKey) => {
@@ -1197,6 +1172,18 @@ export function createRouteView(S, mc, callbacks) {
         ${giris("nereye", "route.toLabel", "route.toPlaceholder")}
         <button type="button" class="btn ikon" data-degistir title="${esc(t("route.swap"))}" aria-label="${esc(t("route.swap"))}" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--kart)">${iconSvg("swap", 17)}</button>
       </div>`;
+
+    if (places.length) {
+      const fields = R.aktif ? [R.aktif] : ["nereden", "nereye"];
+      html += fields.map((field) => {
+        const fieldLabel = t(field === "nereden" ? "route.fromLabel" : "route.toLabel");
+        return `<div class="route-saved-group" role="group" aria-label="${esc(fieldLabel)}">
+          <div class="alt">${esc(fieldLabel)}</div>
+          <div class="hizli-yerler route-saved-choices">${places.map((place) => `<button type="button" class="cip"
+              data-kayitli="${esc(place.id)}" data-kayitli-alan="${field}" title="${esc(place.address)}">${iconSvg(place.icon, 15)} ${esc(placeLabel(place.type, place.name))}</button>`).join("")}</div>
+        </div>`;
+      }).join("");
+    }
 
     const zv = R.zaman || "";
     html += `
@@ -1221,7 +1208,7 @@ export function createRouteView(S, mc, callbacks) {
           ${iconSvg("chevronRight", 16)}
         </button>`;
       const ozel = [];
-      if (R.aktif === "nereden" && !kaydedilenAlan) {
+      if (R.aktif === "nereden") {
         ozel.push({ tur: "benim", ad: t("route.myLocation"), alt: t("route.yourCurrentPos"), benim: true });
       }
       ozel.push({ tur: "harita", ad: t("route.tapMap"), alt: t("route.tapMapHint"), harita: true });
@@ -1447,25 +1434,6 @@ export function createRouteView(S, mc, callbacks) {
     }
   }
 
-  function handleSavedPlace(alan, editMode = false) {
-    const saved = S.savedPlaces?.[alan];
-    if (saved && !editMode) {
-      const target = S.rota.aktif === "nereden" ? "nereden" : "nereye";
-      S.rota[target] = saved;
-      S.rota.aktif = null;
-      if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
-      callbacks.ciz(true);
-      if (S.rota.nereden && S.rota.nereye) rotaBul();
-      return;
-    }
-    kaydedilenAlan = alan;
-    S.rota.aktif = "nereye";
-    S.rota.metin = "";
-    S.rota.oneriler = [];
-    callbacks.ciz();
-    setTimeout(() => document.querySelector("#yer_nereye")?.focus(), 40);
-  }
-
   async function setRoutePlace(alan, yer) {
     S.rota[alan] = yer;
     if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
@@ -1487,7 +1455,6 @@ export function createRouteView(S, mc, callbacks) {
     secimBaslat,
     secimBitir,
     shareRoute,
-    handleSavedPlace,
     setRoutePlace,
   };
 }
