@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  androidFavoriteWidget, createFavoriteWidgetPublisher, widgetGpsEta, widgetLine,
+  widgetScheduledEta, widgetStop,
+} from "../../src/core/favoriteWidget.js";
+
+const start = Date.parse("2026-11-28T08:00:00Z");
+const line = widgetLine("18K");
+const stop = { kod: 42, stopId: "tr:42", ad: "Kadıköy" };
+const gps = { durumKod: "ON_TIME", guven: "high", sonGuncellemeSn: 30, dakika: 6, saniye: 360 };
+
+function publisher(getFavorites, now = () => start) {
+  const snapshots = [];
+  const plugin = { async replaceSnapshot({ snapshot }) {
+    snapshots.push(snapshot);
+    return { replaced: true };
+  } };
+  return { snapshots, ...createFavoriteWidgetPublisher({ plugin, getFavorites, now }) };
+}
+
+test("publishes the complete ordered version 1 snapshot, including a cleared list", async () => {
+  const { snapshots, publish } = publisher(() => ({ favoriler: ["18K", " 18K ", "14BK"], favoriDuraklar: [stop, stop, null, { stopId: "rail", ad: "Üsküdar" }] }));
+  await publish();
+  await publish({ favoriler: [], favoriDuraklar: [] });
+  assert.deepEqual(snapshots, [
+    { version: 1, capturedAtMs: start, validUntilMs: start + 86400000, favorites: [
+      { kind: "stop", provider: "iett", id: "42", title: "Kadıköy" },
+      { kind: "stop", provider: "transitous", id: "rail", title: "Üsküdar" },
+      line, widgetLine("14BK"),
+    ] },
+    { version: 1, capturedAtMs: start, validUntilMs: start + 86400000, favorites: [] },
+  ]);
+});
+
+test("preserves GPS observation, arrival and expiry when re-saving, expiring or re-rendering", async () => {
+  let now = start;
+  const favorites = { favoriler: ["18K"], favoriDuraklar: [] };
+  const { snapshots, publish } = publisher(() => favorites, () => now);
+  const observedAtMs = start - 30000;
+  const eta = widgetGpsEta(gps, observedAtMs, start);
+  assert.deepEqual(eta, { source: "iett-gps", mode: "live", observedAtMs, arrivalAtMs: start + 360000, validUntilMs: observedAtMs + 240000 });
+  await publish(undefined, [{ favorite: line, eta }]);
+  now += 60000;
+  await publish(undefined, [{ favorite: line, eta: widgetGpsEta(gps, observedAtMs, now) }]);
+  assert.equal(snapshots.length, 1);
+  favorites.favoriDuraklar = [stop];
+  await publish();
+  assert.deepEqual(snapshots.at(-1).favorites[1].eta, eta);
+  now = eta.validUntilMs;
+  await publish();
+  assert.equal(snapshots.length, 3);
+  assert.deepEqual(snapshots.at(-1).favorites[1].eta, eta);
+});
+
+test("keeps verified schedules distinct, and rejects unverified realtime or timestamp-less GPS", async () => {
+  let now = start;
+  const { snapshots, publish } = publisher(() => ({ favoriDuraklar: [stop] }), () => now);
+  const item = { kalkisISO: new Date(start + 900000).toISOString() };
+  const schedule = widgetScheduledEta(item, start);
+  const favorite = widgetStop(stop);
+  const eta = widgetGpsEta(gps, start - 30000, start);
+  assert.equal(widgetScheduledEta({ ...item, canli: true }, start), null);
+  assert.equal(widgetGpsEta(gps, null, start), null);
+  assert.equal(widgetGpsEta({ dakika: 6 }, start - 30000, start), null);
+  await publish(undefined, [{ favorite, eta: schedule }, { favorite, eta }]);
+  assert.equal(snapshots.at(-1).favorites[0].eta.mode, "live");
+  now = eta.validUntilMs;
+  await publish();
+  assert.deepEqual(snapshots.at(-1).favorites[0].eta, {
+    source: "transitous-schedule", mode: "schedule", observedAtMs: start,
+    arrivalAtMs: start + 900000, validUntilMs: start + 900000,
+  });
+});
+
+test("serializes equal-time writes and discards ETA for deleted favorites", async () => {
+  const calls = [];
+  let release;
+  const writing = new Promise((resolve) => { release = resolve; });
+  const plugin = { async replaceSnapshot({ snapshot }) {
+    calls.push(snapshot);
+    if (calls.length === 1) await writing;
+    return { replaced: true };
+  } };
+  let favorites = { favoriler: ["18K"] };
+  const { publish } = createFavoriteWidgetPublisher({ plugin, getFavorites: () => favorites, now: () => start });
+  const update = { favorite: line, eta: widgetGpsEta(gps, start - 30000, start) };
+  const first = publish(undefined, [update]);
+  favorites = { favoriler: [] };
+  const deletion = publish();
+  const lateUpdate = publish(undefined, [update]);
+  await Promise.resolve();
+  assert.equal(calls.length, 1);
+  release();
+  await Promise.all([first, deletion, lateUpdate]);
+  assert.deepEqual(calls.map(({ favorites }) => favorites), [[{ ...line, eta: update.eta }], []]);
+  await publish({ favoriler: ["18K"] });
+  assert.deepEqual(calls.at(-1).favorites, [line]);
+});
+
+test("recovers after bridge failure and is inert without an Android plugin", async () => {
+  const failures = [];
+  let attempts = 0;
+  const plugin = { async replaceSnapshot() {
+    if (++attempts === 1) throw new Error("write failed");
+    return { replaced: true };
+  } };
+  const cap = (platform) => ({ getPlatform: () => platform, Plugins: { FavoriteWidget: plugin } });
+  assert.equal(androidFavoriteWidget(cap("ios")), null);
+  assert.equal(androidFavoriteWidget(cap("web")), null);
+  assert.equal(androidFavoriteWidget(cap("android")), plugin);
+  assert.equal(androidFavoriteWidget({ getPlatform: () => "android" }), null);
+  const { publish } = createFavoriteWidgetPublisher({ plugin, getFavorites: () => ({}), now: () => start, onError: (error) => failures.push(error.message) });
+  await publish();
+  await publish();
+  await publish();
+  assert.deepEqual(failures, ["write failed"]);
+  assert.equal(attempts, 2);
+  await createFavoriteWidgetPublisher({ plugin: null, getFavorites: () => assert.fail("unexpected read") }).publish();
+});
