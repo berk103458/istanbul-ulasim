@@ -3,5 +3,11 @@
   "name": "istanbul-ulasim",
   "compatibility_date": "2025-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "pages_build_output_dir": "./dist"
+  "pages_build_output_dir": "./dist",
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "istanbul-ulasim-db",
+    "database_id": "6d41a6b9-6f5f-4087-968e-915325cba6c7",
+    "preview_database_id": "6d41a6b9-6f5f-4087-968e-915325cba6c7"
+  }]
 }

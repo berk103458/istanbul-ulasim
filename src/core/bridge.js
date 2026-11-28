@@ -93,10 +93,10 @@ export const Bridge = {
     return customProxyBase;
   },
 
-  async http({ url, method = "GET", headers = {}, body = null }) {
+  async http({ url, method = "GET", headers = {}, body = null, forceProxy = false }) {
     const rt = Bridge.runtime;
 
-    if (rt === "capacitor") {
+    if (rt === "capacitor" && !forceProxy) {
       const capHttp = window.Capacitor?.Plugins?.CapacitorHttp;
       if (capHttp && typeof capHttp.request === "function") {
         try {
@@ -137,17 +137,18 @@ export const Bridge = {
         body: body != null ? body : undefined,
       });
     }
-    if (isDirectCorsHost(url)) {
+    if (!forceProxy && isDirectCorsHost(url)) {
       return fetchWithTimeout(url, { method, headers, body: body != null ? body : undefined });
     }
 
-    if (proxyMissing && !customProxyBase) {
+    const proxyBase = customProxyBase || (forceProxy && rt === "capacitor" ? "https://istanbul-ulasim.pages.dev" : "");
+    if (proxyMissing && !proxyBase) {
       const e = new Error("Static hosting (proxy yok)");
       e.noProxy = true;
       throw e;
     }
 
-    const proxyEndpoint = customProxyBase ? `${customProxyBase}/api/proxy` : "./api/proxy";
+    const proxyEndpoint = proxyBase ? `${proxyBase}/api/proxy` : "./api/proxy";
     const res = await fetchWithTimeout(proxyEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

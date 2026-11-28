@@ -1,6 +1,7 @@
 import { API } from "../core/api.js";
 import { androidFavoriteWidget } from "../core/favoriteWidget.js";
 import { KV } from "../core/storage.js";
+import { createSavedPlaces } from "../core/savedPlaces.js";
 import { initLang } from "../i18n/index.js";
 import { createMapController } from "../map/mapController.js";
 import { createPilotLayersController } from "../map/pilotLayersController.js";
@@ -26,10 +27,12 @@ export async function bootstrap() {
   const S = store.get();
   const ciz = (degisti) => panelView.ciz(degisti);
   const panelYenile = () => liveUpdates.panelYenile();
+  const savedPlaces = createSavedPlaces(store, { redraw: () => ciz(false) });
 
   // Keep the callback interface used by the view and map factories.
   const callbacks = {
     store,
+    savedPlaces,
     sayfa: () => navigation.sayfa(),
     getCizimNo: () => panelView.getCizimNo(),
     baslikHTML,
@@ -128,6 +131,7 @@ export async function bootstrap() {
   ensureToastContainer();
   API.tarife?.yukle?.({ canli: false }).catch(() => {});
   await settings.restore();
+  void savedPlaces.restore().catch(() => {});
   skipWelcome = showAppearanceWelcome(welcome, appearance);
   if (favoriteWidget) {
     KV.onFavoritesSaved(favoriteWidget.save);

@@ -36,6 +36,7 @@ try {
     await page.addInitScript(
       ({ lang, end }) => {
         localStorage.setItem("ulasim.lang", lang);
+        localStorage.setItem("ulasim.appearance", JSON.stringify({ t: Date.now(), d: { theme: "a", onboarded: true } }));
         localStorage.setItem(
           "ulasim.savedPlaces",
           JSON.stringify({ t: Date.now(), d: { ev: end } }),
@@ -170,7 +171,7 @@ try {
     const check = page.locator("#route-accessibility-preference");
     await check.waitFor();
     assert.equal(await check.isChecked(), false);
-    await page.locator("[data-kayitli=ev]").click();
+    await page.locator("[data-kayitli=ev][data-kayitli-alan=nereye]").click();
     const card = page.locator("[data-rota]").first();
     await card.waitFor().catch(async (e) => {
       console.log(
@@ -241,7 +242,7 @@ try {
     assert.equal(await page.locator("[data-rota] .canli").count(), 0);
     await page.locator("[data-rota]").filter({ hasText: "T1" }).first().focus();
     await page.keyboard.press("Enter");
-    await page.locator("[data-geri]").waitFor();
+    await page.locator("#icerik [data-geri]").waitFor();
     assert.ok(
       (
         await page.locator(".route-accessibility-summary p").first().innerText()
@@ -250,7 +251,7 @@ try {
     assert.ok(
       (await page.locator(".route-accessibility-summary a").count()) >= 3,
     );
-    await page.locator("[data-geri]").click();
+    await page.locator("#icerik [data-geri]").click();
     if (lang === "tr") await check.uncheck();
     await page.locator("[data-rotabul]").click();
     await card.waitFor().catch(async (e) => {
@@ -264,13 +265,13 @@ try {
     assert.equal(await page.locator(".route-accessibility-summary").count(), 0);
     await card.focus();
     await page.keyboard.press("Space");
-    await page.locator("[data-geri]").waitFor();
+    await page.locator("#icerik [data-geri]").waitFor();
     assert.equal(await page.locator(".route-accessibility-summary").count(), 0);
     if (lang === "en") {
       const requests = await page.evaluate(() => window.searches);
       assert.deepEqual(requests.slice(-2), [{ accessible: true }, {}]);
     }
-    await page.locator("[data-geri]").click();
+    await page.locator("#icerik [data-geri]").click();
     await page.locator("[data-route-park-ride-toggle]").focus();
     await page.keyboard.press("Enter");
     const openPark = page.locator('[data-pr-park-id="3401"]');
