@@ -1496,6 +1496,11 @@ export function createStopModal(S, mc, callbacks = {}) {
     return `<div class="katman-durum" role="status">${parts.join("")}</div>${mobileNote}`;
   }
 
+  function pilotLayersLabel() {
+    const trigger = typeof document !== "undefined" ? document.querySelector?.("[data-pilot-open-toggle]") : null;
+    return (trigger?.textContent || "").trim() || "Pilot Katmanlar";
+  }
+
   function openSettings(options = {}) {
     const tema = S.theme || "system";
     const stil = S.mapStyle || "standart";
@@ -1561,6 +1566,12 @@ export function createStopModal(S, mc, callbacks = {}) {
             <div id="wifiKatmanDurum">${renderOpenDataLayerStatusHTML(wifiSummary)}</div>
           </div>
           <button type="button" class="btn kucuk ${wifiAktif ? "birincil" : ""}" id="katmanWifiBtn" aria-pressed="${wifiAktif ? "true" : "false"}">${esc(wifiAktif ? t("settings.layerOn") : t("settings.layerOff"))}</button>
+        </div>
+        <div class="katman-satir settings-pilot-satir">
+          <div class="katman-bilgi">
+            <div class="katman-baslik">${iconSvg("katman", 16)} <span>${esc(pilotLayersLabel())}</span></div>
+          </div>
+          <button type="button" class="btn kucuk" id="katmanPilotBtn" aria-haspopup="dialog">${esc(t("common.open"))}</button>
         </div>
         <div class="katman-atif" id="ibbAcikVeriAtif">${esc(t("settings.layerIbbAttribution"))}</div>
       </div>
@@ -1686,6 +1697,12 @@ export function createStopModal(S, mc, callbacks = {}) {
         mc?.dolumKatmani?.clearLayers?.();
         mc?.dolumBilgiYaz?.();
       }
+    });
+
+    // Pilot layers live inside the layers menu (Faz 12): open the floating pilot panel.
+    document.querySelector("#katmanPilotBtn")?.addEventListener("click", () => {
+      close();
+      document.querySelector("[data-pilot-open-toggle]")?.click();
     });
 
     document.querySelector("#katmanWifiBtn")?.addEventListener("click", async (e) => {

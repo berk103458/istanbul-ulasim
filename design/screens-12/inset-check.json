@@ -1,0 +1,18 @@
+{
+  "a-light": {
+    "left": 20,
+    "right": 20
+  },
+  "a-dark": {
+    "left": 20,
+    "right": 20
+  },
+  "b-light": {
+    "left": 20,
+    "right": 20
+  },
+  "b-dark": {
+    "left": 20,
+    "right": 20
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sheetDrag": {
+    "fps": 63.1,
+    "p95FrameMs": 37.5,
+    "frames": 948
+  },
+  "mapPan": {
+    "fps": 12.6,
+    "p95FrameMs": 108.2,
+    "frames": 654
+  }
+}

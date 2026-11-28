@@ -22,6 +22,16 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "1.4",
+          "buildVersion": "5",
+          "date": "2026-11-28T20:33:54Z",
+          "localizedDescription": "Ferah düzen: tam ekran harita, üç durumlu alt panel, süzülen arama çubuğu ve sade harita kontrolleri.",
+          "downloadURL": "https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa",
+          "size": 4381539,
+          "sha256": "f91b1c789d867b22adccecf054966e0ccf1fd6e51f7501f26cc1d5ab14c142dc",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.3",
           "buildVersion": "4",
           "date": "2026-11-28T19:45:47Z",
