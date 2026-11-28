@@ -1,8 +1,9 @@
+import { mapGraphics } from "./transitMap.js";
 /**
  * İstanbul Ulaşım — Faz 6C Pilot Harita Katmanları Seçim ve Gösterim Bileşeni
  *
  * Deniz, minibüs (hat + durak) ve taksi dolmuş pilot verileri için haritaya
- * bağımsız bağlanabilir seçim arayüzü ve Leaflet geometri katmanı denetleyicisi.
+ * bağımsız bağlanabilir seçim arayüzü ve vektör geometri katmanı denetleyicisi.
  *
  * Sözleşme:
  * - Veri çekirdeği: src/core/transitPilotLayers.js (loadOfflinePilotLayer,
@@ -214,9 +215,9 @@ export function enforceGeometryOnlyBundle(result, fallbackLayerId = null) {
 }
 
 /**
- * Convert Leaflet LatLngBounds or plain bbox object into { minLat, maxLat, minLon, maxLon }.
+ * Convert map bounds or plain bbox object into { minLat, maxLat, minLon, maxLon }.
  */
-export function leafletBoundsToViewBbox(bounds, padRatio = 0.12) {
+export function mapBoundsToViewBbox(bounds, padRatio = 0.12) {
   if (!bounds || typeof bounds !== "object") return null;
 
   if (
@@ -273,7 +274,7 @@ function fallbackQueryPilotFeaturesInBbox(validatedLayer, viewBbox) {
 }
 
 /**
- * Grid-cluster dense pilot stop points at low/medium zoom so Leaflet stays smooth
+ * Grid-cluster dense pilot stop points at low/medium zoom for smooth map rendering
  * even on 7,916+ minibus stops.
  */
 export function clusterPilotStops(stops, zoom = 13, limit = 220) {
@@ -851,23 +852,12 @@ export function renderPilotStatusPillHTML(snapshot, langOverride = null) {
   return `<div class="pilot-status-pill" role="status" aria-live="polite">${escHtml(tPilot("pilot.pill.active", { layers: layerNames, summary: parts.join(" · ") }, lang))}</div>`;
 }
 
-async function resolveDefaultLeaflet() {
-  if (globalThis.L && typeof globalThis.L.layerGroup === "function") {
-    return globalThis.L;
-  }
-  if (typeof window !== "undefined") {
-    const mod = await import("leaflet");
-    return mod?.default || mod;
-  }
-  return null;
-}
-
 /**
- * Create a standalone, Leaflet-bindable pilot layers controller for Faz 6C.
+ * Create a standalone, map-bindable pilot layers controller for Faz 6C.
  *
  * @param {object} options
- * @param {object} [options.map] - Leaflet map instance
- * @param {object} [options.leaflet] - Leaflet module (L)
+ * @param {object} [options.map] - TransitMap instance
+ * @param {object} [options.graphics] - injected map graphics
  * @param {HTMLElement} [options.container] - Optional DOM container to mount selector UI
  * @param {HTMLElement} [options.statusContainer] - Optional DOM container for floating status pill
  * @param {"floating"|"inline"} [options.mode="floating"] - Selector presentation mode
@@ -885,7 +875,7 @@ async function resolveDefaultLeaflet() {
 export function createPilotLayersController(options = {}) {
   const {
     map = null,
-    leaflet: providedLeaflet = null,
+    graphics = mapGraphics,
     container: initialContainer = null,
     statusContainer: initialStatusContainer = null,
     mode = "floating",
@@ -901,7 +891,6 @@ export function createPilotLayersController(options = {}) {
     onStateChange = null,
   } = options;
 
-  let L = providedLeaflet || (globalThis.L && typeof globalThis.L.layerGroup === "function" ? globalThis.L : null);
   const resolvedCore = providedCore || defaultPilotCore;
   let langOverride = initialLang === "tr" || initialLang === "en" ? initialLang : null;
   let panelOpen = mode === "inline" ? true : Boolean(initialOpen);
@@ -936,15 +925,15 @@ export function createPilotLayersController(options = {}) {
   }
 
   function ensureLayerGroups() {
-    if (!map || !L || typeof L.layerGroup !== "function") return null;
+    if (!map || !graphics || typeof graphics.layerGroup !== "function") return null;
     if (!rootGroup) {
-      rootGroup = L.layerGroup();
+      rootGroup = graphics.layerGroup();
       if (typeof rootGroup.addTo === "function") rootGroup.addTo(map);
       else if (typeof map.addLayer === "function") map.addLayer(rootGroup);
     }
     for (const id of PILOT_LAYER_IDS) {
       if (!subGroups.has(id)) {
-        const sub = L.layerGroup();
+        const sub = graphics.layerGroup();
         if (typeof sub.addTo === "function") sub.addTo(rootGroup);
         else if (typeof rootGroup.addLayer === "function") rootGroup.addLayer(sub);
         subGroups.set(id, sub);
@@ -1059,7 +1048,7 @@ export function createPilotLayersController(options = {}) {
     }
 
     const bounds = map && typeof map.getBounds === "function" ? map.getBounds() : null;
-    const viewBbox = leafletBoundsToViewBbox(bounds, 0.12);
+    const viewBbox = mapBoundsToViewBbox(bounds, 0.12);
     const zoom = map && typeof map.getZoom === "function" ? map.getZoom() : 12;
 
     const visible = selectVisiblePilotFeatures(entry.bundle, viewBbox, zoom, {
@@ -1067,7 +1056,7 @@ export function createPilotLayersController(options = {}) {
     });
     entry.visible = visible;
 
-    if (!map || !L) return;
+    if (!map || !graphics) return;
     ensureLayerGroups();
     const sub = subGroups.get(layerId);
     if (!sub) return;
@@ -1090,8 +1079,8 @@ export function createPilotLayersController(options = {}) {
       };
       if (dashArray) polyOpts.dashArray = dashArray;
 
-      if (typeof L.polyline === "function") {
-        const poly = L.polyline(latlngs, polyOpts);
+      if (typeof graphics.polyline === "function") {
+        const poly = graphics.polyline(latlngs, polyOpts);
         if (typeof poly.bindPopup === "function") {
           poly.bindPopup(() => renderPilotRoutePopupHTML(route, summarizePilotLayerState(layerId, entry, currentLang()), currentLang()));
         }
@@ -1105,16 +1094,16 @@ export function createPilotLayersController(options = {}) {
       if (item.type === "cluster") {
         const aria = tPilot("pilot.cluster.aria", { layer: layerTitle, n: item.count }, lang);
         const icon =
-          typeof L.divIcon === "function"
-            ? L.divIcon({
+          typeof graphics.divIcon === "function"
+            ? graphics.divIcon({
                 className: "",
                 iconSize: [32, 32],
                 iconAnchor: [16, 16],
                 html: `<div class="pilot-cluster-pin pilot-cluster-pin--${escHtml(meta.mode)}">${item.count}</div>`,
               })
             : undefined;
-        if (typeof L.marker === "function") {
-          const m = L.marker([item.lat, item.lon], {
+        if (typeof graphics.marker === "function") {
+          const m = graphics.marker([item.lat, item.lon], {
             icon,
             keyboard: true,
             title: aria,
@@ -1138,16 +1127,16 @@ export function createPilotLayersController(options = {}) {
           tPilot(meta.mode === "maritime" ? "pilot.popup.unnamedPier" : "pilot.popup.unnamedStop", {}, lang);
         const aria = tPilot("pilot.stop.aria", { layer: layerTitle, name: stopName }, lang);
         const icon =
-          typeof L.divIcon === "function"
-            ? L.divIcon({
+          typeof graphics.divIcon === "function"
+            ? graphics.divIcon({
                 className: "",
                 iconSize: [24, 24],
                 iconAnchor: [12, 12],
                 html: `<div class="pilot-stop-pin pilot-stop-pin--${escHtml(meta.mode)}">${escHtml(meta.pinLetter)}</div>`,
               })
             : undefined;
-        if (typeof L.marker === "function") {
-          const m = L.marker([stop.lat, stop.lon], {
+        if (typeof graphics.marker === "function") {
+          const m = graphics.marker([stop.lat, stop.lon], {
             icon,
             keyboard: true,
             title: aria,
@@ -1186,7 +1175,6 @@ export function createPilotLayersController(options = {}) {
 
     const task = (async () => {
       try {
-        if (!L) L = await resolveDefaultLeaflet();
         let rawResult;
         if (!resolvedCore || typeof resolvedCore.loadOfflinePilotLayer !== "function") {
           rawResult = {

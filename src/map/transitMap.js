@@ -1,0 +1,616 @@
+import { Map as GLMap, Marker, Popup, Evented, LngLatBounds } from "maplibre-gl";
+import { getLang } from "../i18n/index.js";
+import { BASE_SOURCE, BASE_URL, createBasemap } from "./basemapStyle.js";
+
+// The app and its transit feeds use [latitude, longitude] and a 256px zoom
+// scale. Convert at this boundary to GeoJSON and MapLibre's 512px scale.
+const position = (point) => Array.isArray(point) ? [point[1], point[0]] : [point.lng ?? point.lon, point.lat];
+const valid = (coords) => coords.every(Number.isFinite);
+const boundsFor = (points) => {
+  const bounds = new LngLatBounds();
+  for (const point of points) {
+    const coords = position(point);
+    if (valid(coords) && Math.abs(coords[1]) <= 90) bounds.extend(coords);
+  }
+  return bounds;
+};
+
+function paddedBounds(bounds, fraction = 0) {
+  const south = bounds.getSouth(), north = bounds.getNorth();
+  const west = bounds.getWest(), east = bounds.getEast();
+  const dx = (east - west) * fraction, dy = (north - south) * fraction;
+  return {
+    getSouth: () => south - dy, getNorth: () => north + dy,
+    getWest: () => west - dx, getEast: () => east + dx,
+    pad: (ratio) => paddedBounds(bounds, ratio),
+    contains(point) {
+      const [lon, lat] = position(point);
+      return lat >= south - dy && lat <= north + dy && lon >= west - dx && lon <= east + dx;
+    },
+  };
+}
+
+let nextGraphicId = 0;
+let nextGroupId = 0;
+const collection = (features) => ({ type: "FeatureCollection", features });
+
+export class GraphicsGroup {
+  constructor() {
+    this.id = `transit-${++nextGroupId}`;
+    this.items = new Set();
+    this.map = null;
+  }
+
+  addTo(parent) {
+    parent.addLayer(this);
+    return this;
+  }
+
+  attach(map) {
+    if (this.map === map) return;
+    if (this.map) this.detach();
+    this.map = map;
+    map.groups.add(this);
+    for (const item of this.items) this.attachItem(item);
+    this.invalidate();
+  }
+
+  attachItem(item) {
+    item.attach(item instanceof GraphicsGroup ? this.map : this);
+  }
+
+  detach() {
+    if (!this.map) return;
+    for (const item of this.items) item.detach();
+    this.map.removeGeometry(this);
+    this.map.groups.delete(this);
+    this.map = null;
+  }
+
+  addLayer(item) {
+    if (this.items.has(item)) return;
+    this.items.add(item);
+    if (this.map) this.attachItem(item);
+    this.invalidate();
+  }
+
+  removeLayer(item) {
+    if (!this.items.delete(item)) return;
+    if (this.map) item.detach();
+    this.invalidate();
+  }
+
+  clearLayers() {
+    for (const item of this.items) {
+      if (this.map) item.detach();
+    }
+    this.items.clear();
+    this.invalidate();
+  }
+
+  invalidate() {
+    this.map?.queueGeometry(this);
+  }
+}
+
+class Graphic {
+  constructor(kind, point, options) {
+    this.id = ++nextGraphicId;
+    this.kind = kind;
+    this.point = point;
+    this.options = options;
+    this.handlers = {};
+  }
+
+  addTo(parent) {
+    parent.addLayer(this);
+    return this;
+  }
+
+  attach(group) {
+    this.group = group;
+    if (this.kind === "marker" && group.map.native && valid(position(this.point))) {
+      this.element = document.createElement("div");
+      this.element.className = "transit-marker";
+      this.element.style.zIndex = this.options.zIndexOffset ?? 0;
+      this.element.style.pointerEvents = this.options.interactive === false ? "none" : "";
+      this.setIcon(this.options.icon);
+      this.marker = new Marker({ element: this.element }).setLngLat(position(this.point)).addTo(group.map.native);
+      // MapLibre supplies default marker semantics. Replace them with the
+      // action and label used by this specific transit marker.
+      this.element.removeAttribute("role");
+      this.element.removeAttribute("aria-label");
+      if (this.popup || this.handlers.click || this.tooltip) {
+        this.element.setAttribute("role", "button");
+        this.element.tabIndex = 0;
+        this.element.setAttribute("aria-label", this.options.alt || this.options.title || this.element.textContent.trim() ||
+          (getLang() === "en" ? "Map marker" : "Harita işareti"));
+        this.element.title = this.options.title || "";
+        this.element.addEventListener("click", (event) => {
+          event.stopPropagation();
+          this.activate(position(this.point));
+        });
+        this.element.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          event.stopPropagation();
+          this.activate(position(this.point));
+        });
+      } else {
+        this.element.setAttribute("aria-hidden", "true");
+      }
+    }
+    this.renderLabel();
+  }
+
+  renderLabel() {
+    if (!this.tooltipOptions?.permanent || this.label || !this.group?.map.native || !valid(position(this.point))) return;
+    const node = document.createElement("div");
+    node.className = this.tooltipOptions.className || "durak-etiket";
+    node.innerHTML = this.tooltip;
+    node.style.pointerEvents = "none";
+    this.label = new Marker({ element: node, anchor: "bottom", offset: [0, -10] })
+      .setLngLat(position(this.point)).addTo(this.group.map.native);
+    node.removeAttribute("role");
+    node.removeAttribute("aria-label");
+  }
+
+  detach() {
+    this.group?.map.closePopup(this);
+    this.marker?.remove();
+    this.label?.remove();
+    this.marker = this.element = this.label = this.group = null;
+  }
+
+  setLatLng(point) {
+    this.point = point;
+    const coords = position(point);
+    if (valid(coords)) {
+      this.marker?.setLngLat(coords);
+      this.label?.setLngLat(coords);
+      this.group?.map.movePopup(this, coords);
+    }
+    if (this.kind !== "marker") this.group?.invalidate();
+    return this;
+  }
+
+  getLatLng() {
+    const [lng, lat] = position(this.point);
+    return { lat, lng };
+  }
+
+  setRadius(radius) {
+    return this.setStyle({ radius });
+  }
+
+  setStyle(options) {
+    Object.assign(this.options, options);
+    this.group?.invalidate();
+    return this;
+  }
+
+  setIcon(icon = {}) {
+    this.options.icon = icon;
+    if (this.element) {
+      const { className = "", html = "", iconSize: [w, h] = [28, 28], iconAnchor: [x, y] = [w / 2, h / 2] } = icon;
+      const inner = document.createElement("div");
+      inner.className = className;
+      inner.style.width = `${w}px`;
+      inner.style.height = `${h}px`;
+      inner.style.translate = `${w / 2 - x}px ${h / 2 - y}px`;
+      inner.innerHTML = html;
+      this.element.replaceChildren(inner);
+    }
+    return this;
+  }
+
+  on(type, handler) {
+    this.handlers[type] = handler;
+    return this;
+  }
+
+  bindTooltip(content, options) {
+    this.tooltip = content;
+    this.tooltipOptions = options;
+    this.renderLabel();
+    return this;
+  }
+
+  bindPopup(content) {
+    this.popup = content;
+    return this;
+  }
+
+  setPopupContent(content) {
+    this.popup = content;
+    this.group?.map.updatePopup(this, content);
+    return this;
+  }
+
+  activate(coords) {
+    const map = this.group?.map;
+    if (this.popup) map?.showPopup(coords, this.popup, this);
+    else if (this.tooltip && !this.tooltipOptions?.permanent) map?.showPopup(coords, this.tooltip, this);
+    this.handlers.click?.();
+  }
+
+  feature() {
+    const o = this.options;
+    const color = o.color || "#2456ca";
+    const properties = {
+      color, weight: o.weight ?? 2, opacity: o.opacity ?? 1,
+      fill: o.fillColor || color, fillOpacity: o.fillOpacity ?? 0.2,
+      radius: o.radius ?? 5, dash: o.dashArray || "",
+    };
+    let geometry;
+    if (this.kind === "line") {
+      const lines = Array.isArray(this.point[0]?.[0]) ? this.point : [this.point];
+      const coordinates = lines.map((line) => line.filter(Boolean).map(position).filter(valid)).filter((line) => line.length >= 2);
+      if (!coordinates.length) return null;
+      geometry = { type: "MultiLineString", coordinates };
+    } else {
+      const coords = position(this.point);
+      if (!valid(coords)) return null;
+      if (this.kind === "area") {
+        const metersPerDegree = 111320;
+        const x = o.radius / (metersPerDegree * Math.cos(coords[1] * Math.PI / 180));
+        const y = o.radius / metersPerDegree;
+        const ring = Array.from({ length: 64 }, (_, i) => {
+          const angle = (i / 64) * Math.PI * 2;
+          return [coords[0] + x * Math.cos(angle), coords[1] + y * Math.sin(angle)];
+        });
+        geometry = { type: "Polygon", coordinates: [[...ring, ring[0]]] };
+      } else {
+        geometry = { type: "Point", coordinates: coords };
+      }
+    }
+    return { type: "Feature", id: this.id, geometry, properties };
+  }
+}
+
+export const mapGraphics = {
+  layerGroup: () => new GraphicsGroup(),
+  divIcon: (options) => options,
+  marker: (point, options) => new Graphic("marker", point, options),
+  circleMarker: (point, options) => new Graphic("point", point, options),
+  circle: (point, options) => new Graphic("area", point, options),
+  polyline: (points, options) => new Graphic("line", points, options),
+};
+
+const property = (name) => ["get", name];
+const geometryType = (type) => ["==", ["geometry-type"], type];
+
+export function geometryLayers(source, features) {
+  const layers = [];
+  if (features.some((f) => f.geometry.type === "Polygon")) {
+    layers.push({
+      id: `${source}-area`, type: "fill", source, filter: geometryType("Polygon"),
+      paint: { "fill-color": property("fill"), "fill-opacity": property("fillOpacity") },
+    }, {
+      id: `${source}-edge`, type: "line", source, filter: geometryType("Polygon"),
+      paint: { "line-color": property("color"), "line-width": property("weight"), "line-opacity": property("opacity") },
+    });
+  }
+  const dashes = new Set(features.filter((f) => f.geometry.type === "MultiLineString").map((f) => f.properties.dash));
+  for (const dash of dashes) {
+    const id = dash ? `${source}-dash-${dash.replace(/[^\d]+/g, "-")}` : `${source}-line`;
+    const width = features.find((feature) => feature.properties.dash === dash && feature.geometry.type === "MultiLineString").properties.weight;
+    layers.push({
+      id, type: "line", source, filter: ["all", geometryType("LineString"), ["==", property("dash"), dash]],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": property("color"), "line-width": property("weight"), "line-opacity": property("opacity"),
+        ...(dash ? { "line-dasharray": dash.split(/[,\s]+/).map((n) => Number(n) / Math.max(width, 1)) } : {}),
+      },
+    });
+  }
+  if (features.some((f) => f.geometry.type === "Point")) {
+    layers.push({
+      id: `${source}-point`, type: "circle", source, filter: geometryType("Point"),
+      paint: {
+        "circle-radius": property("radius"), "circle-color": property("fill"), "circle-opacity": property("fillOpacity"),
+        "circle-stroke-color": property("color"), "circle-stroke-width": property("weight"),
+        "circle-stroke-opacity": property("opacity"),
+      },
+    });
+  }
+  return layers;
+}
+
+const contentFor = (popup, content) => {
+  const value = typeof content === "function" ? content() : content;
+  if (typeof value === "string") popup.setHTML(value);
+  else if (value) popup.setDOMContent(value);
+};
+
+export class TransitMap extends Evented {
+  constructor(container, { center, zoom, interactive = true, theme, mode, detail, MapClass = GLMap }) {
+    super();
+    this.container = typeof container === "string" ? document.getElementById(container) : container;
+    this.center = center;
+    this.zoom = zoom;
+    this.groups = new Set();
+    this.pending = new Set();
+    this.graphics = new GraphicsGroup().addTo(this);
+    this.hits = new Map();
+    this.geometry = new Map();
+    this.online = navigator.onLine !== false;
+    this.appearance = { theme, mode, detail };
+    this.status = document.createElement("div");
+    this.status.className = "map-availability";
+    this.status.setAttribute("role", "status");
+    this.status.hidden = true;
+    const style = this.basemap();
+    try {
+      this.native = new MapClass({
+        container: this.container, style, center: position(center), zoom: zoom - 1,
+        interactive, attributionControl: { compact: true }, maxZoom: 18,
+        renderWorldCopies: false, dragRotate: false, pitchWithRotate: false,
+        touchPitch: false, maxPitch: 0, pixelRatio: Math.min(globalThis.devicePixelRatio || 1, 2),
+        cancelPendingTileRequestsWhileZooming: true,
+      });
+    } catch (error) {
+      console.warn("MapLibre başlatılamadı", error);
+      this.native = null;
+      this.unavailable = true;
+      this.container.replaceChildren();
+    }
+    this.container.appendChild(this.status);
+    this.native?.touchZoomRotate?.disableRotation();
+    this.native?.on("style.load", () => {
+      this.ready = true;
+      this.syncBasemap();
+      for (const group of this.groups) this.queueGeometry(group);
+    });
+    this.native?.on("error", (event) => {
+      const networkError = event.error?.message?.includes("tiles.openfreemap.org") || event.sourceId === BASE_SOURCE;
+      if (!networkError || !this.online || this.tileReady) return;
+      this.tileFailed = true;
+      this.updateStatus();
+    });
+    this.native?.on("sourcedata", (event) => {
+      if (event.sourceId !== BASE_SOURCE || event.sourceDataType !== "content" || !event.coord) return;
+      this.tileReady = true;
+      this.tileFailed = false;
+      this.updateStatus();
+    });
+    this.native?.on("webglcontextlost", () => {
+      this.unavailable = true;
+      this.updateStatus();
+    });
+    this.native?.on("webglcontextrestored", () => {
+      this.unavailable = false;
+      this.updateStatus();
+    });
+    if (interactive) this.bindInteractions();
+    this.networkChanged = () => {
+      this.online = navigator.onLine !== false;
+      this.tileFailed = this.tileReady = false;
+      this.syncBasemap();
+      this.updateStatus();
+    };
+    window.addEventListener("online", this.networkChanged);
+    window.addEventListener("offline", this.networkChanged);
+    this.updateStatus();
+  }
+
+  basemap() {
+    const { theme, mode, detail } = this.appearance;
+    return createBasemap(theme, mode, detail, this.online);
+  }
+
+  setAppearance(theme, mode, detail) {
+    this.appearance = { theme, mode, detail };
+    this.syncBasemap();
+    this.updateStatus();
+  }
+
+  syncBasemap() {
+    if (!this.ready) return;
+    const map = this.native;
+    const { sources, layers } = this.basemap();
+    if (this.online && !map.getSource(BASE_SOURCE)) map.addSource(BASE_SOURCE, sources[BASE_SOURCE]);
+    if (!this.online && map.getSource(BASE_SOURCE)) {
+      for (const layer of map.getStyle().layers.filter((layer) => layer.source === BASE_SOURCE)) map.removeLayer(layer.id);
+      map.removeSource(BASE_SOURCE);
+    }
+    const before = map.getStyle().layers.find((layer) => layer.source?.startsWith("transit-"))?.id;
+    for (const layer of layers) {
+      if (!map.getLayer(layer.id)) {
+        map.addLayer(layer, before);
+        continue;
+      }
+      for (const [key, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, key, value);
+      if (layer.minzoom !== undefined) map.setLayerZoomRange(layer.id, layer.minzoom, 24);
+    }
+  }
+
+  updateStatus() {
+    const en = getLang() === "en";
+    this.status.textContent = !this.online ? (en ? "Map unavailable offline" : "Çevrimdışı · Harita kullanılamıyor")
+      : this.unavailable ? (en ? "Map graphics unavailable" : "Harita grafikleri kullanılamıyor")
+      : this.tileFailed ? (en ? "Map tiles could not be loaded" : "Harita karoları yüklenemedi") : "";
+    this.status.hidden = !this.status.textContent;
+  }
+
+  bindInteractions() {
+    const map = this.native;
+    if (!map) return;
+    const hitAt = (point) => {
+      const layers = [...this.hits.keys()].filter((id) => map.getLayer(id));
+      if (!layers.length || !this.ready) return null;
+      return map.queryRenderedFeatures([[point.x - 4, point.y - 4], [point.x + 4, point.y + 4]], { layers })
+        .map((feature) => this.hits.get(feature.layer.id)?.get(feature.id))
+        .find((item) => item?.options.interactive !== false && (item?.popup || item?.tooltip || item?.handlers.click));
+    };
+    map.on("click", (event) => {
+      const item = hitAt(event.point);
+      if (item) item.activate(item.kind === "point" ? position(item.point) : event.lngLat.toArray());
+      else this.closePopup();
+      this.fire("click", { latlng: event.lngLat });
+    });
+    map.on("mousemove", (event) => {
+      const item = hitAt(event.point);
+      map.getCanvas().style.cursor = item ? "pointer" : "";
+      if (this.hoverItem === item) return;
+      this.hover?.remove();
+      this.hoverItem = item;
+      if (!item?.tooltip || item.popup || item.tooltipOptions?.permanent) return;
+      this.hover = new Popup({ closeButton: false, closeOnClick: false, className: "transit-tooltip", offset: 9 })
+        .setLngLat(position(item.point)).setHTML(item.tooltip).addTo(map);
+    });
+    map.getCanvas().addEventListener("mouseleave", () => this.clearHover());
+    map.on("move", () => this.clearHover());
+    for (const type of ["moveend", "zoomend", "dragstart"]) map.on(type, () => this.fire(type));
+  }
+
+  clearHover() {
+    this.hover?.remove();
+    this.hover = this.hoverItem = null;
+  }
+
+  queueGeometry(group) {
+    if (!this.ready) return;
+    this.pending.add(group);
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = null;
+      for (const pending of this.pending) this.renderGeometry(pending);
+      this.pending.clear();
+    });
+  }
+
+  renderGeometry(group) {
+    const map = this.native;
+    const items = [...group.items].filter((item) => item instanceof Graphic && item.kind !== "marker");
+    if (!items.length) {
+      this.removeGeometry(group);
+      return;
+    }
+    const features = items.map((item) => item.feature()).filter(Boolean);
+    const layers = geometryLayers(group.id, features);
+    const oldLayers = this.geometry.get(group) || [];
+    const active = new Set(layers.map((layer) => layer.id));
+    for (const id of oldLayers) {
+      if (active.has(id)) continue;
+      map.removeLayer(id);
+      this.hits.delete(id);
+    }
+    const data = collection(features);
+    const source = map.getSource(group.id);
+    if (source) source.setData(data);
+    else map.addSource(group.id, { type: "geojson", data });
+    const registry = new Map(items.map((item) => [item.id, item]));
+    const groups = [...this.groups];
+    const next = groups.slice(groups.indexOf(group) + 1)
+      .map((other) => this.geometry.get(other)?.[0]).find(Boolean);
+    for (const layer of layers) {
+      if (!map.getLayer(layer.id)) map.addLayer(layer, next);
+      // Only query layers with interactive graphics on pointer events.
+      if (items.some((item) => item.options.interactive !== false && (item.popup || item.tooltip || item.handlers.click))) {
+        this.hits.set(layer.id, registry);
+      } else {
+        this.hits.delete(layer.id);
+      }
+    }
+    this.geometry.set(group, [...active]);
+  }
+
+  removeGeometry(group) {
+    this.pending?.delete(group);
+    if (!this.geometry.has(group)) return;
+    for (const id of this.geometry.get(group)) {
+      this.hits.delete(id);
+      this.native.removeLayer(id);
+    }
+    this.native.removeSource(group.id);
+    this.geometry.delete(group);
+  }
+
+  addLayer(item) {
+    if (item instanceof GraphicsGroup) item.attach(this);
+    else this.graphics.addLayer(item);
+  }
+
+  removeLayer(item) {
+    if (item instanceof GraphicsGroup) item.detach();
+    else this.graphics.removeLayer(item);
+  }
+
+  hasLayer(group) { return group.map === this; }
+  getContainer() { return this.container; }
+  getZoom() { return this.native ? this.native.getZoom() + 1 : this.zoom; }
+
+  getBounds() {
+    if (this.native) return paddedBounds(this.native.getBounds());
+    const [lon, lat] = position(this.center);
+    const span = 180 / 2 ** (this.zoom - 1);
+    return paddedBounds(new LngLatBounds([lon - span, lat - span], [lon + span, lat + span]));
+  }
+
+  setView(point, zoom, { animate = false } = {}) {
+    const center = position(point);
+    if (!valid(center)) return;
+    this.center = point;
+    this.zoom = zoom;
+    this.native?.[animate ? "easeTo" : "jumpTo"]({ center, zoom: zoom - 1 });
+  }
+
+  panTo(point, { duration = 0.8 } = {}) {
+    const center = position(point);
+    if (valid(center)) this.native?.easeTo({ center, duration: duration * 1000 });
+  }
+
+  fitPoints(points, maxZoom, padding = 28) {
+    const bounds = boundsFor(points);
+    if (bounds.isEmpty()) return;
+    this.invalidateSize();
+    if (bounds.getWest() === bounds.getEast() && bounds.getSouth() === bounds.getNorth()) {
+      this.setView(bounds.getCenter(), maxZoom);
+      return;
+    }
+    this.native?.fitBounds(bounds, { padding, maxZoom: maxZoom - 1, duration: 0 });
+  }
+
+  invalidateSize() {
+    this.native?.resize();
+  }
+
+  showPopup(coords, content, owner = null) {
+    if (!this.native) return;
+    this.closePopup();
+    const popup = new Popup({ maxWidth: "260px", offset: 12, closeOnClick: false });
+    contentFor(popup, content);
+    popup.setLngLat(coords).addTo(this.native);
+    this.popup = { popup, owner };
+    popup.on("close", () => {
+      if (this.popup?.popup === popup) this.popup = null;
+    });
+  }
+
+  openPopup(point, content) { this.showPopup(position(point), content); }
+
+  updatePopup(owner, content) {
+    if (this.popup?.owner === owner) contentFor(this.popup.popup, content);
+  }
+
+  movePopup(owner, coords) {
+    if (this.popup?.owner === owner) this.popup.popup.setLngLat(coords);
+  }
+
+  closePopup(owner) {
+    if (this.popup && (!owner || this.popup.owner === owner)) this.popup.popup.remove();
+  }
+
+  remove() {
+    window.removeEventListener("online", this.networkChanged);
+    window.removeEventListener("offline", this.networkChanged);
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.ready = false;
+    for (const group of [...this.groups]) group.detach();
+    this.clearHover();
+    this.closePopup();
+    this.native?.remove();
+    this.status.remove();
+  }
+}

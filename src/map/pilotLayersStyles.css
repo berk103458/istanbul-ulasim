@@ -408,7 +408,7 @@
   background: #0f766e;
 }
 
-/* Geometry-only Leaflet Popup */
+/* Geometry-only map popup */
 .pilot-popup {
   min-width: 200px;
   max-width: 280px;

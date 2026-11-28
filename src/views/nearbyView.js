@@ -1,7 +1,7 @@
 /**
  * İstanbul Ulaşım v5.0 — Yakınımda (Non-Blocking GPS, Smart Commute, Favorite Stops, Corridors & Fleet Radar)
  */
-import L from "leaflet";
+import { mapGraphics } from "../map/transitMap.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
@@ -30,6 +30,8 @@ export const HIZLI_SEMTLER = [
   { ad: "Bakırköy", lat: 40.9803, lon: 28.8723 },
   { ad: "Mecidiyeköy", lat: 41.0669, lon: 28.9958 },
 ];
+
+const TAKSIM = HIZLI_SEMTLER.find(({ ad }) => ad === "Taksim");
 
 export function otobusSatiriHTML(hat, x) {
   const bus = x?.bus || {};
@@ -349,7 +351,7 @@ export function createNearbyView(S, mc, callbacks) {
           for (const d of l) {
             if (gor.has(d.kod)) continue;
             gor.add(d.kod);
-            L.circleMarker([d.lat, d.lon], {
+            mapGraphics.circleMarker([d.lat, d.lon], {
               radius: 4.5,
               color: S.hatVeri[h].renk,
               weight: 2,
@@ -427,16 +429,17 @@ export function createNearbyView(S, mc, callbacks) {
       if (!isFinite(lat) || !isFinite(lon)) continue;
       const m = Core.mesafe(refPoint, { lat, lon });
       if (m > 1200) continue;
+      const isFerry = st.modlar?.includes("FERRY");
       yakinDuraklar.push({
-        tur: "otobus",
+        tur: isFerry ? "vapur" : "otobus",
         ad: bas(st.name || st.ad || t("common.stop")),
         kod: st.code || st.kod || "",
         stopId: st.stopId || st.id || "",
         lat,
         lon,
         m,
-        alt: t("nav.otobus"),
-        renk: "var(--mod-otobus)",
+        alt: t(isFerry ? "nav.vapur" : "nav.otobus"),
+        renk: isFerry ? "var(--mod-vapur)" : "var(--mod-otobus)",
       });
     }
 
@@ -497,7 +500,7 @@ export function createNearbyView(S, mc, callbacks) {
       if (ilk) {
         for (const d of gosterilen) {
           noktalar.push([d.lat, d.lon]);
-          L.circleMarker([d.lat, d.lon], {
+          mapGraphics.circleMarker([d.lat, d.lon], {
             radius: 6,
             color: "#fff",
             weight: 2,
@@ -508,17 +511,15 @@ export function createNearbyView(S, mc, callbacks) {
             .addTo(mc.katman);
         }
       }
-      yakinHTML += `<div class="baslik-satir"><h2>${esc(t("nearby.stopsHeading"))}</h2><span class="soluk">${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</span></div>`;
+      yakinHTML += `<section class="nearby-stops"><div class="baslik-satir"><h2>${esc(t("nearby.title"))}</h2><span class="soluk">${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</span></div>`;
       yakinHTML += `<div class="liste">${gosterilen
         .map((d, idx) => {
           const ikonAd = d.tur === "vapur" ? "vapur" : d.tur === "marmaray" ? "marmaray" : d.tur === "rayli" ? "metro" : "busStop";
           return `
-            <div class="kart satir tik" role="button" tabindex="0" data-yakin-durak="${idx}">
+            <div class="kart satir tik" role="button" tabindex="0" data-yakin-durak="${idx}" data-mode="${esc(d.tur)}">
+              <span class="nearby-mode" aria-hidden="true">${iconSvg(ikonAd, 20)}</span>
               <div class="kart-sol">
-                <div class="bas">
-                  <span class="rozet" style="${accessibleBadgeStyle(d.renk)}">${iconSvg(ikonAd, 13)} ${esc(d.hat || t("common.stop"))}</span>
-                  <span>${esc(d.ad)}</span>
-                </div>
+                <div class="bas">${esc(d.ad)}</div>
                 <div class="alt">${esc(d.alt)}</div>
               </div>
               <div class="kart-sag">
@@ -527,7 +528,7 @@ export function createNearbyView(S, mc, callbacks) {
               </div>
             </div>`;
         })
-        .join("")}</div>`;
+        .join("")}</div></section>`;
     }
 
     // Favorite Lines
@@ -634,12 +635,14 @@ export function createNearbyView(S, mc, callbacks) {
     if (no !== callbacks.getCizimNo()) return null;
 
     if (ilk && noktalar.length) {
+      // When GPS is unavailable, frame the default hub and the opposite bank.
+      if (refPoint.varsayilan) noktalar.push([TAKSIM.lat, TAKSIM.lon]);
       mc.sigdir(noktalar, 15);
     }
 
     return (
-      html +
       yakinHTML +
+      html +
       favHTML +
       corridorsHTML +
       `<p class="alt" style="margin-top:14px">${esc(t("nearby.etaFootnote"))}</p>`

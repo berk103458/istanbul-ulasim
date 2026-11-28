@@ -9,7 +9,9 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Process;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -37,6 +39,29 @@ public class FavoriteWidgetTest {
     private static final long ARRIVAL = CAPTURED + 420_000L;
 
     @Rule public TemporaryFolder temp = new TemporaryFolder();
+
+    @Test
+    public void remoteViewsUseThePersistedAppearancePalette() {
+        Context context = turkishContext();
+        SharedPreferences preferences = context.getSharedPreferences("favorite_widget_appearance", Context.MODE_PRIVATE);
+        String original = preferences.getString("appearance", null);
+        String[] palettes = {"a-light", "a-dark", "b-light", "b-dark"};
+        int[] surfaces = {0xfffcfdfd, 0xff111b27, 0xfffaf5e8, 0xff1a2728};
+        int[] headingColors = {0xff152132, 0xfff3f7ff, 0xff19343a, 0xfff9efd9};
+        try {
+            for (int i = 0; i < palettes.length; i++) {
+                FavoriteWidgetProvider.setAppearance(context, palettes[i]);
+                View view = FavoriteWidgetProvider.render(context, null, CAPTURED)
+                        .apply(context, new FrameLayout(context));
+                GradientDrawable surface = (GradientDrawable) view.getBackground();
+                TextView heading = view.findViewById(R.id.favorite_widget_heading);
+                assertEquals(palettes[i], surfaces[i], surface.getColor().getDefaultColor());
+                assertEquals(palettes[i], headingColors[i], heading.getCurrentTextColor());
+            }
+        } finally {
+            preferences.edit().putString("appearance", original).apply();
+        }
+    }
 
     @Test
     public void validFavoritesShowSavedEstimateAndSchedule() throws Exception {

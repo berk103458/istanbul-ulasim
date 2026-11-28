@@ -1,7 +1,7 @@
 /**
  * İstanbul Ulaşım v5.0 — Raylı Sistem (Marmaray 43 İstasyon, Metro, Tramvay, Füniküler, Teleferik)
  */
-import L from "leaflet";
+import { mapGraphics } from "../map/transitMap.js";
 import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
@@ -183,9 +183,9 @@ export function createRailView(S, mc, callbacks) {
 
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
-      L.polyline(ll, { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(ll, { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
       ist.forEach((s) =>
-        L.circleMarker([s.lat, s.lon], {
+        mapGraphics.circleMarker([s.lat, s.lon], {
           radius: 4.5,
           color: hat.renk,
           weight: 2,
@@ -243,9 +243,9 @@ export function createRailView(S, mc, callbacks) {
     const ist = await getMarmarayStations();
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
-      L.polyline(ll, { color: "#1d4ed8", weight: 4.5, opacity: 0.9, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(ll, { color: "#1d4ed8", weight: 4.5, opacity: 0.9, interactive: false }).addTo(mc.katman);
       ist.forEach((s) =>
-        L.circleMarker([s.lat, s.lon], {
+        mapGraphics.circleMarker([s.lat, s.lon], {
           radius: 4.5,
           color: "#1d4ed8",
           weight: 2,
@@ -300,9 +300,9 @@ export function createRailView(S, mc, callbacks) {
       callbacks.onYukle(esc(s.ad), true);
       mc.aktifHatlarAyarla([]);
       mc.map.setView([s.lat, s.lon], 15);
-      L.circleMarker([s.lat, s.lon], { radius: 9, color: hat.renk, weight: 3, fillColor: hat.renk, fillOpacity: 0.9 }).addTo(mc.katman);
+      mapGraphics.circleMarker([s.lat, s.lon], { radius: 9, color: hat.renk, weight: 3, fillColor: hat.renk, fillOpacity: 0.9 }).addTo(mc.katman);
       const ist = tum.filter((x) => x.hatId === s.hatId).sort((a, b) => a.sira - b.sira);
-      L.polyline(ist.map((x) => [x.lat, x.lon]), { color: hat.renk, weight: 4, opacity: 0.6, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(ist.map((x) => [x.lat, x.lon]), { color: hat.renk, weight: 4, opacity: 0.6, interactive: false }).addTo(mc.katman);
       mc.rayliTahminiHazirla(hat, ist)
         .then((sf) => {
           if (callbacks.sayfa() === p) mc.tahminiAyarla({ seferler: sf });
@@ -364,8 +364,8 @@ export function createRailView(S, mc, callbacks) {
       callbacks.onYukle(esc(s.ad), true);
       mc.aktifHatlarAyarla([]);
       mc.map.setView([s.lat, s.lon], 15);
-      L.circleMarker([s.lat, s.lon], { radius: 9, color: "#1d4ed8", weight: 3, fillColor: "#1d4ed8", fillOpacity: 0.9 }).addTo(mc.katman);
-      L.polyline(ist.map((x) => [x.lat, x.lon]), { color: "#1d4ed8", weight: 4, opacity: 0.65, interactive: false }).addTo(mc.katman);
+      mapGraphics.circleMarker([s.lat, s.lon], { radius: 9, color: "#1d4ed8", weight: 3, fillColor: "#1d4ed8", fillOpacity: 0.9 }).addTo(mc.katman);
+      mapGraphics.polyline(ist.map((x) => [x.lat, x.lon]), { color: "#1d4ed8", weight: 4, opacity: 0.65, interactive: false }).addTo(mc.katman);
       mc.tahminiAyarla({ seferler: mc.marmarayTahminiHazirla() });
     }
 

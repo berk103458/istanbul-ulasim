@@ -25,7 +25,7 @@ const STOPS = [
   { lat: 41.0, lon: 29.012, ad: "ALTUNİZADE", kod: "D4" },
 ];
 
-// Minimal globals so Leaflet-importing view modules can load cleanly in Node tests.
+// Minimal globals so view modules can load cleanly in Node tests.
 function ensureBrowserStubs() {
   if (typeof globalThis.window === "undefined") {
     globalThis.window = {

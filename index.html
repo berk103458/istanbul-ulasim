@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-theme="a">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Canlı İETT otobüs/metrobüs, Metro İstanbul, Marmaray, Şehir Hatları vapur, İSPARK ve akıllı rota planlayıcı">
-  <meta name="theme-color" content="#0f62fe">
+  <meta name="theme-color" content="#fcfdfd">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,8 +17,16 @@
   <link rel="stylesheet" href="/src/styles/components.css">
   <link rel="stylesheet" href="/src/styles/map.css">
 </head>
-<body>
-  <h1 class="sr-only">İstanbul Ulaşım</h1>
+<body data-page="yakin">
+  <header id="homeHeader" class="home-header">
+    <div class="home-wordmark">
+      <span id="homeBrand">İstanbul Ulaşım</span>
+      <h1 id="homePlace">Kadıköy</h1>
+    </div>
+    <button type="button" id="homeSearch" class="home-search"></button>
+  </header>
+  <header id="routeMast" class="route-mast"></header>
+  <div id="routeMapSummary"></div>
   <div id="harita" role="region" aria-label="İstanbul ulaşım haritası"></div>
 
   <div class="harita-ust-sol">
@@ -54,6 +62,7 @@
   </main>
 
   <div id="altModal" class="alt-modal" hidden></div>
+  <dialog id="appearanceWelcome" aria-labelledby="appearanceWelcomeTitle"></dialog>
 
   <nav id="sekmeler" aria-label="Ana menü">
     <button type="button" data-sekme="yakin" class="aktif" aria-current="page">

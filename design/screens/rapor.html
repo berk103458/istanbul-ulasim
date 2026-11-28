@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faz 8A-2 · Tema karşılaştırması</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { color-scheme: light; }
+    body { font: 16px/1.55 "Segoe UI", system-ui, sans-serif; color: #152132; background: #f1f4f6; margin: 0; }
+    main { max-width: 1450px; margin-inline: auto; padding: clamp(16px, 4vw, 46px); }
+    h1, h2, h3, p { margin-block-start: 0; }
+    h1 { margin-block-end: 8px; font-size: clamp(29px, 5vw, 45px); line-height: 1.1; }
+    h2 { margin-block-start: 30px; border-bottom: 1px solid #b9c5d4; padding-bottom: 5px; }
+    h3 { margin-block: 18px 8px; }
+    .intro { max-width: 90ch; }
+    nav { display: flex; flex-wrap: wrap; gap: 9px 18px; margin-block: 16px; }
+    a { color: #2456a5; }
+    code { overflow-wrap: anywhere; }
+    .comparison { display: grid; grid-auto-columns: minmax(min(260px, 74vw), 1fr); grid-auto-flow: column; overflow-x: auto; gap: 14px; padding-bottom: 8px; }
+    figure { margin: 0; max-width: 390px; }
+    figcaption { font-weight: 650; margin-bottom: 7px; }
+    img { display: block; width: 100%; height: auto; border: 1px solid #a9b6c6; border-radius: 8px; background: #ffffff; }
+    footer { margin-top: 30px; border-top: 1px solid #b9c5d4; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>Faz 8A-2 · Tema karşılaştırması</h1>
+      <p>Varsayılan tema A. İlk açılışta iki önizleme sunuluyor. Tema ve açık, karanlık veya sistem tercihi Ayarlar’dan anında değişiyor ve yeniden açılışta korunuyor.</p>
+      <p>Dal <code>cez/fc9deb56</code></p>
+    </header>
+    <nav aria-label="Rapor bölümleri">
+      <a href="#home">Ana ekran</a><a href="#stop">Durak panosu</a><a href="#route">Rota sonucu</a><a href="#settings">Ayarlar</a><a href="#welcome">Karşılama</a>
+      <a href="#verification">Doğrulama</a>
+    </nav>
+    <div class="intro">
+      <p>20 uygulama karesi, Chromium’da Vite preview üzerinden 390 × 844 pikselde çekildi. Kalkış ve rota saatleri örnek servis yanıtlarından geliyor. Harita, uygulamanın Leaflet katmanlarını kullanıyor. Karşılama ekranının B kareleri, iskele seçildiğinde ve henüz onaylanmadan önce gösterilen önizlemeyi kaydediyor.</p>
+      <p>Faz 8A-1 yalnızca ana ekran için ayrı bir karanlık mockup içeriyor. Ayarlar ve karşılama sayfaları bu fazda tasarlandı.</p>
+    </div>
+
+    <section id="home">
+      <h2>Ana ekran</h2>
+      <h3>A · Harita öncelikli</h3>
+          <div class="comparison">
+            <figure>
+    <figcaption>Faz 8A-1 · Açık</figcaption>
+    <img src="reference/A-home.png" alt="Faz 8A-1 · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Açık</figcaption>
+    <img src="a-light-home.png" alt="Uygulama · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Faz 8A-1 · Karanlık</figcaption>
+    <img src="reference/A-dark.png" alt="Faz 8A-1 · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Karanlık</figcaption>
+    <img src="a-dark-home.png" alt="Uygulama · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+          </div><h3>B · İskele tabelası</h3>
+          <div class="comparison">
+            <figure>
+    <figcaption>Faz 8A-1 · Açık</figcaption>
+    <img src="reference/B-home.png" alt="Faz 8A-1 · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Açık</figcaption>
+    <img src="b-light-home.png" alt="Uygulama · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Faz 8A-1 · Karanlık</figcaption>
+    <img src="reference/B-dark.png" alt="Faz 8A-1 · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Karanlık</figcaption>
+    <img src="b-dark-home.png" alt="Uygulama · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+          </div>
+    </section>
+    <section id="stop">
+      <h2>Durak panosu</h2>
+      <h3>A · Harita öncelikli</h3>
+          <div class="comparison">
+            <figure>
+    <figcaption>Faz 8A-1 · Açık</figcaption>
+    <img src="reference/A-stop.png" alt="Faz 8A-1 · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Açık</figcaption>
+    <img src="a-light-stop.png" alt="Uygulama · Açık" width="390" height="844" loading="lazy">
+  </figure>
+
+            <figure>
+    <figcaption>Uygulama · Karanlık</figcaption>
+    <img src="a-dark-stop.png" alt="Uygulama · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+          </div><h3>B · İskele tabelası</h3>
+          <div class="comparison">
+            <figure>
+    <figcaption>Faz 8A-1 · Açık</figcaption>
+    <img src="reference/B-stop.png" alt="Faz 8A-1 · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Açık</figcaption>
+    <img src="b-light-stop.png" alt="Uygulama · Açık" width="390" height="844" loading="lazy">
+  </figure>
+
+            <figure>
+    <figcaption>Uygulama · Karanlık</figcaption>
+    <img src="b-dark-stop.png" alt="Uygulama · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+          </div>
+    </section>
+    <section id="route">
+      <h2>Rota sonucu</h2>
+      <h3>A · Harita öncelikli</h3>
+          <div class="comparison">
+            <figure>
+    <figcaption>Faz 8A-1 · Açık</figcaption>
+    <img src="reference/A-route.png" alt="Faz 8A-1 · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Açık</figcaption>
+    <img src="a-light-route.png" alt="Uygulama · Açık" width="390" height="844" loading="lazy">
+  </figure>
+
+            <figure>
+    <figcaption>Uygulama · Karanlık</figcaption>
+    <img src="a-dark-route.png" alt="Uygulama · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+          </div><h3>B · İskele tabelası</h3>
+          <div class="comparison">
+            <figure>
+    <figcaption>Faz 8A-1 · Açık</figcaption>
+    <img src="reference/B-route.png" alt="Faz 8A-1 · Açık" width="390" height="844" loading="lazy">
+  </figure>
+            <figure>
+    <figcaption>Uygulama · Açık</figcaption>
+    <img src="b-light-route.png" alt="Uygulama · Açık" width="390" height="844" loading="lazy">
+  </figure>
+
+            <figure>
+    <figcaption>Uygulama · Karanlık</figcaption>
+    <img src="b-dark-route.png" alt="Uygulama · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+          </div>
+    </section>
+
+    <section id="settings">
+      <h2>Ayarlar</h2>
+      <div class="comparison">
+      <figure>
+    <figcaption>A · Açık</figcaption>
+    <img src="a-light-settings.png" alt="A · Açık" width="390" height="844" loading="lazy">
+  </figure><figure>
+    <figcaption>A · Karanlık</figcaption>
+    <img src="a-dark-settings.png" alt="A · Karanlık" width="390" height="844" loading="lazy">
+  </figure><figure>
+    <figcaption>B · Açık</figcaption>
+    <img src="b-light-settings.png" alt="B · Açık" width="390" height="844" loading="lazy">
+  </figure><figure>
+    <figcaption>B · Karanlık</figcaption>
+    <img src="b-dark-settings.png" alt="B · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+      </div>
+    </section>
+    <section id="welcome">
+      <h2>Karşılama</h2>
+      <div class="comparison">
+      <figure>
+    <figcaption>A · Açık</figcaption>
+    <img src="a-light-welcome.png" alt="A · Açık" width="390" height="844" loading="lazy">
+  </figure><figure>
+    <figcaption>A · Karanlık</figcaption>
+    <img src="a-dark-welcome.png" alt="A · Karanlık" width="390" height="844" loading="lazy">
+  </figure><figure>
+    <figcaption>B · Açık</figcaption>
+    <img src="b-light-welcome.png" alt="B · Açık" width="390" height="844" loading="lazy">
+  </figure><figure>
+    <figcaption>B · Karanlık</figcaption>
+    <img src="b-dark-welcome.png" alt="B · Karanlık" width="390" height="844" loading="lazy">
+  </figure>
+      </div>
+    </section>
+    <section class="intro" id="verification">
+      <h2>Uygulama ve doğrulama</h2>
+      <ul>
+        <li>A’da geniş harita, arama katmanı ve yakın durak paneli var. B’de iskele renkleri, yerel Source Serif 4 ve vapur amblemi kullanılıyor. Altı gezinme sekmesi iki temada da görünür.</li>
+        <li>Durak panosu A’da haritayı üstte ve B’de kalkışların altında gösteriyor. B’nin rota özeti haritanın üstünde. Var olan favori, rota, yolculuk ve diğer ulaşım kontrolleri korunuyor.</li>
+        <li>Harita kontrolcüsü <code>appearancechange</code> olayına tema ve etkin renk modunu ekliyor. Çalışan harita ve durak önizlemesi mevcut Leaflet katmanlarını kullanıyor. MapLibre geçişi Faz 8B kapsamında.</li>
+        <li><code>npm run build</code>, <code>npm test -- --require-apk</code>, <code>npx cap sync android</code> ve <code>assembleDebug</code> başarılı. Tema değişimi ve ilk açılış için altı yeni test var.</li>
+        <li>Chromium’da yeni profil, B seçimi, A ile geçme, yeniden açılış, ayarlardan anlık geçiş ve arama doğrulandı. PWA çevrimdışıyken tema, ayarlar ve yerel serif fontu yüklendi.</li>
+        <li>Android favori widget renkleri tema ve renk moduna bağlandı. Android 16 emülatöründe ilk açılış, uygulama süreci yeniden başlatıldıktan sonra tercih kalıcılığı ve widget köprüsü doğrulandı. Dört widget paletinin RemoteViews testi geçti. Widget paketindeki mevcut çapraz süreç anlık görüntü testi, özel çalıştırma koşulu sağlanmadığı için atlandı.</li>
+      </ul>
+    </section>
+    <footer>Tasarım referansı <code>cez/90be3fd9</code> · <code>design/mockups</code></footer>
+  </main>
+</body>
+</html>

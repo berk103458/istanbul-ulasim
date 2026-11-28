@@ -260,13 +260,13 @@
   white-space: nowrap;
 }
 
-.rozet.otobus { background: var(--mod-otobus); color: #ffffff; }
-.rozet.mb { background: var(--mod-mb); color: #ffffff; }
-.rozet.metro { background: var(--mod-metro); color: #ffffff; }
-.rozet.marmaray { background: var(--mod-marmaray); color: #ffffff; }
-.rozet.tram { background: var(--mod-tram); color: #ffffff; }
-.rozet.vapur { background: var(--mod-vapur); color: #ffffff; }
-.rozet.fun { background: var(--mod-fun); color: #ffffff; }
+.rozet.otobus { background: var(--mod-otobus); color: var(--simge-beyaz); }
+.rozet.mb { background: var(--mod-mb); color: var(--simge-beyaz); }
+.rozet.metro { background: var(--mod-metro); color: var(--simge-beyaz); }
+.rozet.marmaray { background: var(--mod-marmaray); color: var(--simge-beyaz); }
+.rozet.tram { background: var(--mod-tram); color: var(--simge-beyaz); }
+.rozet.vapur { background: var(--mod-vapur); color: var(--simge-beyaz); }
+.rozet.fun { background: var(--mod-fun); color: var(--simge-beyaz); }
 .rozet.soluk {
   background: var(--kart-2);
   color: var(--soluk);
@@ -674,20 +674,12 @@ input.giris::placeholder {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.35),
+    var(--skeleton-glint),
     transparent
   );
   animation: shimmer 1.3s infinite;
 }
 
-[data-theme="dark"] .skeleton::after {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.08),
-    transparent
-  );
-}
 
 .skeleton-kart {
   height: 70px;
@@ -927,7 +919,7 @@ table.tarife tr.siradaki td {
   border-radius: 999px;
   background: var(--uyari);
   color: var(--pin-yazi);
-  border: 2px solid #fff;
+  border: 2px solid var(--simge-beyaz);
   box-shadow: var(--golge);
   display: flex;
   align-items: center;
@@ -948,7 +940,7 @@ table.tarife tr.siradaki td {
   border-radius: 999px;
   background: var(--vurgu);
   color: var(--vurgu-yazi);
-  border: 2px solid #fff;
+  border: 2px solid var(--simge-beyaz);
   box-shadow: var(--golge);
   display: inline-flex;
   align-items: center;
@@ -985,17 +977,17 @@ table.tarife tr.siradaki td {
 }
 
 .durum-rozet.iyi {
-  background: rgba(16, 185, 129, 0.14);
+  background: var(--iyi-yumusak);
   color: var(--iyi);
 }
 
 .durum-rozet.uyari {
-  background: rgba(245, 158, 11, 0.16);
+  background: var(--uyari-yumusak);
   color: var(--uyari);
 }
 
 .durum-rozet.hata {
-  background: rgba(239, 68, 68, 0.15);
+  background: var(--hata-yumusak);
   color: var(--hata);
 }
 
@@ -1141,8 +1133,8 @@ table.tarife tr.siradaki td {
   padding: 10px 12px;
   margin-bottom: 10px;
   border-radius: var(--r-orta);
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: var(--uyari-yumusak);
+  border: 1px solid var(--uyari-cizgi);
   color: var(--yazi);
   font-size: 12.5px;
   flex-wrap: wrap;
@@ -1419,8 +1411,8 @@ table.tarife tr.siradaki td {
 }
 
 .ucret-not.uyari {
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: var(--uyari-yumusak);
+  border: 1px solid var(--uyari-cizgi);
 }
 
 @media (max-width: 480px) {
