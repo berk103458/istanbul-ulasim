@@ -258,6 +258,7 @@ export function normalizeParkDetailPayload(payload) {
  *
  * @param {{
  *   fetchText: (url: string) => Promise<string|object>,
+ *   fetchList?: (url: string) => Promise<{payload: string|object, fetchedAtMs?: number}>,
  *   parkListUrl?: string,
  *   detailUrls?: Array<{ parkId: number, url: string }>,
  *   now?: () => number,
@@ -265,6 +266,7 @@ export function normalizeParkDetailPayload(payload) {
  */
 export async function fetchParkRidePilotFeed({
   fetchText,
+  fetchList = async (url) => ({ payload: await fetchText(url), fetchedAtMs: now() }),
   parkListUrl = pilotData.sources.parkList,
   detailUrls = pilotData.parks.map((p) => ({ parkId: p.parkId, url: p.detailSource })),
   now = () => Date.now(),
@@ -278,16 +280,16 @@ export async function fetchParkRidePilotFeed({
   let listFetchedAtMs;
 
   const [listOutcome, ...detailOutcomes] = await Promise.allSettled([
-    fetchText(parkListUrl),
+    fetchList(parkListUrl),
     ...detailUrls.map(({ url }) => fetchText(url)),
   ]);
 
   if (listOutcome.status === "fulfilled") {
-    const parsed = parseJsonPayload(listOutcome.value);
+    const { payload, fetchedAtMs } = listOutcome.value;
+    const parsed = parseJsonPayload(payload);
     if (Array.isArray(parsed)) {
       parkRows = normalizeParkListPayload(parsed);
-      const ts = now();
-      if (Number.isFinite(ts)) listFetchedAtMs = ts;
+      if (Number.isFinite(fetchedAtMs)) listFetchedAtMs = fetchedAtMs;
     } else {
       errors.push({ source: "parkList", message: "Invalid Park list payload" });
     }
@@ -904,10 +906,14 @@ export function createParkRidePanel({
       liveMessage,
     });
     if (boundRoot) {
+      const focused = boundRoot.ownerDocument?.activeElement;
+      const action = boundRoot.contains?.(focused) && [...focused.attributes]
+        .find(({ name }) => name.startsWith("data-pr-"));
+      const selector = focusSelector || (action
+        ? `[${action.name}="${CSS.escape(action.value)}"]`
+        : null);
       boundRoot.innerHTML = html;
-      if (focusSelector) {
-        boundRoot.querySelector(focusSelector)?.focus?.();
-      }
+      if (selector) boundRoot.querySelector(selector)?.focus?.();
     }
     if (typeof onStateChange === "function") {
       onStateChange({ state: getState(), model: lastModel });

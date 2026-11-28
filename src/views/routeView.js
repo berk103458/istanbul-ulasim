@@ -6,11 +6,13 @@ import { Zaman } from "../core/time.js";
 import { Core, polylineCoz } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { API } from "../core/api.js";
+import { Bridge } from "../core/bridge.js";
 import { Plan } from "../core/router.js";
 import { iconSvg } from "../ui/icons.js";
 import { getLang, t } from "../i18n/index.js";
 import { routeAccessibilityPreferenceLabel, createRouteAccessibilitySummary } from "../ui/routeAccessibility.js";
 import { createJourneyPanel } from "../ui/journeyPanel.js";
+import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc, bas, metre, saat, renkKod, hataMesaji } from "../map/mapController.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
@@ -277,22 +279,86 @@ export function createRouteView(S, mc, callbacks) {
   let journeyPanel;
   let journeyHost;
   let journeyRoute;
+  let parkRidePanel;
+  let parkRideHost;
+  let parkRideOpen = false;
+  let parkRideLoaded = false;
+  let parkRideTimer;
+
+  function loadRouteStyles(path) {
+    const stylesheet = document.createElement("link");
+    stylesheet.rel = "stylesheet";
+    stylesheet.href = path.href;
+    document.head.append(stylesheet);
+  }
+
+  async function refreshParkRide() {
+    if (parkRidePanel.getState().loading) return;
+    parkRideLoaded = true;
+    await parkRidePanel.loadFromFeed({
+      fetchText: (url) => API.http(url, { strict: true }),
+      async fetchList(url) {
+        const response = await Bridge.http({ url });
+        if (response.status >= 400 || response.proxyCache === "STALE-FAILOVER") {
+          throw new Error("İSPARK Park response unavailable");
+        }
+        // A proxy hit can be up to two minutes old. Without cache metadata,
+        // only a direct native response establishes the list acquisition time.
+        const age = response.proxyCache === "HIT" ? 120_000 : 0;
+        const timestampKnown = response.proxyCache === "MISS" || response.proxyCache === "HIT"
+          || (Bridge.runtime === "capacitor" && response.proxyCache === undefined);
+        return { payload: response.text, fetchedAtMs: timestampKnown ? Date.now() - age : undefined };
+      },
+    });
+  }
+
+  function mountParkRide(host) {
+    if (host === parkRideHost) return;
+    parkRideHost = host;
+    clearInterval(parkRideTimer);
+    parkRidePanel?.bind(null);
+    if (!host) return;
+    function updateDisclosure() {
+      if (parkRideHost !== host) return;
+      parkRideOpen = host.parentElement.open;
+      clearInterval(parkRideTimer);
+      if (!parkRideOpen) return;
+      parkRidePanel.render({ lang: getLang(), origin: S.rota.nereden?.benim ? S.ben : S.rota.nereden });
+      if (!parkRideLoaded) void refreshParkRide();
+      parkRideTimer = setInterval(() => parkRidePanel.render(), 60_000);
+    }
+    host.parentElement.addEventListener("toggle", updateDisclosure);
+    if (!parkRidePanel) {
+      loadRouteStyles(new URL("../ui/parkRidePanel.css", import.meta.url));
+      parkRidePanel = createParkRidePanel({
+        onRefresh: refreshParkRide,
+        async onSelectStation(place) {
+          parkRideOpen = false;
+          await setRoutePlace("nereden", { ...place, tur: "metro", durak: true });
+          if (callbacks.sayfa().tur === "rota") document.querySelector("[data-route-park-ride-toggle]")?.focus();
+        },
+        onSelectPark(place) {
+          mc.sigdir([[place.lat, place.lon]]);
+        },
+      });
+    }
+    parkRidePanel.bind(host);
+    if (parkRideOpen) updateDisclosure();
+  }
 
   // The app replaces #icerik's direct children on redraw. Keep the journey
   // controller and its native subscription when moving between route pages.
   const panel = document.querySelector("#icerik");
   if (panel && typeof MutationObserver !== "undefined") {
     new MutationObserver(() => {
+      mountParkRide(panel.querySelector("[data-route-park-ride]"));
       const host = panel.querySelector("[data-route-journey]");
       if (host === journeyHost) return;
       journeyHost = host;
       const page = callbacks.sayfa();
       const detail = host && page.tur === "rdetay";
       if (!journeyPanel && (detail || (host && window.Capacitor?.getPlatform?.() === "android"))) {
-        const stylesheet = document.createElement("link");
-        stylesheet.rel = "stylesheet";
-        stylesheet.href = new URL("../styles/journeyPanel.css", import.meta.url).href;
-        document.head.append(stylesheet);
+        loadRouteStyles(new URL("../styles/journeyPanel.css", import.meta.url));
         journeyPanel = createJourneyPanel({
           onStateChange(state, model) {
             if (journeyHost?.dataset.routeJourney === "planner") {
@@ -896,7 +962,7 @@ export function createRouteView(S, mc, callbacks) {
     yerAramaZaman = setTimeout(async () => {
       if (typeof RouteEngine?.searchPlaces === "function") {
         try {
-          const list = await RouteEngine.searchPlaces(q, S.ben, S.ag);
+          const list = await RouteEngine.searchPlaces(q);
           if (no !== yerAramaNo) return;
           R.oneriler = list || [];
           callbacks.ciz();
@@ -1235,6 +1301,13 @@ export function createRouteView(S, mc, callbacks) {
       html += `<div class="alt">${esc(t("route.emptyHint"))}</div>`;
     }
 
+    if (!R.aktif) {
+      html += `<details${parkRideOpen ? " open" : ""}>
+        <summary class="btn" data-route-park-ride-toggle>${esc(tParkRide("pr.title", null, getLang()))}</summary>
+        <div data-route-park-ride></div>
+      </details>`;
+    }
+
     return html;
   }
 
@@ -1385,6 +1458,18 @@ export function createRouteView(S, mc, callbacks) {
     setTimeout(() => document.querySelector("#yer_nereye")?.focus(), 40);
   }
 
+  async function setRoutePlace(alan, yer) {
+    S.rota[alan] = yer;
+    if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
+    S.rota.aktif = null;
+    S.sekme = "rota";
+    S.yigin = [];
+    callbacks.syncNav();
+    const redraw = callbacks.ciz(true);
+    if (S.rota.nereden && S.rota.nereye) rotaBul();
+    return redraw;
+  }
+
   return {
     render,
     renderDetail,
@@ -1395,15 +1480,6 @@ export function createRouteView(S, mc, callbacks) {
     secimBitir,
     shareRoute,
     handleSavedPlace,
-    setRoutePlace(alan, yer) {
-      S.rota[alan] = yer;
-      if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
-      S.rota.aktif = null;
-      S.sekme = "rota";
-      S.yigin = [];
-      callbacks.syncNav();
-      callbacks.ciz(true);
-      if (S.rota.nereden && S.rota.nereye) rotaBul();
-    },
+    setRoutePlace,
   };
 }

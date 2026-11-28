@@ -36,7 +36,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
   const id = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(url, { ...options, signal: ctrl.signal });
-    return { status: r.status, text: await r.text() };
+    return { status: r.status, text: await r.text(), proxyCache: r.headers?.get?.("X-Proxy-Cache") ?? null };
   } finally {
     clearTimeout(id);
   }

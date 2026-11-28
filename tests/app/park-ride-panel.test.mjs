@@ -514,6 +514,18 @@ describe("İSPARK Park & ParkDetay veri adaptörü", () => {
     assert.equal(model.items[0].occupancyStatus, "fresh");
     assert.match(html, /Bazı İSPARK kaynaklarına erişilemedi \(parkList\)/);
   });
+
+  test("Park listesinin edinim zamanı doğrulanamasa da ölçümün kendi zamanı korunur", async () => {
+    const panel = createParkRidePanel({ initialState: { nowMs: NOW_MS } });
+    const { model } = await panel.loadFromFeed({
+      fetchList: async () => ({ payload: [listRow(GIYIMKENT), listRow(YENIMAHALLE, { isOpen: 0 })] }),
+      fetchText: async (url) => detailRow(url.endsWith("3401") ? GIYIMKENT : YENIMAHALLE),
+    });
+
+    assert.equal(model.availableCount, 0);
+    assert.ok(model.items.every((item) => item.facilityStatus === "unknown"));
+    assert.ok(model.items.every((item) => item.occupancyStatus === "fresh"));
+  });
 });
 
 // ---------------------------------------------------------------------------
