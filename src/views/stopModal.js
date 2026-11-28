@@ -8,6 +8,7 @@ import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
 import { exportFavoriteBackup, importFavoriteBackup, saveFavoriteFolders } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
 import { API } from "../core/api.js";
+import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../core/favoriteWidget.js";
 import { Bridge } from "../core/bridge.js";
 import { iconSvg } from "../ui/icons.js";
 import { t, getLang, setLang } from "../i18n/index.js";
@@ -416,6 +417,14 @@ export function createStopModal(S, mc, callbacks = {}) {
 
     renderStopFoldersBar();
 
+    const widgetVehicles = callbacks.onWidgetStopEtas ? [] : null;
+    let widgetGps;
+    let widgetSchedule;
+    function publishWidgetEtas() {
+      if (!widgetVehicles) return;
+      void callbacks.onWidgetStopEtas(normalizeStopForFavorites(stop), [widgetGps, widgetSchedule]);
+    }
+
     const favBtn = document.querySelector("#favDurakBtn");
     favBtn?.addEventListener("click", async () => {
       S.favoriDuraklar = S.favoriDuraklar || [];
@@ -423,7 +432,8 @@ export function createStopModal(S, mc, callbacks = {}) {
       if (idx >= 0) S.favoriDuraklar.splice(idx, 1);
       else S.favoriDuraklar.unshift(normalizeStopForFavorites(stop));
       S.favoriteFolders = favoriteFoldersFor(S);
-      await KV.set("favoriDuraklar", S.favoriDuraklar);
+      const saved = await KV.set("favoriDuraklar", S.favoriDuraklar);
+      if (saved && idx < 0) publishWidgetEtas();
       const nowFav = idx < 0;
       const nextLabel = nowFav ? t("modal.favStopRemove") : t("modal.favStopAdd");
       favBtn.classList.toggle("birincil", nowFav);
@@ -465,6 +475,7 @@ export function createStopModal(S, mc, callbacks = {}) {
       if (trStopId && typeof API.transitous?.durakSaatleri === "function") {
         try {
           const st = await API.transitous.durakSaatleri(trStopId);
+          if (widgetVehicles) widgetSchedule = nextWidgetScheduledEta(st || [], Date.now());
           for (const item of st || []) {
             const isoRaw = item.kalkisISO || item.iso || item.scheduledTime || item.realTimeDeparture;
             let dk = item.zaman ? Zaman.dk(item.zaman) : null;
@@ -527,6 +538,7 @@ export function createStopModal(S, mc, callbacks = {}) {
                 : -1;
               if (i < 0) continue;
               const gel = mc.yaklasanOtobusler(hat, yon, i).slice(0, 2);
+              widgetVehicles?.push(...gel);
               for (const g of gel) {
                 const dakika = Number.isFinite(g.t?.dakika) ? g.t.dakika : null;
                 kalkislar.push({
@@ -549,7 +561,9 @@ export function createStopModal(S, mc, callbacks = {}) {
         })
       );
 
-      if (!document.querySelector("#modalGovde")) return;
+      if (document.querySelector("#modalGovde") !== govde) return;
+      if (widgetVehicles) widgetGps = nextWidgetGpsEta(widgetVehicles, Date.now());
+      publishWidgetEtas();
 
       kalkislar.sort((a, b) => (a.kalan ?? Infinity) - (b.kalan ?? Infinity));
       const tekil = [];

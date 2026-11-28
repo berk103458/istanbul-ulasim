@@ -6,7 +6,7 @@ import { formatGpsAge, FRESH_GPS_SEC, STALE_GPS_SEC } from "../ui/etaIndicators.
 
 const CANLI_SN = 5;
 
-export function createLiveUpdates(S, mc, { sayfa, ciz }) {
+export function createLiveUpdates(S, mc, { sayfa, ciz, refreshWidgetExpiry }) {
   let panelZamanlayici = null;
   const checkingLines = new Set();
 
@@ -57,6 +57,7 @@ export function createLiveUpdates(S, mc, { sayfa, ciz }) {
 
   function refreshLiveVehicles() {
     if (document.hidden) return;
+    void refreshWidgetExpiry?.();
     const liveUpdate = mc.canliTur();
     const watchesByLine = new Map();
     for (const watch of NotificationEngine.getWatches()) {

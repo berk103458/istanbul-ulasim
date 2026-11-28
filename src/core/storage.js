@@ -11,6 +11,7 @@ const PREF_KEYS = new Set([
 
 let dbPromise = null;
 let favoriteWrites = Promise.resolve();
+const favoriteSaveListeners = new Set();
 
 function openDb() {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -119,6 +120,11 @@ export const KV = {
     return (await readFavoriteRecord()).d;
   },
 
+  onFavoritesSaved(listener) {
+    favoriteSaveListeners.add(listener);
+    return () => favoriteSaveListeners.delete(listener);
+  },
+
   updateFavorites(update) {
     async function write() {
       const previous = await readFavoriteRecord();
@@ -126,7 +132,11 @@ export const KV = {
       const rec = { t: Math.max(Date.now(), previous.t + 1), d };
       const savedToDb = await dbSet(FAVORITES_KEY, rec);
       const savedToBackup = lsSet(FAVORITES_KEY, rec);
-      return savedToDb || savedToBackup ? d : null;
+      if (!savedToDb && !savedToBackup) return null;
+      for (const listener of favoriteSaveListeners) {
+        try { listener(d); } catch {} // A downstream observer cannot fail a saved transaction.
+      }
+      return d;
     }
 
     // Serialize read-modify-write calls here and across tabs with Web Locks.

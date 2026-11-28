@@ -531,6 +531,7 @@ export function createMapController(S, callbacks) {
     }
     v.otobusler = liste || [];
     v.zaman = Date.now();
+    void callbacks.onWidgetVehicles?.(hat);
     return degisti;
   }
 
@@ -555,7 +556,7 @@ export function createMapController(S, callbacks) {
     return { sonraki: s, metre: mS, oran: 0 };
   }
 
-  function hedefDurak(hat, yon) {
+  function hedefDurak(hat, yon, reference = S.ben) {
     const liste = S.hatVeri[hat]?.duraklar?.[yon];
     if (!liste?.length) return null;
     const secili = S.durak[hat] ? liste.findIndex((d) => d.kod === S.durak[hat]) : -1;
@@ -567,8 +568,8 @@ export function createMapController(S, callbacks) {
         if (r.metre < 400) return { i: r.index, d: liste[r.index], secili: true };
       }
     }
-    if (S.ben) {
-      const r = Core.enYakinIndex(liste, S.ben);
+    if (reference) {
+      const r = Core.enYakinIndex(liste, reference);
       return { i: r.index, d: liste[r.index], metre: r.metre };
     }
     return null;

@@ -1,12 +1,15 @@
 import L from "leaflet";
 import { API } from "../core/api.js";
+import { androidFavoriteWidget } from "../core/favoriteWidget.js";
 import { KV } from "../core/storage.js";
 import { initLang } from "../i18n/index.js";
 import { createMapController } from "../map/mapController.js";
 import { createPilotLayersController } from "../map/pilotLayersController.js";
 import "../map/pilotLayersStyles.css";
 import { createAppStore } from "../state/store.js";
+import { DEFAULT_HUB } from "../views/nearbyView.js";
 import { createBottomSheet } from "./bottomSheet.js";
+import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
 import { createLiveUpdates } from "./liveUpdates.js";
 import { createNavigation } from "./navigation.js";
 import { ensureToastContainer } from "./notifications.js";
@@ -46,10 +49,25 @@ export async function bootstrap() {
   };
 
   const mc = createMapController(S, callbacks);
+  const widgetPlugin = androidFavoriteWidget();
+  const favoriteWidget = widgetPlugin && createFavoriteWidgetSync({
+    plugin: widgetPlugin,
+    state: S,
+    map: mc,
+    getReference: () => S.semt || S.ben || DEFAULT_HUB,
+    isForeground: () => !document.hidden,
+    onError: (error) => console.warn("Favorite widget snapshot could not be saved", error),
+  });
+  if (favoriteWidget) {
+    callbacks.onWidgetVehicles = favoriteWidget.refreshVehicles;
+    callbacks.onWidgetStopEtas = favoriteWidget.refreshStopEtas;
+  }
   const views = createViews(S, mc, callbacks);
   const bottomSheet = createBottomSheet(mc);
   const navigation = createNavigation(store, mc, bottomSheet, ciz);
-  const liveUpdates = createLiveUpdates(S, mc, { sayfa: navigation.sayfa, ciz });
+  const liveUpdates = createLiveUpdates(S, mc, {
+    sayfa: navigation.sayfa, ciz, refreshWidgetExpiry: favoriteWidget?.refreshExpiry,
+  });
   const pwaInstall = createPwaInstall(S, { sayfa: navigation.sayfa, panelYenile });
   const panelView = createPanelView(S, mc, views, navigation, pwaInstall);
   const settings = createSettings(store, mc);
@@ -71,6 +89,10 @@ export async function bootstrap() {
   ensureToastContainer();
   API.tarife?.yukle?.({ canli: false }).catch(() => {});
   await settings.restore();
+  if (favoriteWidget) {
+    KV.onFavoritesSaved(favoriteWidget.save);
+    void favoriteWidget.save(S);
+  }
   const pilotLayers = createPilotLayersController({
     map: mc.map,
     leaflet: L,

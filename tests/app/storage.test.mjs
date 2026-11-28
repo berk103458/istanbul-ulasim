@@ -51,6 +51,23 @@ async function openStorage() {
   return KV;
 }
 
+test("favorite save observers see persisted snapshots in order and can unsubscribe", async (t) => {
+  const ls = stubLocalStorage(t);
+  const records = new Map();
+  stubIndexedDB(t, records);
+  const kv = await openStorage();
+  const observed = [];
+  const unsubscribe = kv.onFavoritesSaved((favorites) => {
+    observed.push({ favorites, persisted: JSON.parse(ls.getItem("ulasim.favorites")).d });
+  });
+  kv.onFavoritesSaved(() => { throw new Error("observer failure"); });
+  await Promise.all([kv.set("favoriler", ["500T"]), kv.set("favoriler", [])]);
+  unsubscribe();
+  await kv.set("favoriDuraklar", favoriteStops);
+  assert.deepEqual(observed.map(({ favorites }) => favorites.favoriler), [["500T"], []]);
+  assert.deepEqual(observed.map(({ favorites }) => favorites), observed.map(({ persisted }) => persisted));
+});
+
 test("önbellek temizliği eski IndexedDB favorilerini ve korunan tercihleri yeniden açılışta korur", { timeout: 5000 }, async (t) => {
   const ls = stubLocalStorage(t);
   const preferences = {
