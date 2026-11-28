@@ -1431,6 +1431,11 @@ export function createJourneyPanel(options = {}) {
     return buildModel();
   }
 
+  function unmount() {
+    detachContainerListeners(container);
+    container = null;
+  }
+
   function setRoute(nextRoute, { graph: nextGraph = graph } = {}) {
     if (destroyed) return;
     route = nextRoute ?? null;
@@ -1474,6 +1479,7 @@ export function createJourneyPanel(options = {}) {
 
   const controller = {
     mount,
+    unmount,
     setRoute,
     setAlertStops,
     setLang,

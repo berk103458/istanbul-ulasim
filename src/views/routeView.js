@@ -10,6 +10,7 @@ import { Plan } from "../core/router.js";
 import { iconSvg } from "../ui/icons.js";
 import { getLang, t } from "../i18n/index.js";
 import { routeAccessibilityPreferenceLabel, createRouteAccessibilitySummary } from "../ui/routeAccessibility.js";
+import { createJourneyPanel } from "../ui/journeyPanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc, bas, metre, saat, renkKod, hataMesaji } from "../map/mapController.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
@@ -273,6 +274,42 @@ export function createRouteView(S, mc, callbacks) {
   let kaydedilenAlan = null; // "ev" | "is" when user is setting a saved place
   let accessibilityPreference = false;
   let searchOptions = {};
+  let journeyPanel;
+  let journeyHost;
+  let journeyRoute;
+
+  // The app replaces #icerik's direct children on redraw. Keep the journey
+  // controller and its native subscription when moving between route pages.
+  const panel = document.querySelector("#icerik");
+  if (panel && typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => {
+      const host = panel.querySelector("[data-route-journey]");
+      if (host === journeyHost) return;
+      journeyHost = host;
+      const page = callbacks.sayfa();
+      const detail = host && page.tur === "rdetay";
+      if (!journeyPanel && (detail || (host && window.Capacitor?.getPlatform?.() === "android"))) {
+        const stylesheet = document.createElement("link");
+        stylesheet.rel = "stylesheet";
+        stylesheet.href = new URL("../styles/journeyPanel.css", import.meta.url).href;
+        document.head.append(stylesheet);
+        journeyPanel = createJourneyPanel({
+          onStateChange(state, model) {
+            if (journeyHost?.dataset.routeJourney === "planner") {
+              journeyHost.hidden = state.status !== "active" && !model.isStarting && !model.isCancelling;
+            }
+          },
+        });
+      }
+      if (!journeyPanel) return;
+      if (detail && page.route !== journeyRoute) {
+        journeyRoute = page.route;
+        journeyPanel.setRoute(journeyRoute);
+      }
+      if (host) void journeyPanel.mount(host);
+      else journeyPanel.unmount();
+    }).observe(panel, { childList: true });
+  }
 
   document.addEventListener("change", ({ target }) => {
     if (target.id === ACCESSIBILITY_INPUT) accessibilityPreference = target.checked;
@@ -600,6 +637,8 @@ export function createRouteView(S, mc, callbacks) {
         l.distance ||
         yol.reduce((a, p, i) => (i ? a + Core.mesafe({ lat: yol[i - 1][0], lon: yol[i - 1][1] }, { lat: p[0], lon: p[1] }) : 0), 0);
       const mb = mode === "otobus" && /^34[A-Z]{0,2}$/.test(l.routeShortName || "");
+      const transitStops = [l.from, ...(l.intermediateStops || []), l.to]
+        .map((stop) => ({ lat: stop.lat, lon: stop.lon, name: bas(stop.name), id: stop.stopId }));
       return {
         tur: mb ? "mb" : mode,
         hat: l.routeShortName || "",
@@ -611,6 +650,7 @@ export function createRouteView(S, mc, callbacks) {
         varis: isoDk(l.endTime),
         durakSayisi: mode === "yuru" ? 0 : (l.intermediateStops || []).length + 1,
         araDuraklar: (l.intermediateStops || []).map((st) => bas(st.name)).filter(Boolean),
+        stops: mode === "yuru" ? undefined : transitStops,
         yol,
         m,
         kaynak: "transitous",
@@ -768,6 +808,17 @@ export function createRouteView(S, mc, callbacks) {
       if (!sessiz) callbacks.ciz();
       await Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {})));
       if (no !== rotaNo) return;
+
+      for (const route of tekil0) {
+        for (const leg of route.bacaklar) {
+          // These parallel arrays come from the graph's ordered stop sequence.
+          if (leg.durakAdlari?.length && leg.durakAdlari.length === leg.yol?.length) {
+            leg.stops = leg.yol.map(([lat, lon], i) => ({
+              lat, lon, name: leg.durakAdlari[i], id: leg.durakKodlari?.[i],
+            }));
+          }
+        }
+      }
 
       const yuruDk = (r) => Plan.yurume(r.yurumeM);
       const cikis = (r) => {
@@ -1052,6 +1103,7 @@ export function createRouteView(S, mc, callbacks) {
     if (ilk && R.nereye?.lat) mc.ucIsaret([R.nereye.lat, R.nereye.lon], "varis").addTo(mc.katman);
 
     let html = callbacks.baslikHTML(esc(t("route.title")), false);
+    html += '<div data-route-journey="planner" hidden></div>';
 
     // Quick Ev & İş Saved Places
     const ev = S.savedPlaces?.ev;
@@ -1187,7 +1239,7 @@ export function createRouteView(S, mc, callbacks) {
   }
 
   async function renderDetail(p, ilk) {
-    const r = S.rota.gosterilenSonuclar?.[p.i] || S.rota.sonuclar?.[p.i];
+    const r = p.route ??= S.rota.gosterilenSonuclar?.[p.i] || S.rota.sonuclar?.[p.i];
     if (!r) {
       S.yigin.pop();
       return callbacks.ciz(true);
@@ -1248,6 +1300,7 @@ export function createRouteView(S, mc, callbacks) {
     html += renderFareDetailCardHTML(fare);
     html += delayBanner;
     html += accessibilityHTML(r);
+    html += '<div data-route-journey="detail"></div>';
     html += `<div class="kart">`;
 
     r.bacaklar.forEach((b, i) => {
@@ -1295,7 +1348,7 @@ export function createRouteView(S, mc, callbacks) {
   }
 
   async function shareRoute(idx) {
-    const r = S.rota.gosterilenSonuclar?.[idx] || S.rota.sonuclar?.[idx];
+    const r = callbacks.sayfa().route ?? S.rota.gosterilenSonuclar?.[idx] ?? S.rota.sonuclar?.[idx];
     if (!r) return;
     const ozet = r.bacaklar
       .map((b) =>
