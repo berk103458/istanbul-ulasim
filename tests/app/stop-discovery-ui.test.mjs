@@ -653,9 +653,14 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
     assert.equal(arrowLayer.layout["icon-image"], "stop-dir-arrow-a-light");
     assert.ok(addedImages.has("stop-dir-arrow-a-light"));
 
+    tm.setStopClustersVisible(false);
+    assert.equal(arrowLayer.layout.visibility, "none");
     tm.setAppearance("b", "dark", "standart");
     assert.ok(addedImages.has("stop-dir-arrow-b-dark"));
     assert.ok(layoutUpdates.some(([id, k, v]) => id === STOPS_ARROW_LAYER_ID && k === "icon-image" && v === "stop-dir-arrow-b-dark"));
+    assert.equal(arrowLayer.layout.visibility, "none");
+    tm.setStopClustersVisible(true);
+    assert.equal(arrowLayer.layout.visibility, "visible");
     tm.remove();
 
     // 2) nearbyView: two Köyiçi stops + current stop heading with direction (TR & EN) + minibus without direction
