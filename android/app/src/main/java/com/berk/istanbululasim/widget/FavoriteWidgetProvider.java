@@ -1,12 +1,15 @@
 package com.berk.istanbululasim.widget;
 
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import com.berk.istanbululasim.MainActivity;
 import com.berk.istanbululasim.R;
 
 import java.text.DateFormat;
@@ -14,7 +17,7 @@ import java.util.Date;
 
 /** Renders only the last local snapshot whenever the host or the app requests an update. */
 public final class FavoriteWidgetProvider extends AppWidgetProvider {
-    /** Future foreground writer can call this after a successful snapshot replacement. */
+    /** Refresh the launcher after a successful snapshot replacement. */
     public static void refreshAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         ComponentName provider = new ComponentName(context, FavoriteWidgetProvider.class);
@@ -34,6 +37,9 @@ public final class FavoriteWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews render(Context context, FavoriteWidgetSnapshot snapshot, long nowMs) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.favorite_widget);
+        Intent launch = Intent.makeMainActivity(new ComponentName(context, MainActivity.class));
+        views.setOnClickPendingIntent(android.R.id.background,
+                PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE));
         boolean hasStop = snapshot != null && snapshot.stop != null;
         boolean hasLine = snapshot != null && snapshot.line != null;
         views.setViewVisibility(R.id.favorite_widget_stop, hasStop ? View.VISIBLE : View.GONE);
