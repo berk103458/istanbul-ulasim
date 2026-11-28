@@ -1,7 +1,7 @@
 /**
  * İstanbul Ulaşım v5.0 — Yakınımda (Non-Blocking GPS, Smart Commute, Favorite Stops, Corridors & Fleet Radar)
  */
-import L from "leaflet";
+import { mapGraphics } from "../map/transitMap.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
@@ -351,7 +351,7 @@ export function createNearbyView(S, mc, callbacks) {
           for (const d of l) {
             if (gor.has(d.kod)) continue;
             gor.add(d.kod);
-            L.circleMarker([d.lat, d.lon], {
+            mapGraphics.circleMarker([d.lat, d.lon], {
               radius: 4.5,
               color: S.hatVeri[h].renk,
               weight: 2,
@@ -500,7 +500,7 @@ export function createNearbyView(S, mc, callbacks) {
       if (ilk) {
         for (const d of gosterilen) {
           noktalar.push([d.lat, d.lon]);
-          L.circleMarker([d.lat, d.lon], {
+          mapGraphics.circleMarker([d.lat, d.lon], {
             radius: 6,
             color: "#fff",
             weight: 2,

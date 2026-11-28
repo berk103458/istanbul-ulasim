@@ -1,7 +1,7 @@
 /**
  * İstanbul Ulaşım v5.0 — Vapur (Şehir Hatları, İskeleler, Tarife & Tahmini Konum)
  */
-import L from "leaflet";
+import { mapGraphics } from "../map/transitMap.js";
 import { Zaman } from "../core/time.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
@@ -103,7 +103,7 @@ export function createFerryView(S, mc, callbacks) {
           const ag = Plan.kur({ iskeleler: isk, vapur: [{ ad: h.ad, tablolar }], marmaray: false });
           const pts = ag.duraklar.map((d) => [d.lat, d.lon]);
           ag.duraklar.forEach((d) =>
-            L.circleMarker([d.lat, d.lon], {
+            mapGraphics.circleMarker([d.lat, d.lon], {
               radius: 6,
               color: "#0369a1",
               weight: 3,

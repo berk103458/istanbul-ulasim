@@ -1,7 +1,8 @@
 /**
- * İstanbul Ulaşım v5.0 — Leaflet Map Controller, Live Vehicles, Batched Traffic, Fleet Radar & İSPARK
+ * İstanbul Ulaşım v5.0 — MapLibre Map Controller, Live Vehicles, Batched Traffic, Fleet Radar & İSPARK
  */
-import L from "leaflet";
+import { TransitMap, mapGraphics } from "./transitMap.js";
+import { mapPalette } from "./basemapStyle.js";
 import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
@@ -195,131 +196,62 @@ export function renderOpenDataPopupHTML(kind, point, summary) {
     </div>`;
 }
 
-// ---------------- Tile Layer Definitions (100% Keyless) ----------------
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
-const TILE_LAYERS = {
-  light: {
-    standart: () =>
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        maxNativeZoom: 19,
-        attribution: "© OpenStreetMap · İETT · Metro İstanbul · İBB",
-      }),
-    sade: () =>
-      L.layerGroup([
-        L.tileLayer(ESRI + "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          maxNativeZoom: 16,
-          attribution: "© Esri · İETT · Metro İstanbul · İBB",
-        }),
-        L.tileLayer(ESRI + "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          maxNativeZoom: 16,
-          opacity: 0.9,
-        }),
-      ]),
-    osm: () =>
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        maxNativeZoom: 19,
-        attribution: "© OpenStreetMap · İETT · İBB",
-      }),
-  },
-  dark: {
-    standart: () =>
-      L.layerGroup([
-        L.tileLayer(ESRI + "World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          maxNativeZoom: 16,
-          attribution: "© Esri · İETT · Metro İstanbul · İBB",
-        }),
-        L.tileLayer(ESRI + "World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
-          maxZoom: 19,
-          maxNativeZoom: 16,
-          opacity: 0.9,
-        }),
-      ]),
-    sade: () =>
-      L.tileLayer(ESRI + "World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 19,
-        maxNativeZoom: 16,
-        attribution: "© Esri · İETT · İBB",
-      }),
-    osm: () =>
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        maxNativeZoom: 19,
-        attribution: "© OpenStreetMap · İETT · İBB",
-      }),
-  },
-};
-
 /**
- * Create and manage the Leaflet map, overlays, and live vehicle animations.
- * @param {object} S - Shared application state
- * @param {object} callbacks - Navigation and modal callbacks from main.js
+ * Create the interactive map, transit overlays and live vehicle animations.
  */
-export function createMapController(S, callbacks) {
-  const map = L.map("harita", { zoomControl: false, maxZoom: 19 }).setView([41.03, 29.0], 11);
+export function createMapController(S, callbacks, mapOptions = {}) {
+  const root = document.documentElement;
+  let appearance = { theme: root.dataset.theme || "a", colorMode: root.dataset.colorMode || "light" };
+  const previews = new Set();
+  const map = new TransitMap("harita", {
+    center: [41.014, 29.001], zoom: 13, theme: appearance.theme,
+    mode: appearance.colorMode, detail: S.mapStyle, ...mapOptions,
+  });
 
-  function makeBaseLayer() {
-    const resolvedTheme = document.documentElement.dataset.colorMode || "light";
-    const styleKey = S.mapStyle || "standart";
-    const factory = TILE_LAYERS[resolvedTheme]?.[styleKey] || TILE_LAYERS[resolvedTheme].standart;
-    return factory();
-  }
-
-  let baseLayer = null;
   function updateBaseLayer() {
-    if (baseLayer) map.removeLayer(baseLayer);
-    baseLayer = makeBaseLayer().addTo(map);
-    if (typeof baseLayer.bringToBack === "function") baseLayer.bringToBack();
-    else if (typeof baseLayer.eachLayer === "function") baseLayer.eachLayer((l) => l.bringToBack?.());
+    const { theme, colorMode } = appearance;
+    map.setAppearance(theme, colorMode, S.mapStyle);
+    for (const preview of previews) preview.update();
   }
 
-  function onThemeChange({ theme, colorMode, modeChanged }) {
-    if (modeChanged) updateBaseLayer();
-    map.fire("appearancechange", { theme, colorMode, modeChanged });
+  function onThemeChange({ theme, colorMode }) {
+    appearance = { theme, colorMode };
+    updateBaseLayer();
   }
 
   function mountStopMap(container, stop) {
     const point = [stop.lat, stop.lon];
-    const preview = L.map(container, {
-      zoomControl: false, dragging: false, scrollWheelZoom: false, touchZoom: false,
-      doubleClickZoom: false, boxZoom: false, keyboard: false, tapHold: false,
-    }).setView(point, 16);
-    let tiles;
-    function update({ modeChanged = false } = {}) {
-      if (modeChanged && tiles) {
-        preview.removeLayer(tiles);
-        tiles = null;
-      }
-      tiles ??= makeBaseLayer().addTo(preview);
-      const css = getComputedStyle(document.documentElement);
-      marker.setStyle({ fillColor: css.getPropertyValue("--vurgu").trim() });
-    }
-    const marker = L.circleMarker(point, {
-      radius: 7, weight: 2, color: getComputedStyle(document.documentElement).getPropertyValue("--simge-beyaz").trim(),
-      fillOpacity: 1, interactive: false,
+    const preview = new TransitMap(container, {
+      center: point, zoom: 16, interactive: false, theme: appearance.theme,
+      mode: appearance.colorMode, detail: S.mapStyle, ...mapOptions,
+    });
+    const marker = mapGraphics.circleMarker(point, {
+      radius: 7, weight: 2, color: "#fff", fillOpacity: 1, interactive: false,
     }).addTo(preview);
-    update();
-    map.on("appearancechange", update);
+    const entry = {
+      update() {
+        const { theme, colorMode } = appearance;
+        preview.setAppearance(theme, colorMode, S.mapStyle);
+        marker.setStyle({ fillColor: mapPalette(theme, colorMode).accent });
+      },
+    };
+    previews.add(entry);
+    entry.update();
     return () => {
-      map.off("appearancechange", update);
+      previews.delete(entry);
       preview.remove();
     };
   }
 
-  const trafikCizici = L.canvas({ padding: 0.3 });
-  const trafikKatmani = L.layerGroup().addTo(map);
-  const isparkKatmani = L.layerGroup().addTo(map);
-  const dolumKatmani = L.layerGroup().addTo(map);
-  const wifiKatmani = L.layerGroup().addTo(map);
-  const filoKatmani = L.layerGroup().addTo(map);
-  const katman = L.layerGroup().addTo(map);
-  const aracKatmani = L.layerGroup().addTo(map);
-  const durakKatmani = L.layerGroup();
-  const hedefKatmani = L.layerGroup().addTo(map);
+  const trafikKatmani = mapGraphics.layerGroup().addTo(map);
+  const isparkKatmani = mapGraphics.layerGroup().addTo(map);
+  const dolumKatmani = mapGraphics.layerGroup().addTo(map);
+  const wifiKatmani = mapGraphics.layerGroup().addTo(map);
+  const filoKatmani = mapGraphics.layerGroup().addTo(map);
+  const katman = mapGraphics.layerGroup().addTo(map);
+  const aracKatmani = mapGraphics.layerGroup().addTo(map);
+  const durakKatmani = mapGraphics.layerGroup();
+  const hedefKatmani = mapGraphics.layerGroup().addTo(map);
 
   const hedefGor = new Set();
   const hedefAdlar = [];
@@ -356,25 +288,22 @@ export function createMapController(S, callbacks) {
     tahminiKaynak = null;
   }
 
-  function sigdir(noktalar, zoom = 16) {
+  function sigdir(noktalar, zoom = 16, padding) {
     const valid = (noktalar || []).filter(Boolean);
     if (!valid.length) return;
-    const b = L.latLngBounds(valid);
-    if (!b.isValid()) return;
-    map.invalidateSize({ pan: false, debounceMoveend: true });
-    map.fitBounds(b, { padding: [28, 28], maxZoom: zoom });
+    map.fitPoints(valid, zoom, padding);
   }
 
   function benCiz() {
     if (!S.ben) return;
     const ll = [S.ben.lat, S.ben.lon];
     if (!benIsaret) {
-      benIsaret = L.marker(ll, {
-        icon: L.divIcon({ className: "", html: '<div class="ben-ikon"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+      benIsaret = mapGraphics.marker(ll, {
+        icon: mapGraphics.divIcon({ className: "", html: '<div class="ben-ikon"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
         zIndexOffset: 2000,
         interactive: false,
       }).addTo(map);
-      benDaire = L.circle(ll, {
+      benDaire = mapGraphics.circle(ll, {
         radius: S.ben.acc || 30,
         color: "#0f62fe",
         weight: 1,
@@ -390,8 +319,8 @@ export function createMapController(S, callbacks) {
   function ucIsaret(ll, tip = "baslangic") {
     const cls = tip === "varis" ? "uc-ikon varis" : "uc-ikon";
     const harf = tip === "varis" ? "B" : "A";
-    return L.marker(ll, {
-      icon: L.divIcon({ className: "", html: `<div class="${cls}"><span>${harf}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30] }),
+    return mapGraphics.marker(ll, {
+      icon: mapGraphics.divIcon({ className: "", html: `<div class="${cls}"><span>${harf}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30] }),
       zIndexOffset: 1500,
     });
   }
@@ -403,7 +332,7 @@ export function createMapController(S, callbacks) {
       aci == null
         ? ""
         : `<svg style="position:absolute;inset:-6px;width:40px;height:40px;transform:rotate(${Math.round(aci)}deg);pointer-events:none" viewBox="0 0 38 38"><path d="M19 1 L24 7 H14 Z" fill="${esc(renk)}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
-    return L.divIcon({
+    return mapGraphics.divIcon({
       className: "arac" + (tahmini ? " tahmini" : ""),
       iconSize: [36, 36],
       iconAnchor: [18, 18],
@@ -460,7 +389,7 @@ export function createMapController(S, callbacks) {
   function durakIsaretle(hat, d, renk) {
     if (hedefGor.has(d.kod)) return;
     hedefGor.add(d.kod);
-    const m = L.circleMarker([d.lat, d.lon], {
+    const m = mapGraphics.circleMarker([d.lat, d.lon], {
       radius: 8,
       color: "#fff",
       weight: 3,
@@ -489,10 +418,10 @@ export function createMapController(S, callbacks) {
       if (sadeceYon && yon !== sadeceYon) continue;
       const ll = liste.map((d) => [d.lat, d.lon]);
       pts.push(...ll);
-      L.polyline(ll, { color: v.renk, weight: 3.5, opacity: 0.8, interactive: false }).addTo(katman);
+      mapGraphics.polyline(ll, { color: v.renk, weight: 3.5, opacity: 0.8, interactive: false }).addTo(katman);
       for (const d of liste) {
         const sec = S.durak[hat] === d.kod;
-        L.circleMarker([d.lat, d.lon], {
+        mapGraphics.circleMarker([d.lat, d.lon], {
           radius: sec ? 6.5 : 4,
           color: v.renk,
           weight: 2,
@@ -646,7 +575,7 @@ export function createMapController(S, callbacks) {
       const aci = s >= 0 ? Core.yonAcisi(a.gor, liste[s]) : null;
       const ikon = aracIkon(v.mb ? "mb" : "otobus", v.renk, aci, hat, false);
       if (!a.isaret) {
-        a.isaret = L.marker([a.gor.lat, a.gor.lon], { icon: ikon, zIndexOffset: 500 })
+        a.isaret = mapGraphics.marker([a.gor.lat, a.gor.lon], { icon: ikon, zIndexOffset: 500 })
           .on("click", () => callbacks.aracAc(a.hat, a.kapino))
           .addTo(aracKatmani);
         a.aci = aci;
@@ -782,7 +711,7 @@ export function createMapController(S, callbacks) {
       gor.add(key);
       let m = tahminiIsaret.get(key);
       if (!m) {
-        m = L.marker(ll, { icon: aracIkon(tur, renk, aci, etiket, true), zIndexOffset: 400 })
+        m = mapGraphics.marker(ll, { icon: aracIkon(tur, renk, aci, etiket, true), zIndexOffset: 400 })
           .bindPopup(ipucu)
           .addTo(aracKatmani);
         m._aci = aci;
@@ -928,7 +857,7 @@ export function createMapController(S, callbacks) {
       if (!isFinite(lat) || !isFinite(lon) || !b.contains([lat, lon])) continue;
       const tip = inc.type || inc.tur || "other";
       const kaza = tip === "accident" || /kaza/i.test(inc.title || inc.description || "");
-      const icon = L.divIcon({
+      const icon = mapGraphics.divIcon({
         className: "",
         iconSize: [28, 28],
         iconAnchor: [14, 14],
@@ -942,7 +871,7 @@ export function createMapController(S, callbacks) {
           ${inc.description ? `<div style="font-size:12px;opacity:.85">${esc(inc.description)}</div>` : ""}
           ${inc.time ? `<div style="font-size:11px;opacity:.65;margin-top:4px">${esc(inc.time)}</div>` : ""}
         </div>`;
-      L.marker([lat, lon], { icon, zIndexOffset: 650 })
+      mapGraphics.marker([lat, lon], { icon, zIndexOffset: 650 })
         .bindPopup(popupHtml)
         .addTo(trafikKatmani);
       if (++count >= 60) break;
@@ -962,8 +891,7 @@ export function createMapController(S, callbacks) {
       for (const batch of batches) {
         const latlngs = batch.latlngs || batch.coords || batch.lines;
         if (!latlngs?.length) continue;
-        L.polyline(latlngs, {
-          renderer: trafikCizici,
+        mapGraphics.polyline(latlngs, {
           color: batch.color || TRAFIK_RENK[batch.level] || "#999",
           weight: kalin,
           opacity: 0.85,
@@ -993,8 +921,7 @@ export function createMapController(S, callbacks) {
       buckets.get(lvl).push(ll);
     }
     for (const [lvl, multiLatLng] of buckets) {
-      L.polyline(multiLatLng, {
-        renderer: trafikCizici,
+      mapGraphics.polyline(multiLatLng, {
         color: TRAFIK_RENK[lvl] || "#999",
         weight: kalin,
         opacity: 0.85,
@@ -1090,13 +1017,13 @@ export function createMapController(S, callbacks) {
       if (!b.contains([p.lat, p.lon])) continue;
       const oran = p.kapasite > 0 ? p.bos / p.kapasite : 0;
       const cls = oran > 0.3 ? "ispark-pin" : oran >= 0.1 ? "ispark-pin az" : "ispark-pin dolu";
-      const icon = L.divIcon({
+      const icon = mapGraphics.divIcon({
         className: "",
         iconSize: [32, 28],
         iconAnchor: [16, 14],
         html: `<div class="${cls}">${p.bos}</div>`,
       });
-      L.marker([p.lat, p.lon], { icon, zIndexOffset: 350 })
+      mapGraphics.marker([p.lat, p.lon], { icon, zIndexOffset: 350 })
         .on("click", () => callbacks.openIspark(p))
         .addTo(isparkKatmani);
       if (++count >= limit) break;
@@ -1191,25 +1118,25 @@ export function createMapController(S, callbacks) {
 
     for (const item of items) {
       if (item.type === "cluster") {
-        const icon = L.divIcon({
+        const icon = mapGraphics.divIcon({
           className: "",
           iconSize: [34, 34],
           iconAnchor: [17, 17],
           html: `<div class="dolum-kume">${item.count}</div>`,
         });
-        L.marker([item.lat, item.lon], { icon, zIndexOffset: 310 })
+        mapGraphics.marker([item.lat, item.lon], { icon, zIndexOffset: 310 })
           .on("click", () => map.setView([item.lat, item.lon], Math.min(16, z + 2), { animate: true }))
           .addTo(dolumKatmani);
       } else {
         const pt = item.point;
         const isBayi = !/BILETMATIK/i.test(pt.tip || "");
-        const icon = L.divIcon({
+        const icon = mapGraphics.divIcon({
           className: "",
           iconSize: [28, 28],
           iconAnchor: [14, 14],
           html: `<div class="dolum-pin${isBayi ? " bayi" : ""}">${iconSvg("card", 13)}</div>`,
         });
-        L.marker([pt.lat, pt.lon], { icon, zIndexOffset: 320 })
+        mapGraphics.marker([pt.lat, pt.lon], { icon, zIndexOffset: 320 })
           .bindPopup(() => buildOpenDataPopupElement("dolum", pt, Dolum.summary))
           .addTo(dolumKatmani);
       }
@@ -1279,25 +1206,25 @@ export function createMapController(S, callbacks) {
 
     for (const item of items) {
       if (item.type === "cluster") {
-        const icon = L.divIcon({
+        const icon = mapGraphics.divIcon({
           className: "",
           iconSize: [34, 34],
           iconAnchor: [17, 17],
           html: `<div class="wifi-kume">${item.count}</div>`,
         });
-        L.marker([item.lat, item.lon], { icon, zIndexOffset: 300 })
+        mapGraphics.marker([item.lat, item.lon], { icon, zIndexOffset: 300 })
           .on("click", () => map.setView([item.lat, item.lon], Math.min(16, z + 2), { animate: true }))
           .addTo(wifiKatmani);
       } else {
         const pt = item.point;
         const staleCls = Wifi.summary.isStale ? " bayat" : "";
-        const icon = L.divIcon({
+        const icon = mapGraphics.divIcon({
           className: "",
           iconSize: [28, 28],
           iconAnchor: [14, 14],
           html: `<div class="wifi-pin${staleCls}">${iconSvg("wifi", 13)}</div>`,
         });
-        L.marker([pt.lat, pt.lon], { icon, zIndexOffset: 315 })
+        mapGraphics.marker([pt.lat, pt.lon], { icon, zIndexOffset: 315 })
           .bindPopup(() => buildOpenDataPopupElement("wifi", pt, Wifi.summary))
           .addTo(wifiKatmani);
       }
@@ -1352,13 +1279,13 @@ export function createMapController(S, callbacks) {
     for (const item of items || []) {
       if (item.cluster || item.type === "cluster" || (item.count && item.count > 1)) {
         const count = item.count || item.vehicles?.length || 2;
-        const icon = L.divIcon({
+        const icon = mapGraphics.divIcon({
           className: "",
           iconSize: [36, 36],
           iconAnchor: [18, 18],
           html: `<div class="filo-kume">${count}</div>`,
         });
-        L.marker([item.lat, item.lon], { icon, zIndexOffset: 420 })
+        mapGraphics.marker([item.lat, item.lon], { icon, zIndexOffset: 420 })
           .on("click", () => map.setView([item.lat, item.lon], Math.min(17, z + 2), { animate: true }))
           .addTo(filoKatmani);
       } else {
@@ -1367,7 +1294,7 @@ export function createMapController(S, callbacks) {
         const kapino = v.kapino || v.kapiNo || "";
         const renk = renkKod(hat || kapino);
         const icon = aracIkon("otobus", renk, v.yonAci ?? null, hat, false);
-        L.marker([v.lat, v.lon], { icon, zIndexOffset: 430 })
+        mapGraphics.marker([v.lat, v.lon], { icon, zIndexOffset: 430 })
           .on("click", () => {
             if (hat && kapino) callbacks.aracAc(hat, kapino);
           })
@@ -1397,7 +1324,7 @@ export function createMapController(S, callbacks) {
     }
   }
 
-  map.on("moveend zoomend", () => {
+  map.on("moveend", () => {
     if (S.trafik) trafikCiz();
     if (S.ispark) isparkCiz();
     if (S.dolum) dolumCiz();

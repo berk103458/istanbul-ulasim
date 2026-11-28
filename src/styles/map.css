@@ -1,23 +1,70 @@
-/* ==========================================================================
-   İstanbul Ulaşım v4.0 — Leaflet Map Markers, Pins, Tooltips & Overlays
-   ========================================================================== */
-
-/* Clean Leaflet container & attribution */
-.leaflet-container {
+.maplibregl-map {
   font-family: var(--font);
   background: var(--kart-2);
 }
 
-.leaflet-control-attribution {
-  font-size: 10px !important;
-  background: var(--cam-bg) !important;
-  color: var(--soluk) !important;
-  backdrop-filter: blur(8px);
-  border-top-left-radius: 8px;
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  font-size: 10px;
+  color: var(--soluk);
+  background: var(--kart);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--golge-hafif);
 }
 
-.leaflet-control-attribution a {
-  color: var(--vurgu) !important;
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: var(--yazi);
+}
+
+[data-color-mode="dark"] .maplibregl-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+.maplibregl-map .maplibregl-popup-content {
+  padding: 14px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  color: var(--yazi);
+  box-shadow: var(--golge);
+}
+
+.maplibregl-map .maplibregl-popup-close-button {
+  color: var(--yazi);
+  padding: 0 5px;
+  font-size: 17px;
+}
+
+.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--kart); }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--kart); }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--kart); }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--kart); }
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--kart); }
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--kart); }
+
+.maplibregl-map .transit-tooltip .maplibregl-popup-content {
+  padding: 4px 8px;
+}
+
+.transit-marker[role="button"] { cursor: pointer; }
+.transit-marker:focus-visible { outline: 2px solid var(--odak); }
+
+.map-availability {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  max-width: calc(100% - 40px);
+  padding: 6px 12px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  color: var(--soluk);
+  font: 600 12px/1.4 var(--font);
+  text-align: center;
+  pointer-events: none;
 }
 
 /* ---------------- Live Vehicle Marker (.arac) ---------------- */

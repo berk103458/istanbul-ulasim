@@ -18,7 +18,7 @@
     "@capacitor/core": "^8.6.3",
     "@capacitor/geolocation": "^8.2.5",
     "@capacitor/status-bar": "^8.0.4",
-    "leaflet": "^1.9.4"
+    "maplibre-gl": "^6.20.0"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.3",

@@ -1,7 +1,7 @@
 /**
  * İstanbul Ulaşım v5.0 — Rota Planlayıcı (Web Worker A*, 6-Criteria Scoring, Fare & Delay Alerts)
  */
-import L from "leaflet";
+import { mapGraphics } from "../map/transitMap.js";
 import { Zaman } from "../core/time.js";
 import { Core, polylineCoz } from "../core/geo.js";
 import { KV } from "../core/storage.js";
@@ -1326,11 +1326,11 @@ export function createRouteView(S, mc, callbacks) {
         const yol = b.yol || [[b.from.lat, b.from.lon], [b.to.lat, b.to.lon]];
         pts.push(...yol);
         if (b.tur === "yuru") {
-          L.polyline(yol, { color: "#6b7280", weight: 4, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(mc.katman);
+          mapGraphics.polyline(yol, { color: "#6b7280", weight: 4, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(mc.katman);
         } else {
-          L.polyline(yol, { color: "#fff", weight: 7, opacity: 0.9, interactive: false }).addTo(mc.katman);
-          L.polyline(yol, { color: b.renk || "#0a56e0", weight: 4, interactive: false }).addTo(mc.katman);
-          L.circleMarker(yol[0], { radius: 5, color: b.renk || "#0a56e0", weight: 3, fillColor: "#fff", fillOpacity: 1 })
+          mapGraphics.polyline(yol, { color: "#fff", weight: 7, opacity: 0.9, interactive: false }).addTo(mc.katman);
+          mapGraphics.polyline(yol, { color: b.renk || "#0a56e0", weight: 4, interactive: false }).addTo(mc.katman);
+          mapGraphics.circleMarker(yol[0], { radius: 5, color: b.renk || "#0a56e0", weight: 3, fillColor: "#fff", fillOpacity: 1 })
             .bindTooltip(esc(b.from.ad))
             .addTo(mc.katman);
         }
@@ -1338,7 +1338,8 @@ export function createRouteView(S, mc, callbacks) {
       if (pts.length) {
         mc.ucIsaret(pts[0], "baslangic").addTo(mc.katman);
         mc.ucIsaret(pts[pts.length - 1], "varis").addTo(mc.katman);
-        mc.sigdir(pts);
+        // Keep the route pins clear of the controls overlaid on the map.
+        mc.sigdir(pts, 16, { top: 64, right: 72, bottom: 28, left: 28 });
       }
       for (const h of otobusHatlari) {
         mc.hatHazirla(h).then(() => mc.aracCiz(h)).catch(() => {});

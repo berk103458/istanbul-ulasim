@@ -1,4 +1,3 @@
-import L from "leaflet";
 import { API } from "../core/api.js";
 import { androidFavoriteWidget } from "../core/favoriteWidget.js";
 import { KV } from "../core/storage.js";
@@ -124,7 +123,6 @@ export async function bootstrap() {
   }
   const pilotLayers = createPilotLayersController({
     map: mc.map,
-    leaflet: L,
     storage: KV,
     container: document.querySelector("#pilotLayersControl"),
     statusContainer: document.querySelector("#pilotLayersStatus"),

@@ -1,4 +1,3 @@
-import L from "leaflet";
 import { Bridge } from "../core/bridge.js";
 import { favoriteFoldersFor } from "../core/favorites.js";
 import { KV } from "../core/storage.js";
@@ -123,7 +122,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       const dd = S.hatVeri[p.hat]?.duraklar?.[p.yon]?.[+d.durak];
       if (!dd) return;
       mc.map.setView([dd.lat, dd.lon], 16);
-      L.popup().setLatLng([dd.lat, dd.lon]).setContent(mc.durakPopup(p.hat, dd)).openOn(mc.map);
+      mc.map.openPopup([dd.lat, dd.lon], mc.durakPopup(p.hat, dd));
       return;
     }
     if (d.odakla) {
