@@ -1,6 +1,6 @@
 const CACHE_VERSION = "v5.0.0";
 const CACHE_PREFIX = "istanbul-ulasim-";
-const APP_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}-pilot`;
+const APP_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}-rail`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
 const TILE_CACHE = `${CACHE_PREFIX}tiles-v1`;
 const VALID_CACHES = new Set([APP_CACHE, DATA_CACHE, TILE_CACHE]);
@@ -14,6 +14,19 @@ const SHELL_ASSETS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
+];
+
+const OFFLINE_RAIL_DATA = [
+  "./data/metro-ag.json",
+  "./data/rail-schematic.json",
+  "./data/rail-exits.json",
+];
+
+// The settings dialog is needed to switch languages during an offline session.
+const OFFLINE_VIEW_ENTRIES = [
+  "src/views/railView.js",
+  "src/views/offlineRailScreen.js",
+  "src/views/stopModal.js",
 ];
 
 const LIVE_API_HOSTS = [
@@ -108,6 +121,28 @@ function extractShellBundleAssets(htmlText) {
   return [...found];
 }
 
+async function precacheOfflineViews(cache) {
+  const response = await fetch("./asset-manifest.json", { cache: "reload" });
+  if (!response.ok) throw new Error("Offline view asset manifest is unavailable");
+  const manifest = await response.json();
+  const assets = new Set();
+  const visited = new Set();
+
+  function collect(key) {
+    if (visited.has(key)) return;
+    visited.add(key);
+    const entry = manifest[key];
+    if (!entry?.file) throw new Error(`Offline view asset is missing: ${key}`);
+    for (const file of [entry.file, ...(entry.css ?? []), ...(entry.assets ?? [])]) {
+      assets.add(`./${file}`);
+    }
+    for (const dependency of entry.imports ?? []) collect(dependency);
+  }
+
+  OFFLINE_VIEW_ENTRIES.forEach(collect);
+  await cache.addAll([...assets]);
+}
+
 async function precacheShell() {
   const cache = await caches.open(APP_CACHE);
   const discovered = [];
@@ -142,7 +177,9 @@ async function precacheShell() {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(precacheShell().then(() => self.skipWaiting()));
+  const railData = caches.open(DATA_CACHE).then((cache) => cache.addAll(OFFLINE_RAIL_DATA));
+  const shell = precacheShell().then(() => caches.open(APP_CACHE)).then(precacheOfflineViews);
+  event.waitUntil(Promise.all([shell, railData]).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

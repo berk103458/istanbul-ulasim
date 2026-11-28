@@ -38,6 +38,10 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     const installAction = pwaInstall.handleClick(e.target);
     if (installAction) return installAction;
 
+    if (sayfa().tur === "rayli" && e.target.closest("button[data-ray-sema]")) {
+      return git({ tur: "raysem" });
+    }
+
     const refreshDisruptions = e.target.closest("button[data-kesinti-yenile]");
     if (refreshDisruptions) {
       if (sayfa().tur !== "kesinti" || refreshDisruptions.getAttribute("aria-disabled") === "true") return;

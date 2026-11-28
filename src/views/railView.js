@@ -87,11 +87,7 @@ function marmarayNextDepartures(stationIndex, stations, direction, count = 6) {
 export function createRailView(S, mc, callbacks) {
   bindKeyboardActivators();
 
-  async function renderList(p, ilk) {
-    if (ilk) {
-      callbacks.onYukle(t("rail.title"), false);
-      mc.aktifHatlarAyarla([]);
-    }
+  async function renderList() {
     const [hatlar, durum, mrIst] = await Promise.all([
       API.metro.hatlar(),
       API.metro.durum(),
@@ -101,8 +97,7 @@ export function createRailView(S, mc, callbacks) {
     const q = (S.rayliArama || "").trim().toLocaleLowerCase("tr");
     const grup = (h) => ({ tram: "Tramvay", tf: "Teleferik", fun: "Füniküler", metro: "Metro" }[Plan.turOf(h.ad)]);
 
-    let html = callbacks.baslikHTML(esc(t("rail.title")), false);
-    html += `
+    let html = `
       <div class="arama-kutu">
         <span class="arama-ikon" aria-hidden="true">${iconSvg("search", 17)}</span>
         <input type="search" class="giris" id="rayliAra" aria-label="${esc(t("rail.searchLabel"))}" placeholder="${esc(t("rail.searchPlaceholder"))}" value="${esc(S.rayliArama || "")}" autocomplete="off">

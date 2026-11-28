@@ -228,6 +228,7 @@ const STRINGS = {
 
     // Rail View
     "rail.title": "Raylı Sistem",
+    "rail.offlineSchematic": "Çevrimdışı şema",
     "rail.searchLabel": "Raylı sistem hattı veya istasyon ara",
     "rail.searchPlaceholder": "Hat veya istasyon ara (Marmaray, M2, T1…)",
     "rail.stationsCount": "{n} istasyon",
@@ -718,6 +719,7 @@ const STRINGS = {
 
     // Rail View
     "rail.title": "Rail Transit",
+    "rail.offlineSchematic": "Offline schematic",
     "rail.searchLabel": "Search rail line or station",
     "rail.searchPlaceholder": "Search line or station (Marmaray, M2, T1…)",
     "rail.stationsCount": "{n} stations",

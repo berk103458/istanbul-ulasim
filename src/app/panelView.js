@@ -1,6 +1,7 @@
-import { t } from "../i18n/index.js";
+import { getLang, t } from "../i18n/index.js";
 import { esc, hataMesaji } from "../map/mapController.js";
 import { iconSvg } from "../ui/icons.js";
+import "../styles/offlineRailScreen.css";
 
 export function baslikHTML(metin, geriVar, ek = "") {
   return `
@@ -13,22 +14,32 @@ export function baslikHTML(metin, geriVar, ek = "") {
     </div>`;
 }
 
-export function onYukle(b, g) {
+export function onYukle(b, g, ek = "") {
   const ic = document.querySelector("#icerik");
   if (!ic) return;
   ic.innerHTML =
-    baslikHTML(b, g) +
+    baslikHTML(b, g, ek) +
     `<div class="skeleton skeleton-kart"></div><div class="skeleton skeleton-kart"></div><div class="skeleton skeleton-satir"></div>`;
 }
 
+function railSchematicEntry() {
+  return `<button type="button" class="btn" data-ray-sema>${esc(t("rail.offlineSchematic"))}</button>`;
+}
+
 export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
-  const { nearbyView, routeView, busView, railView, ferryView, disruptionView } = views;
+  const { nearbyView, routeView, busView, railView, offlineRailView, ferryView, disruptionView } = views;
   let cizimNo = 0;
   let nearbyCache = [];
+  let offlineRail;
 
   async function ciz(sayfaDegisti = false) {
     const no = ++cizimNo;
     const p = sayfa();
+    const returnToRail = Boolean(offlineRail && p.tur === "rayli");
+    if (offlineRail && p.tur !== "raysem") {
+      offlineRail.destroy();
+      offlineRail = undefined;
+    }
     if (sayfaDegisti) {
       if (p.tur !== "arac") mc.setTakipArac(null);
       mc.haritaTemizle();
@@ -47,7 +58,17 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       otobus: async (x, i, n) => (await busView.get()).renderList(x, i, n),
       hat: async (x, i, n) => (await busView.get()).renderLine(x, i, n),
       arac: async (x, i, n) => (await busView.get()).renderVehicle(x, i, n),
-      rayli: async (x, i, n) => (await railView.get()).renderList(x, i, n),
+      rayli: async (x, i, n) => {
+        if (i) {
+          onYukle(esc(t("rail.title")), false, railSchematicEntry());
+          mc.aktifHatlarAyarla([]);
+          if (returnToRail) ic.querySelector("[data-ray-sema]").focus({ preventScroll: true });
+        }
+        const view = await railView.get();
+        if (n !== cizimNo) return;
+        const list = await view.renderList(x, i, n);
+        return baslikHTML(esc(t("rail.title")), false, railSchematicEntry()) + list;
+      },
       rhat: async (x, i, n) => (await railView.get()).renderLine(x, i, n),
       ist: async (x, i, n) => (await railView.get()).renderStation(x, i, n),
       vapur: async (x, i, n) => (await ferryView.get()).renderList(x, i, n),
@@ -59,6 +80,27 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
     };
 
     try {
+      if (p.tur === "raysem") {
+        if (offlineRail) {
+          offlineRail.setLanguage(getLang());
+          ic.querySelector(".baslik-satir h2").textContent = t("rail.title");
+          ic.querySelector("[data-geri]").setAttribute("aria-label", t("common.back"));
+          return;
+        }
+
+        onYukle(esc(t("rail.title")), true);
+        const { mountOfflineRailScreen } = await offlineRailView.get();
+        if (no !== cizimNo) return;
+        const host = document.createElement("div");
+        ic.innerHTML = baslikHTML(esc(t("rail.title")), true);
+        ic.append(host);
+        offlineRail = mountOfflineRailScreen(host, { lang: getLang() });
+        const heading = host.querySelector("h2");
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        return;
+      }
+
       const html = await (routes[p.tur] || routes.yakin)(p, sayfaDegisti, no);
       if (no !== cizimNo || html == null) return;
 
@@ -79,7 +121,9 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       const disruptionFocus = p.tur === "kesinti" && (sayfaDegisti
         ? aktif?.matches('#sekmeler button[data-sekme="kesinti"]')
         : aktif?.matches(".disruption-panel"));
-      if (disruptionFocus) {
+      if (aktif?.matches("[data-ray-sema]")) {
+        ic.querySelector("[data-ray-sema]")?.focus({ preventScroll: true });
+      } else if (disruptionFocus) {
         ic.querySelector(".disruption-panel")?.focus({ preventScroll: true });
       } else if (id) {
         const el = document.getElementById(id);
@@ -100,10 +144,12 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       }
     } catch (e) {
       if (no !== cizimNo) return;
+      const entryFocused = document.activeElement?.matches("[data-ray-sema]");
       ic.innerHTML =
-        baslikHTML(esc(t("common.error")), S.yigin.length > 0) +
+        baslikHTML(esc(t("common.error")), S.yigin.length > 0, p.tur === "rayli" ? railSchematicEntry() : "") +
         `<div class="duyuru hata"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(hataMesaji(e))}</span></div>` +
         `<button class="btn" data-yenile>${iconSvg("refresh", 16)} ${esc(t("common.retry"))}</button>`;
+      if (entryFocused) ic.querySelector("[data-ray-sema]")?.focus({ preventScroll: true });
     }
   }
 

@@ -14,6 +14,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     assetsDir: "assets",
+    manifest: "asset-manifest.json",
     sourcemap: false,
     minify: "esbuild",
   },
