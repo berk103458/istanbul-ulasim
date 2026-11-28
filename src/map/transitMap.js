@@ -799,6 +799,14 @@ export class TransitMap extends Evented {
     this.native?.resize();
   }
 
+  /** Keeps the visual centre clear of floating chrome (bottom sheet, search bar) without resizing. */
+  setViewportPadding(padding) {
+    const p = { top: 0, bottom: 0, left: 0, right: 0, ...padding };
+    const cur = this.native?.getPadding?.();
+    if (cur && ["top", "bottom", "left", "right"].every((k) => Math.abs((cur[k] || 0) - p[k]) < 1)) return;
+    this.native?.setPadding?.(p);
+  }
+
   showPopup(coords, content, owner = null) {
     if (!this.native) return;
     this.closePopup();

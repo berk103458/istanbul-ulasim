@@ -74,6 +74,7 @@ const STRINGS = {
     // Common
     "common.back": "Geri",
     "common.close": "Kapat",
+    "common.open": "Aç",
     "common.retry": "Tekrar Dene",
     "common.save": "Kaydet",
     "common.saved": "Kaydedildi ✓",
@@ -675,6 +676,7 @@ const STRINGS = {
     // Common
     "common.back": "Back",
     "common.close": "Close",
+    "common.open": "Open",
     "common.retry": "Retry",
     "common.save": "Save",
     "common.saved": "Saved ✓",

@@ -82,7 +82,12 @@ export async function bootstrap() {
         .catch((error) => console.warn("Favorite widget appearance could not be saved", error));
     },
   });
-  new ResizeObserver(() => mc.map.invalidateSize({ animate: false, debounceMoveend: true })).observe(mc.map.getContainer());
+  // Debounced: the map is full-bleed, so only real viewport/side-panel changes resize it.
+  let resizeTimer = null;
+  new ResizeObserver(() => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => mc.map.invalidateSize({ animate: false, debounceMoveend: true }), 120);
+  }).observe(mc.map.getContainer());
   const favoriteWidget = widgetPlugin && createFavoriteWidgetSync({
     plugin: widgetPlugin,
     state: S,
