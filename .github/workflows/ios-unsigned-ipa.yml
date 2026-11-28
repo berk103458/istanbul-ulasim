@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - cez/50099fd8
+      - cez/bd57ecda
     paths-ignore:
       - public/ios/IstanbulUlasim.ipa
       - public/altstore-source.json

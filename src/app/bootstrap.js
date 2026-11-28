@@ -1,6 +1,8 @@
 import { API } from "../core/api.js";
 import { androidFavoriteWidget } from "../core/favoriteWidget.js";
+import { loadIettStopCatalog } from "../core/stopDiscovery.js";
 import { KV } from "../core/storage.js";
+import { createSavedPlaces } from "../core/savedPlaces.js";
 import { initLang } from "../i18n/index.js";
 import { createMapController } from "../map/mapController.js";
 import { createPilotLayersController } from "../map/pilotLayersController.js";
@@ -11,6 +13,7 @@ import { DEFAULT_HUB } from "../views/nearbyView.js";
 import { createAppearance } from "./appearance.js";
 import { createBottomSheet } from "./bottomSheet.js";
 import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
+import { createHomeSearch } from "./homeSearch.js";
 import { createLiveUpdates } from "./liveUpdates.js";
 import { createNavigation } from "./navigation.js";
 import { ensureToastContainer } from "./notifications.js";
@@ -26,10 +29,12 @@ export async function bootstrap() {
   const S = store.get();
   const ciz = (degisti) => panelView.ciz(degisti);
   const panelYenile = () => liveUpdates.panelYenile();
+  const savedPlaces = createSavedPlaces(store, { redraw: () => ciz(false) });
 
   // Keep the callback interface used by the view and map factories.
   const callbacks = {
     store,
+    savedPlaces,
     sayfa: () => navigation.sayfa(),
     getCizimNo: () => panelView.getCizimNo(),
     baslikHTML,
@@ -80,7 +85,7 @@ export async function bootstrap() {
     plugin: widgetPlugin,
     state: S,
     map: mc,
-    getReference: () => S.semt || S.ben || DEFAULT_HUB,
+    getReference: () => S.kesifBolge || S.semt || S.ben || DEFAULT_HUB,
     isForeground: () => !document.hidden,
     onError: (error) => console.warn("Favorite widget snapshot could not be saved", error),
   });
@@ -100,14 +105,14 @@ export async function bootstrap() {
   const welcome = document.querySelector("#appearanceWelcome");
   let skipWelcome;
 
-  document.querySelector("#homeSearch").addEventListener("click", async () => {
-    Object.assign(S.rota, { aktif: "nereye", metin: "", oneriler: [] });
-    navigation.selectTab("rota");
-    await ciz(true);
-    document.querySelector("#yer_nereye")?.focus();
+  const homeSearch = createHomeSearch(store, mc, {
+    ciz,
+    openStopBoard: callbacks.openStopBoard,
+    sayfa: navigation.sayfa,
   });
+  homeSearch.bind();
   settings.bind();
-  bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall });
+  bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch });
   bottomSheet.bind();
   bindPlatformEvents({
     getModalInstance: views.modal.peek,
@@ -126,8 +131,10 @@ export async function bootstrap() {
 
   initLang();
   ensureToastContainer();
+  loadIettStopCatalog(S).catch(() => {});
   API.tarife?.yukle?.({ canli: false }).catch(() => {});
   await settings.restore();
+  void savedPlaces.restore().catch(() => {});
   skipWelcome = showAppearanceWelcome(welcome, appearance);
   if (favoriteWidget) {
     KV.onFavoritesSaved(favoriteWidget.save);

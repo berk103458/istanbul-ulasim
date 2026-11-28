@@ -1,6 +1,11 @@
 import { Map as GLMap, Marker, Popup, Evented, LngLatBounds } from "maplibre-gl";
 import { getLang } from "../i18n/index.js";
-import { BASE_SOURCE, BASE_URL, createBasemap } from "./basemapStyle.js";
+import { BASE_SOURCE, BASE_URL, createBasemap, mapPalette } from "./basemapStyle.js";
+
+export const STOPS_SOURCE_ID = "istanbul-stops";
+export const STOPS_CLUSTER_LAYER_ID = "istanbul-stops-clusters";
+export const STOPS_COUNT_LAYER_ID = "istanbul-stops-cluster-count";
+export const STOPS_POINT_LAYER_ID = "istanbul-stops-point";
 
 // The app and its transit feeds use [latitude, longitude] and a 256px zoom
 // scale. Convert at this boundary to GeoJSON and MapLibre's 512px scale.
@@ -360,6 +365,7 @@ export class TransitMap extends Evented {
     this.native?.on("style.load", () => {
       this.ready = true;
       this.syncBasemap();
+      this.syncStopClusterLayer();
       for (const group of this.groups) this.queueGeometry(group);
     });
     this.native?.on("error", (event) => {
@@ -414,7 +420,9 @@ export class TransitMap extends Evented {
       for (const layer of map.getStyle().layers.filter((layer) => layer.source === BASE_SOURCE)) map.removeLayer(layer.id);
       map.removeSource(BASE_SOURCE);
     }
-    const before = map.getStyle().layers.find((layer) => layer.source?.startsWith("transit-"))?.id;
+    const before = map.getStyle().layers.find(
+      (layer) => layer.source === STOPS_SOURCE_ID || layer.source?.startsWith("transit-")
+    )?.id;
     for (const layer of layers) {
       if (!map.getLayer(layer.id)) {
         map.addLayer(layer, before);
@@ -422,6 +430,119 @@ export class TransitMap extends Evented {
       }
       for (const [key, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, key, value);
       if (layer.minzoom !== undefined) map.setLayerZoomRange(layer.id, layer.minzoom, 24);
+    }
+    this.syncStopClusterLayer();
+  }
+
+  setStopClusterData(featureCollection, options = {}) {
+    this.stopClusterData = featureCollection;
+    this.stopClusterOptions = {
+      minzoom: 9,
+      stopMinzoom: 12,
+      clusterMaxZoom: 13,
+      clusterRadius: 48,
+      ...options,
+    };
+    this.syncStopClusterLayer();
+  }
+
+  syncStopClusterLayer() {
+    if (!this.ready || !this.native || !this.stopClusterData) return;
+    const map = this.native;
+    const opts = this.stopClusterOptions || {};
+    const minzoom = opts.minzoom ?? 9;
+    const stopMinzoom = opts.stopMinzoom ?? 12;
+    const clusterMaxZoom = opts.clusterMaxZoom ?? 13;
+    const clusterRadius = opts.clusterRadius ?? 48;
+    const palette = mapPalette(this.appearance.theme, this.appearance.mode);
+    const isDark = this.appearance.mode === "dark";
+    const clusterFill = palette.accent;
+    const clusterLargeFill = palette.nautical;
+    const clusterTextColor = isDark ? "#111b27" : "#ffffff";
+
+    const existing = map.getSource(STOPS_SOURCE_ID);
+    if (existing) {
+      existing.setData(this.stopClusterData);
+    } else {
+      map.addSource(STOPS_SOURCE_ID, {
+        type: "geojson",
+        data: this.stopClusterData,
+        cluster: true,
+        clusterMaxZoom,
+        clusterRadius,
+      });
+    }
+
+    const beforeTransit = map.getStyle().layers.find((layer) => layer.source?.startsWith("transit-"))?.id;
+
+    const clusterPaint = {
+      "circle-color": ["step", ["get", "point_count"], clusterFill, 60, clusterLargeFill],
+      "circle-radius": ["step", ["get", "point_count"], 15, 25, 19, 100, 23],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": palette.road,
+      "circle-opacity": 0.92,
+    };
+    if (!map.getLayer(STOPS_CLUSTER_LAYER_ID)) {
+      map.addLayer({
+        id: STOPS_CLUSTER_LAYER_ID,
+        type: "circle",
+        source: STOPS_SOURCE_ID,
+        minzoom,
+        filter: ["has", "point_count"],
+        paint: clusterPaint,
+      }, beforeTransit);
+    } else {
+      for (const [k, v] of Object.entries(clusterPaint)) map.setPaintProperty(STOPS_CLUSTER_LAYER_ID, k, v);
+    }
+
+    if (!map.getLayer(STOPS_COUNT_LAYER_ID)) {
+      map.addLayer({
+        id: STOPS_COUNT_LAYER_ID,
+        type: "symbol",
+        source: STOPS_SOURCE_ID,
+        minzoom,
+        filter: ["has", "point_count"],
+        layout: {
+          "text-field": ["get", "point_count_abbreviated"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 12,
+          "text-allow-overlap": true,
+        },
+        paint: {
+          "text-color": clusterTextColor,
+        },
+      }, beforeTransit);
+    } else {
+      map.setPaintProperty(STOPS_COUNT_LAYER_ID, "text-color", clusterTextColor);
+    }
+
+    const pointPaint = {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], stopMinzoom, 4, 15, 6.5],
+      "circle-color": [
+        "match",
+        ["get", "tur"],
+        "rayli", "#0a56e0",
+        "tram", "#0f766e",
+        "marmaray", "#1d4ed8",
+        "vapur", "#0369a1",
+        "minibus", "#d97706",
+        "#b45309",
+      ],
+      "circle-stroke-width": 1.8,
+      "circle-stroke-color": isDark ? "#111b27" : "#ffffff",
+      "circle-opacity": 0.95,
+    };
+    if (!map.getLayer(STOPS_POINT_LAYER_ID)) {
+      map.addLayer({
+        id: STOPS_POINT_LAYER_ID,
+        type: "circle",
+        source: STOPS_SOURCE_ID,
+        minzoom: stopMinzoom,
+        filter: ["!", ["has", "point_count"]],
+        paint: pointPaint,
+      }, beforeTransit);
+    } else {
+      for (const [k, v] of Object.entries(pointPaint)) map.setPaintProperty(STOPS_POINT_LAYER_ID, k, v);
     }
   }
 
@@ -443,15 +564,74 @@ export class TransitMap extends Evented {
         .map((feature) => this.hits.get(feature.layer.id)?.get(feature.id))
         .find((item) => item?.options.interactive !== false && (item?.popup || item?.tooltip || item?.handlers.click));
     };
+    const stopClusterFeatureAt = (point) => {
+      if (!this.ready) return null;
+      const stopLayers = [STOPS_POINT_LAYER_ID, STOPS_CLUSTER_LAYER_ID].filter((id) => map.getLayer(id));
+      if (!stopLayers.length) return null;
+      const hits = map.queryRenderedFeatures([[point.x - 5, point.y - 5], [point.x + 5, point.y + 5]], { layers: stopLayers });
+      return hits[0] || null;
+    };
+
     map.on("click", (event) => {
       const item = hitAt(event.point);
-      if (item) item.activate(item.kind === "point" ? position(item.point) : event.lngLat.toArray());
-      else this.closePopup();
+      if (item) {
+        item.activate(item.kind === "point" ? position(item.point) : event.lngLat.toArray());
+        this.fire("click", { latlng: event.lngLat });
+        return;
+      }
+      const stopFeature = stopClusterFeatureAt(event.point);
+      if (stopFeature) {
+        this.closePopup();
+        const coords = stopFeature.geometry?.coordinates;
+        if (stopFeature.layer?.id === STOPS_CLUSTER_LAYER_ID && coords) {
+          const clusterId = stopFeature.properties?.cluster_id;
+          const src = map.getSource(STOPS_SOURCE_ID);
+          if (src && typeof src.getClusterExpansionZoom === "function" && clusterId != null) {
+            const zoomTo = (z) => {
+              if (Number.isFinite(z)) this.flyTo([coords[1], coords[0]], Math.min(17, Math.ceil(z) + 1));
+            };
+            try {
+              const maybePromise = src.getClusterExpansionZoom(clusterId, (err, z) => {
+                if (!err) zoomTo(z);
+              });
+              if (maybePromise && typeof maybePromise.then === "function") {
+                maybePromise.then(zoomTo).catch(() => {});
+              }
+            } catch {
+              this.flyTo([coords[1], coords[0]], Math.min(17, this.getZoom() + 2));
+            }
+          }
+          this.fire("click", { latlng: event.lngLat });
+          return;
+        }
+        if (stopFeature.layer?.id === STOPS_POINT_LAYER_ID && coords && typeof this.stopClusterOptions?.onStopClick === "function") {
+          const props = stopFeature.properties || {};
+          const stop = {
+            tur: props.tur || "otobus",
+            ad: props.ad || "",
+            kod: props.kod || "",
+            stopId: props.stopId || "",
+            id: props.id ? (String(props.id).startsWith("mr:") ? props.id : Number(props.id)) : undefined,
+            hatId: Number(props.hatId) >= 0 ? Number(props.hatId) : undefined,
+            idx: Number(props.idx) >= 0 ? Number(props.idx) : undefined,
+            hat: props.hat || "",
+            alt: props.alt || "",
+            op: props.op || "",
+            lat: coords[1],
+            lon: coords[0],
+          };
+          this.stopClusterOptions.onStopClick(stop);
+          this.fire("click", { latlng: event.lngLat });
+          return;
+        }
+      }
+      this.closePopup();
       this.fire("click", { latlng: event.lngLat });
     });
     map.on("mousemove", (event) => {
       const item = hitAt(event.point);
-      map.getCanvas().style.cursor = item ? "pointer" : "";
+      const stopFeature = item ? null : stopClusterFeatureAt(event.point);
+      map.getCanvas().style.cursor = item || stopFeature ? "pointer" : "";
       if (this.hoverItem === item) return;
       this.hover?.remove();
       this.hoverItem = item;
@@ -461,7 +641,17 @@ export class TransitMap extends Evented {
     });
     map.getCanvas().addEventListener("mouseleave", () => this.clearHover());
     map.on("move", () => this.clearHover());
-    for (const type of ["moveend", "zoomend", "dragstart"]) map.on(type, () => this.fire(type));
+    this._userMoved = false;
+    map.on("movestart", (event) => {
+      if (event?.originalEvent) this._userMoved = true;
+    });
+    for (const type of ["moveend", "zoomend", "dragstart"]) {
+      map.on(type, (event) => {
+        const userInitiated = type === "dragstart" ? true : Boolean(event?.originalEvent || this._userMoved);
+        if (type === "moveend") this._userMoved = false;
+        this.fire(type, { originalEvent: event?.originalEvent || null, userInitiated });
+      });
+    }
   }
 
   clearHover() {
@@ -541,6 +731,15 @@ export class TransitMap extends Evented {
   getContainer() { return this.container; }
   getZoom() { return this.native ? this.native.getZoom() + 1 : this.zoom; }
 
+  getCenter() {
+    if (this.native && typeof this.native.getCenter === "function") {
+      const { lat, lng } = this.native.getCenter();
+      return { lat, lon: lng, lng };
+    }
+    const [lon, lat] = position(this.center);
+    return { lat, lon, lng: lon };
+  }
+
   getBounds() {
     if (this.native) return paddedBounds(this.native.getBounds());
     const [lon, lat] = position(this.center);
@@ -551,19 +750,43 @@ export class TransitMap extends Evented {
   setView(point, zoom, { animate = false } = {}) {
     const center = position(point);
     if (!valid(center)) return;
+    this._userMoved = false;
     this.center = point;
     this.zoom = zoom;
     this.native?.[animate ? "easeTo" : "jumpTo"]({ center, zoom: zoom - 1 });
   }
 
+  flyTo(point, zoom, options = {}) {
+    const center = position(point);
+    if (!valid(center)) return;
+    this._userMoved = false;
+    this.center = point;
+    if (Number.isFinite(zoom)) this.zoom = zoom;
+    const targetZoom = Number.isFinite(zoom) ? zoom - 1 : undefined;
+    if (this.native && typeof this.native.flyTo === "function") {
+      this.native.flyTo({
+        center,
+        ...(targetZoom != null ? { zoom: targetZoom } : {}),
+        essential: true,
+        ...options,
+      });
+    } else {
+      this.native?.easeTo?.({ center, ...(targetZoom != null ? { zoom: targetZoom } : {}) });
+    }
+  }
+
   panTo(point, { duration = 0.8 } = {}) {
     const center = position(point);
-    if (valid(center)) this.native?.easeTo({ center, duration: duration * 1000 });
+    if (valid(center)) {
+      this._userMoved = false;
+      this.native?.easeTo({ center, duration: duration * 1000 });
+    }
   }
 
   fitPoints(points, maxZoom, padding = 28) {
     const bounds = boundsFor(points);
     if (bounds.isEmpty()) return;
+    this._userMoved = false;
     this.invalidateSize();
     if (bounds.getWest() === bounds.getEast() && bounds.getSouth() === bounds.getNorth()) {
       this.setView(bounds.getCenter(), maxZoom);

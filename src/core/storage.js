@@ -9,6 +9,7 @@ const PREF_KEYS = new Set([
   "tema", "theme", "appearance", "mapStyle", "proxyUrl", "trafik", "ispark", "dolum", "wifi", "kartTipi", "lang", "pilotLayers",
 ]);
 const APPEARANCE_KEYS = new Set(["theme", "appearance"]);
+const ACCOUNT_KEYS = new Set(["accountToken", "savedPlaces"]);
 
 let dbPromise = null;
 let favoriteWrites = Promise.resolve();
@@ -83,7 +84,7 @@ async function dbSet(key, rec) {
 
 async function getRecord(key) {
   const saved = await dbGet(key);
-  if (saved && !APPEARANCE_KEYS.has(key)) return saved;
+  if (saved && !APPEARANCE_KEYS.has(key) && !ACCOUNT_KEYS.has(key)) return saved;
   const local = lsGet(key);
   return !saved || (local && local.t > saved.t) ? local : saved;
 }
@@ -170,6 +171,11 @@ export const KV = {
         const savedLocally = lsSet(key, rec);
         return (await dbSet(key, rec)) || savedLocally;
       }
+      if (ACCOUNT_KEYS.has(key)) {
+        const rec = { t: Math.max(Date.now(), (lsGet(key)?.t || 0) + 1), d };
+        const savedLocally = lsSet(key, rec);
+        return (await dbSet(key, rec)) || savedLocally;
+      }
       const rec = { t: Date.now(), d };
       await dbSet(key, rec);
       if (PREF_KEYS.has(key)) lsSet(key, rec);
@@ -208,7 +214,7 @@ export const KV = {
           rq.onsuccess = () => res(rq.result || []);
           rq.onerror = () => res([]);
         });
-        const toDelete = keys.filter((k) => !PREF_KEYS.has(k));
+        const toDelete = keys.filter((k) => !PREF_KEYS.has(k) && !ACCOUNT_KEYS.has(k));
         if (toDelete.length) {
           await new Promise((res) => {
             const tx = db.transaction(STORE_NAME, "readwrite");
@@ -226,7 +232,7 @@ export const KV = {
         if (!storageKey.startsWith(LS_PREFIX)) continue;
         const key = storageKey.slice(LS_PREFIX.length);
         // The i18n module stores its language as a raw localStorage value.
-        if (key !== "lang" && !PREF_KEYS.has(key)) localStorage.removeItem(storageKey);
+        if (key !== "lang" && !PREF_KEYS.has(key) && !ACCOUNT_KEYS.has(key)) localStorage.removeItem(storageKey);
       }
     } catch {}
   },
