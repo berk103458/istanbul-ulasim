@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - cez/59e5f43b
+      - cez/50099fd8
+    paths-ignore:
+      - public/ios/IstanbulUlasim.ipa
+      - public/altstore-source.json
+      - docs/ios-ucretsiz-kurulum.md
 
 permissions:
   contents: read
@@ -51,7 +55,9 @@ jobs:
         run: npm run build
 
       - name: Sync Capacitor iOS
-        run: npx cap sync ios
+        run: |
+          rm -f dist/ios/IstanbulUlasim.ipa
+          npx cap sync ios
 
       - name: Archive App (Release, unsigned)
         run: |
