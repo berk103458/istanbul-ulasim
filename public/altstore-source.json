@@ -22,13 +22,13 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "1.1",
-          "buildVersion": "2",
-          "date": "2026-11-28T17:04:00Z",
-          "localizedDescription": "İki seçilebilir tema, MapLibre harita ve iOS iyileştirmeleri.",
+          "version": "1.2",
+          "buildVersion": "3",
+          "date": "2026-11-28T18:55:36Z",
+          "localizedDescription": "Hesap ve kayıtlı yerler, İstanbul genelinde kümeli durak haritası ve bulunduğun durak bilgisi.",
           "downloadURL": "https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa",
-          "size": 4351106,
-          "sha256": "499c871f3a82ce5ca7a42e80a228d430160adfe0ba9d0d19bb16a8e6def94d73",
+          "size": 4377725,
+          "sha256": "b441c8c8bdbb90dac585793164e278a6506f8bc293eaeddb5e4870dba89b40c1",
           "minOSVersion": "15.0"
         }
       ],
