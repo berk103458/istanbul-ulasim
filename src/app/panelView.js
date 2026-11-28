@@ -1,6 +1,8 @@
 import { getLang, t } from "../i18n/index.js";
 import { esc, hataMesaji } from "../map/mapController.js";
 import { iconSvg } from "../ui/icons.js";
+import { renderHomeHeader } from "../ui/appearance.js";
+import { DEFAULT_HUB } from "../views/nearbyView.js";
 import "../styles/offlineRailScreen.css";
 
 export function baslikHTML(metin, geriVar, ek = "") {
@@ -8,10 +10,39 @@ export function baslikHTML(metin, geriVar, ek = "") {
     <div class="baslik-satir" style="margin-top:4px">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
         ${geriVar ? `<button class="btn ikon" data-geri aria-label="${esc(t("common.back"))}" style="width:36px;height:36px;min-width:36px">${iconSvg("chevronLeft", 18)}</button>` : ""}
-        <h2 style="font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${metin}</h2>
+        <h2>${metin}</h2>
       </div>
       ${ek}
     </div>`;
+}
+
+function updateRouteMast(state, page) {
+  const mast = document.querySelector("#routeMast");
+  if (page.tur !== "rdetay") {
+    if (mast.titleMarkup) {
+      mast.replaceChildren();
+      mast.titleMarkup = "";
+    }
+    return;
+  }
+  const route = page.route || state.rota.gosterilenSonuclar?.[page.i] || state.rota.sonuclar?.[page.i];
+  const from = state.rota.nereden?.ad || route?.bacaklar?.[0]?.from?.ad;
+  const to = state.rota.nereye?.ad || route?.bacaklar?.at(-1)?.to?.ad;
+  const html = `
+    <div class="route-mast-tools">
+      <button type="button" class="btn ikon" data-geri aria-label="${esc(t("common.back"))}">${iconSvg("chevronLeft", 18)}</button>
+      <span>${esc(t("appearance.routeResult"))}</span>
+      <button type="button" class="btn ikon" data-rota-paylas="${esc(page.i)}" aria-label="${esc(t("common.share"))}">${iconSvg("share", 18)}</button>
+    </div>
+    <h1 class="route-mast-direction">${from && to ? `${esc(from)} <span aria-hidden="true">→</span> ${esc(to)}` : esc(t("appearance.routeResult"))}</h1>
+    <div class="route-mast-destination">
+      <h1>${esc(to || t("appearance.routeResult"))}</h1>
+      ${from ? `<p>${esc(from)}</p>` : ""}
+    </div>`;
+  if (mast.titleMarkup !== html) {
+    mast.innerHTML = html;
+    mast.titleMarkup = html;
+  }
 }
 
 export function onYukle(b, g, ek = "") {
@@ -35,6 +66,8 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
   async function ciz(sayfaDegisti = false) {
     const no = ++cizimNo;
     const p = sayfa();
+    renderHomeHeader(S, p.tur, DEFAULT_HUB);
+    updateRouteMast(S, p);
     const returnToRail = Boolean(offlineRail && p.tur === "rayli");
     if (offlineRail && p.tur !== "raysem") {
       offlineRail.destroy();
@@ -112,6 +145,10 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         : [];
 
       ic.innerHTML = pwaInstall.renderBanner() + html;
+      if (p.tur === "rdetay") {
+        const summary = ic.querySelector(".route-result-summary");
+        document.querySelector("#routeMapSummary").replaceChildren(...(summary ? [summary.cloneNode(true)] : []));
+      }
       const disruptionStatus = document.getElementById("disruptionStatus");
       if (disruptionStatus) {
         const status = ic.querySelector("[data-disruption-status]")?.textContent ?? "";

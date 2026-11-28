@@ -262,19 +262,52 @@ const TILE_LAYERS = {
 export function createMapController(S, callbacks) {
   const map = L.map("harita", { zoomControl: false, maxZoom: 19 }).setView([41.03, 29.0], 11);
 
-  let baseLayer = null;
-  function updateBaseLayer() {
-    const resolvedTheme =
-      document.documentElement.dataset.theme === "dark" ||
-      (!document.documentElement.dataset.theme && window.matchMedia?.("(prefers-color-scheme: dark)").matches)
-        ? "dark"
-        : "light";
+  function makeBaseLayer() {
+    const resolvedTheme = document.documentElement.dataset.colorMode || "light";
     const styleKey = S.mapStyle || "standart";
     const factory = TILE_LAYERS[resolvedTheme]?.[styleKey] || TILE_LAYERS[resolvedTheme].standart;
+    return factory();
+  }
+
+  let baseLayer = null;
+  function updateBaseLayer() {
     if (baseLayer) map.removeLayer(baseLayer);
-    baseLayer = factory().addTo(map);
+    baseLayer = makeBaseLayer().addTo(map);
     if (typeof baseLayer.bringToBack === "function") baseLayer.bringToBack();
     else if (typeof baseLayer.eachLayer === "function") baseLayer.eachLayer((l) => l.bringToBack?.());
+  }
+
+  function onThemeChange({ theme, colorMode, modeChanged }) {
+    if (modeChanged) updateBaseLayer();
+    map.fire("appearancechange", { theme, colorMode, modeChanged });
+  }
+
+  function mountStopMap(container, stop) {
+    const point = [stop.lat, stop.lon];
+    const preview = L.map(container, {
+      zoomControl: false, dragging: false, scrollWheelZoom: false, touchZoom: false,
+      doubleClickZoom: false, boxZoom: false, keyboard: false, tapHold: false,
+    }).setView(point, 16);
+    let tiles;
+    function update({ modeChanged = false } = {}) {
+      if (modeChanged && tiles) {
+        preview.removeLayer(tiles);
+        tiles = null;
+      }
+      tiles ??= makeBaseLayer().addTo(preview);
+      const css = getComputedStyle(document.documentElement);
+      marker.setStyle({ fillColor: css.getPropertyValue("--vurgu").trim() });
+    }
+    const marker = L.circleMarker(point, {
+      radius: 7, weight: 2, color: getComputedStyle(document.documentElement).getPropertyValue("--simge-beyaz").trim(),
+      fillOpacity: 1, interactive: false,
+    }).addTo(preview);
+    update();
+    map.on("appearancechange", update);
+    return () => {
+      map.off("appearancechange", update);
+      preview.remove();
+    };
   }
 
   const trafikCizici = L.canvas({ padding: 0.3 });
@@ -327,7 +360,9 @@ export function createMapController(S, callbacks) {
     const valid = (noktalar || []).filter(Boolean);
     if (!valid.length) return;
     const b = L.latLngBounds(valid);
-    if (b.isValid()) map.fitBounds(b, { padding: [28, 28], maxZoom: zoom });
+    if (!b.isValid()) return;
+    map.invalidateSize({ pan: false, debounceMoveend: true });
+    map.fitBounds(b, { padding: [28, 28], maxZoom: zoom });
   }
 
   function benCiz() {
@@ -1413,6 +1448,8 @@ export function createMapController(S, callbacks) {
     wifiKatmani,
     filoKatmani,
     updateBaseLayer,
+    onThemeChange,
+    mountStopMap,
     zoomAyarla,
     haritaTemizle,
     sigdir,

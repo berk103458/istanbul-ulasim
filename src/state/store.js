@@ -51,6 +51,7 @@ export function createAppStore() {
     kartTipi: "tam",
     filoRadar: false,
     theme: "system",
+    appearance: { theme: "a", onboarded: false },
     mapStyle: "standart",
     proxyUrl: "",
     arama: "",
@@ -80,13 +81,14 @@ export function createAppStore() {
 export async function restorePreferences(store) {
   const [
     favorites, durak, sonYerler, savedPlaces,
-    theme, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang,
+    theme, appearance, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang,
   ] = await Promise.all([
     KV.getFavorites(),
     KV.get("durak"),
     KV.get("sonYerler"),
     KV.get("savedPlaces"),
     KV.get("theme"),
+    KV.get("appearance"),
     KV.get("mapStyle"),
     KV.get("proxyUrl"),
     KV.get("trafik"),
@@ -104,7 +106,11 @@ export async function restorePreferences(store) {
   if (durak && typeof durak === "object") patch.durak = durak;
   if (Array.isArray(sonYerler)) patch.rota = { ...store.get().rota, son: sonYerler };
   if (savedPlaces && typeof savedPlaces === "object") patch.savedPlaces = savedPlaces;
-  if (theme) patch.theme = theme;
+  if (["light", "dark", "system"].includes(theme)) patch.theme = theme;
+  patch.appearance = {
+    theme: appearance?.onboarded === true && appearance.theme === "b" ? "b" : "a",
+    onboarded: appearance?.onboarded === true,
+  };
   if (mapStyle) patch.mapStyle = mapStyle;
   if (proxyUrl) patch.proxyUrl = proxyUrl;
   if (typeof dolum === "boolean") patch.dolum = dolum;
@@ -113,6 +119,12 @@ export async function restorePreferences(store) {
   store.set(patch);
 
   return { trafik: Boolean(trafik), ispark: Boolean(ispark) };
+}
+
+export function selectAppearance(store, theme = "a") {
+  const appearance = { theme: theme === "b" ? "b" : "a", onboarded: true };
+  store.set({ appearance });
+  return KV.set("appearance", appearance);
 }
 
 function withStoredFavorites(state, stored) {

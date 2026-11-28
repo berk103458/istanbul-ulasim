@@ -12,6 +12,19 @@ import org.json.JSONException;
 @CapacitorPlugin(name = "FavoriteWidget")
 public final class FavoriteWidgetPlugin extends Plugin {
     @PluginMethod
+    public void setAppearance(PluginCall call) {
+        String theme = call.getString("theme", "");
+        String colorMode = call.getString("colorMode", "");
+        if (!("a".equals(theme) || "b".equals(theme)) ||
+                !("light".equals(colorMode) || "dark".equals(colorMode))) {
+            call.reject("A theme and color mode are required.", "invalid-appearance");
+            return;
+        }
+        FavoriteWidgetProvider.setAppearance(getContext(), theme + "-" + colorMode);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void replaceSnapshot(PluginCall call) {
         JSObject snapshot = call.getObject("snapshot");
         if (snapshot == null) {

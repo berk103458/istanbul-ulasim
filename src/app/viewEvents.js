@@ -247,6 +247,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       if (st.tur === "otobus") return (await modal.get()).openStopBoard(st);
       if (st.tur === "rayli" || st.tur === "marmaray") return git({ tur: "ist", id: st.id });
       if (st.tur === "vapur") {
+        if (st.stopId) return (await modal.get()).openStopBoard(st);
         selectTab("vapur");
         return ciz(true);
       }

@@ -21,22 +21,7 @@ export function saveProxyUrl(S, proxyUrl) {
 export function createSettings(store, mc) {
   const S = store.get();
 
-  function applyTheme(theme) {
-    store.set({ theme: theme || "system" });
-    KV.set("theme", S.theme);
-    if (S.theme === "light" || S.theme === "dark") {
-      document.documentElement.dataset.theme = S.theme;
-    } else {
-      delete document.documentElement.dataset.theme;
-    }
-    mc.updateBaseLayer();
-  }
-
   function bind() {
-    window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      if (S.theme === "system") mc.updateBaseLayer();
-    });
-
     document.querySelector("#trafikBtn")?.addEventListener("click", () => {
       store.set({ trafik: !S.trafik });
       document.querySelector("#trafikBtn")?.classList.toggle("aktif", S.trafik);
@@ -64,8 +49,6 @@ export function createSettings(store, mc) {
     const { trafik, ispark } = await restorePreferences(store);
     if (S.proxyUrl) configureProxy(S.proxyUrl);
 
-    applyTheme(S.theme);
-
     store.set({ trafik });
     document.querySelector("#trafikBtn")?.classList.toggle("aktif", S.trafik);
     if (S.trafik) mc.trafikYukle();
@@ -78,5 +61,5 @@ export function createSettings(store, mc) {
     if (S.wifi && typeof mc.wifiYukle === "function") mc.wifiYukle();
   }
 
-  return { applyTheme, bind, restore };
+  return { bind, restore };
 }

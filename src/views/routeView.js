@@ -960,23 +960,21 @@ export function createRouteView(S, mc, callbacks) {
       return callbacks.ciz();
     }
     yerAramaZaman = setTimeout(async () => {
+      let yerel = S.ag ? Plan.yerAra(S.ag, q, 8) : [];
       if (typeof RouteEngine?.searchPlaces === "function") {
         try {
           const list = await RouteEngine.searchPlaces(q);
-          if (no !== yerAramaNo) return;
-          R.oneriler = list || [];
-          callbacks.ciz();
-          return;
+          if (list?.length) yerel = list;
         } catch {
-          // fallback below
+          // Keep local graph suggestions when the worker is unavailable.
         }
       }
-      const yerel = S.ag ? Plan.yerAra(S.ag, q, 8) : [];
+      if (no !== yerAramaNo || !R.aktif || R.metin.trim() !== q) return;
       R.oneriler = yerel;
       callbacks.ciz();
       try {
         const uzak = await API.transitous.yerAra(q, S.ben);
-        if (no !== yerAramaNo) return;
+        if (no !== yerAramaNo || !R.aktif || R.metin.trim() !== q) return;
         const gor = new Set(yerel.map((x) => Plan.norm(x.ad)));
         R.oneriler = yerel.concat(uzak.filter((x) => !gor.has(Plan.norm(x.ad))).slice(0, 8));
         callbacks.ciz();
@@ -1367,21 +1365,26 @@ export function createRouteView(S, mc, callbacks) {
 
     const fare = routeFare(r);
     const minUnit = esc(t("unit.minShort"));
-    const paylasBtn = `<button type="button" class="btn kucuk" data-rota-paylas="${p.i}">${iconSvg("share", 14)} ${esc(t("common.share"))}</button>`;
-    let html = callbacks.baslikHTML(`${Math.round(r.sure)} ${minUnit} · ${saat(r.varis)} ${esc(t("route.arrival"))}`, true, paylasBtn);
-    html += `<div style="margin-bottom:8px">${zincirHTML(r)}</div>`;
-    html += renderFareDetailCardHTML(fare);
+    let html = `
+      <div class="route-sheet-tools">
+        ${callbacks.baslikHTML(esc(t("appearance.routeResult")), true,
+          `<button type="button" class="btn kucuk" data-rota-paylas="${p.i}">${iconSvg("share", 14)} ${esc(t("common.share"))}</button>`)}
+      </div>
+      <div class="route-result-summary">
+        <div><strong>${Math.round(r.sure)} <small>${minUnit}</small></strong>${zincirHTML(r)}</div>
+        <div><time>${saat(r.varis)}</time><span>${esc(t("route.arrival"))}</span></div>
+      </div>`;
     html += delayBanner;
     html += accessibilityHTML(r);
-    html += '<div data-route-journey="detail"></div>';
-    html += `<div class="kart">`;
+    html += `<div class="kart route-legs">`;
 
     r.bacaklar.forEach((b, i) => {
       if (b.tur === "yuru") {
         const ayniDurak = (b.m || 0) < 40 && i > 0 && i < r.bacaklar.length - 1;
         html += `
           <div class="bacak yuruyus">
-            <div class="bas">${saat(b.kalkis)} · ${
+            <time>${saat(b.kalkis)}</time>
+            <div class="bas">${iconSvg("walk", 17)} ${
           ayniDurak
             ? esc(t("route.sameStopTransfer"))
             : esc(t("route.walkDurationDist", { min: Math.max(1, Math.round(b.varis - b.kalkis)), m: metre(b.m) }))
@@ -1402,7 +1405,8 @@ export function createRouteView(S, mc, callbacks) {
 
       html += `
         <div class="bacak" style="border-left-color:${esc(b.renk || "var(--vurgu)")}">
-          <div class="bas">${saat(b.kalkis)} · ${bacakRozet(b)} <span>${esc(b.from.ad)}</span> ${canli}</div>
+          <time>${saat(b.kalkis)}</time>
+          <div class="bas">${bacakRozet(b)} <span>${esc(b.from.ad)}</span> ${canli}</div>
           <div class="alt">${esc(tur)}${b.yonAd ? " · " + esc(bas(b.yonAd)) : ""}${b.headsign ? " · " + esc(bas(b.headsign)) : ""}${b.bekleme ? ` · ${esc(t("route.waitMin", { min: Math.round(b.bekleme) }))}` : ""}</div>
           <div class="alt">${b.durakSayisi ? `${esc(t("eta.stopsAway", { n: b.durakSayisi }))} · ` : ""}${Math.max(1, Math.round(b.varis - b.kalkis))} ${minUnit} → <b style="color:var(--yazi)">${esc(b.to.ad)}</b> (${saat(b.varis)})</div>
           ${ara.length ? `<button type="button" class="btn kucuk" style="align-self:flex-start;margin-top:4px" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
@@ -1412,10 +1416,13 @@ export function createRouteView(S, mc, callbacks) {
 
     html += `
       <div class="bacak" style="border-left-color:var(--hata)">
-        <div class="bas">${saat(r.varis)} · ${esc(t("route.destination"))}</div>
+        <time>${saat(r.varis)}</time>
+        <div class="bas">${esc(t("route.destination"))}</div>
         <div class="alt">${esc(yerAdi(S.rota.nereye))}</div>
       </div>
-    </div>`;
+    </div>
+    <div data-route-journey="detail"></div>
+    ${renderFareDetailCardHTML(fare)}`;
 
     return html;
   }

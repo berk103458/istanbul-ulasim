@@ -11,6 +11,7 @@ import { API } from "../core/api.js";
 import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../core/favoriteWidget.js";
 import { Bridge } from "../core/bridge.js";
 import { iconSvg } from "../ui/icons.js";
+import { appearanceOptions } from "../ui/appearance.js";
 import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
@@ -34,7 +35,7 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
-const BACKGROUND_REGIONS = ["#harita", ".harita-ust-sol", ".harita-ust-sag", "#secimBandi", "#panel", "#sekmeler"];
+const BACKGROUND_REGIONS = ["#homeHeader", "#routeMast", "#routeMapSummary", "#harita", ".harita-ust-sol", ".harita-ust-sag", "#secimBandi", "#panel", "#sekmeler"];
 
 function resolveStore(S, callbacks) {
   if (callbacks?.store && typeof callbacks.store.get === "function" && typeof callbacks.store.set === "function") {
@@ -130,7 +131,7 @@ async function readFileText(file) {
   throw new Error("read-failed");
 }
 
-export function renderStopBoardRowHTML(k) {
+export function renderStopBoardRowHTML(k, featured = false) {
   const isScheduled = k.scheduled ?? (!k.canli && !k.eta?.durumKod && !k.kapino);
   const etaObj = k.eta || (Number.isFinite(k.kalan) ? { dakika: k.kalan } : null);
   const fallbackAgeSec = etaObj?.sonGuncellemeSn != null ? etaObj.sonGuncellemeSn : parseGpsAgeSec(k.busZaman);
@@ -154,17 +155,22 @@ export function renderStopBoardRowHTML(k) {
   if (k.saatStr) metaParts.push(`<span>${esc(clockPrefix + k.saatStr)}</span>`);
 
   return `
-          <div class="kart satir tik eta-satir${rowCls}" role="button" tabindex="0" data-modal-hat="${esc(k.hat)}" ${k.kapino ? `data-modal-arac="${esc(k.kapino)}"` : ""}>
+          <div class="kart satir tik eta-satir${rowCls}${featured ? " stop-next" : ""}" role="button" tabindex="0" data-modal-hat="${esc(k.hat)}" ${k.kapino ? `data-modal-arac="${esc(k.kapino)}"` : ""}${k.ferry ? " data-modal-ferry" : ""}>
+            ${k.ferry ? `<span class="stop-mode-icon" aria-label="${esc(t("nav.vapur"))}">${iconSvg("vapur", 19)}</span>` : ""}
             <div class="kart-sol">
+              ${featured ? `<div class="stop-next-label">${esc(t("appearance.nextDeparture"))}</div>` : ""}
               <div class="bas">
-                <span class="rozet" style="${accessibleBadgeStyle(k.renk)}">${esc(k.hat)}</span>
-                <span>→ ${esc(k.yon || t("modal.center"))}</span>
+                ${!k.ferry || (k.yon && k.hat !== k.yon) ? `<span class="rozet" style="${accessibleBadgeStyle(k.renk)}">${esc(k.hat)}</span>` : ""}
+                <span>${esc(k.yon || (k.ferry ? k.hat : t("modal.center")))}</span>
               </div>
               <div class="alt">
                 ${metaParts.filter(Boolean).join('<span aria-hidden="true">·</span>')}
               </div>
             </div>
-            <div class="kart-sag">${pillHTML}</div>
+            <div class="kart-sag">
+              ${featured && k.saatStr ? `<time class="stop-next-time">${esc(clockPrefix + k.saatStr)}</time>` : ""}
+              ${pillHTML}
+            </div>
           </div>`;
 }
 
@@ -173,6 +179,7 @@ export function createStopModal(S, mc, callbacks = {}) {
   const modalEl = () => document.querySelector("#altModal");
   const resolvedStore = resolveStore(S, callbacks);
   let previousFocus = null;
+  let disposeStopMap;
 
   function setBackgroundHidden(hidden) {
     for (const sel of BACKGROUND_REGIONS) {
@@ -205,6 +212,8 @@ export function createStopModal(S, mc, callbacks = {}) {
     const el = modalEl();
     if (!el) return;
     const wasOpen = !el.hasAttribute("hidden");
+    disposeStopMap?.();
+    disposeStopMap = undefined;
     el.setAttribute("hidden", "");
     el.innerHTML = "";
     setBackgroundHidden(false);
@@ -218,10 +227,12 @@ export function createStopModal(S, mc, callbacks = {}) {
     const el = modalEl();
     if (!el) return;
     const alreadyOpen = !el.hasAttribute("hidden");
+    disposeStopMap?.();
+    disposeStopMap = undefined;
     if (!alreadyOpen && typeof HTMLElement !== "undefined" && document.activeElement instanceof HTMLElement) {
       previousFocus = document.activeElement;
     }
-    el.innerHTML = `<div class="alt-modal-kutu" role="dialog" aria-modal="true" aria-labelledby="modalBaslik" tabindex="-1">${html}</div>`;
+    el.innerHTML = `<div class="alt-modal-kutu${options.kind ? ` modal-${options.kind}` : ""}" role="dialog" aria-modal="true" aria-labelledby="modalBaslik" tabindex="-1">${html}</div>`;
     el.removeAttribute("hidden");
     setBackgroundHidden(true);
 
@@ -321,12 +332,16 @@ export function createStopModal(S, mc, callbacks = {}) {
     const mesafeYazi = S.ben && stop.lat ? ` · ${metre(Core.mesafe(S.ben, stop))}` : "";
     const favStop = isFavStop(stop);
     const favLabel = favStop ? t("modal.favStopRemove") : t("modal.favStopAdd");
+    const hasMap = Number.isFinite(stop.lat) && Number.isFinite(stop.lon);
+    const mapHTML = hasMap ? `<div id="stopContextMap" role="region" aria-label="${esc(t("appearance.stopMap"))}"></div>` : "";
+    const mapAfterDepartures = S.appearance?.theme === "b";
+    const subtitle = stop.kod ? t("common.stopCode", { kod: stop.kod }) : (stop.alt || t("modal.stopBoard"));
 
     renderBox(`
       <div class="modal-baslik">
         <div style="min-width:0;flex:1">
-          <h3 id="modalBaslik">${iconSvg("busStop", 18)} ${baslikAd}</h3>
-          <div class="alt">${stop.kod ? esc(t("common.stopCode", { kod: stop.kod })) : esc(t("modal.stopBoard"))}${mesafeYazi}</div>
+          <h3 id="modalBaslik">${baslikAd}</h3>
+          <div class="alt">${esc(subtitle)}${mesafeYazi}</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
           <button type="button" class="btn kucuk ${favStop ? "birincil" : ""}" id="favDurakBtn" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${favStop ? "true" : "false"}">
@@ -336,15 +351,21 @@ export function createStopModal(S, mc, callbacks = {}) {
         </div>
       </div>
       <div id="durakKlasorBar" class="klasor-durak-serit" ${favStop ? "" : "hidden"}></div>
-      <div id="modalGovde">
-        <div class="skeleton skeleton-kart"></div>
-        <div class="skeleton skeleton-kart"></div>
+      <div class="stop-content">
+        ${mapAfterDepartures ? "" : mapHTML}
+        <div id="modalGovde">
+          <div class="skeleton skeleton-kart"></div>
+          <div class="skeleton skeleton-kart"></div>
+        </div>
+        ${mapAfterDepartures ? mapHTML : ""}
       </div>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button type="button" class="btn" style="flex:1" data-durak-rota="nereden">${iconSvg("rota", 16)} ${esc(t("modal.routeFrom"))}</button>
         <button type="button" class="btn birincil" style="flex:1" data-durak-rota="nereye">${iconSvg("konum", 16)} ${esc(t("modal.routeTo"))}</button>
       </div>
-    `);
+    `, { kind: "stop" });
+    const stopMap = document.querySelector("#stopContextMap");
+    if (stopMap) disposeStopMap = mc.mountStopMap?.(stopMap, stop);
 
     function renderStopFoldersBar(focusSelector) {
       const bar = document.querySelector("#durakKlasorBar");
@@ -494,8 +515,9 @@ export function createStopModal(S, mc, callbacks = {}) {
                 saatStr: dk != null ? saat(dk) : "",
                 canli: isRealTime,
                 scheduled: !isRealTime,
+                ferry: item.mod === "FERRY",
                 eta: { dakika: kalanDk },
-                renk: renkKod(item.hat || item.routeShortName || ""),
+                renk: item.mod === "FERRY" ? "var(--mod-vapur)" : renkKod(item.hat || item.routeShortName || ""),
               });
             }
           }
@@ -580,10 +602,9 @@ export function createStopModal(S, mc, callbacks = {}) {
         return;
       }
 
-      govde.innerHTML = `<div class="liste">${tekil
-        .slice(0, 15)
-        .map(renderStopBoardRowHTML)
-        .join("")}</div>`;
+      govde.innerHTML = `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
+        ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
+        ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
 
       govde.querySelectorAll("[data-modal-hat]").forEach((row) => {
         row.addEventListener("click", () => {
@@ -591,6 +612,7 @@ export function createStopModal(S, mc, callbacks = {}) {
           const kapino = row.dataset.modalArac;
           close();
           if (kapino) mc.aracOdakla(hat, kapino);
+          else if (row.hasAttribute("data-modal-ferry")) callbacks.git({ tur: "vapur" });
           else callbacks.git({ tur: "hat", hat });
         });
       });
@@ -1049,17 +1071,22 @@ export function createStopModal(S, mc, callbacks = {}) {
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
       </div>
 
+      <fieldset class="appearance-options settings-appearance">
+        <legend>${esc(t("appearance.title"))}</legend>
+        ${appearanceOptions("settings-theme", S.appearance?.theme || "a")}
+      </fieldset>
+
+      <div class="baslik-satir"><h3>${esc(t("appearance.colorMode"))}</h3></div>
+      <div class="segment" id="temaSegment" role="group" aria-label="${esc(t("appearance.colorMode"))}">
+        <button type="button" data-tema="system" class="${tema === "system" ? "aktif" : ""}" aria-pressed="${tema === "system" ? "true" : "false"}">${esc(t("settings.themeSystem"))}</button>
+        <button type="button" data-tema="light" class="${tema === "light" ? "aktif" : ""}" aria-pressed="${tema === "light" ? "true" : "false"}">${iconSvg("sun", 15)} ${esc(t("settings.themeLight"))}</button>
+        <button type="button" data-tema="dark" class="${tema === "dark" ? "aktif" : ""}" aria-pressed="${tema === "dark" ? "true" : "false"}">${iconSvg("moon", 15)} ${esc(t("settings.themeDark"))}</button>
+      </div>
+
       <div class="baslik-satir"><h3>${esc(t("settings.language"))}</h3></div>
       <div class="segment" id="langSegment" role="group" aria-label="${esc(t("settings.language"))}">
         <button type="button" data-lang="tr" class="${lang === "tr" ? "aktif" : ""}" aria-pressed="${lang === "tr" ? "true" : "false"}">Türkçe</button>
         <button type="button" data-lang="en" class="${lang === "en" ? "aktif" : ""}" aria-pressed="${lang === "en" ? "true" : "false"}">English</button>
-      </div>
-
-      <div class="baslik-satir"><h3>${esc(t("settings.theme"))}</h3></div>
-      <div class="segment" id="temaSegment" role="group" aria-label="${esc(t("settings.theme"))}">
-        <button type="button" data-tema="system" class="${tema === "system" ? "aktif" : ""}" aria-pressed="${tema === "system" ? "true" : "false"}">${esc(t("settings.themeSystem"))}</button>
-        <button type="button" data-tema="light" class="${tema === "light" ? "aktif" : ""}" aria-pressed="${tema === "light" ? "true" : "false"}">${iconSvg("sun", 15)} ${esc(t("settings.themeLight"))}</button>
-        <button type="button" data-tema="dark" class="${tema === "dark" ? "aktif" : ""}" aria-pressed="${tema === "dark" ? "true" : "false"}">${iconSvg("moon", 15)} ${esc(t("settings.themeDark"))}</button>
       </div>
 
       <div class="baslik-satir"><h3>${esc(t("settings.mapStyle"))}</h3></div>
@@ -1132,8 +1159,12 @@ export function createStopModal(S, mc, callbacks = {}) {
         <div class="alt">İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
       </div>
     `,
-      options
+      { ...options, kind: "settings" }
     );
+
+    document.querySelectorAll('input[name="settings-theme"]').forEach((input) => {
+      input.addEventListener("change", () => callbacks.selectAppearance?.(input.value));
+    });
 
     // Populate live provider health asynchronously without blocking modal open
     Promise.all([

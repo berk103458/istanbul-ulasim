@@ -220,7 +220,7 @@ body.tam #harita {
   border-top-left-radius: var(--radius-lg);
   border-top-right-radius: var(--radius-lg);
   border-top: 1px solid var(--cizgi);
-  box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--golge-panel);
   display: flex;
   flex-direction: column;
   overflow: hidden;

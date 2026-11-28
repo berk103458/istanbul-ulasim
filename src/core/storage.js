@@ -6,8 +6,9 @@ const STORE_NAME = "kv";
 const LS_PREFIX = "ulasim.";
 const PREF_KEYS = new Set([
   FAVORITES_KEY, ...FAVORITE_FIELDS, "durak", "sonYerler", "savedPlaces",
-  "tema", "theme", "mapStyle", "proxyUrl", "trafik", "ispark", "dolum", "wifi", "kartTipi", "lang", "pilotLayers",
+  "tema", "theme", "appearance", "mapStyle", "proxyUrl", "trafik", "ispark", "dolum", "wifi", "kartTipi", "lang", "pilotLayers",
 ]);
+const APPEARANCE_KEYS = new Set(["theme", "appearance"]);
 
 let dbPromise = null;
 let favoriteWrites = Promise.resolve();
@@ -81,7 +82,10 @@ async function dbSet(key, rec) {
 }
 
 async function getRecord(key) {
-  return (await dbGet(key)) ?? lsGet(key);
+  const saved = await dbGet(key);
+  if (saved && !APPEARANCE_KEYS.has(key)) return saved;
+  const local = lsGet(key);
+  return !saved || (local && local.t > saved.t) ? local : saved;
 }
 
 function isFavoriteRecord(record) {
@@ -160,6 +164,11 @@ export const KV = {
           }
           return next;
         }));
+      }
+      if (APPEARANCE_KEYS.has(key)) {
+        const rec = { t: Math.max(Date.now(), (lsGet(key)?.t || 0) + 1), d };
+        const savedLocally = lsSet(key, rec);
+        return (await dbSet(key, rec)) || savedLocally;
       }
       const rec = { t: Date.now(), d };
       await dbSet(key, rec);
