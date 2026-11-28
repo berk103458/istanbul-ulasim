@@ -22,13 +22,13 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "1.2",
-          "buildVersion": "3",
-          "date": "2026-11-28T18:55:36Z",
-          "localizedDescription": "Hesap ve kayıtlı yerler, İstanbul genelinde kümeli durak haritası ve bulunduğun durak bilgisi.",
+          "version": "1.3",
+          "buildVersion": "4",
+          "date": "2026-11-28T19:45:47Z",
+          "localizedDescription": "Ana ekrandan profil ve hesap erişimi, kayıtlı yer yönetimi ve ortak uygulama sürümü.",
           "downloadURL": "https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa",
-          "size": 4377725,
-          "sha256": "b441c8c8bdbb90dac585793164e278a6506f8bc293eaeddb5e4870dba89b40c1",
+          "size": 4378422,
+          "sha256": "8a08f81610e9cc49460a53c537750f77407907056b2c64bfc11645aba005d9d4",
           "minOSVersion": "15.0"
         }
       ],
