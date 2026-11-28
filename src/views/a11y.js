@@ -103,4 +103,26 @@ export function bindKeyboardActivators() {
     e.preventDefault();
     btn.click();
   });
+
+  document.addEventListener("focusin", (e) => {
+    const target = e.target;
+    if (typeof Element === "undefined" || !(target instanceof Element)) return;
+    const panel = document.getElementById("icerik");
+    if (!panel || !panel.contains(target)) return;
+    if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    if (typeof target.getBoundingClientRect !== "function" || typeof panel.getBoundingClientRect !== "function") return;
+    const panelRect = panel.getBoundingClientRect();
+    const nav = document.getElementById("sekmeler");
+    const navTop = nav && typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().top : window.innerHeight;
+    const visibleTop = Math.max(0, panelRect.top);
+    const visibleBottom = Math.min(window.innerHeight || navTop, navTop) - 8;
+    const rect = target.getBoundingClientRect();
+    if (rect.bottom > visibleBottom) {
+      panel.scrollTop += rect.bottom - visibleBottom + 12;
+    } else if (rect.top < visibleTop) {
+      panel.scrollTop -= visibleTop - rect.top + 12;
+    }
+  });
 }

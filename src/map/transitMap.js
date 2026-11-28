@@ -6,6 +6,77 @@ export const STOPS_SOURCE_ID = "istanbul-stops";
 export const STOPS_CLUSTER_LAYER_ID = "istanbul-stops-clusters";
 export const STOPS_COUNT_LAYER_ID = "istanbul-stops-cluster-count";
 export const STOPS_POINT_LAYER_ID = "istanbul-stops-point";
+export const STOPS_ARROW_LAYER_ID = "istanbul-stops-direction-arrow";
+export const STOP_ARROW_IMAGE_PREFIX = "stop-dir-arrow";
+
+function hexToRgb(hex) {
+  const clean = String(hex || "").replace("#", "");
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  if (clean.length >= 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return [180, 83, 9];
+}
+
+function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+  return !(hasNeg && hasPos);
+}
+
+/**
+ * Generates an anti-aliased RGBA sprite with a small directional arrowhead positioned
+ * just above the stop circle center (pointing North = 0°), so MapLibre `icon-rotate`
+ * orbits the arrow around the stop dot along the travel bearing without DOM overhead.
+ */
+export function createDirectionArrowImage(fillHex = "#0f62fe", strokeHex = "#ffffff", size = 48) {
+  const data = new Uint8Array(size * size * 4);
+  const [fr, fg, fb] = hexToRgb(fillHex);
+  const [sr, sg, sb] = hexToRgb(strokeHex);
+  const cx = size / 2;
+
+  // Outer halo triangle + inner fill triangle positioned ahead of center (radius ~9..22px in 2x sprite)
+  const outer = [cx, 1.5, cx - 8.5, 13.5, cx + 8.5, 13.5];
+  const inner = [cx, 4.2, cx - 5.5, 11.6, cx + 5.5, 11.6];
+  const samples = [0.25, 0.75];
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let inOuter = 0;
+      let inInner = 0;
+      for (const oy of samples) {
+        for (const ox of samples) {
+          const px = x + ox;
+          const py = y + oy;
+          if (pointInTriangle(px, py, ...outer)) inOuter++;
+          if (pointInTriangle(px, py, ...inner)) inInner++;
+        }
+      }
+      if (!inOuter) continue;
+      const idx = (y * size + x) * 4;
+      const alpha = inOuter / 4;
+      const fillMix = inInner / inOuter;
+      data[idx] = Math.round(sr * (1 - fillMix) + fr * fillMix);
+      data[idx + 1] = Math.round(sg * (1 - fillMix) + fg * fillMix);
+      data[idx + 2] = Math.round(sb * (1 - fillMix) + fb * fillMix);
+      data[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  return { width: size, height: size, data };
+}
 
 // The app and its transit feeds use [latitude, longitude] and a 256px zoom
 // scale. Convert at this boundary to GeoJSON and MapLibre's 512px scale.
@@ -339,6 +410,7 @@ export class TransitMap extends Evented {
     this.graphics = new GraphicsGroup().addTo(this);
     this.hits = new Map();
     this.geometry = new Map();
+    this.stopClustersVisible = true;
     this.online = navigator.onLine !== false;
     this.appearance = { theme, mode, detail };
     this.status = document.createElement("div");
@@ -434,6 +506,17 @@ export class TransitMap extends Evented {
     this.syncStopClusterLayer();
   }
 
+  setStopClustersVisible(visible) {
+    this.stopClustersVisible = Boolean(visible);
+    if (!this.ready || !this.native) return;
+    const visibility = this.stopClustersVisible ? "visible" : "none";
+    for (const id of [STOPS_CLUSTER_LAYER_ID, STOPS_COUNT_LAYER_ID, STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID]) {
+      if (this.native.getLayer(id) && typeof this.native.setLayoutProperty === "function") {
+        this.native.setLayoutProperty(id, "visibility", visibility);
+      }
+    }
+  }
+
   setStopClusterData(featureCollection, options = {}) {
     this.stopClusterData = featureCollection;
     this.stopClusterOptions = {
@@ -475,6 +558,7 @@ export class TransitMap extends Evented {
 
     const beforeTransit = map.getStyle().layers.find((layer) => layer.source?.startsWith("transit-"))?.id;
 
+    const visibility = this.stopClustersVisible ? "visible" : "none";
     const clusterPaint = {
       "circle-color": ["step", ["get", "point_count"], clusterFill, 60, clusterLargeFill],
       "circle-radius": ["step", ["get", "point_count"], 15, 25, 19, 100, 23],
@@ -489,10 +573,12 @@ export class TransitMap extends Evented {
         source: STOPS_SOURCE_ID,
         minzoom,
         filter: ["has", "point_count"],
+        layout: { visibility },
         paint: clusterPaint,
       }, beforeTransit);
     } else {
       for (const [k, v] of Object.entries(clusterPaint)) map.setPaintProperty(STOPS_CLUSTER_LAYER_ID, k, v);
+      map.setLayoutProperty?.(STOPS_CLUSTER_LAYER_ID, "visibility", visibility);
     }
 
     if (!map.getLayer(STOPS_COUNT_LAYER_ID)) {
@@ -503,6 +589,7 @@ export class TransitMap extends Evented {
         minzoom,
         filter: ["has", "point_count"],
         layout: {
+          visibility,
           "text-field": ["get", "point_count_abbreviated"],
           "text-font": ["Noto Sans Regular"],
           "text-size": 12,
@@ -514,6 +601,7 @@ export class TransitMap extends Evented {
       }, beforeTransit);
     } else {
       map.setPaintProperty(STOPS_COUNT_LAYER_ID, "text-color", clusterTextColor);
+      map.setLayoutProperty?.(STOPS_COUNT_LAYER_ID, "visibility", visibility);
     }
 
     const pointPaint = {
@@ -539,10 +627,45 @@ export class TransitMap extends Evented {
         source: STOPS_SOURCE_ID,
         minzoom: stopMinzoom,
         filter: ["!", ["has", "point_count"]],
+        layout: { visibility },
         paint: pointPaint,
       }, beforeTransit);
     } else {
       for (const [k, v] of Object.entries(pointPaint)) map.setPaintProperty(STOPS_POINT_LAYER_ID, k, v);
+      map.setLayoutProperty?.(STOPS_POINT_LAYER_ID, "visibility", visibility);
+    }
+
+    const arrowMinzoom = opts.arrowMinzoom ?? 14;
+    const arrowImageId = `${STOP_ARROW_IMAGE_PREFIX}-${this.appearance.theme || "a"}-${this.appearance.mode || "light"}`;
+    const arrowStroke = isDark ? "#111b27" : "#ffffff";
+    if (typeof map.hasImage === "function" && typeof map.addImage === "function" && !map.hasImage(arrowImageId)) {
+      map.addImage(arrowImageId, createDirectionArrowImage(palette.accent, arrowStroke), { pixelRatio: 2 });
+    }
+
+    if (!map.getLayer(STOPS_ARROW_LAYER_ID)) {
+      map.addLayer({
+        id: STOPS_ARROW_LAYER_ID,
+        type: "symbol",
+        source: STOPS_SOURCE_ID,
+        minzoom: arrowMinzoom,
+        filter: ["all", ["!", ["has", "point_count"]], ["has", "yonAci"], [">=", ["get", "yonAci"], 0]],
+        layout: {
+          visibility,
+          "icon-image": arrowImageId,
+          "icon-rotate": ["get", "yonAci"],
+          "icon-rotation-alignment": "map",
+          "icon-pitch-alignment": "map",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          "icon-size": ["interpolate", ["linear"], ["zoom"], arrowMinzoom, 0.9, 16, 1.08, 18, 1.24],
+        },
+        paint: {
+          "icon-opacity": 0.96,
+        },
+      }, beforeTransit);
+    } else if (typeof map.setLayoutProperty === "function") {
+      map.setLayoutProperty(STOPS_ARROW_LAYER_ID, "icon-image", arrowImageId);
+      map.setLayoutProperty(STOPS_ARROW_LAYER_ID, "visibility", visibility);
     }
   }
 
@@ -565,8 +688,8 @@ export class TransitMap extends Evented {
         .find((item) => item?.options.interactive !== false && (item?.popup || item?.tooltip || item?.handlers.click));
     };
     const stopClusterFeatureAt = (point) => {
-      if (!this.ready) return null;
-      const stopLayers = [STOPS_POINT_LAYER_ID, STOPS_CLUSTER_LAYER_ID].filter((id) => map.getLayer(id));
+      if (!this.ready || !this.stopClustersVisible) return null;
+      const stopLayers = [STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID, STOPS_CLUSTER_LAYER_ID].filter((id) => map.getLayer(id));
       if (!stopLayers.length) return null;
       const hits = map.queryRenderedFeatures([[point.x - 5, point.y - 5], [point.x + 5, point.y + 5]], { layers: stopLayers });
       return hits[0] || null;
@@ -604,8 +727,13 @@ export class TransitMap extends Evented {
           this.fire("click", { latlng: event.lngLat });
           return;
         }
-        if (stopFeature.layer?.id === STOPS_POINT_LAYER_ID && coords && typeof this.stopClusterOptions?.onStopClick === "function") {
+        if (
+          (stopFeature.layer?.id === STOPS_POINT_LAYER_ID || stopFeature.layer?.id === STOPS_ARROW_LAYER_ID) &&
+          coords &&
+          typeof this.stopClusterOptions?.onStopClick === "function"
+        ) {
           const props = stopFeature.properties || {};
+          const rawAci = Number(props.yonAci);
           const stop = {
             tur: props.tur || "otobus",
             ad: props.ad || "",
@@ -617,6 +745,10 @@ export class TransitMap extends Evented {
             hat: props.hat || "",
             alt: props.alt || "",
             op: props.op || "",
+            yonHedef: props.yonHedef || "",
+            yonTip: props.yonTip || "",
+            yonAci: Number.isFinite(rawAci) && rawAci >= 0 ? rawAci : null,
+            yonKaynak: props.yonKaynak || "",
             lat: coords[1],
             lon: coords[0],
           };

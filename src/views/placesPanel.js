@@ -173,13 +173,29 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
       hint.scrollIntoView({ block: "nearest" });
     }
 
+    let searchTimer = null;
+    const openMapPicker = () => {
+      clearTimeout(searchTimer);
+      searchId++;
+      placeOnMap(point || (state.ben ? { lat: state.ben.lat, lng: state.ben.lon } : { lat: 41.01, lng: 28.98 }));
+    };
+
     setDisposer(() => {
+      clearTimeout(searchTimer);
       searchId++;
       map?.remove();
     });
     address.addEventListener("input", () => {
+      clearTimeout(searchTimer);
       searchId++;
-      results.replaceChildren();
+      const trimmed = address.value.trim();
+      if (trimmed.length < 3) {
+        results.replaceChildren();
+        return;
+      }
+      searchTimer = setTimeout(() => {
+        void lookup({ auto: true });
+      }, 320);
     });
     for (const input of [lat, lng]) input.addEventListener("input", () => {
       if ([lat, lng].every((field) => field.value && field.validity.valid)) {
@@ -188,23 +204,31 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
       } else point = null;
     });
 
-    async function lookup() {
-      if (!address.reportValidity()) return;
+    async function lookup({ auto = false } = {}) {
+      clearTimeout(searchTimer);
+      if (auto) {
+        if (address.value.trim().length < 3) return;
+      } else if (!address.reportValidity()) {
+        return;
+      }
       const key = ++searchId;
       const query = address.value;
       results.textContent = t("places.searching");
       try {
-        const hits = await searchAddresses(query, (text) => API.transitous.geocode(text, state.ben, getLang(), true));
+        const hits = await searchAddresses(query, (text) =>
+          API.transitous.geocode(text, state.ben, getLang(), true, true, { types: ["ADDRESS", "PLACE"] })
+        );
         if (key !== searchId) return;
         results.innerHTML = hits.length ? hits.map((hit, i) => `
           <button type="button" class="place-main" data-address-result="${i}">${iconSvg("konum", 17)}
-            <span><strong>${esc(hit.title)}</strong><small>${esc(hit.area)}</small></span>
-          </button>`).join("") : label("places.noResult");
-        results.querySelectorAll("button").forEach((control) => control.addEventListener("click", () => {
+            <span><strong>${esc(hit.title)}${hit.approximate ? ` <span class="home-search-tag">${label("places.approximate")}</span>` : ""}</strong><small>${esc(hit.area)}</small></span>
+          </button>`).join("") : `<div class="places-empty"><p class="places-caption">${label("places.noResult")}</p>${button("places.pickMap", "map-empty", "", "konum")}</div>`;
+        results.querySelectorAll("[data-address-result]").forEach((control) => control.addEventListener("click", () => {
           const hit = hits[Number(control.dataset.addressResult)];
-          address.value = hit.approximate ? query.trim() : hit.address;
+          address.value = hit.address;
           placeOnMap(hit, hit.approximate);
         }));
+        results.querySelector('[data-place-action="map-empty"]')?.addEventListener("click", openMapPicker);
       } catch {
         if (key === searchId) results.textContent = t("places.searchError");
       }
@@ -215,11 +239,8 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
       event.preventDefault();
       void lookup();
     });
-    bind(box, "search", lookup);
-    bind(box, "map", () => {
-      searchId++;
-      placeOnMap(point || (state.ben ? { lat: state.ben.lat, lng: state.ben.lon } : { lat: 41.01, lng: 28.98 }));
-    });
+    bind(box, "search", () => void lookup());
+    bind(box, "map", openMapPicker);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (!point || (acceptedAddress !== address.value && mapArea.hidden)) {

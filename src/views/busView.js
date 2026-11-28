@@ -191,7 +191,16 @@ export function createBusView(S, mc, callbacks) {
       mc.hatHazirla(hat),
       API.iett.hatDuyurulari ? API.iett.hatDuyurulari(hat).catch(() => []) : Promise.resolve([]),
     ]);
-    if (!v.otobusler || ilk) mc.konumIsle(hat, await API.iett.konum(hat));
+    if (!v.otobusler || ilk) {
+      try {
+        const l = await API.iett.konum(hat);
+        mc.temizleCanliHata?.(hat);
+        mc.konumIsle(hat, l);
+      } catch (err) {
+        mc.kaydetCanliHata?.(hat, err);
+        if (!v.otobusler) v.otobusler = [];
+      }
+    }
     if (no !== callbacks.getCizimNo()) return null;
     if (!v.seferler) {
       try {
@@ -228,13 +237,21 @@ export function createBusView(S, mc, callbacks) {
       favBtn
     );
 
+    const liveErr = S.canliHata?.[hat] || null;
+    const liveErrText = liveErr
+      ? liveErr.kind === "service_unavailable"
+        ? t("bus.liveServiceUnavailable")
+        : t("bus.liveNetworkError")
+      : "";
     const lineFresh = summarizeVehiclesFreshness(v.otobusler);
     const lineAgeHTML = renderGpsAgeHTML({
       sonGuncellemeSn: lineFresh.freshestSec,
       gpsTier: lineFresh.state === "stale" ? "stale" : lineFresh.freshestSec <= FRESH_GPS_SEC ? "fresh" : "aging",
     }, { liveMs: lineFresh.freshestMs });
     const lineStatusHTML =
-      lineFresh.state === "live"
+      liveErr && !(v.otobusler || []).length
+        ? `<span class="durum-rozet hata">${esc(t(liveErr.kind === "service_unavailable" ? "bus.serviceUnavailableBadge" : "bus.networkErrorBadge"))}</span>`
+        : lineFresh.state === "live"
         ? `<span class="canli">${esc(t("common.live"))}</span> ${lineAgeHTML}`
         : lineFresh.state === "stale"
         ? `<span class="durum-rozet eski">${esc(t("eta.status.STALE"))}</span> ${lineAgeHTML}`
@@ -252,6 +269,10 @@ export function createBusView(S, mc, callbacks) {
       .map(esc)
       .join(" · ")} ${lineStatusHTML}</div>`;
 
+    if (liveErr) {
+      html += `<div class="duyuru hata" role="status" data-live-error="${esc(liveErr.kind)}"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(liveErrText)}</span></div>`;
+    }
+
     // Announcements banner
     for (const d of hatDuyurular || []) {
       const msg = d.mesaj || d.MESAJ || d.tip || "";
@@ -259,6 +280,13 @@ export function createBusView(S, mc, callbacks) {
         html += `<div class="duyuru"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(msg)}</span></div>`;
       }
     }
+
+    // Timetable metadata (also used for schedule-based fallback estimate during live outage)
+    const gunler = v.seferler?.[p.yon] || {};
+    const saatler = gunler[p.gun] || [];
+    const bugun = p.gun === Zaman.gunTipi();
+    const simdi = Zaman.simdi();
+    const sonraki = bugun ? saatler.find((s) => Zaman.dk(s) >= simdi) : null;
 
     // Direction switcher
     html += `<div class="segment" role="group">${yonler
@@ -275,24 +303,23 @@ export function createBusView(S, mc, callbacks) {
       mc.durakIsaretle(hat, h.d, v.renk);
       const gel = mc.yaklasanOtobusler(hat, p.yon, h.i).slice(0, 4);
       const watched = Boolean(NotificationEngine.getStopWatch(hat, h.d.kod, p.yon));
+      const emptyApproachingHTML =
+        liveErr && sonraki
+          ? `<div class="alt"><span class="durum-rozet tarife">${esc(t("eta.sourceSchedule"))}</span> ${esc(t("bus.scheduleEstimate", { time: sonraki }))}</div>`
+          : `<div class="alt">${esc(liveErr ? liveErrText : t("nearby.noApproaching"))}</div>`;
       html += `
         <div class="kart" style="margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
             <div class="alt">${esc(h.secili ? t("nearby.myStop") : t("nearby.nearestStop"))}: <b style="color:var(--yazi)">${esc(bas(h.d.ad))}</b>${h.metre != null ? " · " + metre(h.metre) : ""}</div>
             <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(hat)}" data-bildir-durak="${esc(h.d.kod)}" data-bildir-ad="${esc(bas(h.d.ad))}" data-bildir-yon="${esc(p.yon)}" aria-pressed="${watched ? "true" : "false"}">🔔 ${esc(watched ? t("eta.notifying") : t("eta.notify3m"))}</button>
           </div>
-          <div class="liste" style="margin-top:6px">${gel.length ? gel.map((x) => otobusSatiriHTML(hat, x)).join("") : `<div class="alt">${esc(t("nearby.noApproaching"))}</div>`}</div>
+          <div class="liste" style="margin-top:6px">${gel.length ? gel.map((x) => otobusSatiriHTML(hat, x)).join("") : emptyApproachingHTML}</div>
         </div>`;
     } else {
       html += `<div class="alt" style="margin-bottom:8px">${esc(t("bus.pickStopHint"))}</div>`;
     }
 
     // Timetable
-    const gunler = v.seferler?.[p.yon] || {};
-    const saatler = gunler[p.gun] || [];
-    const bugun = p.gun === Zaman.gunTipi();
-    const simdi = Zaman.simdi();
-    const sonraki = bugun ? saatler.find((s) => Zaman.dk(s) >= simdi) : null;
 
     html += `<div class="baslik-satir"><h2>${esc(t("bus.timetable"))}</h2><span class="soluk">${esc(t("bus.departureFrom", { ad: bas(liste[0]?.ad || "") }))}</span></div>`;
     html += `<div class="segment" role="group">${["I", "C", "P"]
@@ -391,7 +418,16 @@ export function createBusView(S, mc, callbacks) {
       callbacks.onYukle(`${esc(p.hat)} · ${esc(p.kapino)}`, true);
     }
     const v = await mc.hatHazirla(p.hat);
-    if (!v.otobusler || ilk) mc.konumIsle(p.hat, await API.iett.konum(p.hat));
+    if (!v.otobusler || ilk) {
+      try {
+        const l = await API.iett.konum(p.hat);
+        mc.temizleCanliHata?.(p.hat);
+        mc.konumIsle(p.hat, l);
+      } catch (err) {
+        mc.kaydetCanliHata?.(p.hat, err);
+        if (!v.otobusler) v.otobusler = [];
+      }
+    }
     if (no !== callbacks.getCizimNo()) return null;
 
     const a = S.arac.get(key);
@@ -426,8 +462,13 @@ export function createBusView(S, mc, callbacks) {
       true
     );
 
+    const liveErr = S.canliHata?.[p.hat] || null;
+    const liveErrBanner = liveErr
+      ? `<div class="duyuru hata" role="status" data-live-error="${esc(liveErr.kind)}"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(t(liveErr.kind === "service_unavailable" ? "bus.liveServiceUnavailable" : "bus.liveNetworkError"))}</span></div>`
+      : "";
+
     if (!a) {
-      return baslik + `<div class="bos">${esc(t("bus.vehicleMissing"))}</div>`;
+      return baslik + liveErrBanner + `<div class="bos">${esc(t("bus.vehicleMissing"))}</div>`;
     }
 
     const liste = v.duraklar?.[a.yon] || [];
@@ -474,7 +515,10 @@ export function createBusView(S, mc, callbacks) {
         ? `<b style="color:var(--yazi)">${esc(gpsClock.format(validMs))}</b> · ${gpsAgeSpan}`
         : gpsAgeSpan;
 
-    let kart = `<div class="kart">`;
+    let kart = `${liveErrBanner}<div class="kart">`;
+    if (a.sonGorulme) {
+      kart += `<div class="eta-not">${iconSvg("alert", 14)} <span>${esc(t("bus.lastSeenNotice"))}</span></div>`;
+    }
     if (liste.length) {
       kart += `<div class="bas" style="justify-content:space-between"><span>→ ${esc(bas(liste[liste.length - 1].ad))}</span><span style="display:flex;gap:4px;flex-wrap:wrap">${badges.join("")}</span></div>`;
     } else if (badges.length) {

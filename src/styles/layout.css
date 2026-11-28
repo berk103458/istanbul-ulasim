@@ -405,6 +405,7 @@ nav#sekmeler {
 
 nav#sekmeler button {
   min-height: 48px;
+  min-width: 0;
   padding: 2px 4px;
   border: 0;
   background: transparent;
@@ -418,7 +419,34 @@ nav#sekmeler button {
   font-weight: 600;
   letter-spacing: -0.01em;
   cursor: pointer;
+  overflow: hidden;
   transition: color 0.18s ease;
+}
+
+nav#sekmeler button > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 340px) {
+  nav#sekmeler {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    height: auto;
+    min-height: var(--sekme);
+    padding-block: 4px calc(4px + var(--safe-bottom));
+  }
+  nav#sekmeler button {
+    min-height: 36px;
+    padding: 3px 2px;
+    gap: 1px;
+    font-size: 10px;
+  }
+  nav#sekmeler button .nav-ikon {
+    width: 34px;
+    height: 20px;
+  }
 }
 
 nav#sekmeler button .nav-ikon {
@@ -486,6 +514,18 @@ nav#sekmeler button:focus-visible {
   padding: 14px 16px calc(20px + var(--safe-bottom));
   animation: modalSlideUp 0.26s var(--ease-sheet);
   user-select: text;
+}
+
+@media (min-width: 640px) {
+  .alt-modal {
+    align-items: center;
+    padding: 24px;
+  }
+  .alt-modal-kutu {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--cizgi);
+    max-height: min(84dvh, 760px);
+  }
 }
 
 @keyframes modalFadeIn {

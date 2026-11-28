@@ -49,7 +49,6 @@ try {
 
 function isDirectCorsHost(url) {
   return (
-    url.includes("api.ibb.gov.tr/MetroIstanbul") ||
     url.includes("tkmservices.ibb.gov.tr") ||
     url.includes("api.transitous.org")
   );
@@ -71,7 +70,12 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
   const id = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(url, { ...options, signal: ctrl.signal });
-    return { status: r.status, text: await r.text(), proxyCache: r.headers?.get?.("X-Proxy-Cache") ?? null };
+    return {
+      status: r.status,
+      text: await r.text(),
+      proxyCache: r.headers?.get?.("X-Proxy-Cache") ?? null,
+      retryAfter: r.headers?.get?.("Retry-After") ?? null,
+    };
   } finally {
     clearTimeout(id);
   }

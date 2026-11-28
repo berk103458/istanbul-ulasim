@@ -47,6 +47,7 @@ export function createAppStore() {
     durak: {},
     savedPlaces: { ev: null, is: null },
     hatVeri: {},
+    canliHata: {},
     arac: new Map(),
     aktifHatlar: new Set(),
     trafik: false,

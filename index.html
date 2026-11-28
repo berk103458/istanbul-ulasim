@@ -57,47 +57,12 @@
   </header>
   <header id="routeMast" class="route-mast"></header>
   <div id="routeMapSummary"></div>
-  <div id="harita" role="region" aria-label="İstanbul ulaşım haritası"></div>
-
-  <div class="harita-ust-sol">
-    <div id="pilotLayersControl"></div>
-    <div id="pilotLayersStatus"></div>
-    <div id="trafikBilgi" role="status" aria-live="polite"></div>
-    <div id="isparkBilgi" role="status" aria-live="polite"></div>
-    <div id="dolumBilgi" role="status" aria-live="polite"></div>
-    <div id="wifiBilgi" role="status" aria-live="polite"></div>
-  </div>
-
-  <div class="harita-ust-sag" role="group" aria-label="Harita kontrolleri">
-    <button type="button" id="trafikBtn" title="Trafik Yoğunluğu" aria-label="Trafik Yoğunluğu">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="17" r="1.7" fill="currentColor" stroke="none"/></svg>
-    </button>
-    <button type="button" id="isparkBtn" title="İSPARK Otoparklar" aria-label="İSPARK Otoparklar">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9.5 16V8h3.5a2.5 2.5 0 0 1 0 5H9.5"/></svg>
-    </button>
-    <button type="button" id="katmanBtn" title="Harita &amp; Görünüm" aria-label="Harita &amp; Görünüm">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
-    </button>
-  </div>
-
-  <div class="harita-konum">
-    <button type="button" id="konumBtn" title="Konumum" aria-label="Konumum">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-    </button>
-  </div>
-
-  <button type="button" id="haritaAlanAraBtn" class="harita-alan-ara" hidden>Bu alanda ara</button>
-
-  <div id="secimBandi" role="status" aria-live="polite"><span id="secimBandiYazi">Haritada bir noktaya dokunun</span> <button type="button" class="btn kucuk" id="secimIptal">Vazgeç</button></div>
 
   <main id="panel" aria-label="Ulaşım paneli">
     <button type="button" id="tutamak" title="Panel yüksekliğini değiştir" aria-label="Panel yüksekliğini değiştir"><span></span></button>
     <div id="icerik"></div>
     <div id="disruptionStatus" class="sr-only" role="status"></div>
   </main>
-
-  <div id="altModal" class="alt-modal" hidden></div>
-  <dialog id="appearanceWelcome" aria-labelledby="appearanceWelcomeTitle"></dialog>
 
   <nav id="sekmeler" aria-label="Ana menü">
     <button type="button" data-sekme="yakin" class="aktif" aria-current="page">
@@ -137,6 +102,42 @@
       <span>Kesinti</span>
     </button>
   </nav>
+
+  <div id="harita" role="region" aria-label="İstanbul ulaşım haritası"></div>
+
+  <div class="harita-ust-sol">
+    <div id="pilotLayersControl"></div>
+    <div id="pilotLayersStatus"></div>
+    <div id="trafikBilgi" role="status" aria-live="polite"></div>
+    <div id="isparkBilgi" role="status" aria-live="polite"></div>
+    <div id="dolumBilgi" role="status" aria-live="polite"></div>
+    <div id="wifiBilgi" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="harita-ust-sag" role="group" aria-label="Harita kontrolleri">
+    <button type="button" id="trafikBtn" title="Trafik Yoğunluğu" aria-label="Trafik Yoğunluğu">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="17" r="1.7" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button type="button" id="isparkBtn" title="İSPARK Otoparklar" aria-label="İSPARK Otoparklar">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9.5 16V8h3.5a2.5 2.5 0 0 1 0 5H9.5"/></svg>
+    </button>
+    <button type="button" id="katmanBtn" title="Harita &amp; Görünüm" aria-label="Harita &amp; Görünüm">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+    </button>
+  </div>
+
+  <div class="harita-konum">
+    <button type="button" id="konumBtn" title="Konumum" aria-label="Konumum">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+    </button>
+  </div>
+
+  <button type="button" id="haritaAlanAraBtn" class="harita-alan-ara" hidden>Bu alanda ara</button>
+
+  <div id="secimBandi" role="status" aria-live="polite"><span id="secimBandiYazi">Haritada bir noktaya dokunun</span> <button type="button" class="btn kucuk" id="secimIptal">Vazgeç</button></div>
+
+  <div id="altModal" class="alt-modal" hidden></div>
+  <dialog id="appearanceWelcome" aria-labelledby="appearanceWelcomeTitle"></dialog>
 
   <script type="module" src="/src/main.js"></script>
 </body>

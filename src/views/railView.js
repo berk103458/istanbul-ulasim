@@ -6,6 +6,11 @@ import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
+import {
+  formatStopNameWithDirection,
+  inferMarmarayStationDirection,
+  inferRailStationDirection,
+} from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { esc, metre, saat, hataMesaji } from "../map/mapController.js";
@@ -184,7 +189,8 @@ export function createRailView(S, mc, callbacks) {
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
       mapGraphics.polyline(ll, { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
-      ist.forEach((s) =>
+      ist.forEach((s) => {
+        const dir = inferRailStationDirection(s, ist);
         mapGraphics.circleMarker([s.lat, s.lon], {
           radius: 4.5,
           color: hat.renk,
@@ -192,10 +198,10 @@ export function createRailView(S, mc, callbacks) {
           fillColor: "#fff",
           fillOpacity: 1,
         })
-          .bindTooltip(esc(s.ad))
+          .bindTooltip(esc(formatStopNameWithDirection(s.ad, dir)))
           .on("click", () => callbacks.git({ tur: "ist", id: s.id }))
-          .addTo(ist.length > 12 ? mc.durakKatmani : mc.katman)
-      );
+          .addTo(ist.length > 12 ? mc.durakKatmani : mc.katman);
+      });
       mc.zoomAyarla();
       mc.sigdir(ll);
       mc.rayliTahminiHazirla(hat, ist)
@@ -244,7 +250,8 @@ export function createRailView(S, mc, callbacks) {
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
       mapGraphics.polyline(ll, { color: "#1d4ed8", weight: 4.5, opacity: 0.9, interactive: false }).addTo(mc.katman);
-      ist.forEach((s) =>
+      ist.forEach((s, idx) => {
+        const dir = inferMarmarayStationDirection({ ...s, idx }, ist);
         mapGraphics.circleMarker([s.lat, s.lon], {
           radius: 4.5,
           color: "#1d4ed8",
@@ -252,10 +259,10 @@ export function createRailView(S, mc, callbacks) {
           fillColor: "#fff",
           fillOpacity: 1,
         })
-          .bindTooltip(esc(s.ad))
+          .bindTooltip(esc(formatStopNameWithDirection(s.ad, dir)))
           .on("click", () => callbacks.git({ tur: "ist", id: s.id }))
-          .addTo(mc.durakKatmani)
-      );
+          .addTo(mc.durakKatmani);
+      });
       mc.zoomAyarla();
       mc.sigdir(ll);
       const sf = mc.marmarayTahminiHazirla();

@@ -9,10 +9,17 @@ import { Plan } from "../core/router.js";
 import {
   collectAreaStops,
   filterStopAnnouncements,
+  getDirectionForStop,
   getLinesForStop,
   loadIettStopCatalog,
   normalizeSearchText,
 } from "../core/stopDiscovery.js";
+import {
+  formatStopDirection,
+  inferFerryPierDirection,
+  inferMarmarayStationDirection,
+  inferRailStationDirection,
+} from "../core/stopDirection.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
 import { exportFavoriteBackup, importFavoriteBackup, saveFavoriteFolders } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
@@ -361,11 +368,15 @@ export function createStopModal(S, mc, callbacks = {}) {
     const mapHTML = hasMap ? `<div id="stopContextMap" role="region" aria-label="${esc(t("appearance.stopMap"))}"></div>` : "";
     const mapAfterDepartures = S.appearance?.theme === "b";
     const subtitle = stop.kod ? t("common.stopCode", { kod: stop.kod }) : (stop.alt || t("modal.stopBoard"));
+    const initialDirObj = getDirectionForStop(stop, S);
+    const stopForMap = initialDirObj && stop.yonAci == null ? { ...stop, ...initialDirObj } : stop;
+    const initialDirLabel = formatStopDirection(initialDirObj || stop);
 
     renderBox(`
       <div class="modal-baslik">
         <div style="min-width:0;flex:1">
           <h3 id="modalBaslik">${baslikAd}</h3>
+          <div id="modalDurakYon" class="stop-detail-dir"${initialDirLabel ? "" : " hidden"}>${initialDirLabel ? `<span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(initialDirLabel)}</span>` : ""}</div>
           <div class="alt">${esc(subtitle)}${mesafeYazi}</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
@@ -390,7 +401,20 @@ export function createStopModal(S, mc, callbacks = {}) {
       </div>
     `, { kind: "stop" });
     const stopMap = document.querySelector("#stopContextMap");
-    if (stopMap) disposeStopMap = mc.mountStopMap?.(stopMap, stop);
+    if (stopMap) disposeStopMap = mc.mountStopMap?.(stopMap, stopForMap);
+
+    function updateModalDirection(dirObj) {
+      const dirEl = document.querySelector("#modalDurakYon");
+      if (!dirEl) return;
+      const label = formatStopDirection(dirObj);
+      if (label) {
+        dirEl.innerHTML = `<span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(label)}</span>`;
+        dirEl.removeAttribute("hidden");
+      } else {
+        dirEl.innerHTML = "";
+        dirEl.setAttribute("hidden", "");
+      }
+    }
 
     function renderStopFoldersBar(focusSelector) {
       const bar = document.querySelector("#durakKlasorBar");
@@ -622,6 +646,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         govde.innerHTML = `<div class="bos">${esc(t("rail.stationDataError"))}</div>`;
         return;
       }
+      updateModalDirection(inferRailStationDirection(station, istasyonlar));
 
       const yonler = await API.metro.yonler(station.hatId).catch(() => []);
       const timesPerDir = await Promise.all(
@@ -650,8 +675,8 @@ export function createStopModal(S, mc, callbacks = {}) {
       if (timesPerDir.length) {
         html += `<div class="liste">`;
         for (const { y, res, err } of timesPerDir) {
-          const dest = res?.hedef || y.ad.split("->").pop() || y.ad;
-          html += `<div class="kart"><div class="bas">→ ${esc(dest)}</div>`;
+          const dest = (res?.hedef || y.ad.split("->").pop() || y.ad).trim();
+          html += `<div class="kart"><div class="bas">→ ${esc(t("rail.dirTo", { dest }))}</div>`;
           if (err) {
             html += `<div class="alt">${esc(hataMesaji(err))}</div>`;
           } else if (!res?.saatler?.length) {
@@ -704,6 +729,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         govde.innerHTML = `<div class="bos">${esc(t("rail.stationNotFoundDesc"))}</div>`;
         return;
       }
+      updateModalDirection(inferMarmarayStationDirection({ ...station, idx }, mrIst));
 
       const dirs = typeof API.marmaray?.saatler === "function" ? API.marmaray.saatler(idx) : [];
       const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
@@ -721,7 +747,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         const rem = Zaman.kalan(first);
         html += `
           <div class="kart">
-            <div class="bas">→ ${esc(dir.hedef)}</div>
+            <div class="bas">→ ${esc(t("rail.dirTo", { dest: dir.hedef }))}</div>
             <div class="alt">${esc(t("rail.nextTrain"))} <b style="color:var(--yazi)">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
               ${dir.saatler.slice(0, 8).map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`).join("")}
@@ -745,6 +771,7 @@ export function createStopModal(S, mc, callbacks = {}) {
     }
 
     async function renderFerryBoard() {
+      updateModalDirection(inferFerryPierDirection(stop));
       const simdi = Zaman.simdi();
       const pierNorm = normalizeSearchText(String(stop.ad || "").replace(/\b(iskelesi|iskele|pier)\b/gi, ""));
       const [hatlar, trTimes] = await Promise.all([
@@ -898,16 +925,18 @@ export function createStopModal(S, mc, callbacks = {}) {
             <h4 class="departures-title">${esc(t("modal.nearbyTransfers"))}</h4>
             <div class="liste">
               ${nearby
-                .map(
-                  (n, idx) => `
+                .map((n, idx) => {
+                  const nDir = formatStopDirection(n);
+                  return `
                 <div class="kart satir tik" role="button" tabindex="0" data-modal-nearby="${idx}">
                   <div class="kart-sol">
                     <div class="bas">${esc(n.ad)}</div>
+                    ${nDir ? `<div class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(nDir)}</span></div>` : ""}
                     <div class="alt">${esc(n.alt || "")}</div>
                   </div>
                   <div class="kart-sag"><span class="sure tarife">${metre(n.m)}</span>${iconSvg("chevronRight", 16)}</div>
-                </div>`
-                )
+                </div>`;
+                })
                 .join("")}
             </div>
           </div>`;
@@ -944,10 +973,14 @@ export function createStopModal(S, mc, callbacks = {}) {
       const kalkislar = [];
       const simdi = Zaman.simdi();
 
-      // Ensure stop-to-line catalog is loaded when needed
+      // Ensure stop-to-line & direction catalog is loaded when needed
       let iettCatalog = null;
-      if (stop.kod && !stop.hatlar?.length && !S.stopLinesIndex) {
+      if (stop.kod && ((!stop.hatlar?.length && !S.stopLinesIndex) || (!initialDirLabel && !S.stopDirectionsIndex))) {
         iettCatalog = await loadIettStopCatalog(S);
+        if (!isStale()) {
+          const catalogDir = getDirectionForStop(stop, S, iettCatalog);
+          if (catalogDir) updateModalDirection(catalogDir);
+        }
       }
 
       const trStopId = stop.stopId || stop.id;

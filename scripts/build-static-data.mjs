@@ -18,6 +18,7 @@ import {
   parseSehirHatlariTarifeHtml,
   validateTarife,
 } from "../src/core/fareData.js";
+import { computeIettStopDirections } from "../src/core/stopDirection.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -484,10 +485,19 @@ async function buildLegacyTransitLayers(outDir, fetchImpl = fetch) {
     }
   }
   await Promise.all(Array.from({ length: 30 }, agWorker));
+  const iettStopYon = await fetchIettStopDirectionsMap(fetchImpl).catch(() => null);
+  const { yonler, stats } = computeIettStopDirections(ob, { hatlarMeta: hatlar, iettStopYon });
+  ob.yonler = yonler;
+  ob.yonMeta = { generatedAt: new Date().toISOString(), ...stats };
   writeValidatedArtifacts(outDir, { "iett-ag.json": ob }, {
-    "iett-ag.json": (d) => ({ ok: Array.isArray(d?.hatlar) && d.hatlar.length > 0, error: "İETT ağı boş" }),
+    "iett-ag.json": (d) => ({
+      ok: Array.isArray(d?.hatlar) && d.hatlar.length > 0 && d?.yonler && Object.keys(d.yonler).length > 0,
+      error: "İETT ağı veya yön verisi boş",
+    }),
   });
-  console.log(`   -> Saved iett-ag.json (${ob.hatlar.length} lines, ${Object.keys(ob.duraklar).length} stops)`);
+  console.log(
+    `   -> Saved iett-ag.json (${ob.hatlar.length} lines, ${Object.keys(ob.duraklar).length} stops, ${stats.resolved}/${stats.total} directions [${stats.coveragePct}%])`
+  );
 
   console.log("3. Fetching popular & Metrobüs timetables...");
   const starterSet = new Set([
@@ -618,6 +628,68 @@ async function buildLegacyTransitLayers(outDir, fetchImpl = fetch) {
 }
 
 /**
+ * Attempts to fetch stop-level explicit direction fields (`SYON`) from İETT `GetDurak_json`.
+ * Returns a `{ [kod]: syon }` map or `null` if unavailable.
+ */
+async function fetchIettStopDirectionsMap(fetchImpl = fetch) {
+  const raw = await soap("/UlasimAnaVeri/HatDurakGuzergah.asmx", "GetDurak_json", { DurakKodu: "" }, fetchImpl);
+  if (!raw) return null;
+  const rows = JSON.parse(raw);
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const map = {};
+  for (const row of rows) {
+    const kod = String(row?.SDURAKKODU || "").trim();
+    const syon = String(row?.SYON || "").trim();
+    if (kod && syon) map[kod] = syon;
+  }
+  return Object.keys(map).length ? map : null;
+}
+
+/**
+ * Precomputes static stop direction metadata (`yonler` & `yonMeta`) into `iett-ag.json`.
+ */
+export async function buildStopDirectionsData({
+  outDir = defaultDataDir,
+  fetchImpl = fetch,
+  now = Date.now(),
+  tryLiveIett = false,
+} = {}) {
+  const agPath = path.join(outDir, "iett-ag.json");
+  if (!fs.existsSync(agPath)) {
+    throw new Error(`iett-ag.json bulunamadı: ${agPath}`);
+  }
+  const ag = JSON.parse(fs.readFileSync(agPath, "utf8"));
+  const hatlarPath = path.join(outDir, "iett-hatlar.json");
+  const hatlarMeta = fs.existsSync(hatlarPath) ? JSON.parse(fs.readFileSync(hatlarPath, "utf8")) : [];
+  const iettStopYon = tryLiveIett ? await fetchIettStopDirectionsMap(fetchImpl).catch(() => null) : null;
+
+  const { yonler, stats } = computeIettStopDirections(ag, { hatlarMeta, iettStopYon });
+  const payload = {
+    ...ag,
+    yonler,
+    yonMeta: {
+      generatedAt: new Date(now).toISOString(),
+      ...stats,
+    },
+  };
+  const writeRes = writeValidatedArtifacts(
+    outDir,
+    { "iett-ag.json": payload },
+    {
+      "iett-ag.json": (d) => ({
+        ok:
+          d?.duraklar &&
+          Object.keys(d.duraklar).length > 0 &&
+          d?.yonler &&
+          Object.keys(d.yonler).length > 0,
+        error: "Durak yön verisi üretilemedi",
+      }),
+    }
+  );
+  return { payload, stats, writeRes: writeRes["iett-ag.json"] };
+}
+
+/**
  * Orchestrates static data generation with per-layer fault isolation and atomic validation.
  */
 export async function runStaticDataBuild({
@@ -626,6 +698,7 @@ export async function runStaticDataBuild({
   fetchImpl = fetch,
   now = Date.now(),
   probeMarmaray = false,
+  tryLiveIett = false,
 } = {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const selected = only && only.length ? new Set(only) : new Set(["legacy", "dolum", "wifi", "tarife"]);
@@ -638,6 +711,25 @@ export async function runStaticDataBuild({
     } catch (err) {
       summary.ok = false;
       summary.layers.legacy = { ok: false, error: String(err?.message || err) };
+    }
+  }
+
+  if (selected.has("directions")) {
+    console.log("2b. Precomputing stop directions into iett-ag.json...");
+    try {
+      const { stats, writeRes } = await buildStopDirectionsData({ outDir, fetchImpl, now, tryLiveIett });
+      summary.layers.directions = {
+        ok: Boolean(writeRes?.written),
+        bytes: writeRes?.bytes || 0,
+        ...stats,
+      };
+      console.log(
+        `   -> Saved stop directions (${stats.resolved}/${stats.total} stops, ${stats.coveragePct}%, sources=${JSON.stringify(stats.bySource)})`
+      );
+    } catch (err) {
+      summary.ok = false;
+      summary.layers.directions = { ok: false, error: String(err?.message || err) };
+      console.error(`   -> stop directions failed: ${err?.message || err}`);
     }
   }
 

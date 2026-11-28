@@ -1415,6 +1415,49 @@ table.tarife tr.siradaki td {
   border: 1px solid var(--uyari-cizgi);
 }
 
+/* ---------------- Stop Direction Labels (Lists, Search, Detail Modal) ---------------- */
+.stop-dir,
+.home-search-item-dir,
+.stop-detail-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--vurgu);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.stop-dir > span:last-child,
+.home-search-item-dir > span:last-child,
+.stop-detail-dir > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stop-dir-arrow {
+  flex: 0 0 auto;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.stop-detail-dir {
+  margin-top: 3px;
+  margin-bottom: 2px;
+  font-size: 13.5px;
+}
+
+.stop-detail-dir[hidden] {
+  display: none;
+}
+
+.home-search-item-dir {
+  font-size: 12px;
+}
+
 @media (max-width: 480px) {
   .klasor-form {
     flex-wrap: wrap;

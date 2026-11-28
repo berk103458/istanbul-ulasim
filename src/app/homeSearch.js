@@ -13,6 +13,7 @@ import {
   searchAreasAndStops,
 } from "../core/stopDiscovery.js";
 import { t } from "../i18n/index.js";
+import { formatStopDirection } from "../core/stopDirection.js";
 import { esc } from "../map/mapController.js";
 import { iconSvg } from "../ui/icons.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";
@@ -117,11 +118,13 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
           item.kind === "area"
             ? `<span class="home-search-tag">${esc(t("discovery.areaTag"))}</span>`
             : "";
+        const dirLabel = item.kind === "stop" ? formatStopDirection(item) : "";
         return `
           <button type="button" class="home-search-item" role="option" id="homeSearchOpt-${idx}" data-home-result="${idx}" aria-selected="false">
             <span class="home-search-item-icon" data-kind="${esc(item.kind)}" data-mode="${esc(item.tur || "area")}" aria-hidden="true">${resultIcon(item)}</span>
             <span class="home-search-item-body">
               <span class="home-search-item-title">${esc(item.ad)} ${badge}</span>
+              ${dirLabel ? `<span class="home-search-item-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></span>` : ""}
               <span class="home-search-item-sub">${esc(item.alt || "")}</span>
             </span>
           </button>`;
