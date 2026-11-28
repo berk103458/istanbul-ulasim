@@ -1,4 +1,6 @@
+import { API } from "../core/api.js";
 import { DataProvider } from "../engines/dataProvider.js";
+import { parseIettGpsTimestamp } from "../engines/etaEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { formatGpsAge, FRESH_GPS_SEC, STALE_GPS_SEC } from "../ui/etaIndicators.js";
 
@@ -6,6 +8,7 @@ const CANLI_SN = 5;
 
 export function createLiveUpdates(S, mc, { sayfa, ciz }) {
   let panelZamanlayici = null;
+  const checkingLines = new Set();
 
   function refreshLiveAges() {
     const ic = document.querySelector("#icerik");
@@ -23,10 +26,48 @@ export function createLiveUpdates(S, mc, { sayfa, ciz }) {
       else if (age > FRESH_GPS_SEC) badge?.classList.replace("taze", "orta");
     });
     if (becameStale) panelYenile();
+  }
 
-    if (!becameStale && ic.querySelector("[data-live-eta]") && typeof NotificationEngine?.checkUpdates === "function") {
-      NotificationEngine.checkUpdates(S, mc).catch(() => {});
+  async function checkLineWatches(hat, watches, liveUpdate) {
+    if (checkingLines.has(hat)) return;
+    checkingLines.add(hat);
+    try {
+      if (S.aktifHatlar.has(hat)) await liveUpdate;
+      // The regular map poll only fetches lines visible on the map.
+      const vehicles = S.aktifHatlar.has(hat) ? undefined : await API.iett.konum(hat);
+      if (document.hidden) return;
+      const now = Date.now();
+      for (const watch of watches) {
+        const stops = S.hatVeri[hat]?.duraklar?.[watch.yon];
+        const index = stops?.findIndex((stop) => String(stop.kod) === watch.durakKod) ?? -1;
+        if (index < 0) continue;
+        const etas = mc.yaklasanOtobusler(hat, watch.yon, index, vehicles).map(({ bus, t }) => ({
+          ...t,
+          plaka: bus.kapino || t.plaka,
+          gpsMs: parseIettGpsTimestamp(bus.zaman, now),
+        }));
+        NotificationEngine.checkEtas(watch, etas);
+      }
+    } catch {
+      // A failed refresh leaves the watch active for the next poll.
+    } finally {
+      checkingLines.delete(hat);
     }
+  }
+
+  function refreshLiveVehicles() {
+    if (document.hidden) return;
+    const liveUpdate = mc.canliTur();
+    const watchesByLine = new Map();
+    for (const watch of NotificationEngine.getWatches()) {
+      if (!watch.durakKod) continue;
+      if (!watchesByLine.has(watch.hat)) watchesByLine.set(watch.hat, []);
+      watchesByLine.get(watch.hat).push(watch);
+    }
+    return Promise.allSettled([
+      liveUpdate,
+      ...Array.from(watchesByLine, ([hat, watches]) => checkLineWatches(hat, watches, liveUpdate)),
+    ]);
   }
 
   function panelYenile() {
@@ -35,7 +76,7 @@ export function createLiveUpdates(S, mc, { sayfa, ciz }) {
   }
 
   function startTimers() {
-    setInterval(() => mc.canliTur(), CANLI_SN * 1000);
+    setInterval(refreshLiveVehicles, CANLI_SN * 1000);
     setInterval(() => {
       if (!document.hidden) {
         mc.oluHesap();

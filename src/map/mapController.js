@@ -574,7 +574,7 @@ export function createMapController(S, callbacks) {
     return null;
   }
 
-  function yaklasanOtobusler(hat, yon, hedefIndex) {
+  function yaklasanOtobusler(hat, yon, hedefIndex, vehicles) {
     const v = S.hatVeri[hat];
     const liste = v?.duraklar?.[yon];
     if (!liste) return [];
@@ -583,12 +583,12 @@ export function createMapController(S, callbacks) {
       hatBilgi: v.bilgi,
       trafficEngine: Trafik.zaman ? TrafficEngine : undefined,
     };
-    return (v.otobusler || [])
+    return (vehicles ?? v.otobusler ?? [])
       .filter((b) => b.yon === yon)
       .map((b) => {
         const a = S.arac.get(hat + "/" + b.kapino);
         const ms = parseIettGpsTimestamp(b.zaman, now);
-        const tracked = a && ms != null && ms === a.gercek.ms && Math.round((now - ms) / 1000) <= STALE_GPS_SEC &&
+        const tracked = vehicles === undefined && a && ms != null && ms === a.gercek.ms && Math.round((now - ms) / 1000) <= STALE_GPS_SEC &&
           b.lat === a.gercek.lat && b.lon === a.gercek.lon;
         const p = tracked ? { ...b, lat: a.gor.lat, lon: a.gor.lon } : b;
         const observedSpeedKmH = tracked ? a.hiz : null;

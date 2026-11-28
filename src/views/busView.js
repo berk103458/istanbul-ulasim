@@ -47,11 +47,6 @@ const gpsClock = new Intl.DateTimeFormat("tr-TR", {
   hourCycle: "h23",
 });
 
-function isWatched(hat, durakKod) {
-  const list = typeof NotificationEngine?.getWatches === "function" ? NotificationEngine.getWatches() : [];
-  return list.some((w) => w.hat === hat && (!durakKod || w.durakKod === durakKod));
-}
-
 export function createBusView(S, mc, callbacks) {
   bindKeyboardActivators();
 
@@ -279,7 +274,7 @@ export function createBusView(S, mc, callbacks) {
     if (h) {
       mc.durakIsaretle(hat, h.d, v.renk);
       const gel = mc.yaklasanOtobusler(hat, p.yon, h.i).slice(0, 4);
-      const watched = isWatched(hat, h.d.kod);
+      const watched = Boolean(NotificationEngine.getStopWatch(hat, h.d.kod, p.yon));
       html += `
         <div class="kart" style="margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -504,7 +499,7 @@ export function createBusView(S, mc, callbacks) {
     }
 
     if (hd && s >= 0) {
-      const watched = isWatched(p.hat, hd.d.kod);
+      const watched = Boolean(NotificationEngine.getStopWatch(p.hat, hd.d.kod, a.yon));
       const minUnit = t("unit.minShort");
       const speedVal = Number.isFinite(tEta?.hizKmSa) ? `${Math.round(tEta.hizKmSa)} ${t("unit.kmh")}` : "–";
       const trafficFactor =
