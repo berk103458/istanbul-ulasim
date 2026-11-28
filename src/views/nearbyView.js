@@ -5,7 +5,8 @@ import { mapGraphics } from "../map/transitMap.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { createCurrentStopTracker } from "../core/currentStop.js";
-import { collectAreaStops } from "../core/stopDiscovery.js";
+import { collectAreaStops, getDirectionForStop } from "../core/stopDiscovery.js";
+import { formatStopDirection } from "../core/stopDirection.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
 import { placeLabel } from "../core/savedPlaces.js";
 import { renderHomeHeader } from "../ui/appearance.js";
@@ -248,10 +249,12 @@ export function createNearbyView(S, mc, callbacks) {
         ${visibleStops
           .map(({ st, idx, id }) => {
             const tags = !activeFolder && id ? buildFolderTagsHTML(folders.filter((f) => f.stops.includes(id))) : "";
+            const dirLabel = formatStopDirection(getDirectionForStop(st, S) || st);
             return `
           <div class="kart satir tik" role="button" tabindex="0" data-fav-durak="${idx}">
             <div class="kart-sol">
               <div class="bas">${iconSvg("starFill", 14)} <span>${esc(bas(st.ad || t("common.stop")))}</span></div>
+              ${dirLabel ? `<div class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></div>` : ""}
               <div class="alt">${st.kod ? esc(t("common.stopCode", { kod: st.kod })) : esc(t("modal.stopBoard"))}</div>
               ${tags}
             </div>
@@ -477,12 +480,19 @@ export function createNearbyView(S, mc, callbacks) {
         </div>`;
     } else if (currentState.status === "at-stop" && currentState.currentStop) {
       const cs = currentState.currentStop;
+      const csDir = formatStopDirection(getDirectionForStop(cs, S) || cs);
+      const headingText = csDir
+        ? t("nearby.atStopHeadingDir", { ad: cs.ad, dir: csDir })
+        : t("nearby.atStopHeading", { ad: cs.ad });
+      const headingAria = csDir
+        ? t("nearby.atStopAriaDir", { ad: cs.ad, dir: csDir })
+        : t("nearby.atStopAria", { ad: cs.ad });
       yakinHeaderHTML = `
         <div class="baslik-satir nearby-stops-head is-current-stop">
           <h2 class="current-stop-h2">
-            <button type="button" class="current-stop-heading tik" data-bulundugum-durak aria-label="${esc(t("nearby.atStopAria", { ad: cs.ad }))}">
+            <button type="button" class="current-stop-heading tik" data-bulundugum-durak aria-label="${esc(headingAria)}">
               <span class="current-stop-eyebrow"><span class="canli-nokta" aria-hidden="true"></span> ${esc(t("nearby.atStopBadge", { m: metre(currentState.distanceM) }))}</span>
-              <span class="current-stop-title">${esc(t("nearby.atStopHeading", { ad: cs.ad }))}</span>
+              <span class="current-stop-title">${esc(headingText)}</span>
               <span class="current-stop-hint">${esc(t("nearby.tapStopDetail"))} ${iconSvg("chevronRight", 15)}</span>
             </button>
           </h2>
@@ -494,9 +504,14 @@ export function createNearbyView(S, mc, callbacks) {
           <span class="soluk">${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</span>
         </div>`;
       if (currentState.status === "nearby" && currentState.nearestStop) {
+        const ns = currentState.nearestStop;
+        const nsDir = formatStopDirection(getDirectionForStop(ns, S) || ns);
+        const nsSummary = nsDir
+          ? t("nearby.nearestStopSummaryDir", { ad: ns.ad, dir: nsDir, m: metre(currentState.nearestDistanceM) })
+          : t("nearby.nearestStopSummary", { ad: ns.ad, m: metre(currentState.nearestDistanceM) });
         yakinHeaderHTML += `
           <button type="button" class="nearest-stop-bar tik" data-en-yakin-durak>
-            <span class="nearest-stop-label">${iconSvg("konum", 14)} <span>${esc(t("nearby.nearestStopSummary", { ad: currentState.nearestStop.ad, m: metre(currentState.nearestDistanceM) }))}</span></span>
+            <span class="nearest-stop-label">${iconSvg("konum", 14)} <span>${esc(nsSummary)}</span></span>
             ${iconSvg("chevronRight", 15)}
           </button>`;
       }
@@ -518,11 +533,13 @@ export function createNearbyView(S, mc, callbacks) {
               : d.tur === "minibus"
               ? "otobus"
               : "busStop";
+          const dirLabel = formatStopDirection(d);
           return `
             <div class="kart satir tik" role="button" tabindex="0" data-yakin-durak="${idx}" data-mode="${esc(d.tur)}">
               <span class="nearby-mode" aria-hidden="true">${iconSvg(ikonAd, 20)}</span>
               <div class="kart-sol">
                 <div class="bas">${esc(d.ad)}</div>
+                ${dirLabel ? `<div class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></div>` : ""}
                 <div class="alt">${esc(d.alt)}</div>
               </div>
               <div class="kart-sag">

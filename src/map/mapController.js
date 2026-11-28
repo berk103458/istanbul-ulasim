@@ -9,7 +9,8 @@ import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
-import { buildStopsGeoJson } from "../core/stopDiscovery.js";
+import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
+import { formatStopDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { esc } from "../ui/html.js";
 import { t } from "../i18n/index.js";
@@ -229,11 +230,31 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const marker = mapGraphics.circleMarker(point, {
       radius: 7, weight: 2, color: "#fff", fillOpacity: 1, interactive: false,
     }).addTo(preview);
+    const rawAci = Number(stop?.yonAci);
+    const hasBearing = stop?.yonAci != null && Number.isFinite(rawAci) && rawAci >= 0;
+    let dirMarker = null;
+    const renderDirIcon = (accent, stroke) =>
+      mapGraphics.divIcon({
+        className: "stop-preview-arrow",
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+        html: `<svg style="width:34px;height:34px;transform:rotate(${Math.round(rawAci)}deg);pointer-events:none" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 1 L22.5 9.5 H11.5 Z" fill="${esc(accent)}" stroke="${esc(stroke)}" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+      });
+    if (hasBearing) {
+      const p0 = mapPalette(appearance.theme, appearance.colorMode);
+      dirMarker = mapGraphics.marker(point, {
+        icon: renderDirIcon(p0.accent, appearance.colorMode === "dark" ? "#111b27" : "#ffffff"),
+        interactive: false,
+        zIndexOffset: 20,
+      }).addTo(preview);
+    }
     const entry = {
       update() {
         const { theme, colorMode } = appearance;
+        const pal = mapPalette(theme, colorMode);
         preview.setAppearance(theme, colorMode, S.mapStyle);
-        marker.setStyle({ fillColor: mapPalette(theme, colorMode).accent });
+        marker.setStyle({ fillColor: pal.accent });
+        dirMarker?.setIcon(renderDirIcon(pal.accent, colorMode === "dark" ? "#111b27" : "#ffffff"));
       },
     };
     previews.add(entry);
@@ -301,6 +322,35 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   let istanbulStopsLoaded = false;
 
+  function stopMapPopup(stop, onSelect) {
+    const el = document.createElement("div");
+    el.className = "stop-map-popup";
+    const resolvedDir = getDirectionForStop(stop, S) || stop;
+    const dirLabel = formatStopDirection(resolvedDir);
+    const metaParts = [];
+    if (stop.kod) metaParts.push(t("common.stopCode", { kod: stop.kod }));
+    if (stop.alt) metaParts.push(stop.alt);
+    el.innerHTML =
+      `<div class="stop-map-popup-title">${esc(bas(stop.ad || t("common.stop")))}</div>` +
+      (dirLabel ? `<div class="stop-map-popup-dir"><span aria-hidden="true">→</span><span>${esc(dirLabel)}</span></div>` : "") +
+      (metaParts.length ? `<div class="stop-map-popup-meta">${esc(metaParts.join(" · "))}</div>` : "");
+    if (typeof onSelect === "function") {
+      const wrap = document.createElement("div");
+      wrap.className = "stop-map-popup-actions";
+      const panoBtn = document.createElement("button");
+      panoBtn.type = "button";
+      panoBtn.className = "btn kucuk birincil";
+      panoBtn.textContent = t("modal.stopBoard");
+      panoBtn.onclick = () => {
+        map.closePopup();
+        onSelect(stop);
+      };
+      wrap.appendChild(panoBtn);
+      el.appendChild(wrap);
+    }
+    return el;
+  }
+
   function setIstanbulStops(stops, onSelect) {
     const fc = buildStopsGeoJson(stops);
     istanbulStopsLoaded = fc.features.length > 0;
@@ -308,11 +358,11 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     map.setStopClusterData?.(fc, {
       minzoom: 9,
       stopMinzoom: 12,
+      arrowMinzoom: 14,
       clusterMaxZoom: 13,
       clusterRadius: 48,
       onStopClick: (stop) => {
-        map.closePopup();
-        onSelect?.(stop);
+        map.openPopup([stop.lat, stop.lon], stopMapPopup(stop, onSelect));
       },
     });
     return fc;
@@ -333,20 +383,19 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       if (seen.has(key)) continue;
       seen.add(key);
       const isMajor = d.tur === "rayli" || d.tur === "tram" || d.tur === "marmaray" || d.tur === "vapur";
-      const tooltip = d.alt ? `${esc(d.ad)} · ${esc(d.alt)}` : esc(d.ad);
+      const dirLabel = formatStopDirection(getDirectionForStop(d, S) || d);
+      const tooltipParts = [esc(d.ad)];
+      if (dirLabel) tooltipParts.push(esc(dirLabel));
+      else if (d.alt) tooltipParts.push(esc(d.alt));
       const marker = mapGraphics.circleMarker([d.lat, d.lon], {
         radius: isMajor ? 7 : 5.5,
         color: "#fff",
         weight: 2,
         fillColor: kesifRenk(d),
         fillOpacity: 0.96,
-      }).bindTooltip(tooltip);
-      if (typeof onSelect === "function") {
-        marker.on("click", () => {
-          map.closePopup();
-          onSelect(d);
-        });
-      }
+      })
+        .bindTooltip(tooltipParts.join(" · "))
+        .bindPopup(() => stopMapPopup(d, onSelect));
       marker.addTo(kesifKatmani);
     }
   }
@@ -409,20 +458,27 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   // ---------------- Stops & Route Polylines ----------------
   function durakPopup(hat, d) {
     const el = document.createElement("div");
+    el.className = "stop-map-popup";
     const sec = S.durak[hat] === d.kod;
-    let yonY = "";
+    let dirText = "";
     const v = S.hatVeri[hat];
     if (v?.duraklar) {
       for (const l of Object.values(v.duraklar)) {
         if (l.some((x) => x.kod === d.kod)) {
-          yonY = "→ " + bas(l[l.length - 1].ad) + " yönü";
+          dirText = t("direction.toward", { hedef: bas(l[l.length - 1].ad) });
           break;
         }
       }
     }
-    el.innerHTML = `<b>${esc(bas(d.ad))}</b><br><span class="soluk" style="font-size:12px">${esc(yonY)}${yonY ? " · " : ""}Durak ${esc(d.kod)} · ${esc(hat)}</span><br>`;
+    if (!dirText) {
+      dirText = formatStopDirection(getDirectionForStop(d, S) || d);
+    }
+    el.innerHTML =
+      `<div class="stop-map-popup-title">${esc(bas(d.ad))}</div>` +
+      (dirText ? `<div class="stop-map-popup-dir"><span aria-hidden="true">→</span><span>${esc(dirText)}</span></div>` : "") +
+      `<div class="stop-map-popup-meta">${esc(t("common.stopCode", { kod: d.kod }))} · ${esc(hat)}</div>`;
     const wrap = document.createElement("div");
-    wrap.style.cssText = "display:flex;gap:6px;margin-top:8px;flex-wrap:wrap";
+    wrap.className = "stop-map-popup-actions";
 
     const b = document.createElement("button");
     b.className = "btn kucuk";
@@ -1455,6 +1511,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     benCiz,
     ucIsaret,
     durakPopup,
+    stopMapPopup,
     durakIsaretle,
     guzergahCiz,
     hatHazirla,

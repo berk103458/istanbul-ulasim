@@ -7,9 +7,43 @@ import { API } from "./api.js";
 import { Core } from "./geo.js";
 import { KV } from "./storage.js";
 import { t } from "../i18n/index.js";
+import {
+  computeIettStopDirections,
+  decodeCompactDirection,
+  inferFerryPierDirection,
+  inferMarmarayStationDirection,
+  inferMinibusDirection,
+  inferRailStationDirection,
+} from "./stopDirection.js";
 
 const DAY_MS = 864e5;
 const GRID_CELL_DEG = 0.015; // ~1.5 km spatial grid cell for fast Istanbul-wide viewport queries
+
+function directionProps(dir) {
+  if (!dir?.yonHedef) {
+    return { yonHedef: "", yonTip: "", yonAci: null, yonKaynak: "" };
+  }
+  return {
+    yonHedef: dir.yonHedef,
+    yonTip: dir.yonTip || "target",
+    yonAci: Number.isFinite(dir.yonAci) ? Math.round(((dir.yonAci % 360) + 360) % 360) % 360 : null,
+    yonKaynak: dir.yonKaynak || "",
+  };
+}
+
+function groupMetroByHat(metroIst) {
+  const map = new Map();
+  for (const s of metroIst || []) {
+    if (!s || s.hatId == null) continue;
+    let list = map.get(s.hatId);
+    if (!list) {
+      list = [];
+      map.set(s.hatId, list);
+    }
+    list.push(s);
+  }
+  return map;
+}
 
 export function normalizeSearchText(value) {
   return String(value || "")
@@ -109,8 +143,9 @@ export function buildIettStopCatalog(rawAg) {
   const stops = [];
   const byCode = new Map();
   const stopLinesIndex = new Map();
+  const stopDirectionsIndex = new Map();
   if (!rawAg || typeof rawAg !== "object" || !rawAg.duraklar) {
-    return { stops, byCode, stopLinesIndex, grid: new Map() };
+    return { stops, byCode, stopLinesIndex, stopDirectionsIndex, grid: new Map() };
   }
 
   for (const h of rawAg.hatlar || []) {
@@ -133,6 +168,20 @@ export function buildIettStopCatalog(rawAg) {
     stopLinesIndex.set(kod, [...set].sort(compareLineCodes));
   }
 
+  // Use precomputed static directions when present; fall back to lightweight calculation for fixtures
+  const rawYonler = rawAg.yonler && typeof rawAg.yonler === "object" ? rawAg.yonler : null;
+  if (rawYonler && Object.keys(rawYonler).length > 0) {
+    for (const [rawKod, tuple] of Object.entries(rawYonler)) {
+      const decoded = decodeCompactDirection(tuple);
+      if (decoded) stopDirectionsIndex.set(String(rawKod), decoded);
+    }
+  } else {
+    const computed = computeIettStopDirections(rawAg);
+    for (const [kod, dir] of computed.byCode) {
+      stopDirectionsIndex.set(kod, dir);
+    }
+  }
+
   for (const [rawKod, tuple] of Object.entries(rawAg.duraklar)) {
     if (!Array.isArray(tuple) || tuple.length < 3) continue;
     const lat = Number(tuple[0]);
@@ -141,6 +190,7 @@ export function buildIettStopCatalog(rawAg) {
     const kod = String(rawKod);
     const ad = titleCaseTr(tuple[2] || t("common.stop"));
     const hatlar = stopLinesIndex.get(kod) || [];
+    const dir = stopDirectionsIndex.get(kod) || null;
     const entry = {
       tur: "otobus",
       kod,
@@ -148,6 +198,7 @@ export function buildIettStopCatalog(rawAg) {
       lat,
       lon,
       hatlar,
+      ...directionProps(dir),
       _norm: normalizeSearchText(ad),
       _compact: compactText(ad),
     };
@@ -155,7 +206,7 @@ export function buildIettStopCatalog(rawAg) {
     byCode.set(kod, entry);
   }
 
-  return { stops, byCode, stopLinesIndex, grid: buildSpatialGrid(stops) };
+  return { stops, byCode, stopLinesIndex, stopDirectionsIndex, grid: buildSpatialGrid(stops) };
 }
 
 /**
@@ -221,23 +272,29 @@ export async function loadIettStopCatalog(state = null) {
     if (state && !state.stopLinesIndex && iettCache.stopLinesIndex.size) {
       state.stopLinesIndex = iettCache.stopLinesIndex;
     }
+    if (state && !state.stopDirectionsIndex && iettCache.stopDirectionsIndex?.size) {
+      state.stopDirectionsIndex = iettCache.stopDirectionsIndex;
+    }
     return iettCache;
   }
   if (iettPromise) return iettPromise;
 
   iettPromise = (async () => {
     try {
-      let raw = await KV.get("iett.ag.v1", 7 * DAY_MS).catch(() => null);
-      if (!raw?.duraklar) {
+      let raw = await KV.get("iett.ag.v2", 7 * DAY_MS).catch(() => null);
+      if (!raw?.duraklar || !raw?.yonler) {
         raw = await fetchLocalDataJson("iett-ag.json");
         if (raw?.duraklar && raw?.hatlar?.length > 100) {
-          KV.set("iett.ag.v1", raw).catch(() => {});
+          KV.set("iett.ag.v2", raw).catch(() => {});
         }
       }
       if (raw?.duraklar) {
         iettCache = buildIettStopCatalog(raw);
         if (state && !state.stopLinesIndex && iettCache.stopLinesIndex.size) {
           state.stopLinesIndex = iettCache.stopLinesIndex;
+        }
+        if (state && !state.stopDirectionsIndex && iettCache.stopDirectionsIndex?.size) {
+          state.stopDirectionsIndex = iettCache.stopDirectionsIndex;
         }
         return iettCache;
       }
@@ -246,7 +303,7 @@ export async function loadIettStopCatalog(state = null) {
     } finally {
       iettPromise = null;
     }
-    return { stops: [], byCode: new Map(), stopLinesIndex: new Map(), grid: new Map() };
+    return { stops: [], byCode: new Map(), stopLinesIndex: new Map(), stopDirectionsIndex: new Map(), grid: new Map() };
   })();
 
   return iettPromise;
@@ -339,6 +396,32 @@ export function getLinesForStop(stop, state = null, catalog = iettCache) {
   return [...set].sort(compareLineCodes);
 }
 
+export function getDirectionForStop(stop, state = null, catalog = iettCache) {
+  if (!stop || typeof stop !== "object") return null;
+  if (stop.yonHedef) {
+    return {
+      yonHedef: String(stop.yonHedef),
+      yonTip: stop.yonTip || "target",
+      yonAci: Number.isFinite(stop.yonAci) ? stop.yonAci : null,
+      yonKaynak: stop.yonKaynak || "",
+    };
+  }
+  if (stop.tur === "minibus") return inferMinibusDirection(stop);
+  if (stop.tur === "vapur") return inferFerryPierDirection(stop);
+  const kod = stop.kod ? String(stop.kod) : "";
+  if (kod) {
+    const fromState = state?.stopDirectionsIndex
+      ? typeof state.stopDirectionsIndex.get === "function"
+        ? state.stopDirectionsIndex.get(kod)
+        : state.stopDirectionsIndex[kod]
+      : null;
+    if (fromState?.yonHedef) return fromState;
+    const fromCatalog = catalog?.stopDirectionsIndex?.get(kod);
+    if (fromCatalog?.yonHedef) return fromCatalog;
+  }
+  return null;
+}
+
 export function formatPassingLinesPreview(lines, maxShow = 4) {
   const list = Array.isArray(lines) ? lines.filter(Boolean) : [];
   if (!list.length) return "";
@@ -400,16 +483,19 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
       lat: st.lat,
       lon: st.lon,
       hatlar: st.hatlar,
+      ...directionProps(st),
       alt: preview || t("nav.otobus"),
       renk: "var(--mod-otobus)",
     });
   }
 
   const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
+  const metroByHat = groupMetroByHat(metroIst);
   for (const s of metroIst || []) {
     if (!Core.gecerliKonum(s)) continue;
     const h = hatMap.get(s.hatId);
     const tur = railModeType(s.hat);
+    const railDir = inferRailStationDirection(s, metroByHat.get(s.hatId));
     all.push({
       tur,
       id: s.id,
@@ -419,6 +505,7 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
       ad: s.ad,
       lat: s.lat,
       lon: s.lon,
+      ...directionProps(railDir),
       alt: `${s.hat} · ${t("nav.rayli")}`,
       renk: h?.renk || (tur === "tram" ? "var(--mod-tram)" : "var(--mod-metro)"),
     });
@@ -426,6 +513,7 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
 
   for (const s of mrIst || []) {
     if (!Core.gecerliKonum(s)) continue;
+    const mrDir = inferMarmarayStationDirection(s, mrIst);
     all.push({
       tur: "marmaray",
       id: "mr:" + s.ad,
@@ -435,6 +523,7 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
       ad: s.ad,
       lat: s.lat,
       lon: s.lon,
+      ...directionProps(mrDir),
       alt: "Marmaray",
       renk: "var(--mod-marmaray)",
     });
@@ -442,6 +531,7 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
 
   for (const pier of mergePiers(livePiers, denizPiers)) {
     if (!Core.gecerliKonum(pier)) continue;
+    const pierDir = inferFerryPierDirection(pier);
     all.push({
       tur: "vapur",
       ad: pier.ad,
@@ -449,18 +539,21 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
       op: pier.op || "Şehir Hatları",
       lat: pier.lat,
       lon: pier.lon,
+      ...directionProps(pierDir),
       alt: pier.op || "Şehir Hatları",
       renk: "var(--mod-vapur)",
     });
   }
 
   for (const mb of minibusCatalog?.stops || []) {
+    const mbDir = inferMinibusDirection(mb);
     all.push({
       tur: "minibus",
       stopId: mb.stopId,
       ad: mb.ad,
       lat: mb.lat,
       lon: mb.lon,
+      ...directionProps(mbDir),
       alt: t("discovery.minibusLabel"),
       renk: "var(--mod-aktarma)",
     });
@@ -495,6 +588,10 @@ export function buildStopsGeoJson(stops) {
         hat: s.hat || "",
         alt: s.alt || "",
         op: s.op || "",
+        yonHedef: s.yonHedef || "",
+        yonTip: s.yonTip || "",
+        yonAci: Number.isFinite(s.yonAci) ? Math.round(((s.yonAci % 360) + 360) % 360) % 360 : -1,
+        yonKaynak: s.yonKaynak || "",
       },
     });
   }
@@ -607,6 +704,7 @@ export async function collectAreaStops(center, options = {}) {
       lat: st.lat,
       lon: st.lon,
       hatlar,
+      ...directionProps(st),
       m,
       alt: linesPreview || t("nav.otobus"),
       renk: "var(--mod-otobus)",
@@ -647,6 +745,12 @@ export async function collectAreaStops(center, options = {}) {
       }
     }
 
+    const extraDir = isFerry
+      ? inferFerryPierDirection({ ad })
+      : kod
+      ? getDirectionForStop({ kod }, state, iettCatalog)
+      : null;
+
     extraStops.push({
       tur: isFerry ? "vapur" : "otobus",
       ad,
@@ -655,6 +759,7 @@ export async function collectAreaStops(center, options = {}) {
       lat,
       lon,
       hatlar: kod ? getLinesForStop({ kod }, state, iettCatalog) : [],
+      ...directionProps(extraDir),
       m,
       alt: t(isFerry ? "nav.vapur" : "nav.otobus"),
       renk: isFerry ? "var(--mod-vapur)" : "var(--mod-otobus)",
@@ -663,6 +768,7 @@ export async function collectAreaStops(center, options = {}) {
 
   // 3) Metro, Tramvay, Füniküler, Teleferik
   const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
+  const metroByHat = groupMetroByHat(metroIst);
   for (const s of metroIst || []) {
     if (!Core.gecerliKonum(s)) continue;
     if (bounds && !insideRect(rect, s.lat, s.lon)) continue;
@@ -670,6 +776,7 @@ export async function collectAreaStops(center, options = {}) {
     if (!bounds && m > railRadiusM) continue;
     const h = hatMap.get(s.hatId);
     const tur = railModeType(s.hat);
+    const railDir = inferRailStationDirection(s, metroByHat.get(s.hatId));
     extraStops.push({
       tur,
       id: s.id,
@@ -679,6 +786,7 @@ export async function collectAreaStops(center, options = {}) {
       hat: s.hat,
       lat: s.lat,
       lon: s.lon,
+      ...directionProps(railDir),
       m,
       alt: `${s.hat} · ${t("nav.rayli")}`,
       renk: h?.renk || (tur === "tram" ? "var(--mod-tram)" : "var(--mod-metro)"),
@@ -691,6 +799,7 @@ export async function collectAreaStops(center, options = {}) {
     if (bounds && !insideRect(rect, s.lat, s.lon)) continue;
     const m = Core.mesafe(center, s);
     if (!bounds && m > railRadiusM) continue;
+    const mrDir = inferMarmarayStationDirection(s, mrIst);
     extraStops.push({
       tur: "marmaray",
       id: "mr:" + s.ad,
@@ -700,6 +809,7 @@ export async function collectAreaStops(center, options = {}) {
       hat: "MR",
       lat: s.lat,
       lon: s.lon,
+      ...directionProps(mrDir),
       m,
       alt: "Marmaray",
       renk: "var(--mod-marmaray)",
@@ -720,8 +830,10 @@ export async function collectAreaStops(center, options = {}) {
     if (existingFerry) {
       existingFerry.op = pier.op || existingFerry.op || "Şehir Hatları";
       existingFerry.alt = existingFerry.op;
+      if (!existingFerry.yonHedef) Object.assign(existingFerry, directionProps(inferFerryPierDirection(pier)));
       continue;
     }
+    const pierDir = inferFerryPierDirection(pier);
     extraStops.push({
       tur: "vapur",
       ad: pier.ad,
@@ -729,6 +841,7 @@ export async function collectAreaStops(center, options = {}) {
       op: pier.op || "Şehir Hatları",
       lat: pier.lat,
       lon: pier.lon,
+      ...directionProps(pierDir),
       m,
       alt: pier.op || "Şehir Hatları",
       renk: "var(--mod-vapur)",
@@ -747,12 +860,14 @@ export async function collectAreaStops(center, options = {}) {
       const dedupKey = `${mb._norm}:${Math.round(mb.lat * 2000)}:${Math.round(mb.lon * 2000)}`;
       if (seenMb.has(dedupKey)) continue;
       seenMb.add(dedupKey);
+      const mbDir = inferMinibusDirection(mb);
       extraStops.push({
         tur: "minibus",
         stopId: mb.stopId,
         ad: mb.ad,
         lat: mb.lat,
         lon: mb.lon,
+        ...directionProps(mbDir),
         m,
         alt: t("discovery.minibusLabel"),
         renk: "var(--mod-aktarma)",
@@ -819,6 +934,7 @@ export function searchAreasAndStops(query, options = {}) {
   // 2) Stop matches across Metro/Tram, Marmaray, Vapur, IETT bus, and Minibus
   const stopScored = [];
   const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
+  const metroByHat = groupMetroByHat(metroIst);
 
   for (const s of metroIst || []) {
     if (!Core.gecerliKonum(s)) continue;
@@ -833,6 +949,7 @@ export function searchAreasAndStops(query, options = {}) {
     if (score > 0) {
       const h = hatMap.get(s.hatId);
       const tur = railModeType(s.hat);
+      const railDir = inferRailStationDirection(s, metroByHat.get(s.hatId));
       stopScored.push({
         kind: "stop",
         tur,
@@ -843,6 +960,7 @@ export function searchAreasAndStops(query, options = {}) {
         ad: s.ad,
         lat: s.lat,
         lon: s.lon,
+        ...directionProps(railDir),
         alt: `${s.hat} · ${t("nav.rayli")}`,
         renk: h?.renk || (tur === "tram" ? "var(--mod-tram)" : "var(--mod-metro)"),
         score,
@@ -859,6 +977,7 @@ export function searchAreasAndStops(query, options = {}) {
     else if (norm.startsWith(qNorm) || comp.startsWith(qCompact)) score = 79;
     else if (norm.includes(qNorm) || comp.includes(qCompact)) score = 63;
     if (score > 0) {
+      const mrDir = inferMarmarayStationDirection(s, mrIst);
       stopScored.push({
         kind: "stop",
         tur: "marmaray",
@@ -869,6 +988,7 @@ export function searchAreasAndStops(query, options = {}) {
         ad: s.ad,
         lat: s.lat,
         lon: s.lon,
+        ...directionProps(mrDir),
         alt: "Marmaray",
         renk: "var(--mod-marmaray)",
         score,
@@ -885,6 +1005,7 @@ export function searchAreasAndStops(query, options = {}) {
     else if (norm.startsWith(qNorm) || comp.startsWith(qCompact)) score = 78;
     else if (norm.includes(qNorm) || comp.includes(qCompact)) score = 62;
     if (score > 0) {
+      const pierDir = inferFerryPierDirection(pier);
       stopScored.push({
         kind: "stop",
         tur: "vapur",
@@ -892,6 +1013,7 @@ export function searchAreasAndStops(query, options = {}) {
         op: pier.op || "Şehir Hatları",
         lat: pier.lat,
         lon: pier.lon,
+        ...directionProps(pierDir),
         alt: `${pier.op || "Şehir Hatları"} · ${t("nav.vapur")}`,
         renk: "var(--mod-vapur)",
         score,
@@ -922,6 +1044,7 @@ export function searchAreasAndStops(query, options = {}) {
         lat: st.lat,
         lon: st.lon,
         hatlar: st.hatlar || [],
+        ...directionProps(st),
         alt: preview ? `${t("common.stopCode", { kod: st.kod })} · ${preview}` : t("common.stopCode", { kod: st.kod }),
         renk: "var(--mod-otobus)",
         score: score + lineBoost,
@@ -942,6 +1065,7 @@ export function searchAreasAndStops(query, options = {}) {
       const key = `${norm}:${Math.round(mb.lat * 100)}:${Math.round(mb.lon * 100)}`;
       if (seenMbNames.has(key)) continue;
       seenMbNames.add(key);
+      const mbDir = inferMinibusDirection(mb);
       stopScored.push({
         kind: "stop",
         tur: "minibus",
@@ -949,6 +1073,7 @@ export function searchAreasAndStops(query, options = {}) {
         ad: mb.ad,
         lat: mb.lat,
         lon: mb.lon,
+        ...directionProps(mbDir),
         alt: t("discovery.minibusLabel"),
         renk: "var(--mod-aktarma)",
         score,

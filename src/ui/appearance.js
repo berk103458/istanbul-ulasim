@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.js";
+import { formatStopDirection } from "../core/stopDirection.js";
 import { iconSvg } from "./icons.js";
 
 export function appearanceOptions(name, selected) {
@@ -73,13 +74,19 @@ export function renderHomeHeader(state, page, defaultHub) {
       place.removeAttribute?.("data-bulundugum-durak");
       place.removeAttribute?.("aria-label");
     } else if (currentStop?.ad) {
-      const headingText = t("nearby.atStopHeading", { ad: currentStop.ad });
+      const stopDir = formatStopDirection(currentStop);
+      const headingText = stopDir
+        ? t("nearby.atStopHeadingDir", { ad: currentStop.ad, dir: stopDir })
+        : t("nearby.atStopHeading", { ad: currentStop.ad });
+      const headingAria = stopDir
+        ? t("nearby.atStopAriaDir", { ad: currentStop.ad, dir: stopDir })
+        : t("nearby.atStopAria", { ad: currentStop.ad });
       place.textContent = headingText;
       place.classList?.add?.("is-current-stop");
       place.setAttribute?.("role", "button");
       place.setAttribute?.("tabindex", "0");
       place.setAttribute?.("data-bulundugum-durak", "");
-      place.setAttribute?.("aria-label", t("nearby.atStopAria", { ad: currentStop.ad }));
+      place.setAttribute?.("aria-label", headingAria);
     } else {
       place.textContent = state.ben ? t("nearby.title") : defaultHub.ad;
       place.classList?.remove?.("is-current-stop");

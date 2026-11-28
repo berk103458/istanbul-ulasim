@@ -5,6 +5,7 @@ import { mapGraphics } from "../map/transitMap.js";
 import { Zaman } from "../core/time.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
+import { formatStopNameWithDirection, inferFerryPierDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { esc, bas } from "../map/mapController.js";
@@ -110,7 +111,7 @@ export function createFerryView(S, mc, callbacks) {
               fillColor: "#fff",
               fillOpacity: 1,
             })
-              .bindTooltip(esc(d.ad))
+              .bindTooltip(esc(formatStopNameWithDirection(d.ad, inferFerryPierDirection(d))))
               .addTo(mc.katman)
           );
           if (pts.length) mc.sigdir(pts, 14);

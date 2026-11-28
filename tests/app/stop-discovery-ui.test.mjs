@@ -5,6 +5,8 @@ import { KV } from "../../src/core/storage.js";
 import { buildStopsGeoJson, resetIettStopCatalogCache } from "../../src/core/stopDiscovery.js";
 import { getLang, setLang } from "../../src/i18n/index.js";
 import {
+  createDirectionArrowImage,
+  STOPS_ARROW_LAYER_ID,
   STOPS_CLUSTER_LAYER_ID,
   STOPS_COUNT_LAYER_ID,
   STOPS_POINT_LAYER_ID,
@@ -571,5 +573,192 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
     favListeners.length = 0;
     await stopModal.openStopBoard({ stopId: "mb:0", ad: "Beylikdüzü Migros", lat: 41.016, lon: 28.638, tur: "minibus" });
     assert.match(govde.innerHTML, /Minibüs/);
+  });
+
+  test("Faz 13 — durak listesi, Şu an X durağındasın, durak detayı, arama ve harita ok katmanı yönü TR/EN gösterir", async (t) => {
+    const prevLang = getLang();
+    t.after(() => {
+      setLang(prevLang);
+      resetIettStopCatalogCache();
+    });
+    setLang("tr");
+    stubLocalStorage(t);
+    const { byId } = createMinimalDom(t);
+
+    // 1) MapLibre symbol arrow layer + sprite generation + theme/dark recoloring
+    const arrowImg = createDirectionArrowImage("#0f62fe", "#ffffff", 48);
+    assert.equal(arrowImg.width, 48);
+    assert.equal(arrowImg.height, 48);
+    assert.equal(arrowImg.data.length, 48 * 48 * 4);
+    assert.ok(arrowImg.data.some((v) => v > 0), "ok görseli boş olmamalı");
+
+    const addedLayers = new Map();
+    const addedImages = new Map();
+    const layoutUpdates = [];
+    class ArrowFakeMap {
+      constructor({ style }) {
+        this.style = style;
+        this.events = new Map();
+      }
+      on(type, fn) { this.events.set(type, fn); }
+      getCanvas() { return { style: {}, addEventListener() {} }; }
+      getStyle() { return this.style; }
+      getSource(id) { return this.style.sources[id]; }
+      addSource(id, src) { this.style.sources[id] = { ...src, setData(d) { this.data = d; } }; }
+      getLayer(id) { return addedLayers.get(id) || this.style.layers.find((l) => l.id === id); }
+      addLayer(layer) { addedLayers.set(layer.id, layer); this.style.layers.push(layer); }
+      setPaintProperty(id, k, v) { const l = this.getLayer(id); if (l) l.paint[k] = v; }
+      setLayoutProperty(id, k, v) {
+        layoutUpdates.push([id, k, v]);
+        const l = this.getLayer(id);
+        if (l) l.layout[k] = v;
+      }
+      hasImage(id) { return addedImages.has(id); }
+      addImage(id, img, opts) { addedImages.set(id, { img, opts }); }
+      setLayerZoomRange() {}
+      remove() {}
+    }
+
+    const tm = new TransitMap(document.createElement("div"), {
+      center: [41.0342, 29.1749],
+      zoom: 16,
+      theme: "a",
+      mode: "light",
+      detail: "standart",
+      MapClass: ArrowFakeMap,
+    });
+    tm.native.events.get("style.load")();
+    tm.setStopClusterData(
+      buildStopsGeoJson([
+        { tur: "otobus", kod: "214431", ad: "Köyiçi", lat: 41.03407, lon: 29.17485, yonHedef: "Siteler", yonTip: "target", yonAci: 186 },
+        { tur: "otobus", kod: "214432", ad: "Köyiçi", lat: 41.03446, lon: 29.17493, yonHedef: "Yeşiltepe", yonTip: "target", yonAci: 348 },
+        { tur: "minibus", stopId: "mb:0", ad: "Köyiçi Minibüs", lat: 41.0342, lon: 29.1748, yonHedef: "", yonTip: "", yonAci: null },
+      ])
+    );
+
+    const arrowLayer = addedLayers.get(STOPS_ARROW_LAYER_ID);
+    assert.ok(arrowLayer, "yakın yakınlaştırmada yön oku symbol katmanı eklenmeli");
+    assert.equal(arrowLayer.type, "symbol");
+    assert.equal(arrowLayer.minzoom, 14);
+    assert.deepEqual(arrowLayer.layout["icon-rotate"], ["get", "yonAci"]);
+    assert.equal(arrowLayer.layout["icon-image"], "stop-dir-arrow-a-light");
+    assert.ok(addedImages.has("stop-dir-arrow-a-light"));
+
+    tm.setAppearance("b", "dark", "standart");
+    assert.ok(addedImages.has("stop-dir-arrow-b-dark"));
+    assert.ok(layoutUpdates.some(([id, k, v]) => id === STOPS_ARROW_LAYER_ID && k === "icon-image" && v === "stop-dir-arrow-b-dark"));
+    tm.remove();
+
+    // 2) nearbyView: two Köyiçi stops + current stop heading with direction (TR & EN) + minibus without direction
+    resetIettStopCatalogCache();
+    globalThis.localStorage.setItem(
+      "ulasim.iett.ag.v2",
+      JSON.stringify({
+        t: Date.now(),
+        d: {
+          duraklar: {
+            "214431": [41.03407, 29.17485, "KÖYİÇİ"],
+            "214432": [41.03446, 29.17493, "KÖYİÇİ"],
+          },
+          hatlar: [{ kod: "122Y", mb: false, yon: { G: ["214431"], D: ["214432"] } }],
+          yonler: {
+            "214431": ["Siteler", 186, "m"],
+            "214432": ["Yeşiltepe", 348, "t"],
+          },
+        },
+      })
+    );
+    t.after(() => {
+      globalThis.localStorage?.removeItem?.("ulasim.iett.ag.v2");
+      resetIettStopCatalogCache();
+    });
+
+    const origTransitous = API.transitous;
+    const origMetroIst = API.metro.istasyonlar;
+    const origMetroHat = API.metro.hatlar;
+    const origMrIst = API.marmaray.istasyonlar;
+    const origIskeleler = API.iskeleler;
+    const origDuyurular = API.iett.duyurular;
+    API.transitous = { yakinDuraklar: async () => [] };
+    API.metro.istasyonlar = async () => [];
+    API.metro.hatlar = async () => [];
+    API.marmaray.istasyonlar = async () => [];
+    API.iskeleler = async () => [];
+    API.iett.duyurular = async () => [];
+    t.after(() => {
+      API.transitous = origTransitous;
+      API.metro.istasyonlar = origMetroIst;
+      API.metro.hatlar = origMetroHat;
+      API.marmaray.istasyonlar = origMrIst;
+      API.iskeleler = origIskeleler;
+      API.iett.duyurular = origDuyurular;
+    });
+
+    const { createNearbyView } = await import("../../src/views/nearbyView.js");
+    const store = createAppStore();
+    const S = store.get();
+    S.favoriler = [];
+    S.ben = { lat: 41.03407 + 15 / 111320, lon: 29.17485, acc: 8 };
+
+    const nearbyView = createNearbyView(S, {
+      aktifHatlarAyarla() {},
+      katman: { clearLayers() {} },
+      durakKatmani: { clearLayers() {} },
+      hedefKatmani: { clearLayers() {} },
+      zoomAyarla() {},
+      sigdir() {},
+      benimKonum: async () => null,
+      getFiloCount: () => 0,
+      getTrafikIndeks: () => null,
+      kesifDuraklariCiz() {},
+    }, {
+      onYukle() {},
+      getCizimNo: () => 1,
+      baslikHTML: (title) => `<header>${title}</header>`,
+      sayfa: () => ({ tur: "yakin" }),
+      setNearbyCache() {},
+      ciz() {},
+    });
+
+    const trHtml = await nearbyView.render({}, false, 1);
+    assert.match(trHtml, /Şu an Köyiçi durağındasın · Siteler yönü/);
+    assert.equal(byId.get("homePlace").textContent, "Şu an Köyiçi durağındasın · Siteler yönü");
+    assert.match(trHtml, /class="stop-dir".*Siteler yönü/);
+    assert.match(trHtml, /class="stop-dir".*Yeşiltepe yönü/);
+
+    setLang("en");
+    const enHtml = await nearbyView.render({}, false, 1);
+    assert.match(enHtml, /You(?:&#39;|')re at Köyiçi stop · Toward Siteler/);
+    assert.match(enHtml, /Toward Siteler/);
+    assert.match(enHtml, /Toward Yeşiltepe/);
+    setLang("tr");
+
+    // 3) stopModal header shows direction for Köyiçi and hides it for minibus
+    const { createStopModal } = await import("../../src/views/stopModal.js");
+    const stopModal = createStopModal(S, { hatHazirla: async () => ({ duraklar: {}, otobusler: [] }), konumIsle() {}, yaklasanOtobusler: () => [] }, {
+      store,
+      sayfa: () => ({ tur: "yakin" }),
+    });
+    const modalEl = byId.get("altModal");
+    await stopModal.openStopBoard({
+      tur: "otobus",
+      kod: "214431",
+      ad: "Köyiçi",
+      lat: 41.03407,
+      lon: 29.17485,
+      yonHedef: "Siteler",
+      yonTip: "target",
+      yonAci: 186,
+    });
+    assert.match(modalEl.innerHTML, /id="modalDurakYon"[^>]*>[^<]*<span[^>]*>→<\/span><span>Siteler yönü<\/span>/);
+
+    await stopModal.openStopBoard({
+      tur: "minibus",
+      stopId: "mb:0",
+      ad: "Köyiçi Minibüs",
+      lat: 41.0342,
+      lon: 29.1748,
+    });
+    assert.match(modalEl.innerHTML, /id="modalDurakYon" class="stop-detail-dir" hidden>/);
   });
 });
