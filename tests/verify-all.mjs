@@ -193,7 +193,7 @@ async function runTests() {
   });
 
   console.log("7. App tests...");
-  execFileSync(process.execPath, ["--test", "tests/app/"], {
+  execFileSync(process.execPath, ["--test", "--experimental-test-module-mocks", "tests/app/"], {
     cwd: root,
     stdio: "inherit",
     timeout: 60000,

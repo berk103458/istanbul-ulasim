@@ -1,0 +1,98 @@
+name: iOS Unsigned IPA
+
+# İmzasız (Apple Developer hesabı gerektirmeyen) Release .ipa üretir.
+# Gizli bilgi (secret) kullanmaz. Yalnızca macos runner + Xcode 26 + Node 22.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cez/59e5f43b
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned-ipa:
+    name: Build unsigned iOS IPA
+    # macos-26 öncelikli; ortamda yoksa macos-15 + Xcode 26 seçimi (aşağıdaki adım).
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26+
+        run: |
+          set -euo pipefail
+          XCODE_DIR=""
+          if [ -d /Applications/Xcode_26.app ]; then
+            XCODE_DIR=/Applications/Xcode_26.app
+          else
+            XCODE_DIR=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          fi
+          if [ -n "$XCODE_DIR" ]; then
+            sudo xcode-select -s "$XCODE_DIR"
+          fi
+          xcodebuild -version
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build web assets
+        run: npm run build
+
+      - name: Sync Capacitor iOS
+        run: npx cap sync ios
+
+      - name: Archive App (Release, unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=''
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App.app not found at $APP_PATH"
+            find "$RUNNER_TEMP/App.xcarchive" -maxdepth 3 | head -50
+            exit 1
+          fi
+          OUT="$GITHUB_WORKSPACE/ipa-out"
+          rm -rf "$OUT"
+          mkdir -p "$OUT/Payload"
+          cp -R "$APP_PATH" "$OUT/Payload/App.app"
+          (cd "$OUT" && zip -r -y IstanbulUlasim-unsigned.ipa Payload)
+          ls -lh "$OUT/IstanbulUlasim-unsigned.ipa"
+
+      - name: Verify IPA contents
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/ipa-out"
+          unzip -l "$OUT/IstanbulUlasim-unsigned.ipa" | head -20
+          unzip -p "$OUT/IstanbulUlasim-unsigned.ipa" Payload/App.app/Info.plist > "$RUNNER_TEMP/Info.plist"
+          plutil -p "$RUNNER_TEMP/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|CFBundleName|CFBundleDisplayName'
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IstanbulUlasim-unsigned-ipa
+          path: ipa-out/IstanbulUlasim-unsigned.ipa
+          if-no-files-found: error
