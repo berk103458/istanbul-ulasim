@@ -180,4 +180,10 @@ test("uses committed favorites and consumes foreground vehicle refreshes for bot
   ]);
   await sync.save({ favoriler: [] });
   assert.deepEqual(snapshots.at(-1).favorites.map(({ kind }) => kind), ["stop"]);
+  const schedule = widgetScheduledEta({ kalkisISO: new Date(now + 900000).toISOString() }, now);
+  await sync.refreshStopEtas(stop, [schedule]);
+  assert.equal(snapshots.at(-1).favorites[0].eta.mode, "live");
+  now = observedAt + 240000;
+  await sync.refreshExpiry();
+  assert.deepEqual(snapshots.at(-1).favorites[0].eta, schedule);
 });

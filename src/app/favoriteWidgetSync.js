@@ -49,13 +49,16 @@ export function createFavoriteWidgetSync({ plugin, state, map, getReference, isF
     if (favorites && isForeground()) return publish(favorites, collect(hat));
   }
 
-  function refreshStopSchedule(stop, eta) {
-    if (favorites && isForeground()) return publish(favorites, [{ favorite: widgetStop(stop), eta }]);
+  function refreshStopEtas(stop, etas) {
+    if (favorites && isForeground()) {
+      const favorite = widgetStop(stop);
+      return publish(favorites, etas.map((eta) => ({ favorite, eta })));
+    }
   }
 
   function refreshExpiry() {
     if (favorites && isForeground()) return publish(favorites);
   }
 
-  return { save, refreshVehicles, refreshStopSchedule, refreshExpiry };
+  return { save, refreshVehicles, refreshStopEtas, refreshExpiry };
 }
