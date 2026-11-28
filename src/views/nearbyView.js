@@ -7,6 +7,7 @@ import { API } from "../core/api.js";
 import { createCurrentStopTracker } from "../core/currentStop.js";
 import { collectAreaStops } from "../core/stopDiscovery.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
+import { placeLabel } from "../core/savedPlaces.js";
 import { renderHomeHeader } from "../ui/appearance.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
@@ -141,14 +142,23 @@ export function createNearbyView(S, mc, callbacks) {
       });
   }
 
+  function buildPlaceShortcutsHTML() {
+    const ev = S.savedPlaces?.ev;
+    const is = S.savedPlaces?.is;
+    return `<div class="places-shortcuts" role="group" aria-label="${esc(t("route.savedPlacesAria"))}">
+      <button type="button" class="cip" data-kayitli="ev" ${ev ? `title="${esc(ev.ad)}"` : ""}>${iconSvg("home", 16)} ${esc(t("route.home"))}${ev ? "" : ` · ${esc(t("places.noAddress"))}`}</button>
+      <button type="button" class="cip" data-kayitli="is" ${is ? `title="${esc(is.ad)}"` : ""}>${iconSvg("work", 16)} ${esc(t("route.work"))}${is ? "" : ` · ${esc(t("places.noAddress"))}`}</button>
+      ${(S.placeList || []).filter((place) => place.type === "ozel").map((place) => `
+        <button type="button" class="cip" data-kayitli="${esc(place.id)}" title="${esc(place.address)}">${iconSvg(place.icon, 16)} ${esc(placeLabel(place.type, place.name))}</button>
+      `).join("")}
+    </div>`;
+  }
+
   function buildSmartSuggestionHTML(ti) {
     const hour = new Date().getHours();
     const ev = S.savedPlaces?.ev;
     const is = S.savedPlaces?.is;
-    const items = [`<div class="places-shortcuts" role="group" aria-label="${esc(t("route.savedPlacesAria"))}">
-      <button type="button" class="cip" data-kayitli="ev" ${ev ? `title="${esc(ev.ad)}"` : ""}>${iconSvg("home", 16)} ${esc(t("route.home"))}${ev ? "" : ` · ${esc(t("places.noAddress"))}`}</button>
-      <button type="button" class="cip" data-kayitli="is" ${is ? `title="${esc(is.ad)}"` : ""}>${iconSvg("work", 16)} ${esc(t("route.work"))}${is ? "" : ` · ${esc(t("places.noAddress"))}`}</button>
-    </div>`];
+    const items = [];
 
     if (hour >= 6 && hour < 12 && is) {
       items.push(`
@@ -492,7 +502,7 @@ export function createNearbyView(S, mc, callbacks) {
       }
     }
 
-    let yakinHTML = `<section class="nearby-stops">${yakinHeaderHTML}`;
+    let yakinHTML = `<section class="nearby-stops">${yakinHeaderHTML}${buildPlaceShortcutsHTML()}`;
     if (gosterilen.length) {
       yakinHTML += `<div class="liste">${gosterilen
         .map((d, idx) => {

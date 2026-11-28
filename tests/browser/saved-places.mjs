@@ -20,7 +20,7 @@ async function request(path, { method = "GET", token, body } = {}) {
 async function verify(theme, mode) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
     colorScheme: mode, locale: "tr-TR", timezoneId: "Europe/Istanbul", acceptDownloads: true,
-    geolocation: { latitude: 41.016, longitude: 29.128 }, permissions: ["geolocation"] });
+    geolocation: { latitude: 41.03412, longitude: 29.17487, accuracy: 8 }, permissions: ["geolocation"] });
   const page = await context.newPage();
   page.setDefaultTimeout(12_000);
   const placeName = "Okul";
@@ -93,6 +93,14 @@ async function verify(theme, mode) {
     await screenshot("02-yerler");
     check("Transitous → cadde sonucu → sürüklenen pin → misafir kaydı");
     await close();
+    await page.locator('[data-sekme="yakin"]').click();
+    await page.locator(".current-stop-heading").filter({ hasText: /Şu an.*durağındasın/ }).waitFor();
+    const homeShortcuts = page.locator(".nearby-stops .places-shortcuts");
+    await homeShortcuts.locator('[data-kayitli="ev"]').waitFor();
+    await homeShortcuts.locator('[data-kayitli="is"]').waitFor();
+    await homeShortcuts.getByRole("button", { name: placeName, exact: true }).click();
+    assert.equal(await page.locator("#yer_nereye").inputValue(), placeName);
+    check("Ana ekranda Ev, İş ve özel yer kısayolu; rotaya tek dokunuşla geçiş");
     const from = page.locator('[data-kayitli-alan="nereden"]').filter({ hasText: placeName });
     const to = page.locator('[data-kayitli-alan="nereye"]').filter({ hasText: placeName });
     await from.waitFor();
