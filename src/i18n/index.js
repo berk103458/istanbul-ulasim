@@ -16,6 +16,7 @@ const STRINGS = {
     "appearance.continue": "Devam et",
     "appearance.skip": "Şimdilik geç",
     "appearance.search": "Semt, mahalle veya durak ara",
+    "appearance.searchPlaceholder": "Semt, mahalle veya durak ara",
     "appearance.nextDeparture": "Sıradaki kalkış",
     "appearance.departures": "Kalkışlar",
     "appearance.routeResult": "Rota sonucu",
@@ -162,6 +163,10 @@ const STRINGS = {
     "discovery.areaEmpty": "Bu bölgede durak bulunamadı. Haritayı kaydırıp başka bir alan seçin.",
     "discovery.noMatches": "Eşleşen semt veya durak bulunamadı.",
     "discovery.areaTag": "Bölge",
+    "discovery.typeStop": "Durak",
+    "discovery.typeAddress": "Adres",
+    "discovery.typeStreet": "Cadde / Sokak",
+    "discovery.typePlace": "Yer",
     "discovery.districtLabel": "İlçe · Semt",
     "discovery.neighborhoodLabel": "Mahalle / Semt",
     "discovery.minibusLabel": "Minibüs",
@@ -279,6 +284,12 @@ const STRINGS = {
     "bus.linePage": "Hat sayfası ›",
     "bus.nextStops": "Sıradaki Duraklar",
     "bus.remaining": "{n} kaldı",
+    "bus.liveServiceUnavailable": "Canlı konum servisi şu an yanıt vermiyor. Tarife bazlı sefer saatleri gösteriliyor.",
+    "bus.liveNetworkError": "Canlı konum alınamıyor. İnternet bağlantınızı kontrol edin.",
+    "bus.serviceUnavailableBadge": "Servis kapalı",
+    "bus.networkErrorBadge": "Bağlantı yok",
+    "bus.lastSeenNotice": "Son bilinen konum gösteriliyor; yeni sinyal bekleniyor.",
+    "bus.scheduleEstimate": "Tarifeye göre sıradaki kalkış: {time}",
 
     // Rail View
     "rail.title": "Raylı Sistem",
@@ -356,6 +367,7 @@ const STRINGS = {
     "places.searching": "Adres aranıyor…",
     "places.searchError": "Adres araması tamamlanamadı. Tekrar deneyebilir veya haritadan seçebilirsiniz.",
     "places.noResult": "Adres bulunamadı. İlçeyi ekleyin veya haritadan seçin.",
+    "places.approximate": "yaklaşık",
     "places.street": "Kapı numarası bulunamadı. Cadde üzerinde pini ayarlayın.",
     "places.pickMap": "Haritadan seç",
     "places.pin": "Adresi doğrulamak için pini sürükleyin veya haritaya dokunun.",
@@ -492,6 +504,7 @@ const STRINGS = {
     "route.disruptionTitle": "Güzergahta gecikme veya duyuru tespit edildi",
     "route.recalcAlt": "Alternatif Rota Öner",
     "route.direct": "aktarmasız",
+    "route.transferOne": "{n} aktarma",
     "route.transfers": "{n} aktarma",
     "route.walkM": "{m} yürüme",
     "route.arrival": "varış",
@@ -633,6 +646,7 @@ const STRINGS = {
     "appearance.continue": "Continue",
     "appearance.skip": "Skip for now",
     "appearance.search": "Search district, neighborhood or stop",
+    "appearance.searchPlaceholder": "Search area or stop",
     "appearance.nextDeparture": "Next departure",
     "appearance.departures": "Departures",
     "appearance.routeResult": "Route result",
@@ -779,6 +793,10 @@ const STRINGS = {
     "discovery.areaEmpty": "No stops found in this area. Pan the map to explore another area.",
     "discovery.noMatches": "No matching district or stop found.",
     "discovery.areaTag": "Area",
+    "discovery.typeStop": "Stop",
+    "discovery.typeAddress": "Address",
+    "discovery.typeStreet": "Street",
+    "discovery.typePlace": "Place",
     "discovery.districtLabel": "District",
     "discovery.neighborhoodLabel": "Neighborhood",
     "discovery.minibusLabel": "Minibus",
@@ -896,6 +914,12 @@ const STRINGS = {
     "bus.linePage": "Line details ›",
     "bus.nextStops": "Upcoming Stops",
     "bus.remaining": "{n} left",
+    "bus.liveServiceUnavailable": "Live tracking service is temporarily unavailable. Scheduled departures are shown.",
+    "bus.liveNetworkError": "Could not fetch live vehicle locations. Check your connection.",
+    "bus.serviceUnavailableBadge": "Service unavailable",
+    "bus.networkErrorBadge": "Offline",
+    "bus.lastSeenNotice": "Showing last known position; waiting for next signal.",
+    "bus.scheduleEstimate": "Next scheduled departure: {time}",
 
     // Rail View
     "rail.title": "Rail Transit",
@@ -973,6 +997,7 @@ const STRINGS = {
     "places.searching": "Searching for addresses…",
     "places.searchError": "Address search failed. Try again or choose a point on the map.",
     "places.noResult": "No address found. Add the district or choose a point on the map.",
+    "places.approximate": "approx.",
     "places.street": "House number was unavailable. Adjust the pin along the street.",
     "places.pickMap": "Choose on map",
     "places.pin": "Drag the pin or tap the map to confirm the address.",
@@ -1109,6 +1134,7 @@ const STRINGS = {
     "route.disruptionTitle": "Delay or disruption detected on route",
     "route.recalcAlt": "Suggest Alternative Route",
     "route.direct": "direct",
+    "route.transferOne": "{n} transfer",
     "route.transfers": "{n} transfers",
     "route.walkM": "{m} walk",
     "route.arrival": "arrival",
@@ -1291,7 +1317,7 @@ function syncDomLang() {
   const homeSearchInput = document.querySelector("#homeSearchInput");
   if (homeSearchInput) {
     const label = t("appearance.search");
-    homeSearchInput.placeholder = label;
+    homeSearchInput.placeholder = t("appearance.searchPlaceholder");
     homeSearchInput.setAttribute?.("aria-label", label);
   }
   const homeSearchClear = document.querySelector("#homeSearchClear");

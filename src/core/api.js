@@ -4,6 +4,8 @@ import { Zaman } from "./time.js";
 import { OpenData } from "./openData.js";
 import { mergeVerifiedTarife, parseMetroTicketPriceResponse, validateTarife } from "./fareData.js";
 import { setActiveTarife } from "./fareEngine.js";
+import { isIstanbulProvince } from "./addressSearch.js";
+import { getLang, t } from "../i18n/index.js";
 
 const IETT = "https://api.ibb.gov.tr/iett";
 const METRO = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/";
@@ -63,7 +65,10 @@ export const MARMARAY_STATIONS = [
 async function http(url, { strict = false, ...opt } = {}) {
   const r = await Bridge.http({ url, ...opt });
   if (!r || (r.status >= 400 && (strict || r.status !== 500))) {
-    throw new Error(`Sunucu hatası (${r && r.status})`);
+    const err = new Error(`Sunucu hatası (${r && r.status})`);
+    err.status = r?.status ?? 0;
+    err.retryAfter = r?.retryAfter ?? null;
+    throw err;
   }
   return r.text;
 }
@@ -165,22 +170,18 @@ const iett = {
   },
 
   konum: async (kod) => {
-    try {
-      const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod });
-      return JSON.parse(res.text || "[]")
-        .map((b) => ({
-          kapino: b.kapino,
-          lat: +b.enlem,
-          lon: +b.boylam,
-          yon: (b.guzergahkodu || "").split("_")[1] || "",
-          yonAdi: b.yon,
-          zaman: b.son_konum_zamani,
-          yakinDurak: b.yakinDurakKodu,
-        }))
-        .filter((b) => isFinite(b.lat) && isFinite(b.lon));
-    } catch {
-      return [];
-    }
+    const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod }, true);
+    return JSON.parse(res.text || "[]")
+      .map((b) => ({
+        kapino: b.kapino,
+        lat: +b.enlem,
+        lon: +b.boylam,
+        yon: (b.guzergahkodu || "").split("_")[1] || "",
+        yonAdi: b.yon,
+        zaman: b.son_konum_zamani,
+        yakinDurak: b.yakinDurakKodu,
+      }))
+      .filter((b) => isFinite(b.lat) && isFinite(b.lon));
   },
 
   duraklar: (kod) =>
@@ -667,26 +668,65 @@ const transitous = {
   },
 
   async yerAra(metin, yakin) {
-    const l = await transitous.geocode(metin, yakin, "tr", false, false);
-    return l.map((x) => ({
-      ad: x.name,
-      alt: x.type === "STOP" ? "Durak" : x.type === "ADDRESS" ? "Adres" : "Yer",
-      lat: x.lat,
-      lon: x.lon,
-      tur: x.type === "STOP" ? "durak" : "yer",
-    }));
+    const l = await transitous.geocode(metin, yakin, getLang(), false, true);
+    return l.map((x) => {
+      const typeKey =
+        x.type === "STOP"
+          ? "discovery.typeStop"
+          : x.type === "ADDRESS"
+          ? "discovery.typeAddress"
+          : x.type === "STREET"
+          ? "discovery.typeStreet"
+          : "discovery.typePlace";
+      const district = (x.areas || []).find((a) => a?.adminLevel === 6)?.name || "";
+      const typeLabel = t(typeKey);
+      const alt = district && district.toLocaleLowerCase("tr") !== String(x.name || "").toLocaleLowerCase("tr")
+        ? `${district} · ${typeLabel}`
+        : typeLabel;
+      return {
+        ad: x.name,
+        alt,
+        placeType: x.type || "PLACE",
+        areas: x.areas || [],
+        lat: x.lat,
+        lon: x.lon,
+        tur: x.type === "STOP" ? "durak" : "yer",
+      };
+    });
   },
 
-  async geocode(metin, yakin, language = "tr", useProxyFallback = false, istanbulOnly = true) {
-    const u =
-      `${TR}geocode?text=${encodeURIComponent(metin)}&language=${language === "en" ? "en" : "tr"}` +
-      (yakin ? `&place=${yakin.lat},${yakin.lon}` : "&place=41.01,28.98");
-    const direct = () => http(u, { strict: useProxyFallback }).then(JSON.parse);
-    const l = useProxyFallback && Bridge.runtime !== "node" ? await direct().catch(async () =>
-      JSON.parse(await http(u, { forceProxy: true, strict: true }))) : await direct();
-    return (Array.isArray(l) ? l : []).filter((x) =>
-      Number.isFinite(x?.lat) && Number.isFinite(x?.lon) &&
-      (!istanbulOnly || (x.lat > 40.7 && x.lat < 41.4 && x.lon > 27.9 && x.lon < 29.95)));
+  async geocode(metin, yakin, language = "tr", useProxyFallback = false, istanbulOnly = true, options = {}) {
+    const fetchOne = async (type) => {
+      const u =
+        `${TR}geocode?text=${encodeURIComponent(metin)}&language=${language === "en" ? "en" : "tr"}` +
+        (yakin ? `&place=${yakin.lat},${yakin.lon}` : "&place=41.01,28.98") +
+        (type ? `&type=${encodeURIComponent(type)}` : "");
+      const direct = () => http(u, { strict: useProxyFallback }).then(JSON.parse);
+      const l = useProxyFallback && Bridge.runtime !== "node" ? await direct().catch(async () =>
+        JSON.parse(await http(u, { forceProxy: true, strict: true }))) : await direct();
+      return Array.isArray(l) ? l : [];
+    };
+
+    let rows;
+    if (Array.isArray(options?.types) && options.types.length) {
+      const settled = await Promise.allSettled(options.types.map((type) => fetchOne(type)));
+      const fulfilled = settled.filter((s) => s.status === "fulfilled");
+      if (!fulfilled.length) throw settled[0]?.reason || new Error("Geocode failed");
+      rows = fulfilled.flatMap((s) => s.value);
+    } else {
+      rows = await fetchOne(options?.type || "");
+    }
+
+    return rows.filter((x) =>
+      Number.isFinite(x?.lat) &&
+      Number.isFinite(x?.lon) &&
+      (!istanbulOnly ||
+        (x.lat > 40.78 &&
+          x.lat < 41.36 &&
+          x.lon > 28.0 &&
+          x.lon < 29.95 &&
+          isIstanbulProvince(x.areas)))
+    );
   },
 
   async yakinDuraklar(lat, lon, yaricapM = 650) {

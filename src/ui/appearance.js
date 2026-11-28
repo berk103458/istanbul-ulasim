@@ -101,7 +101,7 @@ export function renderHomeHeader(state, page, defaultHub) {
   const searchInput = document.querySelector("#homeSearchInput");
   if (searchInput) {
     const label = t("appearance.search");
-    searchInput.placeholder = label;
+    searchInput.placeholder = t("appearance.searchPlaceholder");
     searchInput.setAttribute?.("aria-label", label);
   }
   const clearBtn = document.querySelector("#homeSearchClear");

@@ -125,7 +125,8 @@ export const DataProvider = (() => {
       const url = base ? `${base}/api/health` : "./api/health";
       proxyProbePromise = fetch(url, { method: "GET" })
         .then((r) => {
-          proxyAvailable = r.ok;
+          const ct = r.headers?.get?.("content-type") || "";
+          proxyAvailable = Boolean(r.ok && !/text\/html/i.test(ct));
           return proxyAvailable;
         })
         .catch(() => {

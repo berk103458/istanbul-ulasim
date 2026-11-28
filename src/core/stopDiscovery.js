@@ -911,12 +911,42 @@ export function searchAreasAndStops(query, options = {}) {
   } = options;
 
   // 1) Area / Place matches from geocoder (Transitous / OSM covers all 39 districts, mahalles, semts)
+  const localizePlaceAlt = (place) => {
+    const type = String(place.placeType || "").toUpperCase();
+    let typeLabel = "";
+    if (type === "STOP") typeLabel = t("discovery.typeStop");
+    else if (type === "ADDRESS") typeLabel = t("discovery.typeAddress");
+    else if (type === "STREET") typeLabel = t("discovery.typeStreet");
+    else if (type === "PLACE") typeLabel = t("discovery.typePlace");
+    else if (place.alt === "Durak") typeLabel = t("discovery.typeStop");
+    else if (place.alt === "Adres") typeLabel = t("discovery.typeAddress");
+    else if (place.alt === "Yer") typeLabel = t("discovery.typePlace");
+    else return place.alt || t("discovery.areaTag");
+
+    const district = (place.areas || []).find((a) => a?.adminLevel === 6)?.name || "";
+    if (district && normalizeSearchText(district) !== normalizeSearchText(place.ad)) {
+      return `${district} · ${typeLabel}`;
+    }
+    return typeLabel;
+  };
+
   const areaScored = [];
+  const seenAreaKeys = new Set();
   for (let i = 0; i < (geocoderPlaces || []).length; i++) {
     const place = geocoderPlaces[i];
     if (!Core.gecerliKonum(place) || place.tur === "durak") continue;
     const norm = normalizeSearchText(place.ad);
     const comp = compactText(place.ad);
+    const alt = localizePlaceAlt(place);
+    const altNorm = normalizeSearchText(alt);
+    const exactKey = `${norm}|${altNorm}`;
+    if (seenAreaKeys.has(exactKey)) continue;
+    const nearDuplicate = areaScored.some(
+      (existing) => normalizeSearchText(existing.ad) === norm && Core.mesafe(existing, place) < 2000
+    );
+    if (nearDuplicate) continue;
+    seenAreaKeys.add(exactKey);
+
     let score = 78 - Math.min(20, i * 3);
     if (norm === qNorm || comp === qCompact) score = 104 - Math.min(10, i * 2);
     else if (norm.startsWith(qNorm) || comp.startsWith(qCompact)) score = 92 - Math.min(10, i * 2);
@@ -926,7 +956,7 @@ export function searchAreasAndStops(query, options = {}) {
       lat: place.lat,
       lon: place.lon,
       zoom: 14,
-      alt: place.alt || t("discovery.areaTag"),
+      alt,
       score,
     });
   }

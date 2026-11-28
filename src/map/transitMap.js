@@ -410,6 +410,7 @@ export class TransitMap extends Evented {
     this.graphics = new GraphicsGroup().addTo(this);
     this.hits = new Map();
     this.geometry = new Map();
+    this.stopClustersVisible = true;
     this.online = navigator.onLine !== false;
     this.appearance = { theme, mode, detail };
     this.status = document.createElement("div");
@@ -505,6 +506,17 @@ export class TransitMap extends Evented {
     this.syncStopClusterLayer();
   }
 
+  setStopClustersVisible(visible) {
+    this.stopClustersVisible = Boolean(visible);
+    if (!this.ready || !this.native) return;
+    const visibility = this.stopClustersVisible ? "visible" : "none";
+    for (const id of [STOPS_CLUSTER_LAYER_ID, STOPS_COUNT_LAYER_ID, STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID]) {
+      if (this.native.getLayer(id) && typeof this.native.setLayoutProperty === "function") {
+        this.native.setLayoutProperty(id, "visibility", visibility);
+      }
+    }
+  }
+
   setStopClusterData(featureCollection, options = {}) {
     this.stopClusterData = featureCollection;
     this.stopClusterOptions = {
@@ -546,6 +558,7 @@ export class TransitMap extends Evented {
 
     const beforeTransit = map.getStyle().layers.find((layer) => layer.source?.startsWith("transit-"))?.id;
 
+    const visibility = this.stopClustersVisible ? "visible" : "none";
     const clusterPaint = {
       "circle-color": ["step", ["get", "point_count"], clusterFill, 60, clusterLargeFill],
       "circle-radius": ["step", ["get", "point_count"], 15, 25, 19, 100, 23],
@@ -560,10 +573,12 @@ export class TransitMap extends Evented {
         source: STOPS_SOURCE_ID,
         minzoom,
         filter: ["has", "point_count"],
+        layout: { visibility },
         paint: clusterPaint,
       }, beforeTransit);
     } else {
       for (const [k, v] of Object.entries(clusterPaint)) map.setPaintProperty(STOPS_CLUSTER_LAYER_ID, k, v);
+      map.setLayoutProperty?.(STOPS_CLUSTER_LAYER_ID, "visibility", visibility);
     }
 
     if (!map.getLayer(STOPS_COUNT_LAYER_ID)) {
@@ -574,6 +589,7 @@ export class TransitMap extends Evented {
         minzoom,
         filter: ["has", "point_count"],
         layout: {
+          visibility,
           "text-field": ["get", "point_count_abbreviated"],
           "text-font": ["Noto Sans Regular"],
           "text-size": 12,
@@ -585,6 +601,7 @@ export class TransitMap extends Evented {
       }, beforeTransit);
     } else {
       map.setPaintProperty(STOPS_COUNT_LAYER_ID, "text-color", clusterTextColor);
+      map.setLayoutProperty?.(STOPS_COUNT_LAYER_ID, "visibility", visibility);
     }
 
     const pointPaint = {
@@ -610,10 +627,12 @@ export class TransitMap extends Evented {
         source: STOPS_SOURCE_ID,
         minzoom: stopMinzoom,
         filter: ["!", ["has", "point_count"]],
+        layout: { visibility },
         paint: pointPaint,
       }, beforeTransit);
     } else {
       for (const [k, v] of Object.entries(pointPaint)) map.setPaintProperty(STOPS_POINT_LAYER_ID, k, v);
+      map.setLayoutProperty?.(STOPS_POINT_LAYER_ID, "visibility", visibility);
     }
 
     const arrowMinzoom = opts.arrowMinzoom ?? 14;
@@ -631,6 +650,7 @@ export class TransitMap extends Evented {
         minzoom: arrowMinzoom,
         filter: ["all", ["!", ["has", "point_count"]], ["has", "yonAci"], [">=", ["get", "yonAci"], 0]],
         layout: {
+          visibility,
           "icon-image": arrowImageId,
           "icon-rotate": ["get", "yonAci"],
           "icon-rotation-alignment": "map",
@@ -645,6 +665,7 @@ export class TransitMap extends Evented {
       }, beforeTransit);
     } else if (typeof map.setLayoutProperty === "function") {
       map.setLayoutProperty(STOPS_ARROW_LAYER_ID, "icon-image", arrowImageId);
+      map.setLayoutProperty(STOPS_ARROW_LAYER_ID, "visibility", visibility);
     }
   }
 
@@ -667,7 +688,7 @@ export class TransitMap extends Evented {
         .find((item) => item?.options.interactive !== false && (item?.popup || item?.tooltip || item?.handlers.click));
     };
     const stopClusterFeatureAt = (point) => {
-      if (!this.ready) return null;
+      if (!this.ready || !this.stopClustersVisible) return null;
       const stopLayers = [STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID, STOPS_CLUSTER_LAYER_ID].filter((id) => map.getLayer(id));
       if (!stopLayers.length) return null;
       const hits = map.queryRenderedFeatures([[point.x - 5, point.y - 5], [point.x + 5, point.y + 5]], { layers: stopLayers });

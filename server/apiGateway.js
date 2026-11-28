@@ -52,34 +52,77 @@ export class ApiGateway {
   _getBreaker(provider) {
     let br = this.breakers.get(provider);
     if (!br) {
-      br = { state: "CLOSED", failures: 0, lastFailureAt: 0, openUntil: 0, successes: 0 };
+      br = {
+        state: "CLOSED",
+        failures: 0,
+        openCount: 0,
+        halfOpenProbeInFlight: false,
+        lastFailureAt: 0,
+        openUntil: 0,
+        successes: 0,
+      };
       this.breakers.set(provider, br);
     }
     if (br.state === "OPEN" && Date.now() > br.openUntil) {
       br.state = "HALF_OPEN";
+      br.failures = 0;
+      br.halfOpenProbeInFlight = false;
     }
     return br;
   }
 
   isCircuitOpen(provider) {
-    return this._getBreaker(provider).state === "OPEN";
+    const br = this._getBreaker(provider);
+    if (br.state === "OPEN") return true;
+    if (br.state === "HALF_OPEN" && br.halfOpenProbeInFlight) return true;
+    return false;
+  }
+
+  getRetryAfterSec(provider) {
+    const br = this._getBreaker(provider);
+    if (br.state === "OPEN") {
+      return Math.max(1, Math.ceil((br.openUntil - Date.now()) / 1000));
+    }
+    return 5;
+  }
+
+  markProbeStart(provider) {
+    const br = this._getBreaker(provider);
+    if (br.state === "HALF_OPEN") {
+      br.halfOpenProbeInFlight = true;
+      return true;
+    }
+    return false;
+  }
+
+  markProbeEnd(provider) {
+    const br = this.breakers.get(provider);
+    if (br && br.state === "HALF_OPEN") {
+      br.halfOpenProbeInFlight = false;
+    }
   }
 
   recordSuccess(provider, latencyMs) {
     const br = this._getBreaker(provider);
     br.state = "CLOSED";
     br.failures = 0;
+    br.openCount = 0;
+    br.halfOpenProbeInFlight = false;
     br.successes++;
     this.recordRequestLatency(latencyMs, false);
   }
 
   recordFailure(provider, latencyMs) {
     const br = this._getBreaker(provider);
+    const wasHalfOpen = br.state === "HALF_OPEN";
     br.failures++;
     br.lastFailureAt = Date.now();
-    if (br.failures >= 4) {
+    if (wasHalfOpen || br.failures >= 4) {
       br.state = "OPEN";
-      br.openUntil = Date.now() + 20000;
+      br.halfOpenProbeInFlight = false;
+      br.openCount = Math.min(4, (br.openCount || 0) + 1);
+      const backoffMs = Math.min(60000, 20000 * Math.pow(2, br.openCount - 1));
+      br.openUntil = Date.now() + backoffMs;
     }
     this.recordRequestLatency(latencyMs, true);
   }

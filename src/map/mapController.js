@@ -53,6 +53,9 @@ export const metrobusMu = (h) => Boolean(h && /METROBÜS/i.test(h.tarife || ""))
 
 export const hataMesaji = (e) => {
   const m = String((e && e.message) || e);
+  if (e?.status === 503 || /\b503\b|circuit open/i.test(m)) {
+    return t("bus.liveServiceUnavailable");
+  }
   if (/Sunucu hatası|network|Load failed|timed out|Could not connect|offline|Failed to fetch/i.test(m)) {
     return t("common.networkError");
   }
@@ -279,23 +282,88 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   const hedefGor = new Set();
   const hedefAdlar = [];
   const tahminiIsaret = new Map();
+  const canliHataSayac = new Map();
+  const hiddenInTracking = [kesifKatmani, filoKatmani, isparkKatmani, dolumKatmani, wifiKatmani];
   let benIsaret = null;
   let benDaire = null;
   let tahminiKaynak = null;
   let takipArac = null;
+  let trackingFocusActive = false;
+
+  function kaydetCanliHata(hat, err) {
+    if (!hat) return false;
+    const count = (canliHataSayac.get(hat) || 0) + 1;
+    canliHataSayac.set(hat, count);
+    const m = String(err?.message || err || "");
+    const is503 = err?.status === 503 || /\b503\b|circuit open/i.test(m);
+    const kind = is503 ? "service_unavailable" : "network";
+    S.canliHata ||= {};
+    const prev = S.canliHata[hat];
+    S.canliHata[hat] = {
+      kind,
+      status: err?.status || (is503 ? 503 : 0),
+      count,
+      at: Date.now(),
+      retryAfter: err?.retryAfter ?? null,
+    };
+    return !prev || prev.kind !== kind;
+  }
+
+  function temizleCanliHata(hat) {
+    if (!hat) return false;
+    canliHataSayac.delete(hat);
+    if (S.canliHata && S.canliHata[hat]) {
+      delete S.canliHata[hat];
+      return true;
+    }
+    return false;
+  }
+
+  function syncTrackingButton(key) {
+    if (typeof document === "undefined") return;
+    const btn = document.querySelector?.('[data-ak="takip"]');
+    if (!btn) return;
+    const active = Boolean(key);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+    btn.textContent = active ? t("bus.following") : t("bus.followMap");
+  }
+
+  function applyTrackingVisibility(active) {
+    const next = Boolean(active);
+    if (next === trackingFocusActive) return;
+    trackingFocusActive = next;
+    map.setStopClustersVisible?.(!next);
+    if (next) {
+      for (const layer of hiddenInTracking) {
+        if (map.hasLayer(layer)) map.removeLayer(layer);
+      }
+    } else {
+      for (const layer of hiddenInTracking) {
+        if (!map.hasLayer(layer)) layer.addTo(map);
+      }
+      if (S.ispark) isparkCiz();
+      if (S.dolum) dolumCiz();
+      if (S.wifi) wifiCiz();
+      if (S.filoRadar) filoRadarCiz();
+    }
+    zoomAyarla();
+  }
 
   map.on("dragstart", () => {
-    takipArac = null;
+    if (takipArac) {
+      setTakipArac(null);
+      callbacks?.panelYenile?.();
+    }
   });
 
   function zoomAyarla() {
     const z = map.getZoom();
-    if (z >= 13) {
+    if (trackingFocusActive || z >= 13) {
       if (!map.hasLayer(durakKatmani)) durakKatmani.addTo(map);
     } else if (map.hasLayer(durakKatmani)) {
       map.removeLayer(durakKatmani);
     }
-    map.getContainer().classList.toggle("uzak", z < 13);
+    map.getContainer()?.classList?.toggle?.("uzak", !trackingFocusActive && z < 13);
   }
   map.on("zoomend", zoomAyarla);
 
@@ -584,21 +652,36 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       const ms = parseIettGpsTimestamp(b.zaman, now);
       let a = S.arac.get(k);
       if (!a) {
-        a = { hat, kapino: b.kapino, gor: { lat: b.lat, lon: b.lon }, gercek: { lat: b.lat, lon: b.lon, ms }, hiz: null };
+        a = {
+          hat,
+          kapino: b.kapino,
+          gor: { lat: b.lat, lon: b.lon },
+          gercek: { lat: b.lat, lon: b.lon, ms },
+          hiz: null,
+          eksikTur: 0,
+          sonGorulme: false,
+        };
         S.arac.set(k, a);
         degisti = true;
-      } else if (ms == null || a.gercek.ms == null || ms > a.gercek.ms) {
-        const dtSec = ms != null && a.gercek.ms != null ? (ms - a.gercek.ms) / 1000 : null;
-        if (dtSec != null && dtSec <= STALE_GPS_SEC && now - ms <= STALE_GPS_SEC * 1000) {
-          const km = (Core.mesafe(a.gercek, b) / 1000) * 1.15;
-          const o = Math.min(70, km / (dtSec / 3600));
-          a.hiz = a.hiz == null ? o : a.hiz * 0.5 + o * 0.5;
-        } else {
-          a.hiz = null;
+      } else {
+        if (a.eksikTur || a.sonGorulme) {
+          a.eksikTur = 0;
+          a.sonGorulme = false;
+          degisti = true;
         }
-        a.gercek = { lat: b.lat, lon: b.lon, ms };
-        a.gor = { lat: b.lat, lon: b.lon };
-        degisti = true;
+        if (ms == null || a.gercek.ms == null || ms > a.gercek.ms) {
+          const dtSec = ms != null && a.gercek.ms != null ? (ms - a.gercek.ms) / 1000 : null;
+          if (dtSec != null && dtSec <= STALE_GPS_SEC && now - ms <= STALE_GPS_SEC * 1000) {
+            const km = (Core.mesafe(a.gercek, b) / 1000) * 1.15;
+            const o = Math.min(70, km / (dtSec / 3600));
+            a.hiz = a.hiz == null ? o : a.hiz * 0.5 + o * 0.5;
+          } else {
+            a.hiz = null;
+          }
+          a.gercek = { lat: b.lat, lon: b.lon, ms };
+          a.gor = { lat: b.lat, lon: b.lon };
+          degisti = true;
+        }
       }
       if (ms === a.gercek.ms) {
         a.b = b;
@@ -607,6 +690,14 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
     for (const [k, a] of S.arac) {
       if (a.hat === hat && !gor.has(k)) {
+        a.eksikTur = (a.eksikTur || 0) + 1;
+        if (takipArac === k || a.eksikTur < 3) {
+          if (!a.sonGorulme) {
+            a.sonGorulme = true;
+            degisti = true;
+          }
+          continue;
+        }
         if (a.isaret) aracKatmani.removeLayer(a.isaret);
         S.arac.delete(k);
         degisti = true;
@@ -783,7 +874,6 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     if (takipArac) {
       const t = S.arac.get(takipArac);
       if (t?.isaret) map.panTo([t.gor.lat, t.gor.lon], { animate: true, duration: 0.8 });
-      else takipArac = null;
     }
   }
 
@@ -798,12 +888,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
           try {
             await hatHazirla(hat);
             const l = await API.iett.konum(hat);
+            if (temizleCanliHata(hat)) degisti = true;
             if (S.aktifHatlar.has(hat) && konumIsle(hat, l)) {
               degisti = true;
               aracCiz(hat);
             }
-          } catch {
-            // ignore transient network errors
+          } catch (err) {
+            if (kaydetCanliHata(hat, err)) degisti = true;
           }
         })
       );
@@ -1448,6 +1539,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     clearTimeout(overlayRedrawTimer);
     overlayRedrawTimer = setTimeout(() => {
       if (S.trafik) trafikCiz();
+      if (trackingFocusActive) return;
       if (S.ispark) isparkCiz();
       if (S.dolum) dolumCiz();
       if (S.wifi) wifiCiz();
@@ -1474,7 +1566,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   // ---------------- Tracking & Focusing ----------------
   function setTakipArac(key) {
-    takipArac = key;
+    const prev = takipArac;
+    takipArac = key || null;
+    applyTrackingVisibility(Boolean(takipArac));
+    if (prev !== takipArac) {
+      syncTrackingButton(takipArac);
+      map.fire?.("trackingchange", { key: takipArac, active: Boolean(takipArac) });
+    }
   }
   function getTakipArac() {
     return takipArac;
@@ -1524,6 +1622,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     aktifHatlarAyarla,
     oluHesap,
     canliTur,
+    kaydetCanliHata,
+    temizleCanliHata,
     tahminiAyarla,
     tahminiCiz,
     rayliTahminiHazirla,

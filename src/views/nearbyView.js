@@ -351,7 +351,14 @@ export function createNearbyView(S, mc, callbacks) {
               try {
                 await mc.hatHazirla(h);
                 if (!S.hatVeri[h].otobusler) {
-                  mc.konumIsle(h, await API.iett.konum(h));
+                  try {
+                    const l = await API.iett.konum(h);
+                    mc.temizleCanliHata?.(h);
+                    mc.konumIsle(h, l);
+                  } catch (err) {
+                    mc.kaydetCanliHata?.(h, err);
+                    S.hatVeri[h].otobusler = [];
+                  }
                 }
                 mc.aracCiz(h);
                 return null;

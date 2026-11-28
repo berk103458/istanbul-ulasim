@@ -45,11 +45,13 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
   function aracAc(hat, kapino) {
     if (panelKonum() === "tam") panelAyarla("normal");
     const yeni = { tur: "arac", hat, kapino };
+    mc.setTakipArac(hat + "/" + kapino);
     if (sayfa().tur === "arac") {
       store.set({ yigin: [...S.yigin.slice(0, -1), yeni] });
-    } else git(yeni);
-    mc.setTakipArac(hat + "/" + kapino);
-    ciz(true);
+      ciz(true);
+    } else {
+      git(yeni);
+    }
   }
 
   return { sayfa, syncNav, selectTab, git, geri, aracAc, hasHistory: () => S.yigin.length > 0 };

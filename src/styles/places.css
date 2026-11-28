@@ -47,6 +47,7 @@
 .place-row { display: flex; align-items: center; border-bottom: 1px solid var(--cizgi); }
 .places-results { display: grid; }
 .places-results > button + button { border-top: 1px solid var(--cizgi); }
+.places-empty { display: grid; gap: 8px; padding-block: 4px; }
 .place-main {
   display: flex;
   align-items: center;

@@ -55,6 +55,20 @@ export function getCacheTtlSeconds(url, body = "") {
   return 0;
 }
 
+export function getStaleTtlSeconds(url, body = "") {
+  const lower = String(url).toLowerCase();
+  const bodyStr = String(body || "");
+  if (
+    lower.includes("gethatotokonum") ||
+    bodyStr.includes("GetHatOtoKonum") ||
+    lower.includes("getfiloarackonum") ||
+    bodyStr.includes("GetFiloAracKonum")
+  ) {
+    return 120;
+  }
+  return 300;
+}
+
 export async function handleProxyRequest({ url, method = "GET", headers = {}, body = null }) {
   if (!url || !isAllowedUrl(url)) {
     return proxyError(403, "Forbidden target host");
@@ -72,6 +86,7 @@ export async function handleProxyRequest({ url, method = "GET", headers = {}, bo
   const provider = gateway.detectProvider(url);
   const cacheKey = `${upperMethod}:${url}:${body ? String(body) : ""}`;
   const ttlSec = getCacheTtlSeconds(url, body);
+  const staleSec = getStaleTtlSeconds(url, body);
 
   const hit = ttlSec > 0 ? await sharedCache.getWithRedisFallback(cacheKey, { allowStale: true }) : null;
   if (hit && !hit.stale) {
@@ -95,10 +110,14 @@ export async function handleProxyRequest({ url, method = "GET", headers = {}, bo
         text: hit.value.text,
       };
     }
+    const retryAfter = gateway.getRetryAfterSec(provider);
     return {
       status: 503,
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      text: JSON.stringify({ error: `Provider ${provider} circuit open` }),
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Retry-After": String(retryAfter),
+      },
+      text: JSON.stringify({ error: `Provider ${provider} circuit open`, retryAfter }),
     };
   }
 
@@ -116,6 +135,7 @@ export async function handleProxyRequest({ url, method = "GET", headers = {}, bo
     const t0 = performance.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 25000);
+    const isProbe = gateway.markProbeStart(provider);
     try {
       let target = url;
       let options = {
@@ -156,19 +176,31 @@ export async function handleProxyRequest({ url, method = "GET", headers = {}, bo
       if (res.status >= 200 && res.status < 400) {
         gateway.recordSuccess(provider, ms);
         if (ttlSec > 0) {
-          sharedCache.set(cacheKey, { status: res.status, contentType, text }, ttlSec);
+          sharedCache.set(cacheKey, { status: res.status, contentType, text }, ttlSec, staleSec);
         }
       } else {
         gateway.recordFailure(provider, ms);
+        if (res.status >= 500 && hit) {
+          return {
+            status: hit.value.status,
+            headers: { "Content-Type": hit.value.contentType, "X-Proxy-Cache": "STALE-FAILOVER" },
+            text: hit.value.text,
+          };
+        }
+      }
+
+      const responseHeaders = {
+        "Content-Type": contentType,
+        "Cache-Control": ttlSec > 0 ? `public, max-age=${ttlSec}, s-maxage=${ttlSec}` : "no-store",
+        "X-Proxy-Cache": "MISS",
+      };
+      if (res.status === 503) {
+        responseHeaders["Retry-After"] = res.headers.get("retry-after") || String(gateway.getRetryAfterSec(provider));
       }
 
       return {
         status: res.status,
-        headers: {
-          "Content-Type": contentType,
-          "Cache-Control": ttlSec > 0 ? `public, max-age=${ttlSec}, s-maxage=${ttlSec}` : "no-store",
-          "X-Proxy-Cache": "MISS",
-        },
+        headers: responseHeaders,
         text,
       };
     } catch (err) {
@@ -186,6 +218,7 @@ export async function handleProxyRequest({ url, method = "GET", headers = {}, bo
         text: JSON.stringify({ error: String(err?.message || err) }),
       };
     } finally {
+      if (isProbe) gateway.markProbeEnd(provider);
       clearTimeout(timer);
     }
   });
