@@ -93,6 +93,12 @@ const STRINGS = {
     "common.stopCode": "Durak {kod}",
     "common.installBanner": "Ana ekrana ekleyerek hızlı erişin",
     "common.installBtn": "Yükle",
+    "common.iosInstallTitle": "Ana ekrana ekle",
+    "common.iosInstallHint": "Safari’de Paylaş → Ana Ekrana Ekle ile uygulama gibi kullanın",
+    "common.iosInstallDismiss": "Ana ekrana ekleme ipucunu kapat",
+    "common.updateReady": "Yeni sürüm hazır",
+    "common.updateReload": "Yenile",
+    "common.updateDismiss": "Güncelleme bildirimini kapat",
     "common.networkError": "Bağlantı kurulamadı. İnternetinizi kontrol edin.",
 
     // Nearby View
@@ -597,6 +603,12 @@ const STRINGS = {
     "common.stopCode": "Stop {kod}",
     "common.installBanner": "Add to home screen for quick access",
     "common.installBtn": "Install",
+    "common.iosInstallTitle": "Add to Home Screen",
+    "common.iosInstallHint": "In Safari, tap Share → Add to Home Screen to install",
+    "common.iosInstallDismiss": "Dismiss Add to Home Screen hint",
+    "common.updateReady": "New version ready",
+    "common.updateReload": "Reload",
+    "common.updateDismiss": "Dismiss update notice",
     "common.networkError": "Connection failed. Please check your internet.",
 
     // Nearby View

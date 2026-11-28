@@ -16,7 +16,7 @@ import { createNavigation } from "./navigation.js";
 import { ensureToastContainer } from "./notifications.js";
 import { baslikHTML, createPanelView, onYukle } from "./panelView.js";
 import { bindPlatformEvents } from "./platformEvents.js";
-import { createPwaInstall } from "./pwa.js";
+import { createPwaInstall, syncThemeMeta } from "./pwa.js";
 import { createSettings } from "./settings.js";
 import { bindViewEvents } from "./viewEvents.js";
 import { createViews } from "./views.js";
@@ -45,7 +45,16 @@ export async function bootstrap() {
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
     openSettings: async () => (await views.modal.get()).openSettings(),
     setRoutePlace: async (alan, yer) => (await views.routeView.get()).setRoutePlace(alan, yer),
-    applyTheme: (mode) => appearance.setColorMode(mode),
+    applyTheme: (mode) => {
+      const result = appearance.setColorMode(mode);
+      const state = store.get();
+      syncThemeMeta({
+        theme: state.appearance.theme,
+        colorMode: document.documentElement.dataset.colorMode || (state.theme === "dark" ? "dark" : "light"),
+        modePreference: state.theme,
+      });
+      return result;
+    },
     selectAppearance: (theme) => appearance.select(theme),
     setNearbyCache: (list) => panelView.setNearbyCache(list),
   };
@@ -57,8 +66,11 @@ export async function bootstrap() {
     systemDark: window.matchMedia("(prefers-color-scheme: dark)"),
     onChange(change) {
       mc.onThemeChange(change);
-      const color = getComputedStyle(document.documentElement).getPropertyValue("--status-bg").trim();
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+      syncThemeMeta({
+        theme: change.theme,
+        colorMode: change.colorMode,
+        modePreference: store.get().theme,
+      });
       widgetPlugin?.setAppearance?.({ theme: change.theme, colorMode: change.colorMode })
         .catch((error) => console.warn("Favorite widget appearance could not be saved", error));
     },
