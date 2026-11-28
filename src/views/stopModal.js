@@ -6,6 +6,7 @@ import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { Plan } from "../core/router.js";
 import {
+  collectAreaStops,
   filterStopAnnouncements,
   getLinesForStop,
   loadIettStopCatalog,
@@ -187,6 +188,7 @@ export function createStopModal(S, mc, callbacks = {}) {
   const resolvedStore = resolveStore(S, callbacks);
   let previousFocus = null;
   let disposeStopMap;
+  let boardOpenSeq = 0;
 
   function setBackgroundHidden(hidden) {
     for (const sel of BACKGROUND_REGIONS) {
@@ -219,6 +221,7 @@ export function createStopModal(S, mc, callbacks = {}) {
     const el = modalEl();
     if (!el) return;
     const wasOpen = !el.hasAttribute("hidden");
+    boardOpenSeq++;
     disposeStopMap?.();
     disposeStopMap = undefined;
     el.setAttribute("hidden", "");
@@ -493,12 +496,16 @@ export function createStopModal(S, mc, callbacks = {}) {
 
     const govde = document.querySelector("#modalGovde");
     if (!govde) return;
+    const seq = ++boardOpenSeq;
+    const isStale = () => seq !== boardOpenSeq || document.querySelector("#modalGovde") !== govde;
 
     function detectStopMode(st) {
-      if (st?.tur === "rayli" || st?.tur === "marmaray" || st?.tur === "vapur" || st?.tur === "otobus") return st.tur;
+      if (st?.tur === "tram") return "rayli";
+      if (st?.tur === "rayli" || st?.tur === "marmaray" || st?.tur === "vapur" || st?.tur === "otobus" || st?.tur === "minibus") return st.tur;
       const rawId = String(st?.stopId || st?.id || "");
       if (rawId.startsWith("mr:")) return "marmaray";
       if (rawId.startsWith("metro:")) return "rayli";
+      if (rawId.startsWith("mb:")) return "minibus";
       return "otobus";
     }
 
@@ -851,6 +858,55 @@ export function createStopModal(S, mc, callbacks = {}) {
       bindModalNavigation(govde);
     }
 
+    async function renderMinibusBoard() {
+      const nearby = Core.gecerliKonum(stop)
+        ? await collectAreaStops(stop, {
+            radiusM: 220,
+            railRadiusM: 350,
+            limit: 6,
+            state: S,
+            includeTransitous: false,
+            includeMinibus: false,
+          }).catch(() => [])
+        : [];
+      if (isStale()) return;
+
+      let html = `
+        <div class="stop-passing-lines" style="margin-bottom:8px">
+          <span class="rozet" style="${accessibleBadgeStyle("var(--mod-aktarma)")}">${iconSvg("otobus", 13)} ${esc(t("discovery.minibusLabel"))}</span>
+        </div>
+        <div class="bos">${esc(t("modal.minibusNoLive"))}</div>`;
+
+      if (nearby.length) {
+        html += `
+          <div class="stop-section">
+            <h4 class="departures-title">${esc(t("modal.nearbyTransfers"))}</h4>
+            <div class="liste">
+              ${nearby
+                .map(
+                  (n, idx) => `
+                <div class="kart satir tik" role="button" tabindex="0" data-modal-nearby="${idx}">
+                  <div class="kart-sol">
+                    <div class="bas">${esc(n.ad)}</div>
+                    <div class="alt">${esc(n.alt || "")}</div>
+                  </div>
+                  <div class="kart-sag"><span class="sure tarife">${metre(n.m)}</span>${iconSvg("chevronRight", 16)}</div>
+                </div>`
+                )
+                .join("")}
+            </div>
+          </div>`;
+      }
+
+      govde.innerHTML = html;
+      govde.querySelectorAll("[data-modal-nearby]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const target = nearby[Number(row.dataset.modalNearby)];
+          if (target) void openStopBoard(target);
+        });
+      });
+    }
+
     try {
       const mode = detectStopMode(stop);
       if (mode === "rayli") {
@@ -863,6 +919,10 @@ export function createStopModal(S, mc, callbacks = {}) {
       }
       if (mode === "vapur") {
         await renderFerryBoard();
+        return;
+      }
+      if (mode === "minibus") {
+        await renderMinibusBoard();
         return;
       }
 
@@ -961,7 +1021,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         })
       );
 
-      if (document.querySelector("#modalGovde") !== govde) return;
+      if (isStale()) return;
       if (widgetVehicles) widgetGps = nextWidgetGpsEta(widgetVehicles, Date.now());
       publishWidgetEtas();
 

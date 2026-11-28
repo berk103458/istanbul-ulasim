@@ -484,7 +484,8 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
 }
 
 [data-mode="vapur"] .nearby-mode, .stop-mode-icon { background: var(--water-tint); color: var(--water); }
-[data-mode="rayli"] .nearby-mode, [data-mode="marmaray"] .nearby-mode { background: var(--rail-tint); color: var(--iyi); }
+[data-mode="rayli"] .nearby-mode, [data-mode="tram"] .nearby-mode, [data-mode="marmaray"] .nearby-mode { background: var(--rail-tint); color: var(--iyi); }
+[data-mode="minibus"] .nearby-mode { background: var(--uyari-yumusak); color: var(--uyari); }
 .nearby-stops .sure { padding-inline: 0; background: transparent; color: var(--soluk); }
 
 /* Stop board and route result */

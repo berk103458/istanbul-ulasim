@@ -148,6 +148,9 @@ const STRINGS = {
     "discovery.areaTag": "Bölge",
     "discovery.districtLabel": "İlçe · Semt",
     "discovery.neighborhoodLabel": "Mahalle / Semt",
+    "discovery.minibusLabel": "Minibüs",
+    "discovery.minibusStop": "Minibüs Durağı",
+    "discovery.areaStopsCount": "{n} eşleşen durak bölgesi",
 
     // Traffic & Corridors
     "traffic.title": "Trafik Yoğunluğu",
@@ -423,6 +426,8 @@ const STRINGS = {
     "modal.stopAlerts": "Durak ve hat duyuruları",
     "modal.fullStationSchedule": "Tüm istasyon seferleri",
     "modal.ferryLinesFromPier": "Bu iskeleden kalkan hatlar",
+    "modal.minibusNoLive": "Minibüs hatları için canlı araç konum verisi bulunmuyor; konum ve yakındaki aktarmalar gösterilir.",
+    "modal.nearbyTransfers": "Yakındaki aktarmalar",
     "modal.favStopAdd": "Favori Durak Ekle",
     "modal.favStopRemove": "Favori Durak ✓",
     "modal.isparkEmpty": "Boş Kapasite",
@@ -678,6 +683,9 @@ const STRINGS = {
     "discovery.areaTag": "Area",
     "discovery.districtLabel": "District",
     "discovery.neighborhoodLabel": "Neighborhood",
+    "discovery.minibusLabel": "Minibus",
+    "discovery.minibusStop": "Minibus Stop",
+    "discovery.areaStopsCount": "{n} matching stops area",
 
     // Traffic & Corridors
     "traffic.title": "Traffic Density",
@@ -953,6 +961,8 @@ const STRINGS = {
     "modal.stopAlerts": "Stop & line alerts",
     "modal.fullStationSchedule": "Full station timetable",
     "modal.ferryLinesFromPier": "Ferry lines from this pier",
+    "modal.minibusNoLive": "Live vehicle GPS is unavailable for minibus lines; stop location and nearby transfers are shown.",
+    "modal.nearbyTransfers": "Nearby transfers",
     "modal.favStopAdd": "Save Stop",
     "modal.favStopRemove": "Saved Stop ✓",
     "modal.isparkEmpty": "Available Spaces",

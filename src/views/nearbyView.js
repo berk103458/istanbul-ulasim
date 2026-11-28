@@ -328,20 +328,22 @@ export function createNearbyView(S, mc, callbacks) {
     const [duyurular, corridorRes, hatalarRaw] = await Promise.all([
       duyuruPromise,
       corridorPromise,
-      Promise.all(
-        favs.map(async (h) => {
-          try {
-            await mc.hatHazirla(h);
-            if (!S.hatVeri[h].otobusler) {
-              mc.konumIsle(h, await API.iett.konum(h));
-            }
-            mc.aracCiz(h);
-            return null;
-          } catch (e) {
-            return `${h}: ${hataMesaji(e)}`;
-          }
-        })
-      ),
+      isRemote
+        ? Promise.resolve([])
+        : Promise.all(
+            favs.map(async (h) => {
+              try {
+                await mc.hatHazirla(h);
+                if (!S.hatVeri[h].otobusler) {
+                  mc.konumIsle(h, await API.iett.konum(h));
+                }
+                mc.aracCiz(h);
+                return null;
+              } catch (e) {
+                return `${h}: ${hataMesaji(e)}`;
+              }
+            })
+          ),
     ]);
 
     if (no !== callbacks.getCizimNo()) return null;
@@ -414,10 +416,11 @@ export function createNearbyView(S, mc, callbacks) {
     const favStopsResult = buildFavoriteStopsHTML(folders, activeFolder);
     html += favStopsResult.html;
 
-    // Nearby or Remote Area Stops & Stations around refPoint
+    // Nearby or Remote Area Stops & Stations around refPoint (all modes across Istanbul)
     const yakinDuraklar = await collectAreaStops(refPoint, {
+      bounds: remoteArea?.kaynak === "harita" ? remoteArea.bounds || null : null,
       radiusM: 1200,
-      railRadiusM: 1500,
+      railRadiusM: 1800,
       limit: 12,
       state: S,
     });
@@ -490,7 +493,18 @@ export function createNearbyView(S, mc, callbacks) {
     if (gosterilen.length) {
       yakinHTML += `<div class="liste">${gosterilen
         .map((d, idx) => {
-          const ikonAd = d.tur === "vapur" ? "vapur" : d.tur === "marmaray" ? "marmaray" : d.tur === "rayli" ? "metro" : "busStop";
+          const ikonAd =
+            d.tur === "vapur"
+              ? "vapur"
+              : d.tur === "marmaray"
+              ? "marmaray"
+              : d.tur === "tram"
+              ? "tram"
+              : d.tur === "rayli"
+              ? "metro"
+              : d.tur === "minibus"
+              ? "otobus"
+              : "busStop";
           return `
             <div class="kart satir tik" role="button" tabindex="0" data-yakin-durak="${idx}" data-mode="${esc(d.tur)}">
               <span class="nearby-mode" aria-hidden="true">${iconSvg(ikonAd, 20)}</span>

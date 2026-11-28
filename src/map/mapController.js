@@ -9,6 +9,7 @@ import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
+import { buildStopsGeoJson } from "../core/stopDiscovery.js";
 import { iconSvg } from "../ui/icons.js";
 import { esc } from "../ui/html.js";
 import { t } from "../i18n/index.js";
@@ -298,7 +299,31 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     return "#b45309";
   }
 
+  let istanbulStopsLoaded = false;
+
+  function setIstanbulStops(stops, onSelect) {
+    const fc = buildStopsGeoJson(stops);
+    istanbulStopsLoaded = fc.features.length > 0;
+    if (istanbulStopsLoaded) kesifKatmani.clearLayers();
+    map.setStopClusterData?.(fc, {
+      minzoom: 9,
+      stopMinzoom: 12,
+      clusterMaxZoom: 13,
+      clusterRadius: 48,
+      onStopClick: (stop) => {
+        map.closePopup();
+        onSelect?.(stop);
+      },
+    });
+    return fc;
+  }
+
   function kesifDuraklariCiz(stops, onSelect) {
+    // Once the single clustered Istanbul GeoJSON source is active, avoid duplicate overlay markers.
+    if (istanbulStopsLoaded) {
+      kesifKatmani.clearLayers();
+      return;
+    }
     kesifKatmani.clearLayers();
     if (!Array.isArray(stops) || !stops.length) return;
     const seen = new Set();
@@ -307,7 +332,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       const key = d.kod || d.stopId || d.id || `${d.ad}:${d.lat.toFixed(5)}:${d.lon.toFixed(5)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const isMajor = d.tur === "rayli" || d.tur === "marmaray" || d.tur === "vapur";
+      const isMajor = d.tur === "rayli" || d.tur === "tram" || d.tur === "marmaray" || d.tur === "vapur";
       const tooltip = d.alt ? `${esc(d.ad)} · ${esc(d.alt)}` : esc(d.ad);
       const marker = mapGraphics.circleMarker([d.lat, d.lon], {
         radius: isMajor ? 7 : 5.5,
@@ -1362,13 +1387,19 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
   }
 
-  map.on("moveend", () => {
-    if (S.trafik) trafikCiz();
-    if (S.ispark) isparkCiz();
-    if (S.dolum) dolumCiz();
-    if (S.wifi) wifiCiz();
-    if (S.filoRadar) filoRadarYukle(false);
-  });
+  let overlayRedrawTimer = null;
+  function scheduleOverlayRedraw() {
+    clearTimeout(overlayRedrawTimer);
+    overlayRedrawTimer = setTimeout(() => {
+      if (S.trafik) trafikCiz();
+      if (S.ispark) isparkCiz();
+      if (S.dolum) dolumCiz();
+      if (S.wifi) wifiCiz();
+      if (S.filoRadar) filoRadarYukle(false);
+    }, 200);
+  }
+  map.on("moveend", scheduleOverlayRedraw);
+  map.on("zoomend", scheduleOverlayRedraw);
 
   // ---------------- Location ----------------
   async function benimKonum(sessiz = false) {
@@ -1418,6 +1449,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     mountStopMap,
     zoomAyarla,
     haritaTemizle,
+    setIstanbulStops,
     kesifDuraklariCiz,
     sigdir,
     benCiz,

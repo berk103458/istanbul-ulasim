@@ -1,12 +1,15 @@
 /**
- * Home search box (districts, neighborhoods, stops) and MapLibre "Search this area" discovery.
+ * Istanbul-wide home search box (all 39 districts, neighborhoods, stops) with flyTo,
+ * single clustered GeoJSON stop layer bootstrap, and debounced moveend/zoomend area search.
  */
 import { API } from "../core/api.js";
 import { Core } from "../core/geo.js";
 import {
   collectAreaStops,
   inferAreaName,
+  loadAllIstanbulStops,
   loadIettStopCatalog,
+  loadMinibusStopCatalog,
   searchAreasAndStops,
 } from "../core/stopDiscovery.js";
 import { t } from "../i18n/index.js";
@@ -15,25 +18,28 @@ import { iconSvg } from "../ui/icons.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";
 
 const AREA_MOVE_THRESHOLD_M = 250;
-const MIN_MAP_STOP_ZOOM = 13;
+export const MAP_MOVE_DEBOUNCE_MS = 220;
 
 function resultIcon(item) {
   if (item.kind === "area") return iconSvg("konum", 16);
   if (item.tur === "vapur") return iconSvg("vapur", 16);
   if (item.tur === "marmaray") return iconSvg("marmaray", 16);
+  if (item.tur === "tram") return iconSvg("tram", 16);
   if (item.tur === "rayli") return iconSvg("metro", 16);
+  if (item.tur === "minibus") return iconSvg("otobus", 16);
   return iconSvg("busStop", 16);
 }
 
-export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
+export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
   const S = store.get();
   let currentResults = [];
   let activeIndex = -1;
   let remoteTimer = null;
   let mapMoveTimer = null;
+  let pendingUserMoved = false;
   let searchSeq = 0;
-  let viewportSeq = 0;
   let staticRailCache = null;
+  let stopLayerPromise = null;
 
   const inputEl = () => document.querySelector("#homeSearchInput");
   const clearEl = () => document.querySelector("#homeSearchClear");
@@ -54,12 +60,26 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     return staticRailCache;
   }
 
+  function loadIstanbulStopLayer() {
+    if (stopLayerPromise) return stopLayerPromise;
+    stopLayerPromise = loadAllIstanbulStops(S)
+      .then((allStops) => {
+        if (allStops.length) {
+          mc.setIstanbulStops?.(allStops, (stop) => {
+            void openStopBoard(stop);
+          });
+        }
+        return allStops;
+      })
+      .catch(() => []);
+    return stopLayerPromise;
+  }
+
   function updateClearButton() {
     const inp = inputEl();
     const clr = clearEl();
     if (!clr || !inp) return;
-    const hasVal = Boolean(inp.value.trim());
-    clr.hidden = !hasVal;
+    clr.hidden = !inp.value.trim();
   }
 
   function closeDropdown() {
@@ -122,7 +142,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     });
   }
 
-  async function runSearch(rawQuery) {
+  async function runSearch(rawQuery, { waitGeocode = false } = {}) {
     const query = String(rawQuery || "").trim();
     updateClearButton();
     clearTimeout(remoteTimer);
@@ -133,50 +153,49 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     }
 
     const seq = ++searchSeq;
-    const [iettCatalog, rail] = await Promise.all([loadIettStopCatalog(S), ensureRailData()]);
+    const [iettCatalog, minibusCatalog, rail] = await Promise.all([
+      loadIettStopCatalog(S),
+      loadMinibusStopCatalog(),
+      ensureRailData(),
+    ]);
     if (seq !== searchSeq) return currentResults;
 
-    const { areas, results } = searchAreasAndStops(query, {
+    const searchOpts = {
       iettCatalog,
+      minibusCatalog,
       metroIst: rail.metroIst,
       metroHat: rail.metroHat,
       mrIst: rail.mrIst,
       iskeleler: rail.iskeleler,
-    });
+    };
+
+    if (waitGeocode && query.length >= 2 && typeof API.transitous?.yerAra === "function") {
+      const ref = S.kesifBolge || S.semt || S.ben || DEFAULT_HUB;
+      const geocoderPlaces = await API.transitous.yerAra(query, ref).catch(() => []);
+      if (seq !== searchSeq) return currentResults;
+      const { results } = searchAreasAndStops(query, { ...searchOpts, geocoderPlaces });
+      renderDropdown(query, results);
+      return results;
+    }
+
+    const { results } = searchAreasAndStops(query, searchOpts);
     renderDropdown(query, results);
 
-    // Enrich with Transitous geocoder if query is >= 3 chars and no exact area hit
-    const hasExactArea = areas.some((a) => a.score >= 95);
-    if (query.length >= 3 && !hasExactArea && typeof API.transitous?.yerAra === "function") {
+    // Query Transitous geocoder across all 39 Istanbul districts, neighborhoods, and streets
+    if (query.length >= 2 && typeof API.transitous?.yerAra === "function") {
       remoteTimer = setTimeout(async () => {
         try {
           const ref = S.kesifBolge || S.semt || S.ben || DEFAULT_HUB;
-          const places = await API.transitous.yerAra(query, ref);
-          if (seq !== searchSeq) return;
-          const merged = [...results];
-          for (const place of places.slice(0, 4)) {
-            if (!Core.gecerliKonum(place)) continue;
-            const dup = merged.some(
-              (existing) => Core.mesafe(existing, place) < 120 && existing.ad.toLocaleLowerCase("tr") === place.ad.toLocaleLowerCase("tr")
-            );
-            if (dup) continue;
-            merged.push({
-              kind: place.tur === "durak" ? "stop" : "area",
-              tur: place.tur === "durak" ? "otobus" : undefined,
-              ad: place.ad,
-              alt: place.alt || t("discovery.areaTag"),
-              lat: place.lat,
-              lon: place.lon,
-              zoom: 15,
-            });
-          }
-          if (merged.length > results.length) {
-            renderDropdown(query, merged.slice(0, 12));
+          const geocoderPlaces = await API.transitous.yerAra(query, ref);
+          if (seq !== searchSeq || !Array.isArray(geocoderPlaces) || !geocoderPlaces.length) return;
+          const enriched = searchAreasAndStops(query, { ...searchOpts, geocoderPlaces });
+          if (enriched.results.length) {
+            renderDropdown(query, enriched.results);
           }
         } catch {
-          // ignore remote geocode errors
+          // ignore transient geocode errors; local catalog results remain usable
         }
-      }, 240);
+      }, 180);
     }
 
     return results;
@@ -202,8 +221,8 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     }
     updateClearButton();
 
-    const zoom = item.kind === "stop" ? 16 : item.zoom || 15;
-    const areaName = item.kind === "area" ? item.ad : inferAreaName(item, item.ad);
+    const zoom = item.kind === "stop" ? 16 : item.zoom || 14;
+    const areaName = item.ad;
     store.set({
       semt: null,
       kesifBolge: {
@@ -216,7 +235,12 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
       haritaAlanDegisti: false,
     });
     syncAreaSearchButton();
-    mc.map.setView([item.lat, item.lon], zoom, { animate: true });
+
+    if (typeof mc.map.flyTo === "function") {
+      mc.map.flyTo([item.lat, item.lon], zoom);
+    } else {
+      mc.map.setView([item.lat, item.lon], zoom, { animate: true });
+    }
     await ciz(false);
 
     if (item.kind === "stop") {
@@ -224,47 +248,30 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     }
   }
 
-  async function refreshViewportStops() {
-    if (sayfa().tur !== "yakin") return [];
-    const zoom = mc.map.getZoom();
-    if (zoom < MIN_MAP_STOP_ZOOM) {
-      mc.kesifKatmani?.clearLayers?.();
-      return [];
-    }
-    const center = mc.map.getCenter();
-    const bounds = mc.map.getBounds();
-    if (!Core.gecerliKonum(center)) return [];
-
-    const seq = ++viewportSeq;
-    const [iettCatalog, rail] = await Promise.all([loadIettStopCatalog(S), ensureRailData()]);
-    if (seq !== viewportSeq || sayfa().tur !== "yakin") return [];
-
-    const stops = await collectAreaStops(center, {
-      bounds,
-      radiusM: 1200,
-      railRadiusM: 1800,
-      limit: 90,
-      state: S,
-      iettCatalog,
-      metroIst: rail.metroIst,
-      metroHat: rail.metroHat,
-      mrIst: rail.mrIst,
-      iskeleler: rail.iskeleler,
-      includeTransitous: false,
-    });
-    if (seq !== viewportSeq || sayfa().tur !== "yakin") return [];
-
-    mc.kesifDuraklariCiz?.(stops, (stop) => {
-      void openStopBoard(stop);
-    });
-    return stops;
-  }
-
   async function searchMapArea() {
     const center = mc.map.getCenter();
     if (!Core.gecerliKonum(center)) return;
     const zoom = mc.map.getZoom();
-    const areaName = inferAreaName(center);
+    const rawBounds = mc.map.getBounds?.();
+    const bounds =
+      rawBounds && typeof rawBounds.getSouth === "function"
+        ? {
+            south: rawBounds.getSouth(),
+            west: rawBounds.getWest(),
+            north: rawBounds.getNorth(),
+            east: rawBounds.getEast(),
+          }
+        : null;
+
+    const previewStops = await collectAreaStops(center, {
+      bounds,
+      radiusM: 1200,
+      railRadiusM: 1800,
+      limit: 6,
+      state: S,
+      includeTransitous: false,
+    });
+    const areaName = inferAreaName(center, previewStops);
 
     store.set({
       semt: null,
@@ -272,6 +279,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
         ad: areaName,
         lat: center.lat,
         lon: center.lon,
+        bounds,
         zoom,
         kaynak: "harita",
       },
@@ -283,10 +291,10 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     if (inp) inp.value = "";
     updateClearButton();
 
-    await Promise.all([ciz(false), refreshViewportStops()]);
+    await ciz(false);
   }
 
-  function handleMapMove(event = {}) {
+  function evaluateMapMoveNow(userInitiated) {
     if (sayfa().tur !== "yakin") {
       if (S.haritaAlanDegisti) {
         store.set({ haritaAlanDegisti: false });
@@ -295,16 +303,14 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
       return;
     }
 
-    clearTimeout(mapMoveTimer);
-    mapMoveTimer = setTimeout(() => {
-      void refreshViewportStops();
-    }, 180);
-
     const center = mc.map.getCenter();
     const refPoint = S.kesifBolge || S.semt || S.ben || DEFAULT_HUB;
-    const movedFar = Core.gecerliKonum(center) && Core.gecerliKonum(refPoint) && Core.mesafe(center, refPoint) >= AREA_MOVE_THRESHOLD_M;
+    const movedFar =
+      Core.gecerliKonum(center) &&
+      Core.gecerliKonum(refPoint) &&
+      Core.mesafe(center, refPoint) >= AREA_MOVE_THRESHOLD_M;
 
-    if (event.userInitiated && movedFar) {
+    if (userInitiated && movedFar) {
       if (!S.haritaAlanDegisti) {
         store.set({ haritaAlanDegisti: true });
         syncAreaSearchButton();
@@ -313,6 +319,22 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
       store.set({ haritaAlanDegisti: false });
       syncAreaSearchButton();
     }
+  }
+
+  function handleMapMove(event = {}) {
+    if (event.userInitiated) pendingUserMoved = true;
+    clearTimeout(mapMoveTimer);
+    if (moveDebounceMs <= 0) {
+      const wasUser = pendingUserMoved;
+      pendingUserMoved = false;
+      evaluateMapMoveNow(wasUser);
+      return;
+    }
+    mapMoveTimer = setTimeout(() => {
+      const wasUser = pendingUserMoved;
+      pendingUserMoved = false;
+      evaluateMapMoveNow(wasUser);
+    }, moveDebounceMs);
   }
 
   function clearSearch() {
@@ -353,7 +375,10 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
       }
       if (e.key === "Enter") {
         e.preventDefault();
-        const items = currentResults.length ? currentResults : await runSearch(inp.value);
+        const items =
+          currentResults.length && currentResults[0]?.kind === "area"
+            ? currentResults
+            : await runSearch(inp.value, { waitGeocode: true });
         const chosen = items[activeIndex >= 0 ? activeIndex : 0];
         if (chosen) await selectResult(chosen);
       }
@@ -382,6 +407,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     mc.map.on("moveend", (event) => handleMapMove(event));
     mc.map.on("zoomend", (event) => handleMapMove(event));
     syncAreaSearchButton();
+    void loadIstanbulStopLayer();
   }
 
   return {
@@ -389,7 +415,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa }) {
     runSearch,
     selectResult,
     searchMapArea,
-    refreshViewportStops,
+    loadIstanbulStopLayer,
     handleMapMove,
     syncAreaSearchButton,
     clearSearch,

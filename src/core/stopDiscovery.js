@@ -1,6 +1,7 @@
 /**
- * Remote stop discovery, Istanbul district/neighborhood gazetteer, IETT stop-line catalog,
- * and stop announcement matching. Uses only existing local data and IETT/proxy APIs.
+ * Istanbul-wide remote stop discovery across all 39 districts (Europe, Anatolia, Adalar).
+ * Covers IETT bus/metrobus, Metro, Tram, Funicular, Cable Car, Marmaray, Vapur/Ferry, and Minibus.
+ * Zero hardcoded district/neighborhood coordinates or bounding boxes.
  */
 import { API } from "./api.js";
 import { Core } from "./geo.js";
@@ -8,6 +9,7 @@ import { KV } from "./storage.js";
 import { t } from "../i18n/index.js";
 
 const DAY_MS = 864e5;
+const GRID_CELL_DEG = 0.015; // ~1.5 km spatial grid cell for fast Istanbul-wide viewport queries
 
 export function normalizeSearchText(value) {
   return String(value || "")
@@ -41,127 +43,74 @@ function compareLineCodes(a, b) {
   return String(a).localeCompare(String(b), "tr", { numeric: true, sensitivity: "base" });
 }
 
-export const ISTANBUL_AREAS = [
-  // Anadolu Yakası — Kadıköy & çevresi
-  { ad: "Kadıköy", ilce: "Kadıköy", lat: 40.9904, lon: 29.0235, zoom: 15, aliases: ["Rıhtım", "Kadıköy İskele", "Kadıköy Merkez"] },
-  { ad: "Moda", ilce: "Kadıköy", lat: 40.9826, lon: 29.0282, zoom: 15, aliases: ["Caferağa Moda", "Moda Sahil"] },
-  { ad: "Bahariye", ilce: "Kadıköy", lat: 40.9882, lon: 29.0289, zoom: 16 },
-  { ad: "Altıyol", ilce: "Kadıköy", lat: 40.9903, lon: 29.0296, zoom: 16, aliases: ["Boğa"] },
-  { ad: "Caferağa", ilce: "Kadıköy", lat: 40.9866, lon: 29.0258, zoom: 15 },
-  { ad: "Yeldeğirmeni", ilce: "Kadıköy", lat: 40.9963, lon: 29.0273, zoom: 16, aliases: ["Rasimpaşa"] },
-  { ad: "Söğütlüçeşme", ilce: "Kadıköy", lat: 40.9909, lon: 29.0376, zoom: 15 },
-  { ad: "Ayrılık Çeşmesi", ilce: "Kadıköy", lat: 41.0001, lon: 29.0301, zoom: 15 },
-  { ad: "Hasanpaşa", ilce: "Kadıköy", lat: 40.9951, lon: 29.0419, zoom: 15 },
-  { ad: "Fikirtepe", ilce: "Kadıköy", lat: 40.9959, lon: 29.0543, zoom: 15 },
-  { ad: "Acıbadem", ilce: "Kadıköy", lat: 41.0033, lon: 29.0468, zoom: 15 },
-  { ad: "Fenerbahçe", ilce: "Kadıköy", lat: 40.9718, lon: 29.0365, zoom: 15 },
-  { ad: "Kalamış", ilce: "Kadıköy", lat: 40.9772, lon: 29.0417, zoom: 15 },
-  { ad: "Feneryolu", ilce: "Kadıköy", lat: 40.9787, lon: 29.049, zoom: 15 },
-  { ad: "Göztepe", ilce: "Kadıköy", lat: 40.9792, lon: 29.0626, zoom: 15 },
-  { ad: "Caddebostan", ilce: "Kadıköy", lat: 40.9647, lon: 29.0642, zoom: 15, aliases: ["Bağdat Caddesi"] },
-  { ad: "Erenköy", ilce: "Kadıköy", lat: 40.9714, lon: 29.0765, zoom: 15 },
-  { ad: "Suadiye", ilce: "Kadıköy", lat: 40.9605, lon: 29.0844, zoom: 15 },
-  { ad: "Bostancı", ilce: "Kadıköy", lat: 40.9538, lon: 29.0951, zoom: 15 },
-  { ad: "Kozyatağı", ilce: "Kadıköy", lat: 40.9737, lon: 29.0972, zoom: 15 },
+function gridKey(lat, lon) {
+  return `${Math.floor(lat / GRID_CELL_DEG)}:${Math.floor(lon / GRID_CELL_DEG)}`;
+}
 
-  // Anadolu Yakası — Üsküdar, Ümraniye, Çekmeköy, Ataşehir, Maltepe, Kartal, Pendik, Beykoz
-  { ad: "Üsküdar", ilce: "Üsküdar", lat: 41.0258, lon: 29.0152, zoom: 15, aliases: ["Üsküdar Meydan", "Üsküdar İskele"] },
-  { ad: "Altunizade", ilce: "Üsküdar", lat: 41.0221, lon: 29.0424, zoom: 15 },
-  { ad: "Kuzguncuk", ilce: "Üsküdar", lat: 41.0355, lon: 29.0315, zoom: 15 },
-  { ad: "Beylerbeyi", ilce: "Üsküdar", lat: 41.0441, lon: 29.0405, zoom: 15 },
-  { ad: "Çengelköy", ilce: "Üsküdar", lat: 41.0507, lon: 29.0528, zoom: 15 },
-  { ad: "Çamlıca", ilce: "Üsküdar", lat: 41.0273, lon: 29.0686, zoom: 15 },
-  { ad: "Ümraniye", ilce: "Ümraniye", lat: 41.0254, lon: 29.0972, zoom: 15 },
-  { ad: "Çekmeköy", ilce: "Çekmeköy", lat: 41.0341, lon: 29.1749, zoom: 15, aliases: ["Mimar Sinan", "Köy İçi"] },
-  { ad: "Madenler", ilce: "Ümraniye", lat: 41.0153, lon: 29.1819, zoom: 15 },
-  { ad: "Taşdelen", ilce: "Çekmeköy", lat: 41.0341, lon: 29.2225, zoom: 15 },
-  { ad: "Ataşehir", ilce: "Ataşehir", lat: 40.9923, lon: 29.1244, zoom: 15 },
-  { ad: "Sancaktepe", ilce: "Sancaktepe", lat: 41.0028, lon: 29.2314, zoom: 15 },
-  { ad: "Sultanbeyli", ilce: "Sultanbeyli", lat: 40.9685, lon: 29.2665, zoom: 15 },
-  { ad: "Maltepe", ilce: "Maltepe", lat: 40.9247, lon: 29.1311, zoom: 15 },
-  { ad: "Küçükyalı", ilce: "Maltepe", lat: 40.9463, lon: 29.1068, zoom: 15 },
-  { ad: "Kartal", ilce: "Kartal", lat: 40.8886, lon: 29.1912, zoom: 15 },
-  { ad: "Pendik", ilce: "Pendik", lat: 40.8783, lon: 29.2336, zoom: 15 },
-  { ad: "Tuzla", ilce: "Tuzla", lat: 40.8162, lon: 29.3007, zoom: 15 },
-  { ad: "Beykoz", ilce: "Beykoz", lat: 41.1355, lon: 29.0919, zoom: 15 },
-  { ad: "Kavacık", ilce: "Beykoz", lat: 41.0897, lon: 29.0914, zoom: 15 },
-  { ad: "Büyükada", ilce: "Adalar", lat: 40.8744, lon: 29.1286, zoom: 15, aliases: ["Adalar"] },
-  { ad: "Heybeliada", ilce: "Adalar", lat: 40.8764, lon: 29.0977, zoom: 15 },
+function buildSpatialGrid(items) {
+  const grid = new Map();
+  for (const item of items) {
+    const key = gridKey(item.lat, item.lon);
+    let bucket = grid.get(key);
+    if (!bucket) {
+      bucket = [];
+      grid.set(key, bucket);
+    }
+    bucket.push(item);
+  }
+  return grid;
+}
 
-  // Avrupa Yakası — Merkez & Boğaz
-  { ad: "Beşiktaş", ilce: "Beşiktaş", lat: 41.0422, lon: 29.0067, zoom: 15, aliases: ["Beşiktaş Meydan", "Beşiktaş İskele"] },
-  { ad: "Ortaköy", ilce: "Beşiktaş", lat: 41.0478, lon: 29.0267, zoom: 15 },
-  { ad: "Bebek", ilce: "Beşiktaş", lat: 41.0772, lon: 29.0439, zoom: 15 },
-  { ad: "Arnavutköy", ilce: "Beşiktaş", lat: 41.0672, lon: 29.0431, zoom: 15 },
-  { ad: "Etiler", ilce: "Beşiktaş", lat: 41.0811, lon: 29.0332, zoom: 15 },
-  { ad: "Levent", ilce: "Beşiktaş", lat: 41.0778, lon: 29.0124, zoom: 15 },
-  { ad: "Taksim", ilce: "Beyoğlu", lat: 41.037, lon: 28.9851, zoom: 15, aliases: ["Taksim Meydanı", "İstiklal"] },
-  { ad: "Beyoğlu", ilce: "Beyoğlu", lat: 41.0369, lon: 28.9775, zoom: 15 },
-  { ad: "Karaköy", ilce: "Beyoğlu", lat: 41.0226, lon: 28.9762, zoom: 15 },
-  { ad: "Kabataş", ilce: "Beyoğlu", lat: 41.0345, lon: 28.9924, zoom: 15 },
-  { ad: "Cihangir", ilce: "Beyoğlu", lat: 41.0318, lon: 28.9845, zoom: 16 },
-  { ad: "Galata", ilce: "Beyoğlu", lat: 41.0256, lon: 28.9742, zoom: 16 },
-  { ad: "Mecidiyeköy", ilce: "Şişli", lat: 41.0669, lon: 28.9958, zoom: 15 },
-  { ad: "Şişli", ilce: "Şişli", lat: 41.0602, lon: 28.9877, zoom: 15 },
-  { ad: "Nişantaşı", ilce: "Şişli", lat: 41.0503, lon: 28.9936, zoom: 16 },
-  { ad: "Osmanbey", ilce: "Şişli", lat: 41.0537, lon: 28.9874, zoom: 16 },
-  { ad: "Maslak", ilce: "Sarıyer", lat: 41.1095, lon: 29.0211, zoom: 15 },
-  { ad: "Sarıyer", ilce: "Sarıyer", lat: 41.1667, lon: 29.0505, zoom: 15 },
-  { ad: "İstinye", ilce: "Sarıyer", lat: 41.1145, lon: 29.0562, zoom: 15 },
-  { ad: "Kağıthane", ilce: "Kağıthane", lat: 41.0811, lon: 28.9729, zoom: 15 },
+function querySpatialGrid(grid, south, west, north, east) {
+  if (!grid || !grid.size) return [];
+  const minR = Math.floor(south / GRID_CELL_DEG);
+  const maxR = Math.floor(north / GRID_CELL_DEG);
+  const minC = Math.floor(west / GRID_CELL_DEG);
+  const maxC = Math.floor(east / GRID_CELL_DEG);
+  const out = [];
+  for (let r = minR; r <= maxR; r++) {
+    for (let c = minC; c <= maxC; c++) {
+      const bucket = grid.get(`${r}:${c}`);
+      if (!bucket) continue;
+      for (const item of bucket) {
+        if (item.lat >= south && item.lat <= north && item.lon >= west && item.lon <= east) {
+          out.push(item);
+        }
+      }
+    }
+  }
+  return out;
+}
 
-  // Avrupa Yakası — Tarihi Yarımada & Batı
-  { ad: "Eminönü", ilce: "Fatih", lat: 41.0175, lon: 28.9708, zoom: 15, aliases: ["Eminönü İskele"] },
-  { ad: "Sirkeci", ilce: "Fatih", lat: 41.0136, lon: 28.9771, zoom: 15 },
-  { ad: "Sultanahmet", ilce: "Fatih", lat: 41.0054, lon: 28.9768, zoom: 15 },
-  { ad: "Beyazıt", ilce: "Fatih", lat: 41.0103, lon: 28.9639, zoom: 15 },
-  { ad: "Aksaray", ilce: "Fatih", lat: 41.0117, lon: 28.9516, zoom: 15 },
-  { ad: "Yenikapı", ilce: "Fatih", lat: 41.0048, lon: 28.9496, zoom: 15 },
-  { ad: "Fatih", ilce: "Fatih", lat: 41.0186, lon: 28.9396, zoom: 15 },
-  { ad: "Balat", ilce: "Fatih", lat: 41.0312, lon: 28.9488, zoom: 15 },
-  { ad: "Eyüpsultan", ilce: "Eyüpsultan", lat: 41.0476, lon: 28.9333, zoom: 15, aliases: ["Eyüp"] },
-  { ad: "Bayrampaşa", ilce: "Bayrampaşa", lat: 41.0422, lon: 28.9022, zoom: 15 },
-  { ad: "Gaziosmanpaşa", ilce: "Gaziosmanpaşa", lat: 41.0642, lon: 28.9125, zoom: 15 },
-  { ad: "Zeytinburnu", ilce: "Zeytinburnu", lat: 40.9944, lon: 28.9041, zoom: 15 },
-  { ad: "Bakırköy", ilce: "Bakırköy", lat: 40.9803, lon: 28.8723, zoom: 15 },
-  { ad: "Ataköy", ilce: "Bakırköy", lat: 40.9802, lon: 28.8562, zoom: 15 },
-  { ad: "Yeşilköy", ilce: "Bakırköy", lat: 40.9627, lon: 28.8249, zoom: 15 },
-  { ad: "Florya", ilce: "Bakırköy", lat: 40.973, lon: 28.7875, zoom: 15 },
-  { ad: "Bahçelievler", ilce: "Bahçelievler", lat: 41.0019, lon: 28.8599, zoom: 15 },
-  { ad: "Şirinevler", ilce: "Bahçelievler", lat: 40.9935, lon: 28.8489, zoom: 15 },
-  { ad: "Bağcılar", ilce: "Bağcılar", lat: 41.039, lon: 28.8567, zoom: 15 },
-  { ad: "Esenler", ilce: "Esenler", lat: 41.0434, lon: 28.8763, zoom: 15 },
-  { ad: "Güngören", ilce: "Güngören", lat: 41.0199, lon: 28.8806, zoom: 15 },
-  { ad: "Küçükçekmece", ilce: "Küçükçekmece", lat: 40.9999, lon: 28.7782, zoom: 15 },
-  { ad: "Halkalı", ilce: "Küçükçekmece", lat: 41.0334, lon: 28.7959, zoom: 15 },
-  { ad: "Avcılar", ilce: "Avcılar", lat: 40.9792, lon: 28.7214, zoom: 15 },
-  { ad: "Beylikdüzü", ilce: "Beylikdüzü", lat: 41.0011, lon: 28.6417, zoom: 15 },
-  { ad: "Esenyurt", ilce: "Esenyurt", lat: 41.0343, lon: 28.6801, zoom: 15 },
-  { ad: "Başakşehir", ilce: "Başakşehir", lat: 41.0933, lon: 28.8021, zoom: 15 },
-  { ad: "Büyükçekmece", ilce: "Büyükçekmece", lat: 41.0209, lon: 28.5855, zoom: 15 },
-];
+async function fetchLocalDataJson(relPath) {
+  if (typeof fetch !== "function" || typeof window === "undefined") return null;
+  try {
+    const res = await fetch(`./data/${relPath}`);
+    if (!res?.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
 
-const AREA_INDEX = ISTANBUL_AREAS.map((area) => ({
-  ...area,
-  _norm: normalizeSearchText(area.ad),
-  _compact: compactText(area.ad),
-  _ilceNorm: normalizeSearchText(area.ilce),
-  _aliasNorms: (area.aliases || []).map((a) => normalizeSearchText(a)),
-}));
-
-let catalogCache = null;
-let catalogPromise = null;
+let iettCache = null;
+let iettPromise = null;
+let minibusCache = null;
+let minibusPromise = null;
+let denizCache = null;
+let denizPromise = null;
+let metroFallbackCache = null;
+let metroFallbackPromise = null;
 
 /**
- * Build an in-memory IETT stop catalog from raw `iett-ag.json` data.
- * Pure function suitable for direct unit testing.
+ * Build an in-memory IETT stop catalog + spatial grid from raw `iett-ag.json` data.
  */
 export function buildIettStopCatalog(rawAg) {
   const stops = [];
   const byCode = new Map();
   const stopLinesIndex = new Map();
   if (!rawAg || typeof rawAg !== "object" || !rawAg.duraklar) {
-    return { stops, byCode, stopLinesIndex };
+    return { stops, byCode, stopLinesIndex, grid: new Map() };
   }
 
   for (const h of rawAg.hatlar || []) {
@@ -206,58 +155,158 @@ export function buildIettStopCatalog(rawAg) {
     byCode.set(kod, entry);
   }
 
-  return { stops, byCode, stopLinesIndex };
-}
-
-export function resetIettStopCatalogCache() {
-  catalogCache = null;
-  catalogPromise = null;
+  return { stops, byCode, stopLinesIndex, grid: buildSpatialGrid(stops) };
 }
 
 /**
- * Load the bundled/cached IETT stop catalog (13k stops + passing lines) without triggering
- * live SOAP scraping. Populates `state.stopLinesIndex` if missing.
+ * Build an in-memory minibus stop catalog + spatial grid from `pilot-minibus-duraklar.json`.
  */
-export async function loadIettStopCatalog(state = null) {
-  if (catalogCache) {
-    if (state && !state.stopLinesIndex && catalogCache.stopLinesIndex.size) {
-      state.stopLinesIndex = catalogCache.stopLinesIndex;
-    }
-    return catalogCache;
+export function buildMinibusStopCatalog(rawBundle) {
+  const stops = [];
+  const rawStops = Array.isArray(rawBundle?.stops) ? rawBundle.stops : [];
+  for (let i = 0; i < rawStops.length; i++) {
+    const tuple = rawStops[i];
+    if (!Array.isArray(tuple) || tuple.length < 2) continue;
+    const lat = Number(tuple[0]);
+    const lon = Number(tuple[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const ad = titleCaseTr(tuple[2] || t("discovery.minibusStop"));
+    stops.push({
+      tur: "minibus",
+      stopId: `mb:${i}`,
+      ad,
+      lat,
+      lon,
+      _norm: normalizeSearchText(ad),
+      _compact: compactText(ad),
+    });
   }
-  if (catalogPromise) return catalogPromise;
+  return { stops, grid: buildSpatialGrid(stops) };
+}
 
-  catalogPromise = (async () => {
+/**
+ * Build ferry/maritime piers from `pilot-deniz.json` (`stops: [[lat, lon, name], ...]`).
+ */
+export function buildDenizPierList(rawBundle) {
+  const piers = [];
+  const rawStops = Array.isArray(rawBundle?.stops) ? rawBundle.stops : [];
+  for (const tuple of rawStops) {
+    if (!Array.isArray(tuple) || tuple.length < 3) continue;
+    const lat = Number(tuple[0]);
+    const lon = Number(tuple[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    piers.push({
+      ad: String(tuple[2] || "").trim(),
+      lat,
+      lon,
+      op: "Şehir Hatları / Deniz",
+    });
+  }
+  return piers;
+}
+
+export function resetIettStopCatalogCache() {
+  iettCache = null;
+  iettPromise = null;
+  minibusCache = null;
+  minibusPromise = null;
+  denizCache = null;
+  denizPromise = null;
+  metroFallbackCache = null;
+  metroFallbackPromise = null;
+}
+
+export async function loadIettStopCatalog(state = null) {
+  if (iettCache) {
+    if (state && !state.stopLinesIndex && iettCache.stopLinesIndex.size) {
+      state.stopLinesIndex = iettCache.stopLinesIndex;
+    }
+    return iettCache;
+  }
+  if (iettPromise) return iettPromise;
+
+  iettPromise = (async () => {
     try {
       let raw = await KV.get("iett.ag.v1", 7 * DAY_MS).catch(() => null);
-      if (!raw?.duraklar && typeof fetch === "function" && typeof window !== "undefined") {
-        const res = await fetch("./data/iett-ag.json").catch(() => null);
-        if (res?.ok) {
-          raw = await res.json().catch(() => null);
-          if (raw?.duraklar && raw?.hatlar?.length > 100) {
-            KV.set("iett.ag.v1", raw).catch(() => {});
-          }
+      if (!raw?.duraklar) {
+        raw = await fetchLocalDataJson("iett-ag.json");
+        if (raw?.duraklar && raw?.hatlar?.length > 100) {
+          KV.set("iett.ag.v1", raw).catch(() => {});
         }
       }
       if (raw?.duraklar) {
-        catalogCache = buildIettStopCatalog(raw);
-        if (state && !state.stopLinesIndex && catalogCache.stopLinesIndex.size) {
-          state.stopLinesIndex = catalogCache.stopLinesIndex;
+        iettCache = buildIettStopCatalog(raw);
+        if (state && !state.stopLinesIndex && iettCache.stopLinesIndex.size) {
+          state.stopLinesIndex = iettCache.stopLinesIndex;
         }
-        return catalogCache;
+        return iettCache;
       }
     } catch {
-      // ignore static catalog load errors
+      // ignore catalog load errors
     } finally {
-      catalogPromise = null;
+      iettPromise = null;
     }
-    return { stops: [], byCode: new Map(), stopLinesIndex: new Map() };
+    return { stops: [], byCode: new Map(), stopLinesIndex: new Map(), grid: new Map() };
   })();
 
-  return catalogPromise;
+  return iettPromise;
 }
 
-export function getLinesForStop(stop, state = null, catalog = catalogCache) {
+export async function loadMinibusStopCatalog() {
+  if (minibusCache) return minibusCache;
+  if (minibusPromise) return minibusPromise;
+  minibusPromise = (async () => {
+    try {
+      const raw = await fetchLocalDataJson("pilot-minibus-duraklar.json");
+      if (raw?.stops?.length) {
+        minibusCache = buildMinibusStopCatalog(raw);
+        return minibusCache;
+      }
+    } catch {
+      // ignore
+    } finally {
+      minibusPromise = null;
+    }
+    return { stops: [], grid: new Map() };
+  })();
+  return minibusPromise;
+}
+
+async function loadDenizPierFallback() {
+  if (denizCache) return denizCache;
+  if (denizPromise) return denizPromise;
+  denizPromise = (async () => {
+    try {
+      const raw = await fetchLocalDataJson("pilot-deniz.json");
+      denizCache = raw ? buildDenizPierList(raw) : [];
+      return denizCache;
+    } catch {
+      return [];
+    } finally {
+      denizPromise = null;
+    }
+  })();
+  return denizPromise;
+}
+
+async function loadMetroFallback() {
+  if (metroFallbackCache) return metroFallbackCache;
+  if (metroFallbackPromise) return metroFallbackPromise;
+  metroFallbackPromise = (async () => {
+    try {
+      const raw = await fetchLocalDataJson("metro-ag.json");
+      metroFallbackCache = raw ? { hatlar: raw.hatlar || [], istasyonlar: raw.istasyonlar || [] } : { hatlar: [], istasyonlar: [] };
+      return metroFallbackCache;
+    } catch {
+      return { hatlar: [], istasyonlar: [] };
+    } finally {
+      metroFallbackPromise = null;
+    }
+  })();
+  return metroFallbackPromise;
+}
+
+export function getLinesForStop(stop, state = null, catalog = iettCache) {
   const set = new Set();
   for (const h of stop?.hatlar || []) {
     if (h) set.add(String(h).trim());
@@ -297,52 +346,221 @@ export function formatPassingLinesPreview(lines, maxShow = 4) {
   return list.length > maxShow ? `${shown} +${list.length - maxShow}` : shown;
 }
 
-export function inferAreaName(center, fallbackLabel = "") {
-  if (!Core.gecerliKonum(center)) return fallbackLabel || t("nearby.thisArea");
-  let best = null;
-  let bestDist = Infinity;
-  for (const area of ISTANBUL_AREAS) {
-    const d = Core.mesafe(center, area);
-    if (d < bestDist) {
-      bestDist = d;
-      best = area;
-    }
-  }
-  if (best && bestDist <= 2800) return best.ad;
-  return fallbackLabel || t("nearby.thisArea");
+function railModeType(hatName) {
+  return /^T\d/i.test(String(hatName || "").trim()) ? "tram" : "rayli";
 }
 
-function insideBounds(bounds, lat, lon) {
-  if (!bounds) return true;
-  if (typeof bounds.contains === "function") return bounds.contains([lat, lon]);
-  if (
-    Number.isFinite(bounds.south) &&
-    Number.isFinite(bounds.north) &&
-    Number.isFinite(bounds.west) &&
-    Number.isFinite(bounds.east)
-  ) {
-    return lat >= bounds.south && lat <= bounds.north && lon >= bounds.west && lon <= bounds.east;
+function mergePiers(primaryPiers, fallbackPiers) {
+  const out = [...(primaryPiers || [])];
+  for (const pier of fallbackPiers || []) {
+    if (!Core.gecerliKonum(pier)) continue;
+    const norm = normalizeSearchText(pier.ad);
+    const exists = out.some(
+      (p) => Core.gecerliKonum(p) && Core.mesafe(p, pier) < 120 && (normalizeSearchText(p.ad).includes(norm) || norm.includes(normalizeSearchText(p.ad)))
+    );
+    if (!exists) out.push(pier);
   }
-  return true;
+  return out;
 }
 
 /**
- * Collect transit stops (IETT bus/metrobus, Metro/Tram/Funicular, Marmaray, Vapur)
- * around any reference point or map bounds in Istanbul.
+ * Load all Istanbul transit stops across all modes for the single clustered MapLibre GeoJSON layer.
+ */
+export async function loadAllIstanbulStops(state = null, options = {}) {
+  const [iettCatalog, minibusCatalog, liveMetroIst, liveMetroHat, mrIst, livePiers, denizPiers] = await Promise.all([
+    options.iettCatalog !== undefined ? Promise.resolve(options.iettCatalog) : loadIettStopCatalog(state),
+    options.minibusCatalog !== undefined ? Promise.resolve(options.minibusCatalog) : loadMinibusStopCatalog(),
+    options.metroIst !== undefined ? Promise.resolve(options.metroIst) : API.metro.istasyonlar().catch(() => []),
+    options.metroHat !== undefined ? Promise.resolve(options.metroHat) : API.metro.hatlar().catch(() => []),
+    options.mrIst !== undefined
+      ? Promise.resolve(options.mrIst)
+      : typeof API.marmaray?.istasyonlar === "function"
+      ? API.marmaray.istasyonlar().catch(() => [])
+      : Promise.resolve(API.marmaray?.istasyonlar || []),
+    options.iskeleler !== undefined ? Promise.resolve(options.iskeleler) : API.iskeleler().catch(() => []),
+    options.denizPiers !== undefined ? Promise.resolve(options.denizPiers) : loadDenizPierFallback(),
+  ]);
+
+  let metroIst = liveMetroIst;
+  let metroHat = liveMetroHat;
+  if ((!metroIst?.length || !metroHat?.length) && options.metroIst === undefined) {
+    const fb = await loadMetroFallback();
+    if (!metroIst?.length) metroIst = fb.istasyonlar;
+    if (!metroHat?.length) metroHat = fb.hatlar;
+  }
+
+  const all = [];
+  for (const st of iettCatalog?.stops || []) {
+    const preview = formatPassingLinesPreview(st.hatlar, 4);
+    all.push({
+      tur: "otobus",
+      kod: st.kod,
+      stopId: "",
+      ad: st.ad,
+      lat: st.lat,
+      lon: st.lon,
+      hatlar: st.hatlar,
+      alt: preview || t("nav.otobus"),
+      renk: "var(--mod-otobus)",
+    });
+  }
+
+  const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
+  for (const s of metroIst || []) {
+    if (!Core.gecerliKonum(s)) continue;
+    const h = hatMap.get(s.hatId);
+    const tur = railModeType(s.hat);
+    all.push({
+      tur,
+      id: s.id,
+      stopId: `metro:${s.id}`,
+      hatId: s.hatId,
+      hat: s.hat,
+      ad: s.ad,
+      lat: s.lat,
+      lon: s.lon,
+      alt: `${s.hat} · ${t("nav.rayli")}`,
+      renk: h?.renk || (tur === "tram" ? "var(--mod-tram)" : "var(--mod-metro)"),
+    });
+  }
+
+  for (const s of mrIst || []) {
+    if (!Core.gecerliKonum(s)) continue;
+    all.push({
+      tur: "marmaray",
+      id: "mr:" + s.ad,
+      stopId: "mr:" + s.ad,
+      idx: s.idx,
+      hat: "MR",
+      ad: s.ad,
+      lat: s.lat,
+      lon: s.lon,
+      alt: "Marmaray",
+      renk: "var(--mod-marmaray)",
+    });
+  }
+
+  for (const pier of mergePiers(livePiers, denizPiers)) {
+    if (!Core.gecerliKonum(pier)) continue;
+    all.push({
+      tur: "vapur",
+      ad: pier.ad,
+      hat: t("nav.vapur"),
+      op: pier.op || "Şehir Hatları",
+      lat: pier.lat,
+      lon: pier.lon,
+      alt: pier.op || "Şehir Hatları",
+      renk: "var(--mod-vapur)",
+    });
+  }
+
+  for (const mb of minibusCatalog?.stops || []) {
+    all.push({
+      tur: "minibus",
+      stopId: mb.stopId,
+      ad: mb.ad,
+      lat: mb.lat,
+      lon: mb.lon,
+      alt: t("discovery.minibusLabel"),
+      renk: "var(--mod-aktarma)",
+    });
+  }
+
+  return all;
+}
+
+/**
+ * Build a single compact GeoJSON FeatureCollection for MapLibre's clustered stop source.
+ */
+export function buildStopsGeoJson(stops) {
+  const features = [];
+  for (let i = 0; i < (stops || []).length; i++) {
+    const s = stops[i];
+    if (!Core.gecerliKonum(s)) continue;
+    features.push({
+      type: "Feature",
+      id: i + 1,
+      geometry: {
+        type: "Point",
+        coordinates: [s.lon, s.lat],
+      },
+      properties: {
+        tur: s.tur || "otobus",
+        ad: s.ad || "",
+        kod: s.kod || "",
+        stopId: s.stopId || "",
+        id: s.id != null ? String(s.id) : "",
+        hatId: s.hatId != null ? Number(s.hatId) : -1,
+        idx: Number.isInteger(s.idx) ? s.idx : -1,
+        hat: s.hat || "",
+        alt: s.alt || "",
+        op: s.op || "",
+      },
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/**
+ * Dynamically infer a human-readable area name from nearby stops (no hardcoded district list).
+ */
+export function inferAreaName(center, nearbyStops = [], fallbackLabel = "") {
+  if (fallbackLabel) return fallbackLabel;
+  if (Array.isArray(nearbyStops) && nearbyStops.length) {
+    const major = nearbyStops.find((s) => s.tur === "rayli" || s.tur === "tram" || s.tur === "marmaray" || s.tur === "vapur") || nearbyStops[0];
+    if (major?.ad) return major.ad;
+  }
+  return t("nearby.thisArea");
+}
+
+function getBoundsRect(bounds, center, radiusM) {
+  if (bounds) {
+    const south = typeof bounds.getSouth === "function" ? bounds.getSouth() : bounds.south;
+    const north = typeof bounds.getNorth === "function" ? bounds.getNorth() : bounds.north;
+    const west = typeof bounds.getWest === "function" ? bounds.getWest() : bounds.west;
+    const east = typeof bounds.getEast === "function" ? bounds.getEast() : bounds.east;
+    if ([south, north, west, east].every(Number.isFinite)) {
+      return { south, north, west, east };
+    }
+  }
+  const dLat = radiusM / 111000;
+  const dLon = radiusM / (111000 * Math.max(0.2, Math.cos((center.lat * Math.PI) / 180)));
+  return {
+    south: center.lat - dLat,
+    north: center.lat + dLat,
+    west: center.lon - dLon,
+    east: center.lon + dLon,
+  };
+}
+
+function insideRect(rect, lat, lon) {
+  return lat >= rect.south && lat <= rect.north && lon >= rect.west && lon <= rect.east;
+}
+
+/**
+ * Collect transit stops (IETT bus/metrobus, Metro, Tram, Funicular, Marmaray, Vapur, Minibus)
+ * around ANY center or viewport bounds across all 39 districts of Istanbul.
+ * Uses spatial grid indexing for sub-millisecond viewport queries.
  */
 export async function collectAreaStops(center, options = {}) {
   if (!Core.gecerliKonum(center)) return [];
   const {
     bounds = null,
-    radiusM = 950,
-    railRadiusM = 1500,
+    radiusM = 1200,
+    railRadiusM = 1800,
     limit = 20,
     state = null,
     includeTransitous = true,
+    includeMinibus = true,
   } = options;
 
-  const [iettCatalog, trStops, metroIst, metroHat, mrIst, iskeleler] = await Promise.all([
+  const [iettCatalog, minibusCatalog, trStops, liveMetroIst, liveMetroHat, mrIst, livePiers, denizPiers] = await Promise.all([
     options.iettCatalog !== undefined ? Promise.resolve(options.iettCatalog) : loadIettStopCatalog(state),
+    options.minibusCatalog !== undefined
+      ? Promise.resolve(options.minibusCatalog)
+      : includeMinibus
+      ? loadMinibusStopCatalog()
+      : Promise.resolve({ stops: [], grid: new Map() }),
     options.trStops !== undefined
       ? Promise.resolve(options.trStops)
       : includeTransitous && API.transitous?.yakinDuraklar
@@ -356,22 +574,27 @@ export async function collectAreaStops(center, options = {}) {
       ? API.marmaray.istasyonlar().catch(() => [])
       : Promise.resolve(API.marmaray?.istasyonlar || []),
     options.iskeleler !== undefined ? Promise.resolve(options.iskeleler) : API.iskeleler().catch(() => []),
+    options.denizPiers !== undefined ? Promise.resolve(options.denizPiers) : loadDenizPierFallback(),
   ]);
 
+  let metroIst = liveMetroIst;
+  let metroHat = liveMetroHat;
+  if ((!metroIst?.length || !metroHat?.length) && options.metroIst === undefined) {
+    const fb = await loadMetroFallback();
+    if (!metroIst?.length) metroIst = fb.istasyonlar;
+    if (!metroHat?.length) metroHat = fb.hatlar;
+  }
+
+  const rect = getBoundsRect(bounds, center, radiusM);
   const busStopsByCode = new Map();
   const busStopsList = [];
 
-  // 1) IETT bus stops from catalog (fast bounding-box prefilter before Haversine)
-  const effectiveBusRadius = bounds ? Math.max(radiusM, 2500) : radiusM;
-  const latPad = effectiveBusRadius / 111000;
-  const lonPad = effectiveBusRadius / (111000 * Math.max(0.2, Math.cos((center.lat * Math.PI) / 180)));
+  // 1) IETT bus/metrobus stops (via O(1) spatial grid when available)
+  const iettCandidates = iettCatalog?.grid?.size
+    ? querySpatialGrid(iettCatalog.grid, rect.south, rect.west, rect.north, rect.east)
+    : (iettCatalog?.stops || []).filter((st) => insideRect(rect, st.lat, st.lon));
 
-  for (const st of iettCatalog?.stops || []) {
-    if (bounds) {
-      if (!insideBounds(bounds, st.lat, st.lon)) continue;
-    } else if (Math.abs(st.lat - center.lat) > latPad || Math.abs(st.lon - center.lon) > lonPad) {
-      continue;
-    }
+  for (const st of iettCandidates) {
     const m = Core.mesafe(center, st);
     if (!bounds && m > radiusM) continue;
     const hatlar = st.hatlar || [];
@@ -398,7 +621,7 @@ export async function collectAreaStops(center, options = {}) {
     const lat = Number(st.lat);
     const lon = Number(st.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    if (bounds && !insideBounds(bounds, lat, lon)) continue;
+    if (bounds && !insideRect(rect, lat, lon)) continue;
     const m = Core.mesafe(center, { lat, lon });
     if (!bounds && m > Math.max(radiusM, 1200)) continue;
 
@@ -416,7 +639,7 @@ export async function collectAreaStops(center, options = {}) {
     if (!isFerry) {
       const normName = normalizeSearchText(ad);
       const nearMatch = busStopsList.find(
-        (b) => !b.stopId && Core.mesafe(b, { lat, lon }) < 45 && normalizeSearchText(b.ad) === normName
+        (b) => !b.stopId && Core.mesafe(b, { lat, lon }) < 55 && normalizeSearchText(b.ad) === normName
       );
       if (nearMatch) {
         if (stopId) nearMatch.stopId = stopId;
@@ -438,16 +661,17 @@ export async function collectAreaStops(center, options = {}) {
     });
   }
 
-  // 3) Metro / Tram / Funicular / Cable Car
+  // 3) Metro, Tramvay, Füniküler, Teleferik
   const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
   for (const s of metroIst || []) {
     if (!Core.gecerliKonum(s)) continue;
-    if (bounds && !insideBounds(bounds, s.lat, s.lon)) continue;
+    if (bounds && !insideRect(rect, s.lat, s.lon)) continue;
     const m = Core.mesafe(center, s);
     if (!bounds && m > railRadiusM) continue;
     const h = hatMap.get(s.hatId);
+    const tur = railModeType(s.hat);
     extraStops.push({
-      tur: "rayli",
+      tur,
       id: s.id,
       stopId: `metro:${s.id}`,
       hatId: s.hatId,
@@ -457,14 +681,14 @@ export async function collectAreaStops(center, options = {}) {
       lon: s.lon,
       m,
       alt: `${s.hat} · ${t("nav.rayli")}`,
-      renk: h?.renk || "var(--mod-metro)",
+      renk: h?.renk || (tur === "tram" ? "var(--mod-tram)" : "var(--mod-metro)"),
     });
   }
 
   // 4) Marmaray
   for (const s of mrIst || []) {
     if (!Core.gecerliKonum(s)) continue;
-    if (bounds && !insideBounds(bounds, s.lat, s.lon)) continue;
+    if (bounds && !insideRect(rect, s.lat, s.lon)) continue;
     const m = Core.mesafe(center, s);
     if (!bounds && m > railRadiusM) continue;
     extraStops.push({
@@ -482,16 +706,16 @@ export async function collectAreaStops(center, options = {}) {
     });
   }
 
-  // 5) Vapur piers (deduplicate against Transitous FERRY stops within 80 m with similar name)
+  // 5) Vapur / Deniz piers (including Adalar & Bosphorus)
   const ferryTransitous = extraStops.filter((s) => s.tur === "vapur");
-  for (const pier of iskeleler || []) {
+  for (const pier of mergePiers(livePiers, denizPiers)) {
     if (!Core.gecerliKonum(pier)) continue;
-    if (bounds && !insideBounds(bounds, pier.lat, pier.lon)) continue;
+    if (bounds && !insideRect(rect, pier.lat, pier.lon)) continue;
     const m = Core.mesafe(center, pier);
     if (!bounds && m > railRadiusM) continue;
     const pierNorm = normalizeSearchText(pier.ad);
     const existingFerry = ferryTransitous.find(
-      (f) => Core.mesafe(f, pier) < 100 && (normalizeSearchText(f.ad).includes(pierNorm) || pierNorm.includes(normalizeSearchText(f.ad)))
+      (f) => Core.mesafe(f, pier) < 120 && (normalizeSearchText(f.ad).includes(pierNorm) || pierNorm.includes(normalizeSearchText(f.ad)))
     );
     if (existingFerry) {
       existingFerry.op = pier.op || existingFerry.op || "Şehir Hatları";
@@ -511,14 +735,48 @@ export async function collectAreaStops(center, options = {}) {
     });
   }
 
+  // 6) Minibüs stops (spatial grid lookup, deduplicating exact overlapping names)
+  if (includeMinibus && minibusCatalog?.stops?.length) {
+    const mbCandidates = minibusCatalog.grid?.size
+      ? querySpatialGrid(minibusCatalog.grid, rect.south, rect.west, rect.north, rect.east)
+      : minibusCatalog.stops.filter((st) => insideRect(rect, st.lat, st.lon));
+    const seenMb = new Set();
+    for (const mb of mbCandidates) {
+      const m = Core.mesafe(center, mb);
+      if (!bounds && m > radiusM) continue;
+      const dedupKey = `${mb._norm}:${Math.round(mb.lat * 2000)}:${Math.round(mb.lon * 2000)}`;
+      if (seenMb.has(dedupKey)) continue;
+      seenMb.add(dedupKey);
+      extraStops.push({
+        tur: "minibus",
+        stopId: mb.stopId,
+        ad: mb.ad,
+        lat: mb.lat,
+        lon: mb.lon,
+        m,
+        alt: t("discovery.minibusLabel"),
+        renk: "var(--mod-aktarma)",
+      });
+    }
+  }
+
   const all = [...busStopsList, ...extraStops];
   all.sort((a, b) => a.m - b.m);
   return limit > 0 ? all.slice(0, limit) : all;
 }
 
+function medianCoordinate(points) {
+  if (!points.length) return null;
+  const lats = points.map((p) => p.lat).sort((a, b) => a - b);
+  const lons = points.map((p) => p.lon).sort((a, b) => a - b);
+  const mid = Math.floor(points.length / 2);
+  return { lat: lats[mid], lon: lons[mid] };
+}
+
 /**
- * Search Istanbul districts/neighborhoods and transit stops (bus, rail, marmaray, ferry).
- * Pure scoring over provided datasets.
+ * Search across ALL Istanbul stops (IETT, Metro, Tram, Marmaray, Vapur, Minibus)
+ * and optional geocoder place results (any of the 39 districts, neighborhoods, streets).
+ * Zero hardcoded area tables.
  */
 export function searchAreasAndStops(query, options = {}) {
   const qNorm = normalizeSearchText(query);
@@ -527,41 +785,38 @@ export function searchAreasAndStops(query, options = {}) {
 
   const {
     iettCatalog = null,
+    minibusCatalog = null,
     metroIst = [],
     metroHat = [],
     mrIst = [],
     iskeleler = [],
+    geocoderPlaces = [],
     maxAreas = 5,
     maxStops = 8,
   } = options;
 
-  // 1) District / neighborhood matches
+  // 1) Area / Place matches from geocoder (Transitous / OSM covers all 39 districts, mahalles, semts)
   const areaScored = [];
-  for (const area of AREA_INDEX) {
-    let score = 0;
-    if (area._norm === qNorm || area._compact === qCompact) score = 100;
-    else if (area._norm.startsWith(qNorm) || area._compact.startsWith(qCompact)) score = 85;
-    else if (area._aliasNorms.some((a) => a === qNorm)) score = 82;
-    else if (area._aliasNorms.some((a) => a.startsWith(qNorm) || a.includes(qNorm))) score = 70;
-    else if (area._norm.includes(qNorm) || area._compact.includes(qCompact)) score = 62;
-    else if (area._ilceNorm.startsWith(qNorm)) score = 50;
-    if (score > 0) {
-      areaScored.push({
-        kind: "area",
-        ad: area.ad,
-        ilce: area.ilce,
-        lat: area.lat,
-        lon: area.lon,
-        zoom: area.zoom || 15,
-        alt: area.ilce === area.ad ? t("discovery.districtLabel") : `${area.ilce} · ${t("discovery.neighborhoodLabel")}`,
-        score,
-      });
-    }
+  for (let i = 0; i < (geocoderPlaces || []).length; i++) {
+    const place = geocoderPlaces[i];
+    if (!Core.gecerliKonum(place) || place.tur === "durak") continue;
+    const norm = normalizeSearchText(place.ad);
+    const comp = compactText(place.ad);
+    let score = 78 - Math.min(20, i * 3);
+    if (norm === qNorm || comp === qCompact) score = 104 - Math.min(10, i * 2);
+    else if (norm.startsWith(qNorm) || comp.startsWith(qCompact)) score = 92 - Math.min(10, i * 2);
+    areaScored.push({
+      kind: "area",
+      ad: place.ad,
+      lat: place.lat,
+      lon: place.lon,
+      zoom: 14,
+      alt: place.alt || t("discovery.areaTag"),
+      score,
+    });
   }
-  areaScored.sort((a, b) => b.score - a.score || a.ad.localeCompare(b.ad, "tr"));
-  const areas = areaScored.slice(0, maxAreas);
 
-  // 2) Stop matches across Metro, Marmaray, Vapur, and IETT bus stops
+  // 2) Stop matches across Metro/Tram, Marmaray, Vapur, IETT bus, and Minibus
   const stopScored = [];
   const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
 
@@ -577,9 +832,10 @@ export function searchAreasAndStops(query, options = {}) {
     else if (hatNorm === qNorm) score = 55;
     if (score > 0) {
       const h = hatMap.get(s.hatId);
+      const tur = railModeType(s.hat);
       stopScored.push({
         kind: "stop",
-        tur: "rayli",
+        tur,
         id: s.id,
         stopId: `metro:${s.id}`,
         hatId: s.hatId,
@@ -588,7 +844,7 @@ export function searchAreasAndStops(query, options = {}) {
         lat: s.lat,
         lon: s.lon,
         alt: `${s.hat} · ${t("nav.rayli")}`,
-        renk: h?.renk || "var(--mod-metro)",
+        renk: h?.renk || (tur === "tram" ? "var(--mod-tram)" : "var(--mod-metro)"),
         score,
       });
     }
@@ -643,6 +899,7 @@ export function searchAreasAndStops(query, options = {}) {
     }
   }
 
+  const areaCandidateStops = [];
   for (const st of iettCatalog?.stops || []) {
     const codeMatch = st.kod === qCompact || (qCompact.length >= 4 && st.kod.startsWith(qCompact));
     const norm = st._norm || normalizeSearchText(st.ad);
@@ -653,6 +910,7 @@ export function searchAreasAndStops(query, options = {}) {
     else if (norm.startsWith(qNorm) || comp.startsWith(qCompact)) score = 76;
     else if (norm.includes(qNorm) || comp.includes(qCompact)) score = 58;
     if (score > 0) {
+      if (!codeMatch) areaCandidateStops.push(st);
       const lineBoost = Math.min(8, (st.hatlar?.length || 0) * 0.5);
       const preview = formatPassingLinesPreview(st.hatlar, 4);
       stopScored.push({
@@ -671,11 +929,59 @@ export function searchAreasAndStops(query, options = {}) {
     }
   }
 
+  // Minibüs stop matches (keep lighter weight than major transit hubs when tied)
+  const seenMbNames = new Set();
+  for (const mb of minibusCatalog?.stops || []) {
+    const norm = mb._norm || normalizeSearchText(mb.ad);
+    const comp = mb._compact || compactText(mb.ad);
+    let score = 0;
+    if (norm === qNorm || comp === qCompact) score = 84;
+    else if (norm.startsWith(qNorm) || comp.startsWith(qCompact)) score = 70;
+    else if (norm.includes(qNorm) || comp.includes(qCompact)) score = 52;
+    if (score > 0) {
+      const key = `${norm}:${Math.round(mb.lat * 100)}:${Math.round(mb.lon * 100)}`;
+      if (seenMbNames.has(key)) continue;
+      seenMbNames.add(key);
+      stopScored.push({
+        kind: "stop",
+        tur: "minibus",
+        stopId: mb.stopId,
+        ad: mb.ad,
+        lat: mb.lat,
+        lon: mb.lon,
+        alt: t("discovery.minibusLabel"),
+        renk: "var(--mod-aktarma)",
+        score,
+      });
+    }
+  }
+
+  // If no geocoder area matched yet (e.g. offline or instant keystroke before geocoder resolves),
+  // dynamically derive an area centroid from matching stops across Istanbul — zero hardcoded list!
+  if (!areaScored.length && !/^\d+$/.test(qCompact) && qNorm.length >= 3) {
+    const clusterSeeds = [...areaCandidateStops, ...stopScored.filter((s) => s.tur !== "minibus")];
+    if (clusterSeeds.length >= 2) {
+      const center = medianCoordinate(clusterSeeds);
+      if (center) {
+        areaScored.push({
+          kind: "area",
+          ad: titleCaseTr(query.trim()),
+          lat: center.lat,
+          lon: center.lon,
+          zoom: 14,
+          alt: t("discovery.areaStopsCount", { n: clusterSeeds.length }),
+          score: 97,
+        });
+      }
+    }
+  }
+
+  areaScored.sort((a, b) => b.score - a.score || a.ad.localeCompare(b.ad, "tr"));
+  const areas = areaScored.slice(0, maxAreas);
+
   stopScored.sort((a, b) => b.score - a.score || a.ad.localeCompare(b.ad, "tr"));
   const stops = stopScored.slice(0, maxStops);
 
-  // Merge: exact/prefix area match rises to the top so typing "Kadıköy", "Moda", "Üsküdar" opens the area first;
-  // exact stop code or stop name without an exact area match rises to the top for stop queries.
   const results = [...areas, ...stops].sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     if (a.kind !== b.kind) return a.kind === "area" ? -1 : 1;
@@ -719,7 +1025,6 @@ export function filterStopAnnouncements(duyurular, stop, lines = []) {
       matchesStop,
     });
   }
-  // Stop-mentioning announcements first, then line announcements
   out.sort((a, b) => Number(b.matchesStop) - Number(a.matchesStop));
   return out;
 }

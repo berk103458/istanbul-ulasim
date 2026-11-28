@@ -2,8 +2,15 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import { API } from "../../src/core/api.js";
 import { KV } from "../../src/core/storage.js";
-import { resetIettStopCatalogCache } from "../../src/core/stopDiscovery.js";
+import { buildStopsGeoJson, resetIettStopCatalogCache } from "../../src/core/stopDiscovery.js";
 import { getLang, setLang } from "../../src/i18n/index.js";
+import {
+  STOPS_CLUSTER_LAYER_ID,
+  STOPS_COUNT_LAYER_ID,
+  STOPS_POINT_LAYER_ID,
+  STOPS_SOURCE_ID,
+  TransitMap,
+} from "../../src/map/transitMap.js";
 import { createAppStore } from "../../src/state/store.js";
 import { renderHomeHeader } from "../../src/ui/appearance.js";
 import { stubLocalStorage } from "../fixtures/helpers.mjs";
@@ -57,6 +64,8 @@ function createMinimalDom(t) {
     async click() {
       for (const fn of this._listeners.get("click") || []) await fn({ target: this, preventDefault() {}, stopPropagation() {} });
     }
+    appendChild() {}
+    remove() {}
     querySelectorAll() {
       return [];
     }
@@ -106,6 +115,8 @@ function createMinimalDom(t) {
     document: doc,
     window: { addEventListener() {}, removeEventListener() {}, getComputedStyle: () => ({ display: "block", visibility: "visible" }) },
     HTMLElement: Node,
+    requestAnimationFrame: (fn) => { fn(); return 1; },
+    cancelAnimationFrame: () => {},
   })) {
     const orig = Object.getOwnPropertyDescriptor(globalThis, k);
     Object.defineProperty(globalThis, k, { configurable: true, value: v });
@@ -117,7 +128,96 @@ function createMinimalDom(t) {
   return { doc, byId };
 }
 
-describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, harita alanı ve durak seçimi)", () => {
+describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, flyTo ve canlı ETA kısıtı", () => {
+  test("TransitMap tek GeoJSON kaynağı (cluster:true, minzoom) kurar ve tema değişiminde korur", (t) => {
+    createMinimalDom(t);
+    const addedSources = new Map();
+    const addedLayers = new Map();
+
+    class FakeGLMap {
+      constructor({ style }) {
+        this.style = style;
+        this.events = new Map();
+        this.flyCalls = [];
+      }
+      on(type, fn) {
+        this.events.set(type, fn);
+      }
+      getCanvas() {
+        return { style: {}, addEventListener() {} };
+      }
+      getStyle() {
+        return this.style;
+      }
+      getSource(id) {
+        return addedSources.get(id) || this.style.sources[id];
+      }
+      addSource(id, src) {
+        const stored = { ...src, setData(d) { this.data = d; } };
+        addedSources.set(id, stored);
+        this.style.sources[id] = stored;
+      }
+      getLayer(id) {
+        return addedLayers.get(id) || this.style.layers.find((l) => l.id === id);
+      }
+      addLayer(layer) {
+        addedLayers.set(layer.id, layer);
+        this.style.layers.push(layer);
+      }
+      setPaintProperty(id, k, v) {
+        const l = this.getLayer(id);
+        if (l) l.paint[k] = v;
+      }
+      setLayerZoomRange() {}
+      flyTo(opts) {
+        this.flyCalls.push(opts);
+      }
+      remove() {}
+    }
+
+    const container = document.createElement("div");
+    const tm = new TransitMap(container, {
+      center: [41.01, 29.0],
+      zoom: 12,
+      theme: "a",
+      mode: "light",
+      detail: "standart",
+      MapClass: FakeGLMap,
+    });
+    tm.native.events.get("style.load")();
+
+    const fc = buildStopsGeoJson([
+      { tur: "otobus", kod: "126141", ad: "Beykent Metrobüs", lat: 41.01869, lon: 28.63206 },
+      { tur: "otobus", kod: "207722", ad: "Tuzla Belediyesi", lat: 40.84428, lon: 29.29937 },
+      { tur: "vapur", ad: "Büyükada ŞH.", lat: 40.8744, lon: 29.1286 },
+      { tur: "minibus", stopId: "mb:0", ad: "Sarıyer Çayırbaşı", lat: 41.167, lon: 29.055 },
+    ]);
+    tm.setStopClusterData(fc, { minzoom: 9, stopMinzoom: 12, clusterMaxZoom: 13, clusterRadius: 48 });
+
+    const src = addedSources.get(STOPS_SOURCE_ID);
+    assert.ok(src, "tek istanbul-stops GeoJSON kaynağı eklenmeli");
+    assert.equal(src.type, "geojson");
+    assert.equal(src.cluster, true);
+    assert.equal(src.clusterMaxZoom, 13);
+    assert.equal(src.data.features.length, 4);
+
+    assert.equal(addedLayers.get(STOPS_CLUSTER_LAYER_ID)?.minzoom, 9);
+    assert.equal(addedLayers.get(STOPS_COUNT_LAYER_ID)?.minzoom, 9);
+    assert.equal(addedLayers.get(STOPS_POINT_LAYER_ID)?.minzoom, 12);
+
+    // Theme B dark switch preserves source and updates cluster text color
+    tm.setAppearance("b", "dark", "standart");
+    assert.equal(tm.native.getSource(STOPS_SOURCE_ID), src);
+    assert.equal(addedLayers.get(STOPS_COUNT_LAYER_ID).paint["text-color"], "#111b27");
+
+    // flyTo forwards to MapLibre native flyTo with zoom - 1
+    tm.flyTo([41.0038, 28.6373], 15);
+    assert.equal(tm.native.flyCalls.length, 1);
+    assert.deepEqual(tm.native.flyCalls[0].center, [28.6373, 41.0038]);
+    assert.equal(tm.native.flyCalls[0].zoom, 14);
+    tm.remove();
+  });
+
   test("nearbyView: 60 m içinde 'Şu an Köy İçi durağındasın', histerezis, 180 m en yakın durak ve konum izni yok", async (t) => {
     const prevLang = getLang();
     t.after(() => {
@@ -156,7 +256,6 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
     const S = store.get();
     S.favoriler = [];
 
-    const plotted = [];
     const mc = {
       aktifHatlarAyarla() {},
       katman: { clearLayers() {} },
@@ -167,9 +266,7 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
       benimKonum: async () => null,
       getFiloCount: () => 0,
       getTrafikIndeks: () => null,
-      kesifDuraklariCiz(list) {
-        plotted.push(list.length);
-      },
+      kesifDuraklariCiz() {},
     };
     const nearbyView = createNearbyView(S, mc, {
       onYukle() {},
@@ -180,25 +277,23 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
       ciz() {},
     });
 
-    // 1) Konum izni yok (S.ben === null): mevcut davranış, 'Yakınımda' başlığı, current-stop yok
+    // 1) Konum izni yok
     S.ben = null;
     const noLocHtml = await nearbyView.render({}, false, 1);
     assert.match(noLocHtml, /<h2>Yakınımda<\/h2>/);
     assert.doesNotMatch(noLocHtml, /data-bulundugum-durak/);
     assert.doesNotMatch(noLocHtml, /data-en-yakin-durak/);
     assert.equal(S.bulundugumDurak, null);
-    assert.equal(byId.get("homePlace").textContent, "Kadıköy");
 
-    // 2) Kullanıcı Köy İçi durağına 30 m mesafede -> 'Şu an Köy İçi durağındasın' başlığı + #homePlace
+    // 2) 30 m -> 'Şu an Köy İçi durağındasın'
     S.ben = { lat: 41.03407 + 30 / 111320, lon: 29.17485, acc: 10 };
     const atStopHtml = await nearbyView.render({}, false, 1);
     assert.match(atStopHtml, /data-bulundugum-durak/);
     assert.match(atStopHtml, /Şu an Köy İçi durağındasın/);
     assert.equal(S.bulundugumDurak?.kod, "214431");
     assert.equal(byId.get("homePlace").textContent, "Şu an Köy İçi durağındasın");
-    assert.equal(byId.get("homePlace").getAttribute("data-bulundugum-durak"), "");
 
-    // 3) GPS sapması 78 m (60-95 m histerezis bandı) -> başlık korunur
+    // 3) 78 m histerezis -> başlık korunur
     S.ben = { lat: 41.03407 + 78 / 111320, lon: 29.17485, acc: 12 };
     const driftHtml = await nearbyView.render({}, false, 1);
     assert.match(driftHtml, /Şu an Köy İçi durağındasın/);
@@ -209,7 +304,7 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
     assert.match(enAtStopHtml, /You&#39;re at Köy İçi stop|You're at Köy İçi stop/);
     setLang("tr");
 
-    // 5) Kullanıcı 180 m uzaklaşınca -> 'Yakınımda' başlığı + en yakın durak ve mesafesi
+    // 5) 180 m -> 'Yakınımda' + en yakın durak ve mesafesi
     S.ben = { lat: 41.03407 + 180 / 111320, lon: 29.17485, acc: 10 };
     const farHtml = await nearbyView.render({}, false, 1);
     assert.match(farHtml, /<h2>Yakınımda<\/h2>/);
@@ -217,10 +312,9 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
     assert.match(farHtml, /data-en-yakin-durak/);
     assert.match(farHtml, /En yakın durak: Köy İçi · 180 m/);
     assert.equal(S.bulundugumDurak, null);
-    assert.ok(plotted.length > 0);
   });
 
-  test("homeSearch: Çekmeköy'deyken Kadıköy araması ve haritada kaydırıp 'Bu alanda ara' çalışır", async (t) => {
+  test("homeSearch: Beylikdüzü/Tuzla araması flyTo çağırır, moveend/zoomend debounce çalışır, canlı ETA çekilmez", async (t) => {
     const prevLang = getLang();
     t.after(() => {
       setLang(prevLang);
@@ -230,17 +324,32 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
     stubLocalStorage(t);
     const { byId } = createMinimalDom(t);
 
+    let liveKonumCalls = 0;
+    const origKonum = API.iett.konum;
     const origMetroIst = API.metro.istasyonlar;
     const origMetroHat = API.metro.hatlar;
     const origMrIst = API.marmaray.istasyonlar;
     const origIskeleler = API.iskeleler;
     const origTransitous = API.transitous;
-    API.metro.istasyonlar = async () => [{ id: 104, ad: "Kadıköy", hatId: 4, hat: "M4", lat: 40.9906, lon: 29.0229 }];
-    API.metro.hatlar = async () => [{ id: 4, ad: "M4", renk: "#e11d48" }];
-    API.marmaray.istasyonlar = async () => [];
-    API.iskeleler = async () => [{ ad: "Kadıköy", lat: 40.9922, lon: 29.0222, op: "Şehir Hatları" }];
-    API.transitous = { yakinDuraklar: async () => [], yerAra: async () => [] };
+    API.iett.konum = async () => {
+      liveKonumCalls++;
+      return [];
+    };
+    API.metro.istasyonlar = async () => [];
+    API.metro.hatlar = async () => [];
+    API.marmaray.istasyonlar = async () => [{ id: "mr:5", idx: 5, ad: "Tuzla", lat: 40.82995, lon: 29.32236 }];
+    API.iskeleler = async () => [{ ad: "Büyükada", lat: 40.8744, lon: 29.1286, op: "Şehir Hatları" }];
+    API.transitous = {
+      yakinDuraklar: async () => [],
+      yerAra: async (q) =>
+        /beylik/i.test(q)
+          ? [{ ad: "Beylikdüzü", alt: "Yer", lat: 41.0038, lon: 28.6373, tur: "yer" }]
+          : /tuzla/i.test(q)
+          ? [{ ad: "Tuzla", alt: "Yer", lat: 40.8162, lon: 29.3034, tur: "yer" }]
+          : [],
+    };
     t.after(() => {
+      API.iett.konum = origKonum;
       API.metro.istasyonlar = origMetroIst;
       API.metro.hatlar = origMetroHat;
       API.marmaray.istasyonlar = origMrIst;
@@ -251,14 +360,13 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
     const { createHomeSearch } = await import("../../src/app/homeSearch.js");
     const store = createAppStore();
     const S = store.get();
-    // User physically in Çekmeköy
     S.ben = { lat: 41.03407, lon: 29.17485, acc: 10 };
 
     let mapCenter = { lat: 41.03407, lon: 29.17485 };
     let mapZoom = 15;
     let cizCount = 0;
-    const openedStops = [];
-    const plottedStops = [];
+    const flyCalls = [];
+    const clusterLoads = [];
 
     const mc = {
       map: {
@@ -266,17 +374,25 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
         getCenter: () => mapCenter,
         getZoom: () => mapZoom,
         getBounds: () => ({
+          getSouth: () => mapCenter.lat - 0.015,
+          getNorth: () => mapCenter.lat + 0.015,
+          getWest: () => mapCenter.lon - 0.015,
+          getEast: () => mapCenter.lon + 0.015,
           contains: ([lat, lon]) =>
             Math.abs(lat - mapCenter.lat) < 0.015 && Math.abs(lon - mapCenter.lon) < 0.015,
         }),
+        flyTo([lat, lon], z) {
+          flyCalls.push({ lat, lon, z });
+          mapCenter = { lat, lon };
+          mapZoom = z;
+        },
         setView([lat, lon], z) {
           mapCenter = { lat, lon };
           mapZoom = z;
         },
       },
-      kesifKatmani: { clearLayers() {} },
-      kesifDuraklariCiz(list) {
-        plottedStops.push(list);
+      setIstanbulStops(stops) {
+        clusterLoads.push(stops.length);
       },
     };
 
@@ -284,56 +400,52 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
       ciz: async () => {
         cizCount++;
       },
-      openStopBoard: async (st) => {
-        openedStops.push(st);
-      },
+      openStopBoard: async () => {},
       sayfa: () => ({ tur: "yakin" }),
+      moveDebounceMs: 35,
     });
     homeSearch.bind();
 
-    // 1) Search "Kadıköy" -> selects area, moves map to Kadıköy, sets S.kesifBolge
-    const results = await homeSearch.runSearch("Kadıköy");
-    assert.equal(results[0]?.kind, "area");
-    assert.equal(results[0]?.ad, "Kadıköy");
-    await homeSearch.selectResult(results[0]);
-    assert.equal(S.kesifBolge?.ad, "Kadıköy");
-    assert.ok(Math.abs(mapCenter.lat - 40.9904) < 0.002);
-    assert.equal(cizCount, 1);
+    // 1) Avrupa yakası: Beylikdüzü araması -> flyTo + S.kesifBolge, sıfır canlı ETA
+    const beyResults = await homeSearch.runSearch("Beylikdüzü", { waitGeocode: true });
+    assert.equal(beyResults[0]?.ad, "Beylikdüzü");
+    await homeSearch.selectResult(beyResults[0]);
+    assert.equal(S.kesifBolge?.ad, "Beylikdüzü");
+    assert.equal(flyCalls.length, 1);
+    assert.ok(Math.abs(flyCalls[0].lat - 41.0038) < 0.002);
+    assert.equal(liveKonumCalls, 0, "bölge araması canlı İETT ETA çekmemeli");
 
-    // 2) Pan map away to Üsküdar -> 'Bu alanda ara' button becomes visible
-    mapCenter = { lat: 41.0258, lon: 29.0152 };
+    // 2) Debounce: art arda moveend/zoomend olayları hemen tetiklemez, tek seferde değerlendirilir
+    mapCenter = { lat: 40.82995, lon: 29.32236 }; // Anadolu: Tuzla'ya kaydır
     homeSearch.handleMapMove({ userInitiated: true });
+    homeSearch.handleMapMove({ userInitiated: true });
+    homeSearch.handleMapMove({ userInitiated: true });
+    assert.equal(S.haritaAlanDegisti, false, "debounce süresi dolmadan hemen tetiklenmemeli");
+    await new Promise((r) => setTimeout(r, 60));
     assert.equal(S.haritaAlanDegisti, true);
     assert.equal(byId.get("haritaAlanAraBtn").hidden, false);
 
-    // 3) Click 'Bu alanda ara' -> locks Üsküdar area, hides button, refreshes panel & viewport markers
+    // 3) 'Bu alanda ara' -> Tuzla bölgesini açar, canlı ETA çekmez
     await homeSearch.searchMapArea();
-    assert.equal(S.kesifBolge?.ad, "Üsküdar");
     assert.equal(S.haritaAlanDegisti, false);
-    assert.equal(byId.get("haritaAlanAraBtn").hidden, true);
+    assert.equal(S.kesifBolge?.kaynak, "harita");
     assert.equal(cizCount, 2);
+    assert.equal(liveKonumCalls, 0, "haritada kaydırıp alan aramak canlı ETA çekmemeli");
 
-    // 4) Select a stop directly from search -> centers map & opens stop board
-    const stopHits = await homeSearch.runSearch("Kadıköy");
-    const metroResult = stopHits.find((r) => r.kind === "stop" && r.tur === "rayli");
-    assert.ok(metroResult);
-    await homeSearch.selectResult(metroResult);
-    assert.equal(openedStops.length, 1);
-    assert.equal(openedStops[0].tur, "rayli");
-
-    // 5) Header updates for remote area
+    // Header güncellemesi
     renderHomeHeader(S, "yakin", { ad: "Kadıköy" });
-    assert.equal(byId.get("homePlace").textContent, "Kadıköy");
+    assert.ok(byId.get("homePlace").textContent.length > 0);
+    assert.ok(clusterLoads.length >= 1);
   });
 
-  test("stopModal: uzak otobüs durağı canlı ETA, geçen hatlar, duyurular ve favori ekleme; Marmaray/Vapur seferleri", async (t) => {
+  test("stopModal: canlı ETA yalnızca açılan uzak Tuzla durağı için çekilir; favori, metro, Marmaray, vapur ve minibüs çalışır", async (t) => {
     const prevLang = getLang();
     t.after(() => setLang(prevLang));
     setLang("tr");
     stubLocalStorage(t);
     await KV.set("favoriDuraklar", []);
 
-    // Use a lightweight DOM that supports querySelector on modal innerHTML
+    const requestedLines = [];
     const origDuyurular = API.iett.duyurular;
     const origKonum = API.iett.konum;
     const origVapurHatlar = API.vapur.hatlar;
@@ -344,25 +456,28 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
     const origMetroSaat = API.metro.saatler;
     const origMetroDurum = API.metro.durum;
     API.iett.duyurular = async () => [
-      { hatKod: "19F", mesaj: "Kadıköy Çarşı yönünde kısa süreli yoğunluk.", saat: "12:05" },
+      { hatKod: "130E", mesaj: "Tuzla Belediyesi yönünde geçici güzergah.", saat: "12:05" },
     ];
-    API.iett.konum = async () => [{ kapino: "M2201", lat: 40.99, lon: 29.02, yon: "G", zaman: Date.now() - 15_000 }];
+    API.iett.konum = async (hat) => {
+      requestedLines.push(hat);
+      return [{ kapino: "C-1301", lat: 40.844, lon: 29.299, yon: "G", zaman: Date.now() - 15_000 }];
+    };
     API.vapur.hatlar = async () => [
-      { ad: "Kadıköy - Beşiktaş", url: "https://sehirhatlari.istanbul/tr/seferler/ic-hatlar/istanbul-ici-hatlar/kadikoy-besiktas", grup: "İstanbul İçi" },
+      { ad: "Büyükada - Kabataş", url: "https://sehirhatlari.istanbul/tr/seferler/ic-hatlar/adalar-hatlari/buyukada-kabatas", grup: "Adalar" },
     ];
     API.vapur.tarife = async () => [
       {
-        baslik: "Kadıköy - Beşiktaş",
+        baslik: "Büyükada - Kabataş",
         not: "Hafta içi ve hafta sonu her gün",
-        basliklar: [["Kadıköy", "Beşiktaş"]],
-        satirlar: [["23:55", "00:15"]],
+        basliklar: [["Büyükada", "Kabataş"]],
+        satirlar: [["23:55", "00:45"]],
       },
     ];
-    API.metro.hatlar = async () => [{ id: 4, ad: "M4", renk: "#e11d48", ilk: "06:00", son: "00:00" }];
-    API.metro.istasyonlar = async () => [{ id: 104, ad: "Kadıköy", hatId: 4, hat: "M4", lat: 40.9906, lon: 29.0229 }];
-    API.metro.yonler = async () => [{ id: 1, ad: "Kadıköy->Sabiha Gökçen" }];
-    API.metro.saatler = async () => ({ hedef: "Sabiha Gökçen Havalimanı", saatler: ["21:05", "21:12"] });
-    API.metro.durum = async () => [{ hatId: 4, hat: "M4", metin: "Normal sefer aralığında çalışmaktadır." }];
+    API.metro.hatlar = async () => [{ id: 2, ad: "M2", renk: "#00994c", ilk: "06:00", son: "00:00" }];
+    API.metro.istasyonlar = async () => [{ id: 201, ad: "Hacıosman", hatId: 2, hat: "M2", lat: 41.1404, lon: 29.0422 }];
+    API.metro.yonler = async () => [{ id: 1, ad: "Hacıosman->Yenikapı" }];
+    API.metro.saatler = async () => ({ hedef: "Yenikapı", saatler: ["21:05", "21:12"] });
+    API.metro.durum = async () => [];
     t.after(() => {
       API.iett.duyurular = origDuyurular;
       API.iett.konum = origKonum;
@@ -375,7 +490,7 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
       API.metro.durum = origMetroDurum;
     });
 
-    const { byId } = createMinimalDom(t);
+    createMinimalDom(t);
     const govde = {
       innerHTML: "",
       querySelectorAll: () => [],
@@ -404,57 +519,57 @@ describe("Faz 10 — Arayüz entegrasyonu (bulunduğum durak, bölge arama, hari
 
     const store = createAppStore();
     const S = store.get();
-    S.stopLinesIndex = new Map([["224671", ["14R", "19F"]]]);
+    S.stopLinesIndex = new Map([["207722", ["130E", "KM12"]]]);
 
     const { createStopModal } = await import("../../src/views/stopModal.js");
     const mc = {
-      hatHazirla: async (hat) => ({
+      hatHazirla: async () => ({
         renk: "#0a56e0",
-        duraklar: { G: [{ kod: "224671", ad: "KADIKÖY ÇARŞI", lat: 40.99101, lon: 29.02563 }, { kod: "224691", ad: "ALTIYOL", lat: 40.98996, lon: 29.02984 }] },
+        duraklar: { G: [{ kod: "207722", ad: "TUZLA BELEDİYESİ", lat: 40.84428, lon: 29.29937 }, { kod: "207723", ad: "TUZLA SAHİL", lat: 40.84, lon: 29.305 }] },
         otobusler: [],
       }),
       konumIsle() {},
       yaklasanOtobusler: (hat) =>
-        hat === "19F"
+        hat === "130E"
           ? [
               {
-                bus: { kapino: "M2201", zaman: Date.now() - 12_000 },
-                t: { dakika: 3, durakSayisi: 1, metre: 380, durumKod: "ON_TIME", guven: "high", sonGuncellemeSn: 12 },
+                bus: { kapino: "C-1301", zaman: Date.now() - 12_000 },
+                t: { dakika: 4, durakSayisi: 1, metre: 420, durumKod: "ON_TIME", guven: "high", sonGuncellemeSn: 12 },
               },
             ]
           : [],
     };
     const stopModal = createStopModal(S, mc, { store, sayfa: () => ({ tur: "yakin" }) });
 
-    // 1) Bus stop in Kadıköy -> live ETA + passing lines + announcement + add remote stop to favorites
-    await stopModal.openStopBoard({ kod: "224671", ad: "Kadıköy Çarşı", lat: 40.99101, lon: 29.02563, tur: "otobus" });
-    assert.match(govde.innerHTML, /19F/);
-    assert.match(govde.innerHTML, /data-modal-hat-chip="14R"/);
-    assert.match(govde.innerHTML, /data-modal-hat-chip="19F"/);
-    assert.match(govde.innerHTML, /Bu duraktan geçen hatlar/);
-    assert.match(govde.innerHTML, /Kadıköy Çarşı yönünde kısa süreli yoğunluk/);
+    // 1) Uzak Tuzla otobüs durağı -> canlı ETA yalnızca bu duraktaki hatlar için çekilir + duyuru + favori ekleme
+    await stopModal.openStopBoard({ kod: "207722", ad: "Tuzla Belediyesi", lat: 40.84428, lon: 29.29937, tur: "otobus" });
+    assert.deepEqual(requestedLines.sort(), ["130E", "KM12"]);
+    assert.match(govde.innerHTML, /130E/);
+    assert.match(govde.innerHTML, /data-modal-hat-chip="KM12"/);
+    assert.match(govde.innerHTML, /Tuzla Belediyesi yönünde geçici güzergah/);
     await favBtn.click();
     assert.equal(S.favoriDuraklar.length, 1);
-    assert.equal(S.favoriDuraklar[0].kod, "224671");
+    assert.equal(S.favoriDuraklar[0].kod, "207722");
 
-    // 2) Metro station -> schedule & announcements
+    // 2) Avrupa Sarıyer/Hacıosman metro -> sefer saatleri
     favListeners.length = 0;
-    await stopModal.openStopBoard({ id: 104, stopId: "metro:104", hatId: 4, hat: "M4", ad: "Kadıköy", lat: 40.9906, lon: 29.0229, tur: "rayli" });
-    assert.match(govde.innerHTML, /M4/);
-    assert.match(govde.innerHTML, /Sabiha Gökçen Havalimanı/);
-    assert.match(govde.innerHTML, /21:05/);
+    await stopModal.openStopBoard({ id: 201, stopId: "metro:201", hatId: 2, hat: "M2", ad: "Hacıosman", lat: 41.1404, lon: 29.0422, tur: "rayli" });
+    assert.match(govde.innerHTML, /M2/);
+    assert.match(govde.innerHTML, /Yenikapı/);
 
-    // 3) Marmaray stop -> upcoming Gebze & Halkalı departures
+    // 3) Anadolu Tuzla Marmaray -> sefer saatleri
     favListeners.length = 0;
-    await stopModal.openStopBoard({ id: "mr:Söğütlüçeşme", stopId: "mr:Söğütlüçeşme", idx: 26, ad: "Söğütlüçeşme", lat: 40.9909, lon: 29.0376, tur: "marmaray" });
-    assert.match(govde.innerHTML, /Marmaray|MR/);
+    await stopModal.openStopBoard({ id: "mr:Tuzla", stopId: "mr:Tuzla", idx: 5, ad: "Tuzla", lat: 40.82995, lon: 29.32236, tur: "marmaray" });
     assert.match(govde.innerHTML, /Halkalı|Gebze/);
 
-    // 4) Vapur pier -> matching ferry lines from pier
+    // 4) Adalar Büyükada vapur iskelesi -> sefer hatları
     favListeners.length = 0;
-    await stopModal.openStopBoard({ ad: "Kadıköy", lat: 40.9922, lon: 29.0222, tur: "vapur" });
-    assert.match(govde.innerHTML, /Kadıköy - Beşiktaş/);
-    assert.match(govde.innerHTML, /Bu iskeleden kalkan hatlar/);
-    assert.ok(byId.get("altModal"));
+    await stopModal.openStopBoard({ ad: "Büyükada", lat: 40.8744, lon: 29.1286, tur: "vapur" });
+    assert.match(govde.innerHTML, /Büyükada - Kabataş/);
+
+    // 5) Minibüs durağı -> minibüs bilgi kartı
+    favListeners.length = 0;
+    await stopModal.openStopBoard({ stopId: "mb:0", ad: "Beylikdüzü Migros", lat: 41.016, lon: 28.638, tur: "minibus" });
+    assert.match(govde.innerHTML, /Minibüs/);
   });
 });

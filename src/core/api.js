@@ -671,8 +671,8 @@ const transitous = {
       `${TR}geocode?text=${encodeURIComponent(metin)}&language=tr` +
       (yakin ? `&place=${yakin.lat},${yakin.lon}` : "&place=41.01,28.98");
     const l = JSON.parse(await http(u));
-    return l
-      .filter((x) => x.lat > 40.7 && x.lat < 41.4 && x.lon > 27.9 && x.lon < 29.95)
+    return (Array.isArray(l) ? l : [])
+      .filter((x) => Number.isFinite(x?.lat) && Number.isFinite(x?.lon))
       .map((x) => ({
         ad: x.name,
         alt: x.type === "STOP" ? "Durak" : x.type === "ADDRESS" ? "Adres" : "Yer",
