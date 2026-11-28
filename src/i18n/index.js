@@ -510,6 +510,7 @@ const STRINGS = {
     "settings.language": "Dil / Language",
     "settings.theme": "Tema",
     "settings.themeSystem": "Sistem",
+    "settings.version": "Sürüm {version}",
     "settings.themeLight": "Açık",
     "settings.themeDark": "Koyu",
     "settings.mapStyle": "Harita Stili",
@@ -1110,6 +1111,7 @@ const STRINGS = {
     "settings.language": "Dil / Language",
     "settings.theme": "Theme",
     "settings.themeSystem": "System",
+    "settings.version": "Version {version}",
     "settings.themeLight": "Light",
     "settings.themeDark": "Dark",
     "settings.mapStyle": "Map Style",
@@ -1247,6 +1249,8 @@ function syncDomLang() {
   setLabel("#isparkBtn", "map.isparkTitle", true);
   setLabel("#katmanBtn", "map.layersTitle", true);
   setLabel("#konumBtn", "map.locationTitle", true);
+  const profile = document.querySelector("#homeProfile");
+  if (profile) setLabel("#homeProfile", profile.dataset?.account === "true" ? "account.title" : "account.open");
 
   const secimYazi = document.querySelector("#secimBandiYazi");
   if (secimYazi) secimYazi.textContent = t("route.tapMapHint");

@@ -39,7 +39,10 @@
 .places-feedback, .places-results { overflow-wrap: anywhere; }
 .places-error, .places-body .places-danger { color: var(--hata); }
 .places-body .places-danger { border-color: var(--hata); }
-.places-email { font-weight: 650; }
+.places-email { font-weight: 650; overflow-wrap: anywhere; }
+.account-places { display: grid; gap: 8px; padding-block: 12px; border-block: 1px solid var(--cizgi); }
+.account-places :is(h4, p) { margin: 0; }
+.account-places h4 { font-family: var(--heading-font); font-weight: var(--heading-weight); }
 .place-list { list-style: none; padding: 0; margin: 0; }
 .place-row { display: flex; align-items: center; border-bottom: 1px solid var(--cizgi); }
 .places-results { display: grid; }

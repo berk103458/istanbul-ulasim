@@ -52,6 +52,30 @@ body[data-page="yakin"] .home-header {
 
 .home-wordmark h1 { display: none; }
 
+.home-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  gap: 8px;
+  align-items: center;
+}
+
+.home-profile {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--cizgi);
+  border-radius: 50%;
+  background: var(--kart);
+  color: var(--vurgu);
+  box-shadow: var(--golge-hafif);
+  font: 700 1.05rem/1 var(--heading-font);
+  cursor: pointer;
+}
+
+.home-profile span:empty, .home-profile[data-account="true"] svg { display: none; }
+.home-profile[data-account="true"] { background: var(--vurgu-yumusak); }
+
 .home-search {
   position: relative;
   width: 100%;

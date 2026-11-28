@@ -168,6 +168,8 @@ uygulamayı indirir. Her TestFlight derlemesi yüklendikten **90 gün** sonra so
 
 ## Yerel geliştirme özeti (Mac'siz hazırlık)
 
+Sürüm için `package.json` içindeki `version` ve `appBuild` alanlarını güncelleyin. `npx cap sync ios`, Xcode sürüm ayarlarını bu alanlardan üretir.
+
 ```bash
 npm ci
 npm run build

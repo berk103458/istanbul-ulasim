@@ -39,13 +39,19 @@
       <span id="homeBrand">İstanbul Ulaşım</span>
       <h1 id="homePlace">Kadıköy</h1>
     </div>
-    <div id="homeSearch" class="home-search">
-      <span class="home-search-icon" aria-hidden="true">
-        <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      </span>
-      <input type="search" id="homeSearchInput" class="home-search-input" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="homeSearchResults" placeholder="Semt, mahalle veya durak ara" aria-label="Semt, mahalle veya durak ara">
-      <button type="button" id="homeSearchClear" class="home-search-clear" aria-label="Temizle" hidden>&times;</button>
-      <div id="homeSearchResults" class="home-search-results" role="listbox" hidden></div>
+    <div class="home-search-row">
+      <div id="homeSearch" class="home-search">
+        <span class="home-search-icon" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <input type="search" id="homeSearchInput" class="home-search-input" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="homeSearchResults" placeholder="Semt, mahalle veya durak ara" aria-label="Semt, mahalle veya durak ara">
+        <button type="button" id="homeSearchClear" class="home-search-clear" aria-label="Temizle" hidden>&times;</button>
+        <div id="homeSearchResults" class="home-search-results" role="listbox" hidden></div>
+      </div>
+      <button type="button" id="homeProfile" class="home-profile" aria-haspopup="dialog" aria-label="Giriş / Kayıt" title="Giriş / Kayıt">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1"/></svg>
+        <span aria-hidden="true"></span>
+      </button>
     </div>
   </header>
   <header id="routeMast" class="route-mast"></header>

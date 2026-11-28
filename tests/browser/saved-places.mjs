@@ -3,9 +3,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import appPackage from "../../package.json" with { type: "json" };
 
 const origin = process.env.PLACES_TEST_ORIGIN || "http://127.0.0.1:8799";
 const screenshots = process.env.PLACES_SCREENSHOTS;
+const appVersion = appPackage.version.replace(/^(\d+\.\d+)\.0$/, "$1");
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : "playwright-core");
 const modes = screenshots ? [["a", "light"], ["a", "dark"], ["b", "light"], ["b", "dark"]] : [["a", "light"]];
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"], timeout: 15_000 });
@@ -25,15 +27,16 @@ async function verify(theme, mode) {
   page.setDefaultTimeout(12_000);
   const placeName = "Okul";
   const address = "Merkez Mahallesi Yunus Emre Caddesi 9/1";
-  const body = { email: `faz9-${randomUUID()}@example.test`, password: randomUUID() };
+  const body = { email: process.env.PLACES_TEST_EMAIL || `faz11-${randomUUID().slice(0, 8)}@example.test`, password: randomUUID() };
   let registered = false;
   let cleanupToken;
   const modal = page.locator("#altModal");
   const heading = (name) => modal.getByRole("heading", { name, exact: true });
   const control = (name) => modal.getByRole("button", { name, exact: true });
   const close = () => modal.locator("[data-modal-kapat]").click();
-  const screenshot = (name) => screenshots && page.screenshot({ path: join(screenshots, `faz9-${theme}-${mode}-${name}.png`), animations: "disabled" });
+  const screenshot = (name) => screenshots && page.screenshot({ path: join(screenshots, `faz11-${theme}-${mode}-${name}.png`), animations: "disabled" });
   const check = (label) => console.log(`  ✓ ${label}`);
+  const currentStop = () => page.locator(".current-stop-heading").filter({ hasText: /Şu an.*durağındasın/ }).waitFor();
 
   async function login() {
     await heading("Giriş yap").waitFor();
@@ -46,13 +49,13 @@ async function verify(theme, mode) {
     cleanupToken = (await result.json()).token;
   }
 
-  async function addWork(workAddress) {
+  async function addWork(workAddress, returnHeading = "Kayıtlı yerler") {
     await modal.getByRole("button", { name: /İş.*Adres ekle/ }).click();
     await modal.getByLabel("Adres", { exact: true }).fill(workAddress);
     await control("Haritadan seç").click();
     await modal.locator(".places-map .maplibregl-marker").waitFor();
     await control("Yeri kaydet").click();
-    await heading("Kayıtlı yerler").waitFor();
+    await heading(returnHeading).waitFor();
     await modal.getByText(workAddress, { exact: true }).waitFor();
   }
 
@@ -65,6 +68,17 @@ async function verify(theme, mode) {
     }, { theme, mode });
     await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 20_000 });
     await page.locator(`html[data-theme=${theme}][data-color-mode=${mode}]`).waitFor({ state: "attached" });
+    const profile = page.locator("#homeProfile");
+    await profile.locator("svg").waitFor();
+    const target = await profile.boundingBox();
+    assert.ok(target.width >= 44 && target.height >= 44);
+    assert.equal(await profile.getAttribute("aria-label"), "Giriş / Kayıt");
+    await currentStop();
+    await screenshot("misafir-ana-ekran");
+    await profile.click();
+    await heading("Giriş yap").waitFor();
+    await screenshot("misafir-giris");
+    await close();
     await page.locator('[data-sekme="rota"]').click();
     await page.locator("[data-yeri-yonet]").click();
     await heading("Kayıtlı yerler").waitFor();
@@ -86,15 +100,13 @@ async function verify(theme, mode) {
     await page.mouse.up();
     const markerLat = Number(await latInput.inputValue());
     assert.notEqual(markerLat, Number(latBefore));
-    await screenshot("01-adres");
     await control("Yeri kaydet").click();
     await heading("Kayıtlı yerler").waitFor();
     await modal.getByText(placeName, { exact: true }).waitFor();
-    await screenshot("02-yerler");
     check("Transitous → cadde sonucu → sürüklenen pin → misafir kaydı");
     await close();
     await page.locator('[data-sekme="yakin"]').click();
-    await page.locator(".current-stop-heading").filter({ hasText: /Şu an.*durağındasın/ }).waitFor();
+    await currentStop();
     const homeShortcuts = page.locator(".nearby-stops .places-shortcuts");
     await homeShortcuts.locator('[data-kayitli="ev"]').waitFor();
     await homeShortcuts.locator('[data-kayitli="is"]').waitFor();
@@ -105,16 +117,15 @@ async function verify(theme, mode) {
     const to = page.locator('[data-kayitli-alan="nereye"]').filter({ hasText: placeName });
     await from.waitFor();
     await to.waitFor();
-    await screenshot("03-rota");
     await from.click();
     assert.equal(await page.locator("#yer_nereden").inputValue(), placeName);
     await to.click();
     assert.equal(await page.locator("#yer_nereye").inputValue(), placeName);
     check("Nereden ve Nereye için tek dokunuşla seçim");
     await page.locator("#katmanBtn").click();
+    await modal.getByText(`Sürüm ${appVersion}`, { exact: true }).waitFor();
     await modal.locator("#settingsAccount").click();
     await heading("Giriş yap").waitFor();
-    await screenshot("04-giris");
     await control("Kayıt ol").click();
     await modal.getByLabel("E-posta").fill(body.email);
     await modal.getByLabel("Şifre").fill(body.password);
@@ -130,11 +141,19 @@ async function verify(theme, mode) {
     assert.equal(data.places[0].address, address);
     check("Kayıt, giriş ve misafir yerinin D1 hesabına aktarılması");
     const workAddress = "İstanbul, Test İş Adresi";
-    await control("Kayıtlı yerler").click();
-    await addWork(workAddress);
+    await addWork(workAddress, "Hesap");
     await modal.locator('[data-move-place="1"][data-step="-1"]').click();
     await modal.locator(".place-row").first().getByText(workAddress, { exact: true }).waitFor();
-    await modal.locator(".places-back").click();
+    await close();
+    await page.locator('[data-sekme="yakin"]').click();
+    await currentStop();
+    assert.equal(await profile.getAttribute("aria-label"), "Hesap");
+    assert.equal(await profile.innerText(), body.email[0].toUpperCase());
+    await screenshot("oturumlu-ana-ekran");
+    await profile.click();
+    await heading("Hesap").waitFor();
+    await modal.getByText(body.email, { exact: true }).waitFor();
+    await screenshot("oturumlu-hesap");
     check("Oturum açıkken İş adresi eklendi ve üste taşındı");
     const download = page.waitForEvent("download");
     await control("Verilerimi indir").click();
@@ -142,7 +161,9 @@ async function verify(theme, mode) {
     await control("Çıkış yap").click();
     await heading("Giriş yap").waitFor();
     assert.equal((await request("/places", { token: cleanupToken })).status, 401);
-    await modal.locator(".places-back").click();
+    await close();
+    assert.equal(await profile.getAttribute("aria-label"), "Giriş / Kayıt");
+    await page.locator("#katmanBtn").click();
     await modal.locator("#settingsPlaces").click();
     await addWork("İstanbul, Bu Cihazdaki İş Adresi");
     await modal.locator(".places-back").click();
@@ -152,10 +173,8 @@ async function verify(theme, mode) {
     await modal.getByRole("radio", { name: /Hesaptaki adres/ }).check();
     await control("Yerleri birleştir").click();
     await heading("Hesap").waitFor();
-    await control("Kayıtlı yerler").click();
     await modal.getByText(address, { exact: true }).waitFor();
     await modal.locator(".place-row").first().getByText(workAddress, { exact: true }).waitFor();
-    await modal.locator(".places-back").click();
     check("Veri indirme, çıkış, yeniden giriş ve adres çakışmasında hesap kaydını seçme");
     await control("Hesabımı sil").click();
     await heading("Hesabımı sil").waitFor();
@@ -165,6 +184,14 @@ async function verify(theme, mode) {
     assert.equal((await request("/auth/login", { method: "POST", body })).status, 401);
     registered = false;
     check("Test hesabı silindi, eski oturum ve yeniden giriş HTTP 401");
+    await close();
+    await page.locator("#katmanBtn").click();
+    await modal.getByRole("button", { name: "English", exact: true }).click();
+    await modal.getByText(`Version ${appVersion}`, { exact: true }).waitFor();
+    await close();
+    assert.equal(await profile.getAttribute("aria-label"), "Sign in / Register");
+    await profile.click();
+    await heading("Sign in").waitFor();
   } finally {
     if (registered) {
       try {
