@@ -15,6 +15,30 @@ function androidJourney() {
   if (typeof window === "undefined" || window.Capacitor?.getPlatform?.() !== "android") return null;
   return window.Capacitor.Plugins?.Journey;
 }
+
+// Aktif Capacitor platformu: "android" | "ios" | "web" | null (native değil / bilinmiyor)
+function capacitorPlatform() {
+  if (typeof window === "undefined") return null;
+  const platform = window.Capacitor?.getPlatform?.();
+  return typeof platform === "string" ? platform : null;
+}
+
+function isIosNative() {
+  return capacitorPlatform() === "ios";
+}
+
+// ---- Platforma göre User-Agent ----
+// Android davranışı korunur; iOS kendi UA'ını gönderir, diğer ortamlar jenerik kalır.
+const ANDROID_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0";
+const IOS_USER_AGENT =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 IstanbulUlasim/4.0";
+
+function nativeUserAgent() {
+  const platform = capacitorPlatform();
+  if (platform === "android") return ANDROID_USER_AGENT;
+  if (platform === "ios") return IOS_USER_AGENT;
+  return "IstanbulUlasim/4.0";
+}
 try {
   const saved = localStorage.getItem("ulasim.proxyUrl");
   if (saved) {
@@ -29,6 +53,17 @@ function isDirectCorsHost(url) {
     url.includes("tkmservices.ibb.gov.tr") ||
     url.includes("api.transitous.org")
   );
+}
+
+// iOS native: FileExport eklentisi yokken içeriği sistem paylaşım sayfasıyla paylaş.
+async function saveFileViaShare(share, { filename, content }) {
+  try {
+    await share.share({ title: filename, text: content, dialogTitle: filename });
+    return { saved: true, cancelled: false, filename };
+  } catch {
+    // iOS, kullanıcı paylaşım sayfasını kapatınca reddeder; hata değil iptal say.
+    return { saved: false, cancelled: true };
+  }
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
@@ -69,7 +104,7 @@ export const Bridge = {
             url,
             method,
             headers: {
-              "User-Agent": "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0",
+              "User-Agent": nativeUserAgent(),
               ...headers,
             },
             data: body != null ? body : undefined,
@@ -179,35 +214,45 @@ export const Bridge = {
     const rt = Bridge.runtime;
     if (rt === "capacitor") {
       const fileExport = window.Capacitor?.Plugins?.FileExport;
-      if (!fileExport || typeof fileExport.saveJson !== "function") {
+      if (fileExport && typeof fileExport.saveJson === "function") {
+        const cleanMime = String(mimeType || "application/json").split(";")[0].trim() || "application/json";
+        const result = await fileExport.saveJson({ filename, content, mimeType: cleanMime });
+        if (result?.cancelled === true) {
+          return { saved: false, cancelled: true };
+        }
+        if (result?.saved === true) {
+          const bytes = result.bytes != null ? Number(result.bytes) : null;
+          if (bytes != null && (!Number.isFinite(bytes) || bytes <= 0)) {
+            const err = new Error("Dosya içeriği yazılamadı");
+            err.code = "write-failed";
+            throw err;
+          }
+          return {
+            saved: true,
+            cancelled: false,
+            uri: result.uri || "",
+            filename: result.filename || filename,
+            bytes,
+          };
+        }
+        const err = new Error("Dosya kaydedilemedi");
+        err.code = "write-failed";
+        throw err;
+      }
+
+      // Yerel FileExport eklentisi yok.
+      // Android davranışı korunur: hata ver.
+      if (!isIosNative()) {
         const err = new Error("Yerel dosya kaydetme köprüsü kullanılamıyor");
         err.code = "export-unavailable";
         throw err;
       }
 
-      const cleanMime = String(mimeType || "application/json").split(";")[0].trim() || "application/json";
-      const result = await fileExport.saveJson({ filename, content, mimeType: cleanMime });
-      if (result?.cancelled === true) {
-        return { saved: false, cancelled: true };
+      // iOS: FileExport eklentisi yoksa share yoluna düş; Share yoksa web indirmeye düş (aşağıda).
+      const share = window.Capacitor?.Plugins?.Share;
+      if (share && typeof share.share === "function") {
+        return saveFileViaShare(share, { filename, content });
       }
-      if (result?.saved === true) {
-        const bytes = result.bytes != null ? Number(result.bytes) : null;
-        if (bytes != null && (!Number.isFinite(bytes) || bytes <= 0)) {
-          const err = new Error("Dosya içeriği yazılamadı");
-          err.code = "write-failed";
-          throw err;
-        }
-        return {
-          saved: true,
-          cancelled: false,
-          uri: result.uri || "",
-          filename: result.filename || filename,
-          bytes,
-        };
-      }
-      const err = new Error("Dosya kaydedilemedi");
-      err.code = "write-failed";
-      throw err;
     }
 
     if (typeof document === "undefined" || typeof Blob === "undefined") {
