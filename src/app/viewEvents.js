@@ -8,11 +8,30 @@ import { iconSvg } from "../ui/icons.js";
 import { HIZLI_SEMTLER } from "../views/nearbyView.js";
 import { toggleStopWatch } from "./notifications.js";
 
+export function bindHomeProfile(button, store, openAccount) {
+  if (!button) return;
+  const sync = ({ accountUser }) => {
+    const first = Array.from(accountUser?.email ?? "")[0];
+    const label = t(accountUser ? "account.title" : "account.open");
+    button.dataset.account = String(Boolean(accountUser));
+    button.querySelector("span").textContent = first?.toUpperCase() ?? "";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  };
+  sync(store.get());
+  store.subscribe(sync);
+  button.addEventListener("click", openAccount);
+}
+
 export function bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch }) {
   const S = store.get();
   const { sayfa, git, geri, aracAc, selectTab } = navigation;
   const { ciz, getNearbyStop } = panelView;
   const { modal, routeView, disruptionView } = views;
+
+  bindHomeProfile(document.querySelector("#homeProfile"), store, async () => {
+    (await modal.get()).openAccount();
+  });
 
   document.querySelector("#katmanBtn")?.addEventListener("click", async () => {
     (await modal.get()).openSettings();

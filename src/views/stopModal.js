@@ -2,6 +2,7 @@
  * İstanbul Ulaşım v5.0 — Slide-up Modal (Stop Departure Board, Favorite Stops, Settings & Provider Health)
  */
 import { Zaman } from "../core/time.js";
+import appPackage from "../../package.json" with { type: "json" };
 import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { Plan } from "../core/router.js";
@@ -191,13 +192,18 @@ export function createStopModal(S, mc, callbacks = {}) {
   let disposeStopMap;
   let boardOpenSeq = 0;
   const places = callbacks.savedPlaces && createPlacesPanel({
-    saved: callbacks.savedPlaces, state: S, openSettings,
+    saved: callbacks.savedPlaces, state: S,
     show(html) {
       renderBox(html, { kind: "places", focusSelector: "#modalBaslik" });
       return modalEl().querySelector(".modal-places");
     },
     setDisposer(dispose) { disposeStopMap = dispose; },
   });
+
+  async function openAccount(back) {
+    await callbacks.accountReady?.();
+    places?.account(back);
+  }
 
   function setBackgroundHidden(hidden) {
     for (const sel of BACKGROUND_REGIONS) {
@@ -1597,14 +1603,14 @@ export function createStopModal(S, mc, callbacks = {}) {
       </button>
 
       <div class="kart" style="margin-top:12px">
-        <div class="bas">İstanbul Ulaşım v5.0</div>
+        <div class="bas">${esc(t("settings.version", { version: appPackage.version.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
         <div class="alt">İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
       </div>
     `,
       { ...options, kind: "settings" }
     );
 
-    document.querySelector("#settingsAccount")?.addEventListener("click", () => places.account());
+    document.querySelector("#settingsAccount")?.addEventListener("click", () => openAccount(openSettings));
     document.querySelector("#settingsPlaces")?.addEventListener("click", () => places.list(openSettings));
     document.querySelectorAll('input[name="settings-theme"]').forEach((input) => {
       input.addEventListener("change", () => callbacks.selectAppearance?.(input.value));
@@ -1800,6 +1806,7 @@ export function createStopModal(S, mc, callbacks = {}) {
     openFavoriteFolders,
     openIspark,
     openSettings,
+    openAccount,
     savedPlaceEditor: (type) => places?.edit(type),
     savedPlacesList: () => places?.list(),
   };

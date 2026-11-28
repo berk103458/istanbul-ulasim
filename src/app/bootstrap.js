@@ -30,11 +30,13 @@ export async function bootstrap() {
   const ciz = (degisti) => panelView.ciz(degisti);
   const panelYenile = () => liveUpdates.panelYenile();
   const savedPlaces = createSavedPlaces(store, { redraw: () => ciz(false) });
+  let accountReady;
 
   // Keep the callback interface used by the view and map factories.
   const callbacks = {
     store,
     savedPlaces,
+    accountReady: () => accountReady,
     sayfa: () => navigation.sayfa(),
     getCizimNo: () => panelView.getCizimNo(),
     baslikHTML,
@@ -133,8 +135,9 @@ export async function bootstrap() {
   ensureToastContainer();
   loadIettStopCatalog(S).catch(() => {});
   API.tarife?.yukle?.({ canli: false }).catch(() => {});
-  await settings.restore();
-  void savedPlaces.restore().catch(() => {});
+  const preferencesReady = settings.restore();
+  accountReady = preferencesReady.then(savedPlaces.restore).catch(() => {});
+  await preferencesReady;
   skipWelcome = showAppearanceWelcome(welcome, appearance);
   if (favoriteWidget) {
     KV.onFavoritesSaved(favoriteWidget.save);

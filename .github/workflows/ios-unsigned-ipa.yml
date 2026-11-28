@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - cez/bd57ecda
+      - cez/ff1497a8
     paths-ignore:
       - public/ios/IstanbulUlasim.ipa
       - public/altstore-source.json
@@ -92,9 +92,12 @@ jobs:
         run: |
           set -euo pipefail
           OUT="$GITHUB_WORKSPACE/ipa-out"
-          unzip -l "$OUT/IstanbulUlasim-unsigned.ipa" | head -20
+          unzip -l "$OUT/IstanbulUlasim-unsigned.ipa" | sed -n '1,20p'
           unzip -p "$OUT/IstanbulUlasim-unsigned.ipa" Payload/App.app/Info.plist > "$RUNNER_TEMP/Info.plist"
           plutil -p "$RUNNER_TEMP/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|CFBundleName|CFBundleDisplayName'
+          test "$(plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP/Info.plist")" = com.berk.istanbululasim
+          test "$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/Info.plist")" = "$(awk '/^MARKETING_VERSION / {print $3}' ios/App/Version.xcconfig)"
+          test "$(plutil -extract CFBundleVersion raw "$RUNNER_TEMP/Info.plist")" = "$(awk '/^CURRENT_PROJECT_VERSION / {print $3}' ios/App/Version.xcconfig)"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

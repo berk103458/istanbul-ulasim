@@ -86,7 +86,7 @@ export function createSavedPlaces(store, { storage = KV, request = accountReques
       state.rota.sonuclar = null;
       state.rota.gosterilenSonuclar = null;
     }
-    store.set({ savedPlaces, placeList: list });
+    store.set({ savedPlaces, placeList: list, accountUser: user });
     redraw();
   }
 
@@ -108,16 +108,17 @@ export function createSavedPlaces(store, { storage = KV, request = accountReques
     show(guest, true);
   }
 
-  async function refresh() {
+  async function refresh(accountUser = user) {
     const data = await request("/places", { token });
+    user = accountUser;
     version = data.version;
     show(data.places);
   }
 
   async function restoreSession() {
     try {
-      ({ user } = await request("/account", { token }));
-      await refresh();
+      const account = await request("/account", { token });
+      await refresh(account.user);
     } catch (error) {
       if (error.status !== 401) throw error;
       await forget();

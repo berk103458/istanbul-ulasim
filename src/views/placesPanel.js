@@ -18,7 +18,7 @@ function message(error) {
   return t("account.error");
 }
 
-export function createPlacesPanel({ saved, state, show, setDisposer, openSettings }) {
+export function createPlacesPanel({ saved, state, show, setDisposer }) {
   function page(title, content, back) {
     const box = show(`
       <div class="modal-baslik places-heading">
@@ -56,7 +56,7 @@ export function createPlacesPanel({ saved, state, show, setDisposer, openSetting
     box.querySelector(`[data-place-action="${name}"]`)?.addEventListener("click", action);
   }
 
-  function list(back) {
+  function placesContent() {
     const current = saved.places;
     const slots = ["ev", "is"].filter((type) => !current.some((place) => place.type === type));
     const rows = current.map((p, index) => `
@@ -75,11 +75,18 @@ export function createPlacesPanel({ saved, state, show, setDisposer, openSetting
         <span class="place-symbol">${iconSvg(fixedIcon(type), 19)}</span>
         <span><strong>${esc(placeLabel(type))}</strong><small>${label("places.noAddress")}</small></span>
         </button></li>`);
-    const box = page(t("places.title"), `
+    return `
       <p class="places-caption">${label(saved.hasSession ? "places.synced" : "places.guest")}</p>
       <ul class="place-list" aria-label="${label("places.title")}">${rows.join("")}</ul>
-      ${current.length < MAX_PLACES ? button("places.add", "add", "birincil") : `<p>${label("places.limit")}</p>`}`, back);
-    const returnToList = () => list(back);
+      ${current.length < MAX_PLACES ? button("places.add", "add", "birincil") : `<p>${label("places.limit")}</p>`}`;
+  }
+
+  function list(back) {
+    const box = page(t("places.title"), placesContent(), back);
+    bindList(box, () => list(back));
+  }
+
+  function bindList(box, returnToList) {
     bind(box, "add", () => edit("ozel", returnToList));
     box.querySelectorAll("[data-edit-place]").forEach((control) => {
       control.addEventListener("click", () => edit(control.dataset.editPlace, returnToList));
@@ -242,13 +249,13 @@ export function createPlacesPanel({ saved, state, show, setDisposer, openSetting
     bind(box, "confirm", () => action(box, confirm));
   }
 
-  function privacy() {
-    page(t("account.privacy"), `<p>${label("account.data")}</p><p>${label("account.addressData")}</p><p>${label("account.rights")}</p>`, account);
+  function privacy(back) {
+    page(t("account.privacy"), `<p>${label("account.data")}</p><p>${label("account.addressData")}</p><p>${label("account.rights")}</p>`, back);
   }
 
-  function conflict(conflicts) {
+  function conflict(conflicts, back) {
     const cancel = () => {
-      account();
+      back();
       void saved.cancelImport().catch(() => {});
     };
     const box = page(t("account.choose"), `<p>${label("account.chooseHint")}</p><form class="places-form">
@@ -264,21 +271,22 @@ export function createPlacesPanel({ saved, state, show, setDisposer, openSetting
       void action(box, async () => {
         try {
           const next = await saved.completeImport(choices);
-          if (next.length) conflict(next);
-          else account();
+          if (next.length) conflict(next, back);
+          else back();
         } catch (error) {
           if (error.status !== 409) throw error;
           const next = await saved.completeImport();
-          if (next.length) conflict(next);
-          else account();
+          if (next.length) conflict(next, back);
+          else back();
         }
       });
     });
   }
 
-  function account(mode = "login", notice = "", email = "") {
+  function account(back, mode = "login", notice = "", email = "") {
     const user = saved.user;
     const register = mode === "register";
+    const reopen = () => account(back);
     const form = `<form class="places-form" id="account-form">
       <label>${label("account.email")}<input class="giris" type="email" name="email" required maxlength="254" autocomplete="username" value="${esc(email)}"></label>
       <label>${label("account.password")}<input class="giris" type="password" name="password" required minlength="12" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}"></label>
@@ -287,18 +295,22 @@ export function createPlacesPanel({ saved, state, show, setDisposer, openSetting
     </form>${button(register ? "account.login" : "account.register", "switch")}`;
     const box = page(t(user || saved.hasSession ? "account.title" : register ? "account.register" : "account.login"), `
       ${user ? `<p class="places-email">${esc(user.email)}</p>
-        ${button("places.title", "places")}${button("account.export", "export")}${button("account.logout", "logout")}${button("account.delete", "delete", "places-danger")}` :
+        <section class="account-places" aria-labelledby="accountPlacesTitle">
+          <h4 id="accountPlacesTitle">${label("places.title")}</h4>
+          ${placesContent()}
+        </section>
+        ${button("account.export", "export", "", "download")}${button("account.logout", "logout")}${button("account.delete", "delete", "places-danger")}` :
         saved.hasSession ? `${button("account.retry", "retry")}${button("account.logout", "logout")}` : form}
-      ${button("account.privacy", "privacy")}`, openSettings);
+      ${button("account.privacy", "privacy")}`, back);
     if (notice) feedback(box, notice);
-    bind(box, "privacy", privacy);
-    bind(box, "switch", () => account(register ? "login" : "register"));
-    bind(box, "places", () => list(account));
-    bind(box, "retry", () => action(box, async () => { await saved.reconnect(); account(); }));
-    bind(box, "logout", () => action(box, async () => { await saved.logout(); account(); }));
-    bind(box, "delete", () => confirmation("account.delete", "account.deleteConfirm", account, async () => {
+    if (user) bindList(box, reopen);
+    bind(box, "privacy", () => privacy(reopen));
+    bind(box, "switch", () => account(back, register ? "login" : "register"));
+    bind(box, "retry", () => action(box, async () => { await saved.reconnect(); reopen(); }));
+    bind(box, "logout", () => action(box, async () => { await saved.logout(); reopen(); }));
+    bind(box, "delete", () => confirmation("account.delete", "account.deleteConfirm", reopen, async () => {
       await saved.removeAccount();
-      account();
+      reopen();
     }));
     bind(box, "export", () => action(box, async () => {
       const data = await saved.exportAccount();
@@ -311,11 +323,11 @@ export function createPlacesPanel({ saved, state, show, setDisposer, openSetting
       void action(box, async () => {
         if (register) {
           await saved.register(body);
-          account("login", t("account.registered"), body.email);
+          account(back, "login", t("account.registered"), body.email);
         } else {
           const conflicts = await saved.login(body);
-          if (conflicts.length) conflict(conflicts);
-          else account();
+          if (conflicts.length) conflict(conflicts, reopen);
+          else reopen();
         }
       });
     });
