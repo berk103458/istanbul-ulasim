@@ -420,9 +420,12 @@ test("service worker updatefound transition and dismiss button behave cleanly", 
   assert.equal(pwa.renderBanner(), "");
   assert.ok(doc.removed.includes("#pwaUpdateBanner"));
 
-  // Unexpected controllerchange (e.g. auto-skipWaiting SW) re-surfaces the banner and direct reload works
+  // Unexpected controllerchange (e.g. auto-skipWaiting SW) re-surfaces the banner and clears stale waitingWorker so click reloads immediately
   swContainer.dispatchEvent(new Event("controllerchange"));
   assert.ok(pwa.renderBanner().includes('id="pwaUpdateBanner"'));
+  assert.equal(pwa.handleClick(createClickTarget("#pwaYenileBtn")), true);
+  assert.equal(reloadCount, 1, "click after auto controllerchange must reload directly instead of waiting on SKIP_WAITING");
+
   // Clear waitingWorker scenario via fresh instance receiving controllerchange directly
   let directReloads = 0;
   const sw2 = Object.assign(new EventTarget(), {
@@ -446,7 +449,6 @@ test("service worker updatefound transition and dismiss button behave cleanly", 
   assert.ok(pwa2.renderBanner().includes('id="pwaUpdateBanner"'));
   pwa2.handleClick(createClickTarget("#pwaYenileBtn"));
   assert.equal(directReloads, 1);
-  assert.equal(reloadCount, 0);
 });
 
 test("initial service worker install with skipWaiting/clients.claim does not falsely trigger update banner", async () => {

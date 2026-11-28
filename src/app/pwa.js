@@ -142,7 +142,7 @@ export function createPwaInstall(
   }
 
   function showUpdate(worker) {
-    if (worker) waitingWorker = worker;
+    waitingWorker = worker ?? null;
     updateAvailable = true;
     updateDismissed = false;
     panelYenile?.();
@@ -218,7 +218,12 @@ export function createPwaInstall(
   }
 
   function applyUpdate() {
-    if (waitingWorker && typeof waitingWorker.postMessage === "function") {
+    if (
+      waitingWorker &&
+      waitingWorker.state !== "activated" &&
+      waitingWorker.state !== "redundant" &&
+      typeof waitingWorker.postMessage === "function"
+    ) {
       reloadOnControllerChange = true;
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
       return true;

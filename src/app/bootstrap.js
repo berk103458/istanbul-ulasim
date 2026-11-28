@@ -46,7 +46,16 @@ export async function bootstrap() {
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
     openSettings: async () => (await views.modal.get()).openSettings(),
     setRoutePlace: async (alan, yer) => (await views.routeView.get()).setRoutePlace(alan, yer),
-    applyTheme: (mode) => appearance.setColorMode(mode),
+    applyTheme: (mode) => {
+      const result = appearance.setColorMode(mode);
+      const state = store.get();
+      syncThemeMeta({
+        theme: state.appearance.theme,
+        colorMode: document.documentElement.dataset.colorMode || (state.theme === "dark" ? "dark" : "light"),
+        modePreference: state.theme,
+      });
+      return result;
+    },
     selectAppearance: (theme) => appearance.select(theme),
     setNearbyCache: (list) => panelView.setNearbyCache(list),
   };
