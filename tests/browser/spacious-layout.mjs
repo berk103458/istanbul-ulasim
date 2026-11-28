@@ -54,6 +54,7 @@ const shot = (page, name) => page.screenshot({ path: join(out, `${label}-${name}
 async function phone(theme, mode) {
   const { context, page } = await open(theme, mode, { width: 390, height: 844 });
   const tag = `${theme}-${mode}`;
+  if (label === "after") await checkSearchBarInsets(page, tag);
   for (const d of Object.keys(DETENTS)) {
     await setDetent(page, d);
     await shot(page, `${tag}-home-${d}`);
@@ -72,6 +73,19 @@ async function phone(theme, mode) {
   await page.locator("[data-modal-kapat]").first().click();
   if (measureFps && tag === "a-light") await measure(page, context);
   await context.close();
+}
+
+// Visual regression: the floating search bar keeps 20px side insets in every theme/mode.
+const insets = {};
+async function checkSearchBarInsets(page, tag) {
+  const box = await page.locator(".home-search-row").boundingBox();
+  const vw = page.viewportSize().width;
+  const left = Math.round(box.x);
+  const right = Math.round(vw - box.x - box.width);
+  insets[tag] = { left, right };
+  await page.screenshot({ path: join(out, `inset-${tag}.png`), clip: { x: 0, y: 0, width: vw, height: 96 } });
+  if (Math.abs(left - 20) > 1 || Math.abs(right - 20) > 1) throw new Error(`${tag}: search bar insets ${left}/${right}px, expected 20/20`);
+  console.log(`  ✓ ${tag} search bar insets ${left}/${right}px`);
 }
 
 async function frames(page, action) {
@@ -139,4 +153,5 @@ for (const [theme, mode] of [["a", "light"], ["a", "dark"], ["b", "light"], ["b"
 }
 await desktop("a", "light");
 await desktop("b", "dark");
+if (Object.keys(insets).length) await writeFile(join(out, "inset-check.json"), JSON.stringify(insets, null, 2));
 await browser.close();

@@ -7,7 +7,8 @@
  *   yarim  -> no class   ("normal")
  *   tam    -> body.genis (sheet fills the screen)
  * The sheet moves only with `transform`; the map is full-bleed underneath and is
- * never resized on phones, so dragging costs one composited layer per frame.
+ * never resized or touched during a drag. After settling on "kapali"/"tam" the
+ * map pans briefly only if the focus point is hidden (see scheduleReveal).
  * On >= 900px the sheet becomes a fixed side panel and detents are ignored.
  */
 
@@ -61,34 +62,47 @@ export function isSidePanel(width = typeof window !== "undefined" ? window.inner
   return width >= SIDE_PANEL_MIN_WIDTH;
 }
 
-export function createBottomSheet(mc, { storage = safeStorage(), win = typeof window !== "undefined" ? window : null } = {}) {
+export const SETTLE_MS = 340;
+export const REVEAL_MS = 180;
+
+/** Map recentring is only considered when settling on the closed or full detent (phones only). */
+export function shouldReveal(detent, sidePanel = false) {
+  return !sidePanel && (detent === "kapali" || detent === "tam");
+}
+
+export function createBottomSheet(mc, { storage = safeStorage(), win = typeof window !== "undefined" ? window : null, getFocus = null } = {}) {
   const panelEl = () => document.querySelector("#panel");
   let detent = normalizeDetent(storage?.getItem?.(STORAGE_KEY) || "yarim", false);
-  let paddingTimer = null;
+  let revealTimer = null;
 
-  function apply() {
+  function apply(prev = null) {
     const b = document.body;
     b.classList.toggle("tam", detent === "kapali");
     b.classList.toggle("genis", detent === "tam");
     b.dataset.sheet = detent;
-    schedulePadding();
+    if (prev && prev !== detent) scheduleReveal();
   }
 
-  /** Keeps the visible map centre above the sheet (debounced; no resize). */
-  function schedulePadding() {
-    clearTimeout(paddingTimer);
-    paddingTimer = setTimeout(() => {
-      const H = win?.innerHeight || 0;
-      const side = isSidePanel(win?.innerWidth);
+  /**
+   * After the sheet settles on "kapali" or "tam" (never "yarim", never while
+   * dragging), pan briefly only if the focus point (selected stop or the user)
+   * is hidden under the sheet or the floating bar. No padding, no resize.
+   */
+  function scheduleReveal() {
+    clearTimeout(revealTimer);
+    if (!shouldReveal(detent, isSidePanel(win?.innerWidth))) return;
+    revealTimer = setTimeout(() => {
+      const point = getFocus?.();
       const p = panelEl();
-      const visible = side || !p ? 0 : Math.max(0, H - p.getBoundingClientRect().top);
-      mc?.map?.setViewportPadding?.({
-        top: 72,
-        bottom: side ? 0 : Math.min(visible, H * 0.6),
-        left: 0,
-        right: 0,
+      if (!point || !p || p.classList.contains("suruk")) return;
+      const H = win?.innerHeight || 0;
+      const bar = document.querySelector(".home-header")?.getBoundingClientRect?.();
+      mc?.map?.revealPoint?.(point, {
+        top: bar ? Math.max(0, bar.bottom) : 0,
+        bottom: Math.max(0, H - p.getBoundingClientRect().top),
+        duration: REVEAL_MS,
       });
-    }, 320);
+    }, SETTLE_MS);
   }
 
   function panelKonum() {
@@ -100,18 +114,19 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
   }
 
   function panelAyarla(k) {
+    const prev = detent;
     detent = normalizeDetent(k, true); // legacy API: "normal" | "genis" | "tam"
     try { storage?.setItem?.(STORAGE_KEY, detent); } catch { /* private mode */ }
-    const p = panelEl();
-    if (detent === "kapali" && p) document.querySelector("#icerik")?.scrollTo?.(0, 0);
-    apply();
+    if (detent === "kapali") document.querySelector("#icerik")?.scrollTo?.(0, 0);
+    apply(prev);
   }
 
   /** New-API setter that never interprets "tam" as the legacy collapsed state. */
   function setDetent(d) {
+    const prev = detent;
     detent = normalizeDetent(d, false);
     try { storage?.setItem?.(STORAGE_KEY, detent); } catch { /* private mode */ }
-    apply();
+    apply(prev);
   }
 
   function bind() {
@@ -201,7 +216,6 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
       else return;
       e.preventDefault();
     });
-    win?.addEventListener?.("resize", schedulePadding);
   }
 
   return { panelKonum, panelAyarla, setDetent, sheetDetent, bind };

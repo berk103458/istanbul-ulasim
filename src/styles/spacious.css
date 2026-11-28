@@ -18,7 +18,7 @@
   --sp-6: 24px;
   --sp-8: 32px;
   --edge: 20px;
-  --float-inset: 12px;
+  --float-inset: var(--edge);
   --float-bar-h: 56px;
   --sekme: 58px;
   --tap: 44px;
@@ -57,9 +57,11 @@ body[data-page="yakin"] .home-header,
   position: fixed;
   z-index: 25;
   top: calc(var(--safe-top) + var(--float-inset));
-  left: calc(var(--float-inset) + var(--safe-left));
-  right: calc(var(--float-inset) + var(--safe-right));
-  margin: 0;
+  /* !important: appearance.css targets this via :is(.home-header, #harita), whose id specificity wins otherwise (theme A drifted to x=0). */
+  left: calc(var(--edge) + var(--safe-left)) !important;
+  right: calc(var(--edge) + var(--safe-right)) !important;
+  margin: 0 !important;
+  width: auto;
 }
 
 body[data-page="yakin"].genis .home-header { display: none !important; }
@@ -388,7 +390,8 @@ body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol)
   [data-theme] body[data-page="yakin"] .home-header,
   body[data-page="yakin"].genis .home-header {
     display: block !important;
-    right: auto;
+    left: calc(var(--float-inset) + var(--safe-left)) !important;
+    right: auto !important;
     width: calc(var(--side-w) - var(--float-inset) * 2);
   }
 

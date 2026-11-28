@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
+  REVEAL_MS,
+  SETTLE_MS,
   SHEET_DETENTS,
+  shouldReveal,
   SIDE_PANEL_MIN_WIDTH,
   createBottomSheet,
   detentOffset,
@@ -27,12 +30,13 @@ function fakeDom() {
       remove: (...c) => c.forEach((x) => classes.delete(x)),
     },
   };
-  globalThis.document = { body, querySelector: () => null };
+  const panel = { classList: { contains: () => false }, getBoundingClientRect: () => ({ top: 650 }) };
+  globalThis.document = { body, querySelector: (q) => (q === "#panel" ? panel : null) };
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
-  const padding = [];
-  const mc = { map: { setViewportPadding: (p) => padding.push(p) } };
-  return { classes, body, storage, padding, mc, win: { innerHeight: 844, innerWidth: 390, addEventListener() {} } };
+  const reveals = [];
+  const mc = { map: { revealPoint: (pt, opts) => reveals.push({ pt, opts }), setViewportPadding: () => { throw new Error("padding must not be used"); } } };
+  return { classes, body, storage, reveals, mc, win: { innerHeight: 844, innerWidth: 390, addEventListener() {} } };
 }
 
 test("sheet has three detents at ~22%, ~50% and ~90%", () => {
@@ -90,9 +94,6 @@ test("sheet state drives legacy body classes and persists", async () => {
   assert.equal(dom.storage.getItem("iu.sheetDetent"), "tam");
   const restored = createBottomSheet(dom.mc, { storage: dom.storage, win: dom.win });
   assert.equal(restored.sheetDetent(), "tam");
-  await new Promise((r) => setTimeout(r, 400));
-  assert.ok(dom.padding.length >= 1, "map padding is updated (debounced) instead of resizing");
-  assert.ok(dom.padding.length <= 2, "padding updates are debounced");
   delete globalThis.document;
 });
 
@@ -132,4 +133,56 @@ test("spacing scale: 20px edges, >=64px rows, >=44px targets, chips scroll in on
   assert.match(chips, /flex-wrap:\s*nowrap/);
   assert.match(chips, /overflow-x:\s*auto/);
   assert.match(css, /body \.home-wordmark\s*\{\s*display:\s*none/);
+});
+
+test("map recentres only when settling on kapali/tam, once, with a short pan", async () => {
+  assert.equal(shouldReveal("kapali"), true);
+  assert.equal(shouldReveal("tam"), true);
+  assert.equal(shouldReveal("yarim"), false);
+  assert.equal(shouldReveal("kapali", true), false, "never on the desktop side panel");
+  assert.ok(REVEAL_MS <= 200, "easeTo stays short");
+
+  const dom = fakeDom();
+  const focus = { lat: 41.03, lon: 29.17 };
+  const sheet = createBottomSheet(dom.mc, { storage: dom.storage, win: dom.win, getFocus: () => focus });
+  sheet.setDetent("yarim"); // from default yarim: no change
+  sheet.setDetent("tam");
+  sheet.setDetent("yarim"); // cancels the pending reveal: yarim never recentres
+  await new Promise((r) => setTimeout(r, SETTLE_MS + 60));
+  assert.equal(dom.reveals.length, 0);
+
+  sheet.setDetent("kapali");
+  sheet.setDetent("kapali"); // no-op, same detent
+  await new Promise((r) => setTimeout(r, SETTLE_MS + 60));
+  assert.equal(dom.reveals.length, 1);
+  assert.equal(dom.reveals[0].pt, focus);
+  assert.equal(dom.reveals[0].opts.bottom, 844 - 650, "visible band ends at the sheet top");
+  assert.equal(dom.reveals[0].opts.duration, REVEAL_MS);
+
+  const noFocus = createBottomSheet(dom.mc, { storage: dom.storage, win: dom.win, getFocus: () => null });
+  noFocus.setDetent("tam");
+  await new Promise((r) => setTimeout(r, SETTLE_MS + 60));
+  assert.equal(dom.reveals.length, 1, "nothing to reveal without a location or selected stop");
+  delete globalThis.document;
+});
+
+test("revealPoint pans only when the point is hidden", async () => {
+  const { TransitMap } = await import("../../src/map/transitMap.js").catch(() => ({}));
+  const proto = (TransitMap || Object.values(await import("../../src/map/transitMap.js")).find((v) => v?.prototype?.revealPoint))?.prototype;
+  assert.ok(proto?.revealPoint, "TransitMap.revealPoint exists");
+  const pans = [];
+  const self = { native: { getContainer: () => ({ clientHeight: 844 }), project: ([lon]) => ({ x: 0, y: lon }), panBy: (d, o) => pans.push([d, o]) } };
+  assert.equal(proto.revealPoint.call(self, { lat: 1, lon: 300 }, { top: 76, bottom: 186 }), false);
+  assert.equal(pans.length, 0);
+  assert.equal(proto.revealPoint.call(self, { lat: 1, lon: 760 }, { top: 76, bottom: 186, duration: 180 }), true);
+  assert.equal(pans[0][1].duration, 180);
+  assert.ok(pans[0][0][1] > 0, "pans the map up so the point rises above the sheet");
+  assert.equal(proto.revealPoint.call(self, { lat: 1, lon: 80 }, { top: 76, bottom: 760 }), false, "band too small (tam) → no pan");
+});
+
+test("floating search bar keeps 20px side insets in both themes (beats the #harita :is() rule)", () => {
+  const rule = css.match(/body\[data-page="yakin"\] \.home-header,\s*\[data-theme\] body\[data-page="yakin"\] \.home-header\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /left:\s*calc\(var\(--edge\) \+ var\(--safe-left\)\) !important/);
+  assert.match(rule, /right:\s*calc\(var\(--edge\) \+ var\(--safe-right\)\) !important/);
+  assert.match(rule, /margin:\s*0 !important/);
 });

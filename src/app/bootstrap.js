@@ -101,7 +101,9 @@ export async function bootstrap() {
     callbacks.onWidgetStopEtas = favoriteWidget.refreshStopEtas;
   }
   const views = createViews(S, mc, callbacks);
-  const bottomSheet = createBottomSheet(mc);
+  const bottomSheet = createBottomSheet(mc, {
+    getFocus: () => S.bulundugumDurak || S.ben || null,
+  });
   const navigation = createNavigation(store, mc, bottomSheet, ciz);
   const liveUpdates = createLiveUpdates(S, mc, {
     sayfa: navigation.sayfa, ciz, refreshWidgetExpiry: favoriteWidget?.refreshExpiry,

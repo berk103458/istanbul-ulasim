@@ -799,12 +799,25 @@ export class TransitMap extends Evented {
     this.native?.resize();
   }
 
-  /** Keeps the visual centre clear of floating chrome (bottom sheet, search bar) without resizing. */
-  setViewportPadding(padding) {
-    const p = { top: 0, bottom: 0, left: 0, right: 0, ...padding };
-    const cur = this.native?.getPadding?.();
-    if (cur && ["top", "bottom", "left", "right"].every((k) => Math.abs((cur[k] || 0) - p[k]) < 1)) return;
-    this.native?.setPadding?.(p);
+  /**
+   * Pans just enough (short easeTo) to bring a point into the visible band
+   * [top, height - bottom] when it is hidden there; returns whether it moved.
+   * Never resizes or repaints when the point is already visible.
+   */
+  revealPoint(point, { top = 0, bottom = 0, margin = 48, duration = 180 } = {}) {
+    const n = this.native;
+    const lat = point?.lat ?? point?.[0];
+    const lon = point?.lon ?? point?.lng ?? point?.[1];
+    if (!n || !Number.isFinite(lat) || !Number.isFinite(lon) || typeof n.project !== "function") return false;
+    const h = n.getContainer?.().clientHeight || 0;
+    const visTop = top + margin;
+    const visBottom = h - bottom - margin;
+    if (visBottom - visTop < 40) return false;
+    const { y } = n.project([lon, lat]);
+    if (y >= visTop && y <= visBottom) return false;
+    const target = (visTop + visBottom) / 2;
+    n.panBy([0, y - target], { duration });
+    return true;
   }
 
   showPopup(coords, content, owner = null) {
