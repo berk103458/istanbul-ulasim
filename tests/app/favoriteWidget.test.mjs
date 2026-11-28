@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createFavoriteWidgetSync } from "../../src/app/favoriteWidgetSync.js";
 import {
   androidFavoriteWidget, createFavoriteWidgetPublisher, nextWidgetGpsEta, nextWidgetScheduledEta,
   widgetGpsEta, widgetLine, widgetScheduledEta, widgetStop,
@@ -132,4 +133,51 @@ test("recovers after bridge failure and is inert without an Android plugin", asy
   assert.deepEqual(failures, ["write failed"]);
   assert.equal(attempts, 2);
   await createFavoriteWidgetPublisher({ plugin: null, getFavorites: () => assert.fail("unexpected read") }).publish();
+});
+
+test("uses committed favorites and consumes foreground vehicle refreshes for both kinds", async () => {
+  const snapshots = [];
+  const plugin = { async replaceSnapshot({ snapshot }) {
+    snapshots.push(snapshot);
+    return { replaced: true };
+  } };
+  const reference = { lat: 41, lon: 29 };
+  const state = {
+    aktifHatlar: new Set(["18K"]), favoriler: ["18K"], favoriDuraklar: [stop],
+    hatVeri: { "18K": { duraklar: { G: [{ kod: 41 }, { kod: "42" }] } } },
+  };
+  let foreground = true;
+  let now = start;
+  let observedAt = start - 30000;
+  const map = {
+    hedefDurak(hat, direction, point) {
+      assert.deepEqual([hat, direction, point], ["18K", "G", reference]);
+      return { i: 0 };
+    },
+    yaklasanOtobusler(hat, direction, index) {
+      assert.deepEqual([hat, direction], ["18K", "G"]);
+      return [{ bus: { zaman: observedAt }, t: { ...gps, saniye: 360 + index * 60 } }];
+    },
+  };
+  const sync = createFavoriteWidgetSync({
+    plugin, state, map, getReference: () => reference, isForeground: () => foreground, now: () => now,
+  });
+  await sync.refreshVehicles("18K");
+  assert.deepEqual(snapshots, []);
+  await sync.save(state);
+  assert.deepEqual(snapshots.at(-1).favorites.map(({ eta }) => eta.arrivalAtMs), [start + 420000, start + 360000]);
+
+  state.favoriler.splice(0, 1);
+  foreground = false;
+  now += 60000;
+  observedAt += 60000;
+  await sync.refreshVehicles("18K");
+  assert.equal(snapshots.length, 1);
+  foreground = true;
+  await sync.refreshVehicles("18K");
+  assert.deepEqual(snapshots.at(-1).favorites.map(({ kind, eta }) => [kind, eta.observedAtMs]), [
+    ["stop", observedAt], ["line", observedAt],
+  ]);
+  await sync.save({ favoriler: [] });
+  assert.deepEqual(snapshots.at(-1).favorites.map(({ kind }) => kind), ["stop"]);
 });
