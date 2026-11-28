@@ -1,7 +1,7 @@
 {
   "name": "istanbul-ulasim",
-  "version": "1.4.0",
-  "appBuild": 5,
+  "version": "1.5.0",
+  "appBuild": 6,
   "private": true,
   "type": "module",
   "description": "İstanbul Ulaşım — Canlı Otobüs, Metrobüs, Metro, Marmaray, Vapur, İSPARK ve Akıllı Rota Planlayıcı",
