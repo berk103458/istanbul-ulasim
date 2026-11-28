@@ -60,6 +60,17 @@ export function widgetScheduledEta(item, observedAtMs) {
 
 const expired = (eta, now) => eta.mode === "stale" || now >= Math.min(eta.arrivalAtMs, eta.validUntilMs);
 
+export function nextWidgetGpsEta(approaching, calculatedAtMs) {
+  const candidates = approaching.map(({ bus, t }) => widgetGpsEta(t, bus.zaman, calculatedAtMs)).filter(Boolean);
+  const category = (eta) => expired(eta, calculatedAtMs) ? 2 : eta.mode === "off_route" ? 1 : 0;
+  return candidates.sort((a, b) => category(a) - category(b) || a.arrivalAtMs - b.arrivalAtMs)[0] ?? null;
+}
+
+export function nextWidgetScheduledEta(departures, observedAtMs) {
+  return departures.map((item) => widgetScheduledEta(item, observedAtMs)).filter(Boolean)
+    .sort((a, b) => a.arrivalAtMs - b.arrivalAtMs)[0] ?? null;
+}
+
 function chooseEta(sources, now) {
   const gps = sources?.get("iett-gps");
   const schedule = sources?.get("transitous-schedule");

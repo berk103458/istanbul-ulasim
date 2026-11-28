@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  androidFavoriteWidget, createFavoriteWidgetPublisher, widgetGpsEta, widgetLine,
-  widgetScheduledEta, widgetStop,
+  androidFavoriteWidget, createFavoriteWidgetPublisher, nextWidgetGpsEta, nextWidgetScheduledEta,
+  widgetGpsEta, widgetLine, widgetScheduledEta, widgetStop,
 } from "../../src/core/favoriteWidget.js";
 
 const start = Date.parse("2026-11-28T08:00:00Z");
@@ -71,6 +71,21 @@ test("keeps verified schedules distinct, and rejects unverified realtime or time
     source: "transitous-schedule", mode: "schedule", observedAtMs: start,
     arrivalAtMs: start + 900000, validUntilMs: start + 900000,
   });
+});
+
+test("selects the first usable arrival ahead of anomalous or expired vehicles", () => {
+  const arriving = { bus: { zaman: start - 30000 }, t: gps };
+  const stale = { bus: { zaman: start - 241000 }, t: { ...gps, dakika: 1, saniye: 60 } };
+  const offRoute = { bus: { zaman: start - 10000 }, t: { ...gps, durumKod: "OFF_ROUTE", dakika: 2, saniye: 120 } };
+  assert.deepEqual(nextWidgetGpsEta([stale, offRoute, arriving], start), widgetGpsEta(gps, arriving.bus.zaman, start));
+  assert.equal(nextWidgetGpsEta([stale, offRoute], start).mode, "off_route");
+  assert.equal(nextWidgetGpsEta([], start), null);
+  const timetable = [
+    { kalkisISO: new Date(start + 120000).toISOString() },
+    { kalkisISO: new Date(start + 30000).toISOString(), canli: true },
+    { kalkisISO: new Date(start + 60000).toISOString() },
+  ];
+  assert.equal(nextWidgetScheduledEta(timetable, start).arrivalAtMs, start + 60000);
 });
 
 test("serializes equal-time writes and discards ETA for deleted favorites", async () => {
