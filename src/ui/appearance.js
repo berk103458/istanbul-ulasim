@@ -59,10 +59,50 @@ export function showAppearanceWelcome(dialog, appearance) {
 }
 
 export function renderHomeHeader(state, page, defaultHub) {
-  document.body.dataset.page = page;
+  if (typeof document === "undefined") return;
+  if (document.body?.dataset) document.body.dataset.page = page;
   const place = document.querySelector("#homePlace");
-  place.textContent = state.semt?.ad || (state.ben ? t("nearby.title") : defaultHub.ad);
-  document.querySelector("#homeBrand").textContent = t("app.title");
-  document.querySelector("#homeSearch").innerHTML = `
-    ${iconSvg("search", 19)} <span>${t("appearance.search")}</span> ${iconSvg("chevronRight", 17)}`;
+  if (place) {
+    const remoteArea = state.kesifBolge || state.semt;
+    const currentStop = !remoteArea ? state.bulundugumDurak : null;
+    if (remoteArea?.ad) {
+      place.textContent = remoteArea.ad;
+      place.classList?.remove?.("is-current-stop");
+      place.removeAttribute?.("role");
+      place.removeAttribute?.("tabindex");
+      place.removeAttribute?.("data-bulundugum-durak");
+      place.removeAttribute?.("aria-label");
+    } else if (currentStop?.ad) {
+      const headingText = t("nearby.atStopHeading", { ad: currentStop.ad });
+      place.textContent = headingText;
+      place.classList?.add?.("is-current-stop");
+      place.setAttribute?.("role", "button");
+      place.setAttribute?.("tabindex", "0");
+      place.setAttribute?.("data-bulundugum-durak", "");
+      place.setAttribute?.("aria-label", t("nearby.atStopAria", { ad: currentStop.ad }));
+    } else {
+      place.textContent = state.ben ? t("nearby.title") : defaultHub.ad;
+      place.classList?.remove?.("is-current-stop");
+      place.removeAttribute?.("role");
+      place.removeAttribute?.("tabindex");
+      place.removeAttribute?.("data-bulundugum-durak");
+      place.removeAttribute?.("aria-label");
+    }
+  }
+  const brand = document.querySelector("#homeBrand");
+  if (brand) brand.textContent = t("app.title");
+  const searchInput = document.querySelector("#homeSearchInput");
+  if (searchInput) {
+    const label = t("appearance.search");
+    searchInput.placeholder = label;
+    searchInput.setAttribute?.("aria-label", label);
+  }
+  const clearBtn = document.querySelector("#homeSearchClear");
+  if (clearBtn) clearBtn.setAttribute?.("aria-label", t("common.clear"));
+  const areaBtn = document.querySelector("#haritaAlanAraBtn");
+  if (areaBtn) {
+    areaBtn.hidden = !(page === "yakin" && state.haritaAlanDegisti);
+    areaBtn.innerHTML = `${iconSvg("search", 15)} <span>${t("discovery.searchThisArea")}</span>`;
+    areaBtn.setAttribute?.("aria-label", t("discovery.searchThisArea"));
+  }
 }

@@ -667,7 +667,7 @@ const transitous = {
   },
 
   async yerAra(metin, yakin) {
-    const l = await transitous.geocode(metin, yakin);
+    const l = await transitous.geocode(metin, yakin, "tr", false, false);
     return l.map((x) => ({
       ad: x.name,
       alt: x.type === "STOP" ? "Durak" : x.type === "ADDRESS" ? "Adres" : "Yer",
@@ -677,14 +677,16 @@ const transitous = {
     }));
   },
 
-  async geocode(metin, yakin, language = "tr", useProxyFallback = false) {
+  async geocode(metin, yakin, language = "tr", useProxyFallback = false, istanbulOnly = true) {
     const u =
       `${TR}geocode?text=${encodeURIComponent(metin)}&language=${language === "en" ? "en" : "tr"}` +
       (yakin ? `&place=${yakin.lat},${yakin.lon}` : "&place=41.01,28.98");
     const direct = () => http(u, { strict: useProxyFallback }).then(JSON.parse);
     const l = useProxyFallback && Bridge.runtime !== "node" ? await direct().catch(async () =>
       JSON.parse(await http(u, { forceProxy: true, strict: true }))) : await direct();
-    return l.filter((x) => x.lat > 40.7 && x.lat < 41.4 && x.lon > 27.9 && x.lon < 29.95);
+    return (Array.isArray(l) ? l : []).filter((x) =>
+      Number.isFinite(x?.lat) && Number.isFinite(x?.lon) &&
+      (!istanbulOnly || (x.lat > 40.7 && x.lat < 41.4 && x.lon > 27.9 && x.lon < 29.95)));
   },
 
   async yakinDuraklar(lat, lon, yaricapM = 650) {

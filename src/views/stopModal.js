@@ -4,6 +4,14 @@
 import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
+import { Plan } from "../core/router.js";
+import {
+  collectAreaStops,
+  filterStopAnnouncements,
+  getLinesForStop,
+  loadIettStopCatalog,
+  normalizeSearchText,
+} from "../core/stopDiscovery.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
 import { exportFavoriteBackup, importFavoriteBackup, saveFavoriteFolders } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
@@ -156,7 +164,7 @@ export function renderStopBoardRowHTML(k, featured = false) {
   if (k.saatStr) metaParts.push(`<span>${esc(clockPrefix + k.saatStr)}</span>`);
 
   return `
-          <div class="kart satir tik eta-satir${rowCls}${featured ? " stop-next" : ""}" role="button" tabindex="0" data-modal-hat="${esc(k.hat)}" ${k.kapino ? `data-modal-arac="${esc(k.kapino)}"` : ""}${k.ferry ? " data-modal-ferry" : ""}>
+          <div class="kart satir tik eta-satir${rowCls}${featured ? " stop-next" : ""}" role="button" tabindex="0" data-modal-hat="${esc(k.hat)}" ${k.kapino ? `data-modal-arac="${esc(k.kapino)}"` : ""}${k.ferry ? " data-modal-ferry" : ""}${k.vhatUrl ? ` data-modal-vhat-url="${esc(k.vhatUrl)}"` : ""}>
             ${k.ferry ? `<span class="stop-mode-icon" aria-label="${esc(t("nav.vapur"))}">${iconSvg("vapur", 19)}</span>` : ""}
             <div class="kart-sol">
               ${featured ? `<div class="stop-next-label">${esc(t("appearance.nextDeparture"))}</div>` : ""}
@@ -181,6 +189,7 @@ export function createStopModal(S, mc, callbacks = {}) {
   const resolvedStore = resolveStore(S, callbacks);
   let previousFocus = null;
   let disposeStopMap;
+  let boardOpenSeq = 0;
   const places = callbacks.savedPlaces && createPlacesPanel({
     saved: callbacks.savedPlaces, state: S, openSettings,
     show(html) {
@@ -221,6 +230,7 @@ export function createStopModal(S, mc, callbacks = {}) {
     const el = modalEl();
     if (!el) return;
     const wasOpen = !el.hasAttribute("hidden");
+    boardOpenSeq++;
     disposeStopMap?.();
     disposeStopMap = undefined;
     el.setAttribute("hidden", "");
@@ -495,67 +505,495 @@ export function createStopModal(S, mc, callbacks = {}) {
 
     const govde = document.querySelector("#modalGovde");
     if (!govde) return;
+    const seq = ++boardOpenSeq;
+    const isStale = () => seq !== boardOpenSeq || document.querySelector("#modalGovde") !== govde;
+
+    function detectStopMode(st) {
+      if (st?.tur === "tram") return "rayli";
+      if (st?.tur === "rayli" || st?.tur === "marmaray" || st?.tur === "vapur" || st?.tur === "otobus" || st?.tur === "minibus") return st.tur;
+      const rawId = String(st?.stopId || st?.id || "");
+      if (rawId.startsWith("mr:")) return "marmaray";
+      if (rawId.startsWith("metro:")) return "rayli";
+      if (rawId.startsWith("mb:")) return "minibus";
+      return "otobus";
+    }
+
+    function renderPassingLinesHTML(lines) {
+      if (!lines?.length) return "";
+      return `
+        <div class="stop-section">
+          <h4 class="departures-title">${esc(t("modal.passingLines"))}</h4>
+          <div class="stop-passing-lines" role="list" aria-label="${esc(t("modal.passingLines"))}">
+            ${lines
+              .slice(0, 20)
+              .map(
+                (hat) =>
+                  `<button type="button" class="rozet tik stop-line-chip" role="listitem" data-modal-hat-chip="${esc(hat)}" style="${accessibleBadgeStyle(renkKod(hat))}">${esc(hat)}</button>`
+              )
+              .join("")}
+            ${lines.length > 20 ? `<span class="rozet soluk">+${lines.length - 20}</span>` : ""}
+          </div>
+        </div>`;
+    }
+
+    function renderAnnouncementsHTML(items) {
+      if (!items?.length) return "";
+      return `
+        <div class="stop-section stop-announcements">
+          <h4 class="departures-title">${esc(t("modal.stopAlerts"))}</h4>
+          <div class="liste">
+            ${items
+              .slice(0, 4)
+              .map(
+                (a) => `
+              <div class="duyuru">
+                <span class="duyuru-ikon">${iconSvg("alert", 16)}</span>
+                <div style="min-width:0;flex:1">
+                  <div class="bas" style="font-size:13px">
+                    ${a.hat ? `<span class="rozet" style="${accessibleBadgeStyle(renkKod(a.hat))}">${esc(a.hat)}</span>` : ""}
+                    ${a.saat ? `<span class="alt">${esc(a.saat)}</span>` : ""}
+                  </div>
+                  <div class="alt" style="color:var(--yazi);margin-top:2px">${esc(a.mesaj)}</div>
+                </div>
+              </div>`
+              )
+              .join("")}
+          </div>
+        </div>`;
+    }
+
+    function bindModalNavigation(rootEl) {
+      rootEl.querySelectorAll("[data-modal-hat]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const hat = row.dataset.modalHat;
+          const kapino = row.dataset.modalArac;
+          close();
+          if (kapino) mc.aracOdakla(hat, kapino);
+          else if (row.dataset.modalVhatUrl) callbacks.git?.({ tur: "vhat", url: row.dataset.modalVhatUrl });
+          else if (row.hasAttribute("data-modal-ferry")) callbacks.git?.({ tur: "vapur" });
+          else callbacks.git?.({ tur: "hat", hat });
+        });
+      });
+      rootEl.querySelectorAll("[data-modal-hat-chip]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const hat = chip.dataset.modalHatChip;
+          if (!hat) return;
+          close();
+          callbacks.git?.({ tur: "hat", hat });
+        });
+      });
+      rootEl.querySelectorAll("[data-modal-ist]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rawId = btn.dataset.modalIst;
+          if (!rawId) return;
+          close();
+          callbacks.git?.({ tur: "ist", id: rawId.startsWith("mr:") ? rawId : Number(rawId) });
+        });
+      });
+      rootEl.querySelectorAll("[data-modal-vhat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const url = btn.dataset.modalVhat;
+          if (!url) return;
+          close();
+          callbacks.git?.({ tur: "vhat", url });
+        });
+      });
+    }
+
+    async function renderRailBoard() {
+      const [hatlar, istasyonlar, durum] = await Promise.all([
+        API.metro.hatlar().catch(() => []),
+        API.metro.istasyonlar().catch(() => []),
+        API.metro.durum().catch(() => []),
+      ]);
+      const rawMetroId = stop.id != null ? Number(stop.id) : String(stop.stopId || "").startsWith("metro:") ? Number(String(stop.stopId).slice(6)) : NaN;
+      const station =
+        istasyonlar.find((s) => s.id === rawMetroId) ||
+        istasyonlar.find((s) => normalizeSearchText(s.ad) === normalizeSearchText(stop.ad) && (!stop.hat || s.hat === stop.hat)) ||
+        (Core.gecerliKonum(stop) ? istasyonlar.find((s) => Core.mesafe(s, stop) < 120) : null);
+      const hat = station ? hatlar.find((h) => h.id === station.hatId) : null;
+      if (!station || !hat) {
+        govde.innerHTML = `<div class="bos">${esc(t("rail.stationDataError"))}</div>`;
+        return;
+      }
+
+      const yonler = await API.metro.yonler(station.hatId).catch(() => []);
+      const timesPerDir = await Promise.all(
+        yonler.map((y) =>
+          API.metro.saatler(station.id, station.hatId, y.id).then(
+            (res) => ({ y, res }),
+            (err) => ({ y, err })
+          )
+        )
+      );
+      if (document.querySelector("#modalGovde") !== govde) return;
+
+      const lineAlerts = (durum || [])
+        .filter((d) => d.hatId === hat.id || d.hat === hat.ad)
+        .map((d) => ({ hat: hat.ad, mesaj: d.metin, saat: d.saat || "" }));
+      const transfers = istasyonlar.filter((x) => x.hatId !== station.hatId && Core.mesafe(x, station) < 250);
+      const hatMap = new Map(hatlar.map((h) => [h.id, h]));
+
+      let html = `
+        <div class="stop-passing-lines" style="margin-bottom:8px">
+          <span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${iconSvg("metro", 13)} ${esc(hat.ad)}</span>
+          ${hat.ilk && hat.son ? `<span class="alt">${esc(t("rail.firstLast", { first: hat.ilk, last: hat.son }))}</span>` : ""}
+        </div>`;
+      html += renderAnnouncementsHTML(lineAlerts);
+
+      if (timesPerDir.length) {
+        html += `<div class="liste">`;
+        for (const { y, res, err } of timesPerDir) {
+          const dest = res?.hedef || y.ad.split("->").pop() || y.ad;
+          html += `<div class="kart"><div class="bas">→ ${esc(dest)}</div>`;
+          if (err) {
+            html += `<div class="alt">${esc(hataMesaji(err))}</div>`;
+          } else if (!res?.saatler?.length) {
+            html += `<div class="alt">${esc(t("rail.noUpcoming"))}</div>`;
+          } else {
+            const first = res.saatler[0];
+            const rem = Zaman.kalan(first);
+            html += `<div class="alt">${esc(t("rail.nextTrain"))} <b style="color:var(--yazi)">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>`;
+            html += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${res.saatler
+              .slice(0, 8)
+              .map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`)
+              .join("")}</div>`;
+          }
+          html += `</div>`;
+        }
+        html += `</div>`;
+      } else {
+        html += `<div class="bos">${esc(t("modal.noDepartures"))}</div>`;
+      }
+
+      if (transfers.length) {
+        html += `<div class="stop-section"><h4 class="departures-title">${esc(t("rail.transfers"))}</h4><div class="stop-passing-lines">${transfers
+          .map((x) => {
+            const th = hatMap.get(x.hatId);
+            return `<button type="button" class="rozet tik stop-line-chip" data-modal-ist="${esc(x.id)}" style="${accessibleBadgeStyle(th?.renk || "#333333")}">${esc(x.hat)} · ${esc(x.ad)}</button>`;
+          })
+          .join("")}</div></div>`;
+      }
+
+      html += `<div style="margin-top:10px"><button type="button" class="btn kucuk" data-modal-ist="${esc(station.id)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
+      govde.innerHTML = html;
+      bindModalNavigation(govde);
+    }
+
+    async function renderMarmarayBoard() {
+      const [mrIst, metroIst, metroHat] = await Promise.all([
+        typeof API.marmaray?.istasyonlar === "function" ? API.marmaray.istasyonlar().catch(() => []) : Promise.resolve(API.marmaray?.istasyonlar || []),
+        API.metro.istasyonlar().catch(() => []),
+        API.metro.hatlar().catch(() => []),
+      ]);
+      if (document.querySelector("#modalGovde") !== govde) return;
+      const rawName = String(stop.id || stop.stopId || "").startsWith("mr:") ? String(stop.id || stop.stopId).slice(3) : stop.ad;
+      let idx = Number.isInteger(stop.idx) ? stop.idx : mrIst.findIndex((s) => normalizeSearchText(s.ad) === normalizeSearchText(rawName));
+      if (idx < 0 && Core.gecerliKonum(stop)) {
+        const nearest = Core.enYakinIndex(mrIst, stop);
+        if (nearest.index >= 0 && nearest.metre < 300) idx = nearest.index;
+      }
+      const station = mrIst[idx];
+      if (!station) {
+        govde.innerHTML = `<div class="bos">${esc(t("rail.stationNotFoundDesc"))}</div>`;
+        return;
+      }
+
+      const dirs = typeof API.marmaray?.saatler === "function" ? API.marmaray.saatler(idx) : [];
+      const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
+      const transfers = (metroIst || []).filter((x) => Core.mesafe(x, station) < 350);
+
+      let html = `
+        <div class="stop-passing-lines" style="margin-bottom:8px">
+          <span class="rozet marmaray">${iconSvg("marmaray", 13)} MR</span>
+          <span class="alt">${esc(t("rail.marmarayMeta"))}</span>
+        </div>
+        <div class="liste">`;
+      for (const dir of dirs) {
+        if (!dir.saatler?.length) continue;
+        const first = dir.saatler[0];
+        const rem = Zaman.kalan(first);
+        html += `
+          <div class="kart">
+            <div class="bas">→ ${esc(dir.hedef)}</div>
+            <div class="alt">${esc(t("rail.nextTrain"))} <b style="color:var(--yazi)">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+              ${dir.saatler.slice(0, 8).map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`).join("")}
+            </div>
+          </div>`;
+      }
+      html += `</div>`;
+
+      if (transfers.length) {
+        html += `<div class="stop-section"><h4 class="departures-title">${esc(t("rail.transfers"))}</h4><div class="stop-passing-lines">${transfers
+          .map((x) => {
+            const th = hatMap.get(x.hatId);
+            return `<button type="button" class="rozet tik stop-line-chip" data-modal-ist="${esc(x.id)}" style="${accessibleBadgeStyle(th?.renk || "#333333")}">${esc(x.hat)} · ${esc(x.ad)}</button>`;
+          })
+          .join("")}</div></div>`;
+      }
+
+      html += `<div style="margin-top:10px"><button type="button" class="btn kucuk" data-modal-ist="mr:${esc(station.ad)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
+      govde.innerHTML = html;
+      bindModalNavigation(govde);
+    }
+
+    async function renderFerryBoard() {
+      const simdi = Zaman.simdi();
+      const pierNorm = normalizeSearchText(String(stop.ad || "").replace(/\b(iskelesi|iskele|pier)\b/gi, ""));
+      const [hatlar, trTimes] = await Promise.all([
+        API.vapur?.hatlar ? API.vapur.hatlar().catch(() => []) : Promise.resolve([]),
+        stop.stopId && typeof API.transitous?.durakSaatleri === "function"
+          ? API.transitous.durakSaatleri(stop.stopId).catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      if (document.querySelector("#modalGovde") !== govde) return;
+
+      const matchedLines = pierNorm
+        ? (hatlar || []).filter((h) => normalizeSearchText(h.ad).includes(pierNorm))
+        : [];
+      const kalkislar = [];
+
+      // Transitous ferry departures if available
+      for (const item of trTimes || []) {
+        const isoRaw = item.kalkisISO || item.iso;
+        let dk = item.zaman ? Zaman.dk(item.zaman) : null;
+        if (dk == null && isoRaw) {
+          const parsed = new Date(isoRaw).getTime();
+          if (Number.isFinite(parsed)) dk = Math.round((parsed - Date.now()) / 60000 + simdi);
+        }
+        const kalan = dk != null ? dk - simdi : item.kalanDk;
+        if (kalan != null && kalan >= -1 && kalan <= 240) {
+          const kalanDk = Math.max(0, Math.round(kalan));
+          kalkislar.push({
+            hat: item.hat || t("nav.vapur"),
+            yon: item.yon || "",
+            kalan: kalanDk,
+            saatStr: dk != null ? saat(dk) : "",
+            canli: Boolean(item.canli),
+            scheduled: !item.canli,
+            ferry: true,
+            eta: { dakika: kalanDk },
+            renk: "var(--mod-vapur)",
+          });
+        }
+      }
+
+      // Şehir Hatları schedules for up to 5 matched lines
+      const schedulePairs = await Promise.all(
+        matchedLines.slice(0, 5).map(async (line) => ({
+          line,
+          tablolar: await API.vapur.tarife(line.url).catch(() => []),
+        }))
+      );
+      if (document.querySelector("#modalGovde") !== govde) return;
+
+      for (const { line, tablolar } of schedulePairs) {
+        for (const tbl of tablolar || []) {
+          if (!Plan.tabloGunUygun(tbl.not)) continue;
+          const headerText = normalizeSearchText(tbl.baslik || "");
+          // Find column matching this pier if available, else check first column when heading starts with this pier
+          const colHeaders = tbl.basliklar?.[tbl.basliklar.length - 1] || [];
+          let colIdx = colHeaders.findIndex((c) => pierNorm && normalizeSearchText(c).includes(pierNorm));
+          if (colIdx < 0 && pierNorm && headerText.startsWith(pierNorm)) colIdx = 0;
+          if (colIdx < 0) continue;
+          const yok = Plan.bugunYapilmayanIsaretler(tbl.not);
+          let foundForTable = 0;
+          for (const row of tbl.satirlar || []) {
+            if (Plan.satirYok(row, yok)) continue;
+            const cell = row[colIdx];
+            const dk = Zaman.dk(cell);
+            if (dk == null || dk < simdi || dk > simdi + 240) continue;
+            const kalanDk = Math.max(0, Math.round(dk - simdi));
+            kalkislar.push({
+              hat: bas(line.ad),
+              yon: bas(tbl.baslik || line.ad),
+              kalan: kalanDk,
+              saatStr: saat(dk),
+              canli: false,
+              scheduled: true,
+              ferry: true,
+              vhatUrl: line.url,
+              eta: { dakika: kalanDk },
+              renk: "var(--mod-vapur)",
+            });
+            if (++foundForTable >= 3) break;
+          }
+        }
+      }
+
+      kalkislar.sort((a, b) => (a.kalan ?? Infinity) - (b.kalan ?? Infinity));
+      const tekil = [];
+      const gor = new Set();
+      for (const k of kalkislar) {
+        const key = `${k.yon || k.hat}|${k.saatStr}`;
+        if (gor.has(key)) continue;
+        gor.add(key);
+        tekil.push(k);
+      }
+
+      let html = "";
+      if (tekil.length) {
+        html += `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
+          ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
+          ${tekil.slice(1, 12).map((dep) => renderStopBoardRowHTML(dep)).join("")}</div>`;
+      } else {
+        html += `<div class="bos">${esc(t("modal.noDepartures"))}</div>`;
+      }
+
+      if (matchedLines.length) {
+        html += `
+          <div class="stop-section">
+            <h4 class="departures-title">${esc(t("modal.ferryLinesFromPier"))}</h4>
+            <div class="liste">
+              ${matchedLines
+                .slice(0, 8)
+                .map(
+                  (line) => `
+                <div class="kart satir tik" role="button" tabindex="0" data-modal-vhat="${esc(line.url)}">
+                  <div class="kart-sol">
+                    <div class="bas"><span class="rozet vapur">${iconSvg("vapur", 13)} ${esc(t("nav.vapur"))}</span> <span>${esc(bas(line.ad))}</span></div>
+                    <div class="alt">${esc(line.grup || "")}</div>
+                  </div>
+                  <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
+                </div>`
+                )
+                .join("")}
+            </div>
+          </div>`;
+      }
+
+      govde.innerHTML = html;
+      bindModalNavigation(govde);
+    }
+
+    async function renderMinibusBoard() {
+      const nearby = Core.gecerliKonum(stop)
+        ? await collectAreaStops(stop, {
+            radiusM: 220,
+            railRadiusM: 350,
+            limit: 6,
+            state: S,
+            includeTransitous: false,
+            includeMinibus: false,
+          }).catch(() => [])
+        : [];
+      if (isStale()) return;
+
+      let html = `
+        <div class="stop-passing-lines" style="margin-bottom:8px">
+          <span class="rozet" style="${accessibleBadgeStyle("var(--mod-aktarma)")}">${iconSvg("otobus", 13)} ${esc(t("discovery.minibusLabel"))}</span>
+        </div>
+        <div class="bos">${esc(t("modal.minibusNoLive"))}</div>`;
+
+      if (nearby.length) {
+        html += `
+          <div class="stop-section">
+            <h4 class="departures-title">${esc(t("modal.nearbyTransfers"))}</h4>
+            <div class="liste">
+              ${nearby
+                .map(
+                  (n, idx) => `
+                <div class="kart satir tik" role="button" tabindex="0" data-modal-nearby="${idx}">
+                  <div class="kart-sol">
+                    <div class="bas">${esc(n.ad)}</div>
+                    <div class="alt">${esc(n.alt || "")}</div>
+                  </div>
+                  <div class="kart-sag"><span class="sure tarife">${metre(n.m)}</span>${iconSvg("chevronRight", 16)}</div>
+                </div>`
+                )
+                .join("")}
+            </div>
+          </div>`;
+      }
+
+      govde.innerHTML = html;
+      govde.querySelectorAll("[data-modal-nearby]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const target = nearby[Number(row.dataset.modalNearby)];
+          if (target) void openStopBoard(target);
+        });
+      });
+    }
 
     try {
+      const mode = detectStopMode(stop);
+      if (mode === "rayli") {
+        await renderRailBoard();
+        return;
+      }
+      if (mode === "marmaray") {
+        await renderMarmarayBoard();
+        return;
+      }
+      if (mode === "vapur") {
+        await renderFerryBoard();
+        return;
+      }
+      if (mode === "minibus") {
+        await renderMinibusBoard();
+        return;
+      }
+
       const kalkislar = [];
       const simdi = Zaman.simdi();
 
-      // 1) Transitous stop times if available (scheduled + RT)
+      // Ensure stop-to-line catalog is loaded when needed
+      let iettCatalog = null;
+      if (stop.kod && !stop.hatlar?.length && !S.stopLinesIndex) {
+        iettCatalog = await loadIettStopCatalog(S);
+      }
+
       const trStopId = stop.stopId || stop.id;
-      if (trStopId && typeof API.transitous?.durakSaatleri === "function") {
-        try {
-          const st = await API.transitous.durakSaatleri(trStopId);
-          if (widgetVehicles) widgetSchedule = nextWidgetScheduledEta(st || [], Date.now());
-          for (const item of st || []) {
-            const isoRaw = item.kalkisISO || item.iso || item.scheduledTime || item.realTimeDeparture;
-            let dk = item.zaman ? Zaman.dk(item.zaman) : null;
-            if (dk == null && isoRaw) {
-              const parsed = new Date(isoRaw).getTime();
-              if (isFinite(parsed)) dk = Math.round((parsed - Date.now()) / 60000 + simdi);
-            }
-            const kalan = dk != null ? dk - simdi : item.kalanDk;
-            if (kalan != null && kalan >= -1 && kalan <= 180) {
-              const isRealTime = Boolean(item.canli || item.realTime);
-              const kalanDk = Math.max(0, Math.round(kalan));
-              kalkislar.push({
-                hat: item.hat || item.routeShortName || "?",
-                yon: item.yon || item.headsign || "",
-                kalan: kalanDk,
-                saatStr: dk != null ? saat(dk) : "",
-                canli: isRealTime,
-                scheduled: !isRealTime,
-                ferry: item.mod === "FERRY",
-                eta: { dakika: kalanDk },
-                renk: item.mod === "FERRY" ? "var(--mod-vapur)" : renkKod(item.hat || item.routeShortName || ""),
-              });
-            }
-          }
-        } catch {
-          // ignore Transitous stop board errors
+      const validTrId = trStopId && !String(trStopId).startsWith("metro:") && !String(trStopId).startsWith("mr:") ? trStopId : "";
+
+      const [trTimes, duyurular] = await Promise.all([
+        validTrId && typeof API.transitous?.durakSaatleri === "function"
+          ? API.transitous.durakSaatleri(validTrId).catch(() => [])
+          : Promise.resolve([]),
+        API.iett?.duyurular ? API.iett.duyurular().catch(() => []) : Promise.resolve([]),
+      ]);
+
+      // 1) Transitous stop times if available (scheduled + RT)
+      const hatlar = new Set(getLinesForStop(stop, S, iettCatalog));
+      if (widgetVehicles && trTimes.length) widgetSchedule = nextWidgetScheduledEta(trTimes, Date.now());
+      for (const item of trTimes || []) {
+        const lineName = item.hat || item.routeShortName || "";
+        if (lineName && item.mod !== "FERRY") hatlar.add(lineName);
+        const isoRaw = item.kalkisISO || item.iso || item.scheduledTime || item.realTimeDeparture;
+        let dk = item.zaman ? Zaman.dk(item.zaman) : null;
+        if (dk == null && isoRaw) {
+          const parsed = new Date(isoRaw).getTime();
+          if (isFinite(parsed)) dk = Math.round((parsed - Date.now()) / 60000 + simdi);
+        }
+        const kalan = dk != null ? dk - simdi : item.kalanDk;
+        if (kalan != null && kalan >= -1 && kalan <= 180) {
+          const isRealTime = Boolean(item.canli || item.realTime);
+          const kalanDk = Math.max(0, Math.round(kalan));
+          kalkislar.push({
+            hat: lineName || "?",
+            yon: item.yon || item.headsign || "",
+            kalan: kalanDk,
+            saatStr: dk != null ? saat(dk) : "",
+            canli: isRealTime,
+            scheduled: !isRealTime,
+            ferry: item.mod === "FERRY",
+            eta: { dakika: kalanDk },
+            renk: item.mod === "FERRY" ? "var(--mod-vapur)" : renkKod(lineName),
+          });
         }
       }
 
-      // 2) Fast <50ms lookup via S.stopLinesIndex (fallback to S.ag)
-      const hatlar = new Set(stop.hatlar || []);
-      if (stop.kod && S.stopLinesIndex) {
-        const indexed = typeof S.stopLinesIndex.get === "function" ? S.stopLinesIndex.get(stop.kod) : S.stopLinesIndex[stop.kod];
-        if (indexed) {
-          for (const h of indexed) hatlar.add(h);
-        }
-      } else if (S.ag && stop.kod) {
-        const idx = S.ag.duraklar.findIndex((d) => d.kod === stop.kod);
-        if (idx >= 0) {
-          const dd = S.ag.desenDurak[idx] || [];
-          for (let q = 0; q < dd.length; q += 2) {
-            const p = S.ag.desenler[dd[q]];
-            if (p?.hat) hatlar.add(p.hat);
-          }
-        }
-      }
+      // 2) Live IETT approaching buses (prioritize favorite lines first, query up to 6 lines)
+      const favSet = new Set(S.favoriler || []);
+      const allPassingLines = [...hatlar];
+      const prioritizedLines = [
+        ...allPassingLines.filter((h) => favSet.has(h)),
+        ...allPassingLines.filter((h) => !favSet.has(h)),
+      ].slice(0, 6);
 
-      const hatList = [...hatlar].slice(0, 6);
       await Promise.all(
-        hatList.map(async (hat) => {
+        prioritizedLines.map(async (hat) => {
           try {
             const v = await mc.hatHazirla(hat);
             if (!v.zaman || Date.now() - v.zaman > 20e3) {
@@ -563,7 +1001,7 @@ export function createStopModal(S, mc, callbacks = {}) {
             }
             for (const [yon, liste] of Object.entries(v.duraklar || {})) {
               const i = stop.kod
-                ? liste.findIndex((d) => d.kod === stop.kod)
+                ? liste.findIndex((d) => String(d.kod) === String(stop.kod))
                 : Core.enYakinIndex(liste, stop).metre < 120
                 ? Core.enYakinIndex(liste, stop).index
                 : -1;
@@ -592,7 +1030,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         })
       );
 
-      if (document.querySelector("#modalGovde") !== govde) return;
+      if (isStale()) return;
       if (widgetVehicles) widgetGps = nextWidgetGpsEta(widgetVehicles, Date.now());
       publishWidgetEtas();
 
@@ -606,25 +1044,15 @@ export function createStopModal(S, mc, callbacks = {}) {
         tekil.push(k);
       }
 
-      if (!tekil.length) {
-        govde.innerHTML = `<div class="bos">${esc(t("modal.noDepartures"))}</div>`;
-        return;
-      }
+      const stopAlerts = filterStopAnnouncements(duyurular, stop, allPassingLines);
+      const departuresHTML = tekil.length
+        ? `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
+            ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
+            ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`
+        : `<div class="bos">${esc(t("modal.noDepartures"))}</div>`;
 
-      govde.innerHTML = `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
-        ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
-        ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
-
-      govde.querySelectorAll("[data-modal-hat]").forEach((row) => {
-        row.addEventListener("click", () => {
-          const hat = row.dataset.modalHat;
-          const kapino = row.dataset.modalArac;
-          close();
-          if (kapino) mc.aracOdakla(hat, kapino);
-          else if (row.hasAttribute("data-modal-ferry")) callbacks.git({ tur: "vapur" });
-          else callbacks.git({ tur: "hat", hat });
-        });
-      });
+      govde.innerHTML = departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
+      bindModalNavigation(govde);
     } catch (e) {
       if (govde) govde.innerHTML = `<div class="duyuru hata"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(hataMesaji(e))}</span></div>`;
     }
