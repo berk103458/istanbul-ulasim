@@ -1,5 +1,4 @@
 import { NotificationEngine } from "../engines/notificationEngine.js";
-import { t } from "../i18n/index.js";
 
 export function ensureToastContainer() {
   if (typeof document === "undefined") return null;
@@ -15,16 +14,15 @@ export function ensureToastContainer() {
 }
 
 export function toggleStopWatch(d) {
-  const hat = d.bildirHat;
-  const durakKod = d.bildirDurak;
+  const hat = d.bildirHat?.trim().toUpperCase();
+  const durakKod = d.bildirDurak?.trim();
+  if (!hat || !durakKod) return;
   const durakAd = d.bildirAd || durakKod;
   const yon = d.bildirYon || "";
-  const watches = typeof NotificationEngine?.getWatches === "function" ? NotificationEngine.getWatches() : [];
-  const existing = watches.find((w) => w.hat === hat && w.durakKod === durakKod);
+  const existing = NotificationEngine.getStopWatch(hat, durakKod, yon);
   if (existing) {
-    NotificationEngine.unwatch?.(existing.id || `${hat}|${durakKod}`);
+    NotificationEngine.unwatch(existing.id);
   } else {
-    NotificationEngine.watchStopBus?.({ hat, durakKod, durakAd, yon, thresholdMin: 3 });
-    NotificationEngine.notifyToast?.(`🔔 ${hat} → ${durakAd} (${t("eta.notify3m")})`);
+    NotificationEngine.watchStopBus({ hat, durakKod, durakAd, yon, thresholdMin: 3 });
   }
 }

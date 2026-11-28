@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { KV } from "../../src/core/storage.js";
 import { getLang, initLang, setLang, t as translate } from "../../src/i18n/index.js";
-import { createAppStore, restorePreferences } from "../../src/state/store.js";
+import { createAppStore, restorePreferences, saveFavoriteFolders } from "../../src/state/store.js";
 import { stubFetch } from "../fixtures/helpers.mjs";
 
 test("Ayarlar düğmesi IndexedDB olmadan önbelleği temizler ve yeniden açılışta favoriler yüklenir", { timeout: 5000 }, async (t) => {
@@ -67,6 +67,9 @@ test("Ayarlar düğmesi IndexedDB olmadan önbelleği temizler ve yeniden açıl
   const favoriteStops = [{ kod: "1001", ad: "Kadıköy" }];
   await KV.set("favoriDuraklar", favoriteStops);
   await KV.set("favoriler", ["500T"]);
+  await restorePreferences(store);
+  const folders = [{ id: "daily", name: "Günlük", lines: ["500T"], stops: ["kod:1001"] }];
+  await saveFavoriteFolders(store, folders);
   await KV.set("mapStyle", "sade");
   localStorage.setItem("ulasim.lang", "en");
   localStorage.setItem("ulasim.iett.ag.v1", JSON.stringify({ t: 1, d: { hatlar: [] } }));
@@ -90,5 +93,6 @@ test("Ayarlar düğmesi IndexedDB olmadan önbelleği temizler ve yeniden açıl
   await restorePreferences(reopened);
   assert.deepEqual(reopened.get().favoriDuraklar, favoriteStops);
   assert.deepEqual(reopened.get().favoriler, ["500T"]);
+  assert.deepEqual(reopened.get().favoriteFolders, folders);
   assert.equal(reopened.get().mapStyle, "sade");
 });

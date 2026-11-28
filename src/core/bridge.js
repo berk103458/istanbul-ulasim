@@ -1,6 +1,20 @@
 // ---- Birleşik Platform Köprüsü: Capacitor Android / Web Proxy / Node ----
 let customProxyBase = "";
 let proxyMissing = false;
+const unsupportedJourney = () => ({
+  status: "unsupported",
+  reason: "android-journey-unavailable",
+  gpsStatus: null,
+  gpsAgeMs: null,
+  progress: null,
+  alarm: null,
+  lastAlarm: null,
+});
+
+function androidJourney() {
+  if (typeof window === "undefined" || window.Capacitor?.getPlatform?.() !== "android") return null;
+  return window.Capacitor.Plugins?.Journey;
+}
 try {
   const saved = localStorage.getItem("ulasim.proxyUrl");
   if (saved) {
@@ -22,7 +36,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
   const id = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(url, { ...options, signal: ctrl.signal });
-    return { status: r.status, text: await r.text() };
+    return { status: r.status, text: await r.text(), proxyCache: r.headers?.get?.("X-Proxy-Cache") ?? null };
   } finally {
     clearTimeout(id);
   }
@@ -137,6 +151,96 @@ export const Bridge = {
     });
   },
 
+  // Android owns JourneyEngine-compatible progress and notification delivery for this session.
+  // Start from a visible user action. The legs are in travel order and include both endpoints.
+  async startJourney({ legs, alertStops = 1 } = {}) {
+    return (await androidJourney()?.start({ legs, alertStops })) ?? unsupportedJourney();
+  },
+
+  async getJourneyState() {
+    return (await androidJourney()?.getState()) ?? unsupportedJourney();
+  },
+
+  async cancelJourney() {
+    return (await androidJourney()?.cancel()) ?? unsupportedJourney();
+  },
+
+  async onJourneyState(listener) {
+    return (await androidJourney()?.addListener("journeyState", listener)) ?? { remove: async () => {} };
+  },
+
+  async saveFile({ filename, content, mimeType = "application/json;charset=utf-8" } = {}) {
+    if (typeof content !== "string" || !filename) {
+      const err = new Error("Geçersiz dosya verisi");
+      err.code = "invalid-args";
+      throw err;
+    }
+
+    const rt = Bridge.runtime;
+    if (rt === "capacitor") {
+      const fileExport = window.Capacitor?.Plugins?.FileExport;
+      if (!fileExport || typeof fileExport.saveJson !== "function") {
+        const err = new Error("Yerel dosya kaydetme köprüsü kullanılamıyor");
+        err.code = "export-unavailable";
+        throw err;
+      }
+
+      const cleanMime = String(mimeType || "application/json").split(";")[0].trim() || "application/json";
+      const result = await fileExport.saveJson({ filename, content, mimeType: cleanMime });
+      if (result?.cancelled === true) {
+        return { saved: false, cancelled: true };
+      }
+      if (result?.saved === true) {
+        const bytes = result.bytes != null ? Number(result.bytes) : null;
+        if (bytes != null && (!Number.isFinite(bytes) || bytes <= 0)) {
+          const err = new Error("Dosya içeriği yazılamadı");
+          err.code = "write-failed";
+          throw err;
+        }
+        return {
+          saved: true,
+          cancelled: false,
+          uri: result.uri || "",
+          filename: result.filename || filename,
+          bytes,
+        };
+      }
+      const err = new Error("Dosya kaydedilemedi");
+      err.code = "write-failed";
+      throw err;
+    }
+
+    if (typeof document === "undefined" || typeof Blob === "undefined") {
+      const err = new Error("Dosya indirme bu ortamda desteklenmiyor");
+      err.code = "export-unavailable";
+      throw err;
+    }
+
+    const blob = new Blob([content], { type: mimeType });
+    const urlApi = typeof URL !== "undefined" ? URL : globalThis.URL;
+    const url = urlApi?.createObjectURL?.(blob);
+    if (!url) {
+      const err = new Error("object-url-unavailable");
+      err.code = "export-unavailable";
+      throw err;
+    }
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.rel = "noopener";
+    if (link.style) link.style.display = "none";
+    document.body?.appendChild?.(link);
+    try {
+      link.click();
+    } finally {
+      link.remove?.();
+      const timer = setTimeout(() => urlApi.revokeObjectURL?.(url), 1000);
+      timer?.unref?.();
+    }
+    return { saved: true, cancelled: false, filename };
+  },
+
   async openUrl(url) {
     window.open(url, "_blank", "noopener");
     return true;
@@ -145,6 +249,10 @@ export const Bridge = {
   async call(kind, args = {}) {
     if (kind === "http") return Bridge.http(args);
     if (kind === "location") return Bridge.location();
+    if (kind === "saveFile") return Bridge.saveFile(args);
+    if (kind === "startJourney") return Bridge.startJourney(args);
+    if (kind === "getJourneyState") return Bridge.getJourneyState();
+    if (kind === "cancelJourney") return Bridge.cancelJourney();
     if (kind === "open") return Bridge.openUrl(args.url);
     throw new Error("Bilinmeyen istek: " + kind);
   },

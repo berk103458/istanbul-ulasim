@@ -73,6 +73,9 @@ export function createSettings(store, mc) {
     store.set({ ispark });
     document.querySelector("#isparkBtn")?.classList.toggle("aktif", S.ispark);
     if (S.ispark) mc.isparkYukle();
+
+    if (S.dolum && typeof mc.dolumYukle === "function") mc.dolumYukle();
+    if (S.wifi && typeof mc.wifiYukle === "function") mc.wifiYukle();
   }
 
   return { applyTheme, bind, restore };

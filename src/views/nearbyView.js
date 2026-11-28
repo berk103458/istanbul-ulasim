@@ -4,6 +4,7 @@
 import L from "leaflet";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
+import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
@@ -175,28 +176,72 @@ export function createNearbyView(S, mc, callbacks) {
     return `<div class="baslik-satir"><h2>${esc(t("nearby.smartTitle"))}</h2></div>${items.join("")}`;
   }
 
-  function buildFavoriteStopsHTML() {
-    const favStops = S.favoriDuraklar || [];
-    if (!favStops.length) return "";
+  function buildFolderTagsHTML(matchedFolders) {
+    if (!matchedFolders.length) return "";
+    return `<div class="klasor-etiketler">${matchedFolders
+      .map((folder) => `<span class="klasor-etiket">${iconSvg("folder", 11)} ${esc(folder.name)}</span>`)
+      .join("")}</div>`;
+  }
+
+  function buildFolderFilterHTML(folders, activeFolder) {
+    if (!folders.length) return "";
     return `
+      <div class="cip-satir" role="group" aria-label="${esc(t("favorites.folderFilterAria"))}">
+        <button type="button" class="cip ${!activeFolder ? "aktif" : ""}" data-fav-klasor="" aria-pressed="${!activeFolder ? "true" : "false"}">${esc(t("common.all"))}</button>
+        ${folders
+          .map((folder) => {
+            const active = activeFolder?.id === folder.id;
+            const total = folder.lines.length + folder.stops.length;
+            return `<button type="button" class="cip ${active ? "aktif" : ""}" data-fav-klasor="${esc(folder.id)}" aria-pressed="${active ? "true" : "false"}">${iconSvg("folder", 13)} ${esc(folder.name)} (${total})</button>`;
+          })
+          .join("")}
+        <button type="button" class="cip" data-klasor-yonet="">${iconSvg("plus", 13)} ${esc(t("favorites.folders"))}</button>
+      </div>`;
+  }
+
+  function buildFavoriteStopsHTML(folders, activeFolder) {
+    const favStops = S.favoriDuraklar || [];
+    if (!favStops.length) return { html: "", count: 0 };
+    const visibleStops = favStops
+      .map((st, idx) => ({ st, idx, id: favoriteStopId(st) }))
+      .filter(({ id }) => !activeFolder || (id && activeFolder.stops.includes(id)));
+
+    const filterHTML = buildFolderFilterHTML(folders, activeFolder);
+    if (!visibleStops.length && activeFolder) {
+      return {
+        html: filterHTML,
+        count: 0,
+      };
+    }
+
+    return {
+      count: visibleStops.length,
+      html: `
       <div class="baslik-satir">
         <h2>${esc(t("nearby.favStops"))}</h2>
-        <span class="soluk">${favStops.length}</span>
+        <span style="display:flex;align-items:center;gap:8px">
+          <span class="soluk">${visibleStops.length}</span>
+          ${!folders.length ? `<button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>` : ""}
+        </span>
       </div>
+      ${filterHTML}
       <div class="liste">
-        ${favStops
-          .map(
-            (st, idx) => `
+        ${visibleStops
+          .map(({ st, idx, id }) => {
+            const tags = !activeFolder && id ? buildFolderTagsHTML(folders.filter((f) => f.stops.includes(id))) : "";
+            return `
           <div class="kart satir tik" role="button" tabindex="0" data-fav-durak="${idx}">
             <div class="kart-sol">
               <div class="bas">${iconSvg("starFill", 14)} <span>${esc(bas(st.ad || t("common.stop")))}</span></div>
               <div class="alt">${st.kod ? esc(t("common.stopCode", { kod: st.kod })) : esc(t("modal.stopBoard"))}</div>
+              ${tags}
             </div>
             <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-          </div>`
-          )
+          </div>`;
+          })
           .join("")}
-      </div>`;
+      </div>`,
+    };
   }
 
   function buildCorridorsHTML(corridors, incidents) {
@@ -252,7 +297,10 @@ export function createNearbyView(S, mc, callbacks) {
     triggerBackgroundGps();
 
     const refPoint = S.semt || S.ben || DEFAULT_HUB;
-    const favs = S.favoriler.slice();
+    const allFavs = S.favoriler.slice();
+    const folders = favoriteFoldersFor(S);
+    const activeFolder = S.favKlasor ? folders.find((f) => f.id === S.favKlasor) || null : null;
+    const favs = activeFolder ? allFavs.filter((h) => activeFolder.lines.includes(h)) : allFavs;
 
     // Fetch announcements, corridors/incidents (cached 90s), and favorite lines in parallel
     const duyuruPromise = API.iett.duyurular ? API.iett.duyurular().catch(() => []) : Promise.resolve([]);
@@ -354,7 +402,9 @@ export function createNearbyView(S, mc, callbacks) {
     html += buildSmartSuggestionHTML(ti);
 
     // Favorite Stops
-    html += buildFavoriteStopsHTML();
+    const hasAnyFavStops = Boolean(S.favoriDuraklar?.length);
+    const favStopsResult = buildFavoriteStopsHTML(folders, activeFolder);
+    html += favStopsResult.html;
 
     // Nearby Stops & Stations around refPoint
     let yakinHTML = "";
@@ -481,9 +531,38 @@ export function createNearbyView(S, mc, callbacks) {
     }
 
     // Favorite Lines
-    let favHTML = `<div class="baslik-satir"><h2>${esc(t("nearby.favLines"))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span></div>`;
+    const favLineFilterHTML = !hasAnyFavStops ? buildFolderFilterHTML(folders, activeFolder) : "";
+    const activeBadgeHTML =
+      activeFolder && hasAnyFavStops
+        ? `<button type="button" class="btn kucuk" data-fav-klasor="" aria-label="${esc(t("favorites.clearFilter"))}">${iconSvg("folder", 13)} ${esc(activeFolder.name)} ×</button>`
+        : "";
+    let favHTML = `
+      <div class="baslik-satir">
+        <h2>${esc(t("nearby.favLines"))}</h2>
+        <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          ${activeBadgeHTML}
+          <span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span>
+          <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
+        </span>
+      </div>
+      ${favLineFilterHTML}`;
     if (!favs.length) {
-      favHTML += `<div class="bos">${esc(t("nearby.noFavLines"))}</div>`;
+      if (activeFolder) {
+        const emptyText =
+          favStopsResult.count === 0
+            ? t("favorites.emptyFolder", { name: activeFolder.name })
+            : t("favorites.emptyFolderLines", { name: activeFolder.name });
+        favHTML += `
+          <div class="bos">
+            <div>${esc(emptyText)}</div>
+            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <button type="button" class="btn kucuk birincil" data-klasor-yonet="${esc(activeFolder.id)}">${esc(t("favorites.editMembers"))}</button>
+              <button type="button" class="btn kucuk" data-fav-klasor="">${esc(t("favorites.clearFilter"))}</button>
+            </div>
+          </div>`;
+      } else {
+        favHTML += `<div class="bos">${esc(t("nearby.noFavLines"))}</div>`;
+      }
     } else {
       favHTML += `<div class="liste">`;
       for (const hat of favs) {
@@ -492,12 +571,14 @@ export function createNearbyView(S, mc, callbacks) {
         const duyuruBadge = duyuruVar
           ? `<span class="rozet" style="${accessibleBadgeStyle("var(--uyari)")}" role="img" title="${esc(t("bus.hasAlert"))}" aria-label="${esc(t("bus.hasAlert"))}">${iconSvg("alert", 12)}</span>`
           : "";
+        const lineFolderTags = !activeFolder ? buildFolderTagsHTML(folders.filter((f) => f.lines.includes(hat))) : "";
 
         if (!v?.duraklar || !Object.keys(v.duraklar).length) {
           favHTML += `
             <div class="kart satir tik" role="button" tabindex="0" data-hat="${esc(hat)}">
               <div class="kart-sol">
                 <div class="bas"><span class="rozet" style="${accessibleBadgeStyle(renkKod(hat))}">${esc(hat)}</span>${duyuruBadge}<span class="alt">${esc(t("nearby.lineFetchErr"))}</span></div>
+                ${lineFolderTags}
               </div>
               <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
             </div>`;
@@ -539,6 +620,7 @@ export function createNearbyView(S, mc, callbacks) {
                 </span>
                 ${iconSvg("chevronRight", 16)}
               </div>
+              ${lineFolderTags}
               ${govde}
             </div>`;
         }

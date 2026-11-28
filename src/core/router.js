@@ -1,6 +1,8 @@
 import { Core } from "./geo.js";
 import { Zaman } from "./time.js";
 import { MARMARAY_STATIONS } from "./api.js";
+import { FareEngine } from "./fareEngine.js";
+import { stationAccessibility, vehicleAccessibility } from "./accessibilityData.js";
 
 // ---- Rota planlayıcı v5: otobüs + metrobüs + metro/tramvay/füniküler/teleferik + Marmaray + vapur ----
 export const Plan = (() => {
@@ -483,6 +485,32 @@ export const Plan = (() => {
     return l.length ? l : null;
   }
 
+  const erisimSirasi = { verified: 0, unknown: 1, blocked: 2 };
+  const erisimPuan = (rota) => erisimSirasi[rota.accessibility.status];
+  const erisimUygun = (kanit, sadeceDogrulanmis) =>
+    kanit.status !== "blocked" && (!sadeceDogrulanmis || kanit.status === "verified");
+
+  function bacakErisimi(bacak) {
+    return {
+      boarding: stationAccessibility(bacak.from, bacak.tur),
+      vehicle: vehicleAccessibility(bacak.tur, bacak.hat),
+      alighting: stationAccessibility(bacak.to, bacak.tur),
+    };
+  }
+
+  function rotaErisimi(bacaklar) {
+    const topluTasima = bacaklar.filter((b) => b.tur !== "yuru");
+    const durumlar = topluTasima.flatMap((b) => Object.values(b.accessibility).map((kanit) => kanit.status));
+    const dogrulanmis = durumlar.length > 0 && durumlar.every((durum) => durum === "verified");
+    return {
+      status: durumlar.includes("blocked") ? "blocked" : dogrulanmis ? "verified" : "unknown",
+      walkingStatus: topluTasima.length !== 1 || bacaklar.some((b) => b.tur === "yuru" && b.m > 0)
+        ? "unknown" : "not_applicable",
+      liveStatus: "unknown",
+      guaranteed: false,
+    };
+  }
+
   function direkler(ag, nereden, nereye, t0, opt = {}) {
     const bas0 = durakKumesi(ag, nereden) || yakinDuraklar(ag, nereden, 900, 60);
     const hedefKume = durakKumesi(ag, nereye);
@@ -497,20 +525,27 @@ export const Plan = (() => {
         const i = dd[q + 1];
         const p = ag.desenler[pi];
         if (opt.yasakHat?.has(p.hat)) continue;
+        const binis = opt.accessible ? stationAccessibility(ag.duraklar[s], p.tur).status : "unknown";
+        const arac = opt.accessible ? vehicleAccessibility(p.tur, p.hat).status : "unknown";
+        if (binis === "blocked" || arac === "blocked") continue;
         const tb = t0 + w0;
         const bek = bekleHesap(p, i, tb, opt);
         if (bek == null || !isFinite(bek)) continue;
         for (let j = i + 1; j < p.d.length; j++) {
           if (!sonMap.has(p.d[j])) continue;
+          const inis = opt.accessible ? stationAccessibility(ag.duraklar[p.d[j]], p.tur).status : "unknown";
+          if (inis === "blocked") continue;
+          const erisim = Math.max(erisimSirasi[binis], erisimSirasi[arac], erisimSirasi[inis]);
           const m1 = sonMap.get(p.d[j]);
           const w1 = yurume(m1);
           const varis = tb + bek + p.t[j] - p.t[i] + w1;
           const maliyet = varis - t0 + yurumeMaliyet(w0) - w0 + yurumeMaliyet(w1) - w1;
           const k = p.hat + "|" + (p.yon || p.id);
           const e = enIyi.get(k);
-          if (!e || maliyet < e.maliyet) {
+          if (!e || erisim < e.erisim || (erisim === e.erisim && maliyet < e.maliyet)) {
             enIyi.set(k, {
               maliyet,
+              erisim,
               bacaklar: [
                 { tur: "yuru", m: m0, kalkis: t0, varis: tb, from: nereden, to: ag.duraklar[s] },
                 {
@@ -533,12 +568,12 @@ export const Plan = (() => {
               ],
             });
           }
-          break;
+          if (!opt.accessible) break;
         }
       }
     }
     return [...enIyi.values()]
-      .sort((x, y) => x.maliyet - y.maliyet)
+      .sort((x, y) => x.erisim - y.erisim || x.maliyet - y.maliyet)
       .slice(0, 6)
       .map((e) => {
         const r = duzenle({ bacaklar: e.bacaklar.filter((b) => b.tur !== "yuru" || b.m > 1) }, t0, ag);
@@ -629,6 +664,14 @@ export const Plan = (() => {
   }
 
   function ara(ag, nereden, nereye, t0, opt = {}) {
+    if (!opt.accessible) return araTemel(ag, nereden, nereye, t0, opt);
+    // Run a verified transit search before allowing unknowns. Times, waits
+    // and fare inputs stay independent of the accessibility preference.
+    const dogrulanmis = araTemel(ag, nereden, nereye, t0, opt, true);
+    return dogrulanmis.enIyi ? dogrulanmis : araTemel(ag, nereden, nereye, t0, opt);
+  }
+
+  function araTemel(ag, nereden, nereye, t0, opt, sadeceDogrulanmis = false) {
     const N = ag.duraklar.length;
     const M = N + ag.ofset[ag.desenler.length];
     const en = new Float64Array(M).fill(Infinity);
@@ -656,7 +699,8 @@ export const Plan = (() => {
     if (!hedefAday.length) hedefAday = yakinDuraklar(ag, nereye, ERISIM_M, ERISIM_MAX_DURAK);
     if (!hedefAday.length) hedefAday = yakinDuraklar(ag, nereye, ERISIM_GENIS_M, ERISIM_MAX_DURAK);
     const exitWalkCost = new Map(hedefAday.map(([i, m]) => [i, hedefKume ? 0 : yurumeMaliyet(yurume(m))]));
-    let goalBestCost = dm <= 3500 ? yurumeMaliyet(yurume(dm)) : Infinity;
+    const yurumeRotasiVar = !sadeceDogrulanmis && dm <= 3500;
+    let goalBestCost = yurumeRotasiVar ? yurumeMaliyet(yurume(dm)) : Infinity;
 
     const durakIt = (s, t, c, b, pr) => {
       if (c < en[s] - 1e-9) {
@@ -689,6 +733,11 @@ export const Plan = (() => {
       durakIt(s, t0 + w, yurumeMaliyet(w), { tur: "yuru", m, kalkis: t0, varis: t0 + w, from: nereden, to: ag.duraklar[s] }, -1);
     }
     for (const tk of opt.tohumlar || []) {
+      if (opt.accessible) {
+        const tasitlar = tk.bacaklar.filter((b) => b.tur !== "yuru");
+        if (sadeceDogrulanmis && !tasitlar.length) continue;
+        if (tasitlar.some((b) => Object.values(bacakErisimi(b)).some((x) => !erisimUygun(x, sadeceDogrulanmis)))) continue;
+      }
       durakIt(tk.durak, tk.t, tk.t - t0 + BINIS_CEZASI, { tur: "dis", bacaklar: tk.bacaklar, kalkis: t0, varis: tk.t }, -1);
     }
 
@@ -717,6 +766,7 @@ export const Plan = (() => {
         }
         if (i > bi.i0) {
           const s = p.d[i];
+          if (opt.accessible && !erisimUygun(stationAccessibility(ag.duraklar[s], p.tur), sadeceDogrulanmis)) continue;
           durakIt(
             s,
             t,
@@ -762,6 +812,10 @@ export const Plan = (() => {
         const p = ag.desenler[pi];
         if (i === p.d.length - 1 || yasak.has(p.hat)) continue;
         if (gelen.desen === pi || (gelen.hat === p.hat && gelen.tur !== "yuru")) continue;
+        if (opt.accessible && (
+          !erisimUygun(vehicleAccessibility(p.tur, p.hat), sadeceDogrulanmis) ||
+          !erisimUygun(stationAccessibility(ag.duraklar[s], p.tur), sadeceDogrulanmis)
+        )) continue;
         const bekle = bekleHesap(p, i, t, opt);
         if (bekle == null || !isFinite(bekle)) continue;
         aracIt(ag.ofset[pi] + i, t + bekle, c + bekle + BINIS_CEZASI, { s0: s, i0: i, kalk: t + bekle, bekle }, p.d[i]);
@@ -771,8 +825,13 @@ export const Plan = (() => {
       for (const [si, i] of ag.seferDurak[s]) {
         const sf = ag.seferler[si];
         if (sf.t[i] < t + 1 || i === sf.d.length - 1 || gor.has(sf.grup) || yasak.has("Vapur")) continue;
+        if (opt.accessible && (
+          !erisimUygun(vehicleAccessibility("vapur", sf.hat), sadeceDogrulanmis) ||
+          !erisimUygun(stationAccessibility(ag.duraklar[s], "vapur"), sadeceDogrulanmis)
+        )) continue;
         gor.add(sf.grup);
         for (let j = i + 1; j < sf.d.length; j++) {
+          if (opt.accessible && !erisimUygun(stationAccessibility(ag.duraklar[sf.d[j]], "vapur"), sadeceDogrulanmis)) continue;
           const v = sf.t[j];
           durakIt(
             sf.d[j],
@@ -807,7 +866,7 @@ export const Plan = (() => {
     };
 
     let enIyi = null;
-    if (dm <= 3500) {
+    if (yurumeRotasiVar) {
       const w = yurume(dm);
       enIyi = { c: yurumeMaliyet(w), bacaklar: [{ tur: "yuru", m: dm, kalkis: t0, varis: t0 + w, from: nereden, to: nereye }] };
     }
@@ -868,8 +927,10 @@ export const Plan = (() => {
       }
     }
     const varis = l.length ? l[l.length - 1].varis : t0;
+    const bacaklar = l.map((b) => b.tur === "yuru" ? b : { ...b, accessibility: bacakErisimi(b) });
     return {
-      bacaklar: l,
+      bacaklar,
+      accessibility: rotaErisimi(bacaklar),
       kalkis: t0,
       varis,
       sure: varis - t0,
@@ -924,7 +985,25 @@ export const Plan = (() => {
         yeniRota(a);
       }
     }
+    if (opt.accessible) sonuc.sort((a, b) => erisimPuan(a) - erisimPuan(b));
     return { sonuc, etiketler: ilk.etiketler };
+  }
+
+  // Shared worker/fallback contract: opt.accessible prefers documented
+  // transit and excludes known barriers. Route status covers transit only.
+  // Walking/transfer paths and live equipment availability are independent.
+  function hesapla(ag, a, b, t0, opt = {}, adet = 4) {
+    const direk = direkler(ag, a, b, t0, opt);
+    const { sonuc } = alternatifler(ag, a, b, t0, opt, adet);
+    const sirala = (x, y) => (opt.accessible ? erisimPuan(x) - erisimPuan(y) : 0) ||
+      (x.varis ?? Infinity) - (y.varis ?? Infinity);
+    const rotalar = sonuc.concat(direk);
+    if (opt.accessible) rotalar.sort(sirala);
+    const tekil = new Map();
+    for (const rota of rotalar) {
+      if (!tekil.has(rota.imza)) tekil.set(rota.imza, rota);
+    }
+    return [...tekil.values()].sort(sirala).slice(0, Math.max(adet, sonuc.length));
   }
 
   function durakYonu(ag, i) {
@@ -976,54 +1055,15 @@ export const Plan = (() => {
   }
 
   /**
-   * Estimates 2026 Istanbulkart fare for a computed route.
-   * Tam bilet: 27.00 TL, 1. aktarma: 19.33 TL, 2. aktarma: 14.67 TL, 3.+ aktarma: 9.27 TL.
-   * Metrobus scales up to ~40.07 TL; Marmaray scales 27.00–59.76 TL by stop count.
+   * Computes data-driven Istanbulkart fare, transfer, Mavi Kart subscription,
+   * and Metrobüs/Marmaray refund breakdown for a computed route.
+   * Delegates to FareEngine (verified tariff data, no hardcoded legacy rates).
    * @param {object} route
-   * @returns {{ tamTL: number, ogrenciTL: number }}
+   * @param {object} [options]
+   * @returns {ReturnType<typeof FareEngine.hesaplaRotaUcreti>}
    */
-  function ucretHesapla(route) {
-    const AKTARMA_TARIFE = [27.0, 19.33, 14.67, 9.27];
-    const bacaklar = (route && route.bacaklar) || [];
-    const transit = bacaklar.filter((b) => b.tur && b.tur !== "yuru" && b.tur !== "dis");
-    if (!transit.length) return { tamTL: 0, ogrenciTL: 0 };
-
-    let tamTL = 0;
-    let ogrenciTL = 0;
-    let binisNo = 0;
-
-    for (const b of transit) {
-      const stops = Math.max(1, b.durakSayisi || (b.j != null && b.i != null ? b.j - b.i : 6));
-      let ucret;
-      if (b.tur === "marmaray") {
-        if (stops <= 7) ucret = 27.0;
-        else if (stops <= 14) ucret = 34.72;
-        else if (stops <= 21) ucret = 40.07;
-        else if (stops <= 28) ucret = 46.22;
-        else if (stops <= 35) ucret = 53.99;
-        else ucret = 59.76;
-        // Marmaray does not participate in standard transfer discount; student ~48.8%
-        tamTL += ucret;
-        ogrenciTL += ucret * 0.488;
-      } else if (b.tur === "mb") {
-        const oran = Math.min(1, Math.max(0, (stops - 1) / 33));
-        ucret = stops <= 3 ? 27.0 : 27.0 + oran * (40.07 - 27.0);
-        if (binisNo > 0) ucret = Math.max(19.33, ucret - (27.0 - 19.33));
-        tamTL += ucret;
-        ogrenciTL += ucret * 0.488;
-      } else {
-        const idx = Math.min(binisNo, AKTARMA_TARIFE.length - 1);
-        ucret = AKTARMA_TARIFE[idx];
-        tamTL += ucret;
-        ogrenciTL += ucret * 0.488;
-      }
-      binisNo++;
-    }
-
-    return {
-      tamTL: Math.round(tamTL * 100) / 100,
-      ogrenciTL: Math.round(ogrenciTL * 100) / 100,
-    };
+  function ucretHesapla(route, options) {
+    return FareEngine.hesaplaRotaUcreti(route, options);
   }
 
   /**
@@ -1106,6 +1146,7 @@ export const Plan = (() => {
     ara,
     alternatifler,
     direkler,
+    hesapla,
     bekleHesap,
     durakYonu,
     durakKumesi,

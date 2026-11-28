@@ -1,6 +1,9 @@
 import { Bridge } from "./bridge.js";
 import { KV } from "./storage.js";
 import { Zaman } from "./time.js";
+import { OpenData } from "./openData.js";
+import { mergeVerifiedTarife, parseMetroTicketPriceResponse, validateTarife } from "./fareData.js";
+import { setActiveTarife } from "./fareEngine.js";
 
 const IETT = "https://api.ibb.gov.tr/iett";
 const METRO = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/";
@@ -57,9 +60,9 @@ export const MARMARAY_STATIONS = [
   ["Halkalı", 41.01784, 28.76644, 111.6, ["YHT"]],
 ];
 
-async function http(url, opt = {}) {
+async function http(url, { strict = false, ...opt } = {}) {
   const r = await Bridge.http({ url, ...opt });
-  if (!r || (r.status >= 400 && r.status !== 500)) {
+  if (!r || (r.status >= 400 && (strict || r.status !== 500))) {
     throw new Error(`Sunucu hatası (${r && r.status})`);
   }
   return r.text;
@@ -71,7 +74,7 @@ function extractTagText(xml, tag) {
   return m ? m[1] : "";
 }
 
-async function soap(path, method, params = {}) {
+async function soap(path, method, params = {}, strict = false) {
   const inner = Object.entries(params)
     .map(([k, v]) => `<${k}>${String(v).replace(/[<>&]/g, "")}</${k}>`)
     .join("");
@@ -85,6 +88,7 @@ async function soap(path, method, params = {}) {
       SOAPAction: `"http://tempuri.org/${method}"`,
     },
     body,
+    strict,
   });
 
   if (typeof DOMParser !== "undefined") {
@@ -123,6 +127,18 @@ async function cached(key, maxAge, fn) {
   }
   mem.set(key, { t: Date.now(), d });
   return d;
+}
+
+async function iettAnnouncements(strict = false) {
+  const res = await soap("/UlasimDinamikVeri/Duyurular.asmx", "GetDuyurular_json", {}, strict);
+  return JSON.parse(strict ? res.text : res.text || "[]").filter(Boolean).map((d) => ({
+    hat: String(d.HATKODU || "").trim(),
+    hatKod: String(d.HATKODU || "").trim(),
+    hatAdi: String(d.HAT || "").trim(),
+    tip: String(d.TIP || "Duyuru").trim(),
+    saat: String(d.GUNCELLEME_SAATI || "").trim(),
+    mesaj: String(d.MESAJ || "").trim(),
+  }));
 }
 
 const iett = {
@@ -257,18 +273,10 @@ const iett = {
       }
     }),
 
-  duyurular: () =>
-    cached("iett.duyurular", 3 * 60e3, async () => {
+  duyurular: ({ liveOnly = false } = {}) =>
+    liveOnly ? iettAnnouncements(true) : cached("iett.duyurular", 3 * 60e3, async () => {
       try {
-        const res = await soap("/UlasimDinamikVeri/Duyurular.asmx", "GetDuyurular_json", {});
-        return JSON.parse(res.text || "[]").map((d) => ({
-          hat: String(d.HATKODU || "").trim(),
-          hatKod: String(d.HATKODU || "").trim(),
-          hatAdi: String(d.HAT || "").trim(),
-          tip: String(d.TIP || "Duyuru").trim(),
-          saat: String(d.GUNCELLEME_SAATI || "").trim(),
-          mesaj: String(d.MESAJ || "").trim(),
-        }));
+        return await iettAnnouncements();
       } catch {
         return (await fetchStaticJson("iett-duyurular.json")) || [];
       }
@@ -281,8 +289,8 @@ const iett = {
   },
 };
 
-async function metroGet(p) {
-  const j = JSON.parse(await http(METRO + p));
+async function metroGet(p, strict = false) {
+  const j = JSON.parse(await http(METRO + p, { strict }));
   if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
   return j.Data;
 }
@@ -351,12 +359,18 @@ const metro = {
     return d ? { hedef: d.LastStation, saatler: d.TimeInfos?.Times || [] } : { hedef: "", saatler: [] };
   },
 
-  durum: async () => {
+  durum: async ({ liveOnly = false } = {}) => {
     try {
-      return (await metroGet("GetServiceStatuses"))
-        .filter((s) => s.IsActive)
-        .map((s) => ({ hatId: s.LineId, hat: s.LineName, metin: (s.Description || "").trim() }));
-    } catch {
+      return (await metroGet("GetServiceStatuses", liveOnly))
+        .filter((s) => s?.IsActive)
+        .map((s) => ({
+          hatId: s.LineId,
+          hat: s.LineName,
+          metin: typeof s.Description === "string" ? s.Description.trim() : "",
+          ...(liveOnly && { saat: s.UpdateDate }),
+        }));
+    } catch (error) {
+      if (liveOnly) throw error;
       return [];
     }
   },
@@ -764,4 +778,43 @@ const ag = {
   },
 };
 
-export const API = { iett, metro, marmaray, vapur, trafik, iskeleler, ispark, transitous, ag, http };
+const tarife = {
+  async canliMetro() {
+    try {
+      const json = JSON.parse(await http(METRO + "GetTicketPrice/TR"));
+      return parseMetroTicketPriceResponse(json);
+    } catch {
+      return null;
+    }
+  },
+
+  async yukle({ canli = false, now = Date.now() } = {}) {
+    const statik = await fetchStaticJson("tarife.json");
+    let checked = validateTarife(statik, { now, allowFallback: true });
+    if (canli) {
+      const liveMetro = await tarife.canliMetro();
+      if (liveMetro) {
+        const merged = mergeVerifiedTarife({
+          metroApi: liveMetro,
+          baseTarife: checked.tarife,
+          fetchedAt: new Date(now).toISOString(),
+        });
+        checked = validateTarife(merged, { now, allowFallback: true });
+      }
+    }
+    setActiveTarife(checked.tarife, { now });
+    return checked;
+  },
+};
+
+const dolum = {
+  liste: (opts) => OpenData.dolumNoktalari(opts),
+  yakinlar: (pt, opts) => OpenData.yakinDolum(pt, opts),
+};
+
+const wifi = {
+  liste: (opts) => OpenData.ibbWifi(opts),
+  yakinlar: (pt, opts) => OpenData.yakinWifi(pt, opts),
+};
+
+export const API = { iett, metro, marmaray, vapur, trafik, iskeleler, ispark, transitous, ag, tarife, dolum, wifi, http };

@@ -6,9 +6,13 @@ import { Zaman } from "../core/time.js";
 import { Core, polylineCoz } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { API } from "../core/api.js";
+import { Bridge } from "../core/bridge.js";
 import { Plan } from "../core/router.js";
 import { iconSvg } from "../ui/icons.js";
-import { t } from "../i18n/index.js";
+import { getLang, t } from "../i18n/index.js";
+import { routeAccessibilityPreferenceLabel, createRouteAccessibilitySummary } from "../ui/routeAccessibility.js";
+import { createJourneyPanel } from "../ui/journeyPanel.js";
+import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc, bas, metre, saat, renkKod, hataMesaji } from "../map/mapController.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
@@ -29,6 +33,231 @@ const TUR_IKON = {
   son: "clock",
 };
 
+const ACCESSIBILITY_INPUT = "route-accessibility-preference";
+const accessibilityRank = { verified: 0, unknown: 1, blocked: 2 };
+
+export const FARE_CARD_TYPES = ["tam", "ogrenci", "ogrenci30", "sosyal"];
+
+export function formatTL(value) {
+  return Number.isFinite(value) ? Number(value).toFixed(2) : null;
+}
+
+export function summarizeRouteFare(route, options = {}) {
+  const card = FARE_CARD_TYPES.includes(options.kartTipi) ? options.kartTipi : "tam";
+  const raw =
+    typeof Plan.ucretHesapla === "function"
+      ? Plan.ucretHesapla(route, { ...options, kartTipi: card })
+      : null;
+
+  if (!raw || typeof raw !== "object") {
+    return {
+      card,
+      isComplete: false,
+      hasVerifiedLegs: false,
+      verifiedSelectedTL: null,
+      verifiedFullTL: null,
+      verifiedStudentTL: null,
+      rankingFloorTL: Number.POSITIVE_INFINITY,
+      sortTL: Number.POSITIVE_INFINITY,
+      ucretsizAktarma: false,
+      transfers: 0,
+      transferWindowExceeded: false,
+      tariffDate: null,
+      tariffDecision: null,
+      tariffStale: false,
+      legs: [],
+      verifiedLegs: [],
+      unverifiedLegs: [],
+      refundItems: [],
+      marmarayRefund: null,
+      abonman: null,
+      warnings: ["tariff_unavailable"],
+    };
+  }
+
+  const legs = Array.isArray(raw.bacaklar) ? raw.bacaklar : [];
+  const verifiedLegs = legs.filter((b) => b.dogrulandi);
+  const unverifiedLegs = legs.filter((b) => !b.dogrulandi);
+  const warnings = Array.isArray(raw.tarifeMeta?.uyarilar) ? raw.tarifeMeta.uyarilar : [];
+  const hasUnverified =
+    unverifiedLegs.length > 0 ||
+    raw.tarifeMeta?.dogrulandi === false ||
+    raw.tarifeMeta?.tahmini === true;
+  const isComplete = !hasUnverified;
+  const hasVerifiedLegs = verifiedLegs.length > 0 || (isComplete && Number.isFinite(raw.tamTL));
+
+  const verifiedTotals = raw.dogrulanmisToplamlar || (isComplete
+    ? {
+        tam: raw.tamTL ?? 0,
+        ogrenci: raw.ogrenciTL ?? 0,
+        ogrenci30: raw.toplamlar?.ogrenci30 ?? raw.tamTL ?? 0,
+        sosyal: raw.toplamlar?.sosyal ?? raw.tamTL ?? 0,
+      }
+    : { tam: 0, ogrenci: 0, ogrenci30: 0, sosyal: 0 });
+
+  const verifiedSelectedTL = hasVerifiedLegs && Number.isFinite(verifiedTotals[card]) ? verifiedTotals[card] : null;
+  const verifiedFullTL = hasVerifiedLegs && Number.isFinite(verifiedTotals.tam) ? verifiedTotals.tam : null;
+  const verifiedStudentTL = hasVerifiedLegs && Number.isFinite(verifiedTotals.ogrenci) ? verifiedTotals.ogrenci : null;
+  const rankingFloorTL = Number.isFinite(raw.seciliTL)
+    ? raw.seciliTL
+    : Number.isFinite(raw.tamTL)
+    ? raw.tamTL
+    : Number.POSITIVE_INFINITY;
+
+  return {
+    card,
+    isComplete,
+    hasVerifiedLegs,
+    verifiedSelectedTL,
+    verifiedFullTL,
+    verifiedStudentTL,
+    rankingFloorTL,
+    sortTL: isComplete && Number.isFinite(verifiedSelectedTL) ? verifiedSelectedTL : Number.POSITIVE_INFINITY,
+    ucretsizAktarma: Boolean(raw.ucretsizAktarma),
+    transfers: raw.aktarmaSayisi || 0,
+    transferWindowExceeded: Boolean(raw.aktarmaSuresiAsildi),
+    tariffDate: raw.tarifeMeta?.yururlukTarihi || null,
+    tariffDecision: raw.tarifeMeta?.kararNo || null,
+    tariffStale: raw.tarifeMeta?.durum === "stale" || warnings.includes("stale_tariff"),
+    legs,
+    verifiedLegs,
+    unverifiedLegs,
+    refundItems: Array.isArray(raw.iade?.kalemler) ? raw.iade.kalemler : [],
+    marmarayRefund: raw.marmarayIade || null,
+    abonman: raw.abonman || null,
+    warnings,
+  };
+}
+
+export function renderCardTypeSelectorHTML(activeCard) {
+  const card = FARE_CARD_TYPES.includes(activeCard) ? activeCard : "tam";
+  return `
+    <div class="ucret-kart-bar" id="ucretKartSecici" role="group" aria-label="${esc(t("route.fareCardAria"))}">
+      ${FARE_CARD_TYPES.map(
+        (c) =>
+          `<button type="button" class="cip ${card === c ? "aktif" : ""}" data-kart-tipi="${c}" aria-pressed="${card === c ? "true" : "false"}">${esc(t(`route.card.${c}`))}</button>`
+      ).join("")}
+    </div>`;
+}
+
+export function renderFareSummaryInlineHTML(summary) {
+  const cardLabel = t(`route.card.${summary.card}`);
+  const parts = [];
+
+  if (summary.isComplete && summary.verifiedSelectedTL != null) {
+    if (summary.card === "tam") {
+      parts.push(`<span class="ucret-tutar">${esc(t("route.fareFull", { tl: formatTL(summary.verifiedFullTL) }))}</span>`);
+      if (summary.verifiedStudentTL != null) {
+        parts.push(`<span>· ${esc(t("route.fareStudent", { tl: formatTL(summary.verifiedStudentTL) }))}</span>`);
+      }
+    } else {
+      parts.push(`<span class="ucret-tutar">${esc(t("route.fareSelected", { card: cardLabel, tl: formatTL(summary.verifiedSelectedTL) }))}</span>`);
+      if (summary.verifiedFullTL != null) {
+        parts.push(`<span>· ${esc(t("route.fareFull", { tl: formatTL(summary.verifiedFullTL) }))}</span>`);
+      }
+    }
+  } else if (summary.hasVerifiedLegs && summary.verifiedSelectedTL != null) {
+    parts.push(`<span class="ucret-tutar">${esc(t("route.fareVerifiedOnly", { card: cardLabel, tl: formatTL(summary.verifiedSelectedTL) }))}</span>`);
+    parts.push(`<span class="durum-rozet uyari">${esc(t("route.fareIncompleteBadge"))}</span>`);
+  } else {
+    parts.push(`<span class="durum-rozet uyari">${esc(t("route.fareIncompleteBadge"))}</span>`);
+    parts.push(`<span>${esc(t("route.fareUnverifiedOnly"))}</span>`);
+  }
+
+  if (summary.transfers > 0) {
+    parts.push(`<span class="durum-rozet iyi">${esc(t("route.fareTransfersApplied", { n: summary.transfers }))}</span>`);
+  }
+  if (summary.ucretsizAktarma) {
+    parts.push(`<span class="durum-rozet iyi">${esc(t("route.freeTransfer"))}</span>`);
+  }
+  if (summary.tariffDate) {
+    parts.push(`<span class="ucret-tarih">${esc(t("route.fareTariffDate", { date: summary.tariffDate }))}</span>`);
+  }
+
+  return `<div class="ucret-ozet-satir">${parts.join("")}</div>`;
+}
+
+export function renderFareDetailCardHTML(summary) {
+  const tariffBadge = summary.tariffDate
+    ? `<span class="durum-rozet ${summary.tariffStale ? "uyari" : "soluk"}">${esc(t("route.fareTariffDate", { date: summary.tariffDate }))}</span>`
+    : `<span class="durum-rozet soluk">${esc(t("route.fareTariffDateUnknown"))}</span>`;
+
+  const notes = [];
+  if (!summary.isComplete) {
+    notes.push(`<div class="ucret-not uyari" role="status">${esc(t("route.fareIncompleteNote"))}</div>`);
+  }
+  if (summary.tariffStale) {
+    notes.push(`<div class="ucret-not uyari">${esc(t("route.fareTariffStale"))}</div>`);
+  }
+  if (summary.transferWindowExceeded) {
+    notes.push(`<div class="ucret-not">${esc(t("route.fareTransferWindowExceeded"))}</div>`);
+  }
+
+  for (const item of summary.refundItems) {
+    const hatLabel = item.hat || (item.tur === "marmaray" ? "Marmaray" : "Metrobüs");
+    if (item.tur === "marmaray" && !item.dogrulandi) {
+      notes.push(`<div class="ucret-not uyari" role="status">${esc(t("route.fareMarmarayUnverified", { tier: item.kademe || "?" }))}</div>`);
+    } else if (item.dogrulandi && item.iadeGerekli && item.girisBlokeTL != null && item.netUcretTL != null && item.iadeTL != null) {
+      notes.push(
+        `<div class="ucret-not">${esc(t("route.fareRefundVerified", {
+          hat: hatLabel,
+          entry: formatTL(item.girisBlokeTL),
+          net: formatTL(item.netUcretTL),
+          refund: formatTL(item.iadeTL),
+        }))}</div>`
+      );
+    } else if (item.dogrulandi && item.durum === "no_refund_night_flat" && item.netUcretTL != null) {
+      notes.push(`<div class="ucret-not">${esc(t("route.fareRefundNightFlat", { hat: hatLabel, net: formatTL(item.netUcretTL) }))}</div>`);
+    } else if (item.dogrulandi && item.durum === "no_refund_max_tier" && item.netUcretTL != null) {
+      notes.push(`<div class="ucret-not">${esc(t("route.fareRefundMaxTier", { hat: hatLabel, net: formatTL(item.netUcretTL) }))}</div>`);
+    }
+  }
+
+  const abonman = summary.abonman;
+  let maviKartHTML = "";
+  if (abonman && summary.legs.length) {
+    if (abonman.uygulanabilir && abonman.toplamGecis != null) {
+      maviKartHTML = `<div class="alt">${esc(t("route.fareMaviKart", { n: abonman.toplamGecis }))}</div>`;
+    } else if (abonman.dogrulanmisGecis > 0) {
+      maviKartHTML = `<div class="alt">${esc(t("route.fareMaviKartIncomplete", { n: abonman.dogrulanmisGecis }))}</div>`;
+    } else {
+      maviKartHTML = `<div class="alt">${esc(t("route.fareMaviKartUnverified"))}</div>`;
+    }
+  }
+
+  const legRows = summary.legs.length
+    ? `<div class="ucret-bacak-liste">
+        ${summary.legs
+          .map((leg) => {
+            const label = leg.hat || Plan.TUR_ADI?.[leg.tur] || leg.tur;
+            const tags = [];
+            if (leg.aktarmaIndirimi) tags.push(t("route.fareLegTransferTag"));
+            if (leg.geceTarifesi || leg.geceDuzTarife) tags.push(t("route.fareLegNightTag"));
+            const tagText = tags.length ? ` · ${tags.join(", ")}` : "";
+            const right =
+              leg.dogrulandi && leg.seciliTL != null
+                ? `<span class="ucret-tutar">${esc(t("route.fareLegVerified", { tl: formatTL(leg.seciliTL) }))}</span>`
+                : `<span class="durum-rozet uyari">${esc(t("route.fareMarmarayLegUnverified"))}</span>`;
+            return `<div class="ucret-bacak-satir"><span>${esc(label)}${esc(tagText)}</span>${right}</div>`;
+          })
+          .join("")}
+      </div>`
+    : "";
+
+  return `
+    <div class="kart ucret-detay-kart" id="rotaUcretKart">
+      <div class="ucret-detay-baslik">
+        <div class="bas">${iconSvg("card", 16)} <span>${esc(t("route.fareBreakdownTitle"))}</span></div>
+        ${tariffBadge}
+      </div>
+      ${renderCardTypeSelectorHTML(summary.card)}
+      ${renderFareSummaryInlineHTML(summary)}
+      ${maviKartHTML}
+      ${legRows}
+      ${notes.join("")}
+    </div>`;
+}
+
 export function yerAdi(y) {
   return !y ? "" : y.benim ? t("route.myLocation") : y.ad;
 }
@@ -45,6 +274,118 @@ export function createRouteView(S, mc, callbacks) {
   let yerAramaZaman = null;
   let secimAlani = null;
   let kaydedilenAlan = null; // "ev" | "is" when user is setting a saved place
+  let accessibilityPreference = false;
+  let searchOptions = {};
+  let journeyPanel;
+  let journeyHost;
+  let journeyRoute;
+  let parkRidePanel;
+  let parkRideHost;
+  let parkRideOpen = false;
+  let parkRideLoaded = false;
+  let parkRideTimer;
+
+  function loadRouteStyles(path) {
+    const stylesheet = document.createElement("link");
+    stylesheet.rel = "stylesheet";
+    stylesheet.href = path.href;
+    document.head.append(stylesheet);
+  }
+
+  async function refreshParkRide() {
+    if (parkRidePanel.getState().loading) return;
+    parkRideLoaded = true;
+    await parkRidePanel.loadFromFeed({
+      fetchText: (url) => API.http(url, { strict: true }),
+      async fetchList(url) {
+        const response = await Bridge.http({ url });
+        if (response.status >= 400 || response.proxyCache === "STALE-FAILOVER") {
+          throw new Error("İSPARK Park response unavailable");
+        }
+        // A proxy hit can be up to two minutes old. Without cache metadata,
+        // only a direct native response establishes the list acquisition time.
+        const age = response.proxyCache === "HIT" ? 120_000 : 0;
+        const timestampKnown = response.proxyCache === "MISS" || response.proxyCache === "HIT"
+          || (Bridge.runtime === "capacitor" && response.proxyCache === undefined);
+        return { payload: response.text, fetchedAtMs: timestampKnown ? Date.now() - age : undefined };
+      },
+    });
+  }
+
+  function mountParkRide(host) {
+    if (host === parkRideHost) return;
+    parkRideHost = host;
+    clearInterval(parkRideTimer);
+    parkRidePanel?.bind(null);
+    if (!host) return;
+    function updateDisclosure() {
+      if (parkRideHost !== host) return;
+      parkRideOpen = host.parentElement.open;
+      clearInterval(parkRideTimer);
+      if (!parkRideOpen) return;
+      parkRidePanel.render({ lang: getLang(), origin: S.rota.nereden?.benim ? S.ben : S.rota.nereden });
+      if (!parkRideLoaded) void refreshParkRide();
+      parkRideTimer = setInterval(() => parkRidePanel.render(), 60_000);
+    }
+    host.parentElement.addEventListener("toggle", updateDisclosure);
+    if (!parkRidePanel) {
+      loadRouteStyles(new URL("../ui/parkRidePanel.css", import.meta.url));
+      parkRidePanel = createParkRidePanel({
+        onRefresh: refreshParkRide,
+        async onSelectStation(place) {
+          parkRideOpen = false;
+          await setRoutePlace("nereden", { ...place, tur: "metro", durak: true });
+          if (callbacks.sayfa().tur === "rota") document.querySelector("[data-route-park-ride-toggle]")?.focus();
+        },
+        onSelectPark(place) {
+          mc.sigdir([[place.lat, place.lon]]);
+        },
+      });
+    }
+    parkRidePanel.bind(host);
+    if (parkRideOpen) updateDisclosure();
+  }
+
+  // The app replaces #icerik's direct children on redraw. Keep the journey
+  // controller and its native subscription when moving between route pages.
+  const panel = document.querySelector("#icerik");
+  if (panel && typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => {
+      mountParkRide(panel.querySelector("[data-route-park-ride]"));
+      const host = panel.querySelector("[data-route-journey]");
+      if (host === journeyHost) return;
+      journeyHost = host;
+      const page = callbacks.sayfa();
+      const detail = host && page.tur === "rdetay";
+      if (!journeyPanel && (detail || (host && window.Capacitor?.getPlatform?.() === "android"))) {
+        loadRouteStyles(new URL("../styles/journeyPanel.css", import.meta.url));
+        journeyPanel = createJourneyPanel({
+          onStateChange(state, model) {
+            if (journeyHost?.dataset.routeJourney === "planner") {
+              journeyHost.hidden = state.status !== "active" && !model.isStarting && !model.isCancelling;
+            }
+          },
+        });
+      }
+      if (!journeyPanel) return;
+      if (detail && page.route !== journeyRoute) {
+        journeyRoute = page.route;
+        journeyPanel.setRoute(journeyRoute);
+      }
+      if (host) void journeyPanel.mount(host);
+      else journeyPanel.unmount();
+    }).observe(panel, { childList: true });
+  }
+
+  document.addEventListener("change", ({ target }) => {
+    if (target.id === ACCESSIBILITY_INPUT) accessibilityPreference = target.checked;
+  });
+
+  function accessibilityHTML(route, compact = false) {
+    return createRouteAccessibilitySummary(route, {
+      enabled: route.accessibleSearch, compact, lang: getLang(),
+    })?.outerHTML || "";
+  }
 
   const gunTipiPlan = () => PLAN_ZAMAN.gunTipi || Zaman.gunTipi();
   const seferAl = (hat) => SEFER.get(gunTipiPlan() + "|" + hat);
@@ -362,6 +703,8 @@ export function createRouteView(S, mc, callbacks) {
         l.distance ||
         yol.reduce((a, p, i) => (i ? a + Core.mesafe({ lat: yol[i - 1][0], lon: yol[i - 1][1] }, { lat: p[0], lon: p[1] }) : 0), 0);
       const mb = mode === "otobus" && /^34[A-Z]{0,2}$/.test(l.routeShortName || "");
+      const transitStops = [l.from, ...(l.intermediateStops || []), l.to]
+        .map((stop) => ({ lat: stop.lat, lon: stop.lon, name: bas(stop.name), id: stop.stopId }));
       return {
         tur: mb ? "mb" : mode,
         hat: l.routeShortName || "",
@@ -373,6 +716,7 @@ export function createRouteView(S, mc, callbacks) {
         varis: isoDk(l.endTime),
         durakSayisi: mode === "yuru" ? 0 : (l.intermediateStops || []).length + 1,
         araDuraklar: (l.intermediateStops || []).map((st) => bas(st.name)).filter(Boolean),
+        stops: mode === "yuru" ? undefined : transitStops,
         yol,
         m,
         kaynak: "transitous",
@@ -391,6 +735,11 @@ export function createRouteView(S, mc, callbacks) {
   async function rotaBul(sessiz = false) {
     const R = S.rota;
     const no = ++rotaNo;
+    const options = sessiz ? searchOptions : (accessibilityPreference ? { accessible: true } : {});
+    searchOptions = options;
+    const compareAccess = (x, y) => options.accessible
+      ? (accessibilityRank[x.accessibility?.status] ?? 1) - (accessibilityRank[y.accessibility?.status] ?? 1)
+      : 0;
     if (!sessiz) {
       R.sonuclar = null;
       R.durum = t("route.calculating");
@@ -434,7 +783,7 @@ export function createRouteView(S, mc, callbacks) {
       let etiketler = null;
       if (typeof RouteEngine?.compute === "function") {
         try {
-          const workerRes = await RouteEngine.compute(a, b, t0, {}, 7);
+          const workerRes = await RouteEngine.compute(a, b, t0, options, 7);
           if (workerRes && Array.isArray(workerRes.sonuc)) {
             sonuc = workerRes.sonuc;
             etiketler = workerRes.etiketler || null;
@@ -446,8 +795,9 @@ export function createRouteView(S, mc, callbacks) {
 
       if (!sonuc.length && ag?.duraklar) {
         for (let tur = 0; tur < 4; tur++) {
-          ({ sonuc, etiketler } = Plan.alternatifler(ag, a, b, t0, { bekleme: seferBekleme }, 7));
-          sonuc = Plan.direkler(ag, a, b, t0, { bekleme: seferBekleme }).concat(sonuc);
+          const localOptions = { ...options, bekleme: seferBekleme };
+          ({ sonuc, etiketler } = Plan.alternatifler(ag, a, b, t0, localOptions, 7));
+          sonuc = Plan.direkler(ag, a, b, t0, localOptions).concat(sonuc);
           const yeni = [...new Set(sonuc.flatMap((r) => r.bacaklar.filter((x) => x.iett).map((x) => x.hat)))].filter(
             (h) => !SEFER.has(gunTipiPlan() + "|" + h)
           );
@@ -489,7 +839,7 @@ export function createRouteView(S, mc, callbacks) {
               })
             )
           ).filter(Boolean);
-          if (tohumlar.length) adaylar.push(...Plan.alternatifler(ag, a, b, t0, { tohumlar }, 3).sonuc);
+          if (tohumlar.length) adaylar.push(...Plan.alternatifler(ag, a, b, t0, { ...options, tohumlar }, 3).sonuc);
         }
         if (uzak(b) && etiketler) {
           const ekler = await Promise.all(
@@ -510,10 +860,10 @@ export function createRouteView(S, mc, callbacks) {
       adaylar.push(...(await trDirekt));
       if (no !== rotaNo) return;
 
-      adaylar = adaylar.filter((r) => r && r.bacaklar.length);
+      adaylar = adaylar.filter((r) => r?.bacaklar.length && (!options.accessible || r.accessibility?.status !== "blocked"));
       const tekil0 = [];
       const im0 = new Set();
-      for (const r of adaylar.sort((x, y) => (x.aktarma - y.aktarma) * 15 + x.varis - y.varis)) {
+      for (const r of adaylar.sort((x, y) => compareAccess(x, y) || (x.aktarma - y.aktarma) * 15 + x.varis - y.varis)) {
         if (im0.has(r.imza)) continue;
         im0.add(r.imza);
         tekil0.push(r);
@@ -525,17 +875,29 @@ export function createRouteView(S, mc, callbacks) {
       await Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {})));
       if (no !== rotaNo) return;
 
+      for (const route of tekil0) {
+        for (const leg of route.bacaklar) {
+          // These parallel arrays come from the graph's ordered stop sequence.
+          if (leg.durakAdlari?.length && leg.durakAdlari.length === leg.yol?.length) {
+            leg.stops = leg.yol.map(([lat, lon], i) => ({
+              lat, lon, name: leg.durakAdlari[i], id: leg.durakKodlari?.[i],
+            }));
+          }
+        }
+      }
+
       const yuruDk = (r) => Plan.yurume(r.yurumeM);
       const cikis = (r) => {
         const iA = r.bacaklar.findIndex((x) => x.tur !== "yuru");
         return iA >= 0 ? r.bacaklar[0].kalkis : r.kalkis;
       };
       const puan = (r) => r.varis + r.aktarma * 12 + (Plan.yurumeMaliyet(yuruDk(r)) - yuruDk(r)) + (r.varis - cikis(r)) * 0.05;
-      let gecerli = tekil0.filter((r) => !r.gecersiz).sort((x, y) => puan(x) - puan(y));
+      let gecerli = tekil0.filter((r) => !r.gecersiz).sort((x, y) => compareAccess(x, y) || puan(x) - puan(y));
 
       const birlesik = new Map();
       for (const r of gecerli) {
-        const k = r.bacaklar.filter((x) => x.tur !== "yuru").map((x) => `${x.tur}:${x.from?.ad}>${x.to?.ad}`).join("|");
+        const k = options.accessible ? r.imza : r.bacaklar.filter((x) => x.tur !== "yuru")
+          .map((x) => `${x.tur}:${x.from?.ad}>${x.to?.ad}`).join("|");
         const e = birlesik.get(k);
         if (!e) {
           birlesik.set(k, r);
@@ -562,7 +924,7 @@ export function createRouteView(S, mc, callbacks) {
       }
 
       const gecersizler = tekil0.filter((r) => r.gecersiz).slice(0, 5);
-      R.sonuclar = tekil.concat(gecersizler);
+      R.sonuclar = tekil.concat(gecersizler).map((r) => ({ ...r, accessibleSearch: options.accessible === true }));
       const geceMi =
         !ileri &&
         tekil.length &&
@@ -581,6 +943,7 @@ export function createRouteView(S, mc, callbacks) {
 
       if (["rota", "rdetay"].includes(callbacks.sayfa().tur)) callbacks.ciz();
     } catch (e) {
+      if (no !== rotaNo) return;
       R.durum = t("route.computeError", { msg: hataMesaji(e) });
       R.sonuclar = [];
       callbacks.ciz();
@@ -599,7 +962,7 @@ export function createRouteView(S, mc, callbacks) {
     yerAramaZaman = setTimeout(async () => {
       if (typeof RouteEngine?.searchPlaces === "function") {
         try {
-          const list = await RouteEngine.searchPlaces(q, S.ben, S.ag);
+          const list = await RouteEngine.searchPlaces(q);
           if (no !== yerAramaNo) return;
           R.oneriler = list || [];
           callbacks.ciz();
@@ -700,25 +1063,9 @@ export function createRouteView(S, mc, callbacks) {
   }
 
   function routeFare(r) {
-    if (r._fare) return r._fare;
-    if (typeof Plan.ucretHesapla === "function") {
-      try {
-        const f = Plan.ucretHesapla(r);
-        r._fare = {
-          tam: Number(f?.tamTL ?? f?.tam ?? 27),
-          ogrenci: Number(f?.ogrenciTL ?? f?.ogrenci ?? 13.18),
-          ucretsizAktarma: Boolean(f?.ucretsizAktarma),
-        };
-        return r._fare;
-      } catch {
-        // fallback below
-      }
-    }
-    const transitLegs = (r.bacaklar || []).filter((b) => b.tur !== "yuru").length;
-    const tam = Number((transitLegs * 27).toFixed(2));
-    const ogrenci = Number((transitLegs * 13.18).toFixed(2));
-    r._fare = { tam, ogrenci, ucretsizAktarma: false };
-    return r._fare;
+    const kartTipi = FARE_CARD_TYPES.includes(S.kartTipi) ? S.kartTipi : "tam";
+    const summary = summarizeRouteFare(r, { kartTipi });
+    return summary;
   }
 
   function filtreleSirala(sonuclar, filtre) {
@@ -727,6 +1074,17 @@ export function createRouteView(S, mc, callbacks) {
     const kopya = gecerli.slice();
     const ti = mc.getTrafikIndeks?.()?.TI ?? 45;
     const trafficFactor = 1 + Math.max(0, (ti - 40) / 100);
+
+    if (filtre === "cheapest") {
+      kopya.sort((a, b) => {
+        const fa = routeFare(a);
+        const fb = routeFare(b);
+        if (fa.sortTL !== fb.sortTL) return fa.sortTL - fb.sortTL;
+        if (fa.rankingFloorTL !== fb.rankingFloorTL) return fa.rankingFloorTL - fb.rankingFloorTL;
+        return a.sure - b.sure;
+      });
+      return kopya.concat(gecersiz);
+    }
 
     if (typeof Plan.puanla === "function" && filtre !== "onerilen") {
       kopya.sort((a, b) => Plan.puanla(a, filtre, trafficFactor) - Plan.puanla(b, filtre, trafficFactor));
@@ -741,7 +1099,6 @@ export function createRouteView(S, mc, callbacks) {
     else if (filtre === "fewest_transfers" || filtre === "az_aktarma") kopya.sort((a, b) => a.aktarma - b.aktarma || a.sure - b.sure);
     else if (filtre === "least_walking" || filtre === "az_yuru") kopya.sort((a, b) => a.yurumeM - b.yurumeM || a.sure - b.sure);
     else if (filtre === "least_waiting") kopya.sort((a, b) => waitMin(a) - waitMin(b) || a.sure - b.sure);
-    else if (filtre === "cheapest") kopya.sort((a, b) => routeFare(a).tam - routeFare(b).tam || a.sure - b.sure);
     else if (filtre === "traffic_resilient") kopya.sort((a, b) => roadShare(a) - roadShare(b) || a.sure - b.sure);
     return kopya.concat(gecersiz);
   }
@@ -795,11 +1152,8 @@ export function createRouteView(S, mc, callbacks) {
           ${gece ? `<b style="color:var(--yazi)">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
           <b style="color:var(--yazi)">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t("route.transfers", { n: r.aktarma })) : `<b style="color:var(--iyi)">${esc(t("route.direct"))}</b>`}
         </div>
-        <div class="alt" style="gap:6px;flex-wrap:wrap">
-          <span>${esc(t("route.fareFull", { tl: fare.tam.toFixed(2) }))}</span>
-          <span>· ${esc(t("route.fareStudent", { tl: fare.ogrenci.toFixed(2) }))}</span>
-          ${fare.ucretsizAktarma ? `<span class="durum-rozet iyi">${esc(t("route.freeTransfer"))}</span>` : ""}
-        </div>
+        ${renderFareSummaryInlineHTML(fare)}
+        ${accessibilityHTML(r, true)}
         ${canli}
       </div>`;
   }
@@ -815,6 +1169,7 @@ export function createRouteView(S, mc, callbacks) {
     if (ilk && R.nereye?.lat) mc.ucIsaret([R.nereye.lat, R.nereye.lon], "varis").addTo(mc.katman);
 
     let html = callbacks.baslikHTML(esc(t("route.title")), false);
+    html += '<div data-route-journey="planner" hidden></div>';
 
     // Quick Ev & İş Saved Places
     const ev = S.savedPlaces?.ev;
@@ -885,6 +1240,13 @@ export function createRouteView(S, mc, callbacks) {
       html += `<div class="alt" style="margin-bottom:8px">${esc(t("route.busGraphProgress", { done: AG.indirme.bitti, total: AG.indirme.toplam, pct }))}</div>`;
     }
 
+    if (!R.aktif) {
+      html += `<div style="margin-bottom:10px"><label class="route-accessibility-preference">
+        <input type="checkbox" id="${ACCESSIBILITY_INPUT}"${accessibilityPreference ? " checked" : ""}>
+        ${esc(routeAccessibilityPreferenceLabel(getLang()))}
+      </label></div>`;
+    }
+
     if (R.nereden && R.nereye && !R.aktif) {
       html += `<button type="button" class="btn birincil" style="width:100%;margin-bottom:10px" data-rotabul>${iconSvg("rota", 18)} ${esc(t("route.findBtn"))}</button>`;
       if (R.durum) html += `<div class="alt" style="margin-bottom:8px">${esc(R.durum)}</div>`;
@@ -909,6 +1271,8 @@ export function createRouteView(S, mc, callbacks) {
               .join("")}
           </div>`;
 
+        html += renderCardTypeSelectorHTML(S.kartTipi || "tam");
+
         const sirali = filtreleSirala(R.sonuclar, filtre);
         R.gosterilenSonuclar = sirali;
 
@@ -916,8 +1280,15 @@ export function createRouteView(S, mc, callbacks) {
         if (gecerliler.length > 1) {
           const minDk = Math.round(Math.min(...gecerliler.map((x) => x.sure)));
           const minTr = Math.min(...gecerliler.map((x) => x.aktarma || 0));
-          const minTl = Math.min(...gecerliler.map((x) => routeFare(x).tam)).toFixed(2);
-          html += `<div class="karsilastirma-serit">${esc(t("route.compareStrip", { min: minDk, tr: minTr, tl: minTl }))}</div>`;
+          const verifiedFares = gecerliler
+            .map((x) => routeFare(x))
+            .filter((f) => f.isComplete && Number.isFinite(f.verifiedSelectedTL));
+          if (verifiedFares.length) {
+            const minTl = Math.min(...verifiedFares.map((f) => f.verifiedSelectedTL)).toFixed(2);
+            html += `<div class="karsilastirma-serit">${esc(t("route.compareStrip", { min: minDk, tr: minTr, tl: minTl }))}</div>`;
+          } else {
+            html += `<div class="karsilastirma-serit">${esc(t("route.compareStripIncomplete", { min: minDk, tr: minTr }))}</div>`;
+          }
         }
 
         if (!sirali.length) {
@@ -930,11 +1301,18 @@ export function createRouteView(S, mc, callbacks) {
       html += `<div class="alt">${esc(t("route.emptyHint"))}</div>`;
     }
 
+    if (!R.aktif) {
+      html += `<details${parkRideOpen ? " open" : ""}>
+        <summary class="btn" data-route-park-ride-toggle>${esc(tParkRide("pr.title", null, getLang()))}</summary>
+        <div data-route-park-ride></div>
+      </details>`;
+    }
+
     return html;
   }
 
   async function renderDetail(p, ilk) {
-    const r = S.rota.gosterilenSonuclar?.[p.i] || S.rota.sonuclar?.[p.i];
+    const r = p.route ??= S.rota.gosterilenSonuclar?.[p.i] || S.rota.sonuclar?.[p.i];
     if (!r) {
       S.yigin.pop();
       return callbacks.ciz(true);
@@ -992,12 +1370,10 @@ export function createRouteView(S, mc, callbacks) {
     const paylasBtn = `<button type="button" class="btn kucuk" data-rota-paylas="${p.i}">${iconSvg("share", 14)} ${esc(t("common.share"))}</button>`;
     let html = callbacks.baslikHTML(`${Math.round(r.sure)} ${minUnit} · ${saat(r.varis)} ${esc(t("route.arrival"))}`, true, paylasBtn);
     html += `<div style="margin-bottom:8px">${zincirHTML(r)}</div>`;
-    html += `<div class="alt" style="margin-bottom:10px;gap:6px;flex-wrap:wrap">
-      <span>${esc(t("route.fareFull", { tl: fare.tam.toFixed(2) }))}</span>
-      <span>· ${esc(t("route.fareStudent", { tl: fare.ogrenci.toFixed(2) }))}</span>
-      ${fare.ucretsizAktarma ? `<span class="durum-rozet iyi">${esc(t("route.freeTransfer"))}</span>` : ""}
-    </div>`;
+    html += renderFareDetailCardHTML(fare);
     html += delayBanner;
+    html += accessibilityHTML(r);
+    html += '<div data-route-journey="detail"></div>';
     html += `<div class="kart">`;
 
     r.bacaklar.forEach((b, i) => {
@@ -1045,7 +1421,7 @@ export function createRouteView(S, mc, callbacks) {
   }
 
   async function shareRoute(idx) {
-    const r = S.rota.gosterilenSonuclar?.[idx] || S.rota.sonuclar?.[idx];
+    const r = callbacks.sayfa().route ?? S.rota.gosterilenSonuclar?.[idx] ?? S.rota.sonuclar?.[idx];
     if (!r) return;
     const ozet = r.bacaklar
       .map((b) =>
@@ -1082,6 +1458,18 @@ export function createRouteView(S, mc, callbacks) {
     setTimeout(() => document.querySelector("#yer_nereye")?.focus(), 40);
   }
 
+  async function setRoutePlace(alan, yer) {
+    S.rota[alan] = yer;
+    if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
+    S.rota.aktif = null;
+    S.sekme = "rota";
+    S.yigin = [];
+    callbacks.syncNav();
+    const redraw = callbacks.ciz(true);
+    if (S.rota.nereden && S.rota.nereye) rotaBul();
+    return redraw;
+  }
+
   return {
     render,
     renderDetail,
@@ -1092,15 +1480,6 @@ export function createRouteView(S, mc, callbacks) {
     secimBitir,
     shareRoute,
     handleSavedPlace,
-    setRoutePlace(alan, yer) {
-      S.rota[alan] = yer;
-      if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
-      S.rota.aktif = null;
-      S.sekme = "rota";
-      S.yigin = [];
-      callbacks.syncNav();
-      callbacks.ciz(true);
-      if (S.rota.nereden && S.rota.nereye) rotaBul();
-    },
+    setRoutePlace,
   };
 }

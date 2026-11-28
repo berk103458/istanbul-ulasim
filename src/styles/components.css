@@ -23,6 +23,75 @@
   color: var(--uyari);
 }
 
+/* ---------------- Disruption and Night Transport ---------------- */
+.disruption-panel {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.disruption-panel h3,
+.disruption-panel h4,
+.disruption-panel p {
+  margin: 0;
+}
+
+.disruption-panel h3 {
+  font-size: 1rem;
+}
+
+.disruption-source,
+.disruption-night {
+  display: grid;
+  gap: 8px;
+}
+
+.disruption-source {
+  margin-top: 12px;
+}
+
+.disruption-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.disruption-card {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+}
+
+.disruption-kind {
+  color: var(--soluk);
+  font-size: 0.875rem;
+}
+
+.disruption-panel .disruption-warning {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--uyari-yumusak);
+}
+
+.disruption-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--tap);
+  color: var(--vurgu);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.disruption-panel [aria-disabled="true"] {
+  cursor: wait;
+}
+
 /* ---------------- Buttons ---------------- */
 .btn {
   min-height: var(--tap);
@@ -1077,6 +1146,295 @@ table.tarife tr.siradaki td {
   color: var(--yazi);
   font-size: 12.5px;
   flex-wrap: wrap;
+}
+
+/* ============================================================
+   Faz 6A: Favorite Folders & Local JSON Backup UI
+   ============================================================ */
+
+.btn.tehlike {
+  color: var(--hata);
+  border-color: color-mix(in srgb, var(--hata) 32%, var(--cizgi));
+}
+
+.klasor-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.klasor-form input.giris {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.klasor-kart {
+  gap: 10px;
+}
+
+.klasor-baslik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.klasor-bilgi {
+  min-width: 0;
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.klasor-aksiyonlar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.klasor-uyeler {
+  border-top: 1px solid var(--cizgi);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.klasor-uye-grup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.klasor-uye-baslik {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--soluk);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.klasor-uye-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.klasor-uye-cip {
+  min-height: 40px;
+  padding: 6px 12px;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.klasor-durak-serit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+}
+
+.klasor-etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.klasor-etiket {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--vurgu-yumusak);
+  color: var(--vurgu);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.yedek-kart {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.yedek-aksiyonlar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yedek-aksiyonlar .btn {
+  flex: 1 1 150px;
+}
+
+.yedek-durum:empty {
+  display: none;
+}
+
+.yedek-durum {
+  margin-bottom: 0;
+}
+
+/* ============================================================
+   Faz 6A: Open Data Map Layers & Verified Fare UI
+   ============================================================ */
+
+.katman-kart {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.katman-satir {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.katman-satir:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.katman-bilgi {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.katman-baslik {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--yazi);
+}
+
+.katman-durum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--soluk);
+}
+
+.katman-atif {
+  font-size: 11.5px;
+  color: var(--soluk);
+  line-height: 1.4;
+  padding-top: 8px;
+  border-top: 1px solid var(--cizgi);
+}
+
+.ucret-kart-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ucret-kart-bar .cip {
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+
+.ucret-ozet-satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 12.5px;
+  color: var(--soluk);
+}
+
+.ucret-tutar {
+  font-weight: 700;
+  color: var(--yazi);
+  font-variant-numeric: tabular-nums;
+}
+
+.ucret-tarih {
+  font-size: 11.5px;
+  color: var(--soluk);
+}
+
+.ucret-detay-kart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ucret-detay-baslik {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ucret-bacak-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--cizgi);
+}
+
+.ucret-bacak-satir {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+
+.ucret-not {
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--kart-2);
+  color: var(--yazi);
+}
+
+.ucret-not.uyari {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+@media (max-width: 480px) {
+  .klasor-form {
+    flex-wrap: wrap;
+  }
+
+  .klasor-form .btn {
+    flex: 1 1 auto;
+  }
+
+  .katman-satir {
+    flex-wrap: wrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

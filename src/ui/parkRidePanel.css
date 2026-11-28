@@ -1,0 +1,343 @@
+/* ==========================================================================
+   İstanbul Ulaşım — Faz 6C Park Et Devam Et (Park & Ride) Pilot Panel Styles
+   Standalone module stylesheet (consumes design tokens from tokens.css).
+   ========================================================================== */
+
+.pr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.pr-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pr-header-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pr-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--yazi);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pr-scope-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--soluk);
+}
+
+.pr-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pr-filter-bar .cip:focus-visible,
+.pr-panel .btn:focus-visible {
+  outline: 2.5px solid var(--odak);
+  outline-offset: 2px;
+}
+
+.pr-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--yazi);
+}
+
+.pr-notice.uyari {
+  background: var(--uyari-yumusak);
+  border: 1px solid color-mix(in srgb, var(--uyari) 40%, transparent);
+}
+
+.pr-notice.hata {
+  background: var(--hata-yumusak);
+  border: 1px solid color-mix(in srgb, var(--hata) 40%, transparent);
+}
+
+.pr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--cizgi);
+  background: var(--kart-2);
+}
+
+.pr-card-selected {
+  border-color: var(--vurgu);
+  box-shadow: 0 0 0 1px var(--vurgu);
+}
+
+.pr-card-closed {
+  border-color: color-mix(in srgb, var(--hata) 40%, var(--cizgi));
+  opacity: 0.92;
+}
+
+.pr-card-stale {
+  border-color: color-mix(in srgb, var(--uyari) 45%, var(--cizgi));
+}
+
+.pr-card-uncertain {
+  border-style: dashed;
+}
+
+.pr-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pr-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pr-card-station-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pr-station-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--yazi);
+}
+
+.pr-park-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soluk);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.35;
+}
+
+.pr-distance-pill {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--soluk);
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.pr-status-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+}
+
+.pr-status-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--soluk);
+}
+
+.pr-status-value-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pr-status-meta,
+.pr-occupancy-reading {
+  font-size: 12px;
+  color: var(--yazi);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-measured-at {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--soluk);
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-transfer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--yazi);
+}
+
+.pr-transfer-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pr-transfer-label {
+  font-weight: 700;
+  color: var(--soluk);
+}
+
+.pr-disclosure-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 11.5px;
+  color: var(--soluk);
+}
+
+.pr-disclosure-item strong {
+  color: var(--yazi);
+  font-weight: 600;
+}
+
+.pr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pr-details {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--yazi);
+}
+
+.pr-details[hidden] {
+  display: none;
+}
+
+.pr-details-note {
+  margin: 0;
+}
+
+.pr-details-sources {
+  font-size: 11.5px;
+  color: var(--soluk);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pr-details-sources-label {
+  font-weight: 700;
+}
+
+.pr-empty {
+  padding: 14px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--cizgi);
+  background: var(--kart-2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pr-empty-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--yazi);
+}
+
+.pr-empty-body {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--soluk);
+}
+
+.pr-footer {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--soluk);
+  padding-top: 8px;
+  border-top: 1px solid var(--cizgi);
+}
+
+.pr-live-region {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 480px) {
+  .pr-status-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pr-actions .btn {
+    flex: 1 1 auto;
+  }
+}

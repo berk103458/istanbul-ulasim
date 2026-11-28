@@ -22,8 +22,12 @@
   <div id="harita" role="region" aria-label="İstanbul ulaşım haritası"></div>
 
   <div class="harita-ust-sol">
+    <div id="pilotLayersControl"></div>
+    <div id="pilotLayersStatus"></div>
     <div id="trafikBilgi" role="status" aria-live="polite"></div>
     <div id="isparkBilgi" role="status" aria-live="polite"></div>
+    <div id="dolumBilgi" role="status" aria-live="polite"></div>
+    <div id="wifiBilgi" role="status" aria-live="polite"></div>
   </div>
 
   <div class="harita-ust-sag">
@@ -46,12 +50,13 @@
   <main id="panel" aria-label="Ulaşım paneli">
     <button type="button" id="tutamak" title="Panel yüksekliğini değiştir" aria-label="Panel yüksekliğini değiştir"><span></span></button>
     <div id="icerik"></div>
+    <div id="disruptionStatus" class="sr-only" role="status"></div>
   </main>
 
   <div id="altModal" class="alt-modal" hidden></div>
 
   <nav id="sekmeler" aria-label="Ana menü">
-    <button type="button" data-sekme="yakin" class="aktif">
+    <button type="button" data-sekme="yakin" class="aktif" aria-current="page">
       <span class="nav-ikon">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/></svg>
       </span>
@@ -80,6 +85,12 @@
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l1.5-6h13L20 15"/><path d="M9 9V5h6v4"/><path d="M12 5V3"/><path d="M2 18c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0 2.5-.5 2-1l-1.5-2H3.5L2 17c-.5.5 0 1 0 1z"/></svg>
       </span>
       <span>Vapur</span>
+    </button>
+    <button type="button" data-sekme="kesinti">
+      <span class="nav-ikon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.9 2.7 18a1.5 1.5 0 0 0 1.3 2.2h16a1.5 1.5 0 0 0 1.3-2.2L13.7 4.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4m0 3h.01"/></svg>
+      </span>
+      <span>Kesinti</span>
     </button>
   </nav>
 

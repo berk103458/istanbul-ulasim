@@ -1,9 +1,11 @@
 /**
  * Notification & Alert Engine:
- * - Stop/Bus arrival alerts (`watchStopBus(hat, durakAd, thresholdMin)`)
+ * - Stop/Bus arrival alerts
  * - Favorite line disruption alerts
  * - Web Notification API + `#toastKutu` in-app toast banner
  */
+import { STALE_GPS_SEC } from "./etaEngine.js";
+
 export const NotificationEngine = (() => {
   const watches = new Map();
   const notifiedKeys = new Map();
@@ -43,34 +45,47 @@ export const NotificationEngine = (() => {
 
   /**
    * Watches a specific bus/transit line at a stop and alerts when ETA <= `thresholdMin`.
-   * @param {string} hat
-   * @param {string} durakAd
+   * @param {{ hat: string, durakKod: string, durakAd?: string, yon: string, thresholdMin?: number } | string} target
+   * @param {string} durakAd Legacy positional stop name
    * @param {number} [thresholdMin=3]
-   * @returns {string} Watch ID
+   * @returns {string|null} Watch ID
    */
-  function watchStopBus(hat, durakAd, thresholdMin = 3) {
+  function watchStopBus(target, durakAd, thresholdMin = 3) {
+    const options = target && typeof target === "object" ? target : { hat: target, durakAd, thresholdMin };
+    const hat = String(options.hat ?? "").trim().toUpperCase();
+    const ad = String(options.durakAd ?? "").trim();
+    const durakKod = String(options.durakKod ?? "").trim();
+    const yon = String(options.yon ?? "").trim();
+    if (options === target) {
+      if (!hat || !durakKod) return null;
+      const existing = getStopWatch(hat, durakKod, yon);
+      if (existing) return existing.id;
+    }
     const id = "w_" + nextId++;
-    const threshold = typeof thresholdMin === "string" && thresholdMin.trim()
-      ? Number(thresholdMin)
-      : thresholdMin;
+    const input = options.thresholdMin;
+    const threshold = typeof input === "string" && input.trim() ? Number(input) : input;
     const alertThreshold = Math.max(1, Number.isFinite(threshold) ? threshold : 3);
     watches.set(id, {
       id,
-      hat: String(hat || "").trim().toUpperCase(),
-      durakAd: String(durakAd || "").trim(),
+      hat,
+      durakAd: ad || durakKod,
+      ...(durakKod ? { durakKod, yon } : {}),
       thresholdMin: alertThreshold,
       createdAt: Date.now(),
     });
 
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
-      Notification.requestPermission().catch(() => {});
+      try {
+        Notification.requestPermission().catch(() => {});
+      } catch {}
     }
 
-    showToast("Alarm Kuruldu", `${hat} · ${durakAd} (≤ ${alertThreshold} dk)`, "info");
+    showToast("Alarm Kuruldu", `${hat} · ${ad || durakKod} (≤ ${alertThreshold} dk)`, "info");
     return id;
   }
 
   function unwatch(id) {
+    notifiedKeys.delete(id);
     return watches.delete(id);
   }
 
@@ -78,38 +93,65 @@ export const NotificationEngine = (() => {
     return [...watches.values()];
   }
 
+  function getStopWatch(hat, durakKod, yon) {
+    const line = String(hat ?? "").trim().toUpperCase();
+    const stop = String(durakKod ?? "").trim();
+    const direction = String(yon ?? "").trim();
+    return getWatches().find((watch) => watch.hat === line && watch.durakKod === stop && watch.yon === direction);
+  }
+
   function clearWatches() {
     watches.clear();
+    notifiedKeys.clear();
+  }
+
+  function alertForEta(watch, etas, durakAd = watch.durakAd) {
+    if (!Array.isArray(etas) || !etas.length) return;
+    const now = Date.now();
+    const notified = notifiedKeys.get(watch.id) || new Map();
+    for (const eta of etas) {
+      if (!Number.isFinite(eta?.dakika) || eta.dakika < 0 || eta.dakika > watch.thresholdMin) continue;
+      if (watch.durakKod) {
+        if (!Number.isFinite(eta.gpsMs) || eta.gpsMs <= 0 || eta.gpsMs > now ||
+            Math.round((now - eta.gpsMs) / 1000) > STALE_GPS_SEC) continue;
+        if (eta.durumKod !== "ON_TIME" && eta.durumKod !== "DELAYED") continue;
+        if (!Number.isFinite(eta.saniye) || eta.saniye < 0 || eta.saniye > watch.thresholdMin * 60) continue;
+      }
+      const key = eta.plaka || "next";
+      const last = notified.get(key);
+      if (last && (now - last.at < 90e3 || (watch.durakKod && eta.gpsMs <= last.gpsMs))) {
+        if (!watch.durakKod) return;
+        continue;
+      }
+
+      notified.set(key, { at: now, gpsMs: eta.gpsMs });
+      notifiedKeys.set(watch.id, notified);
+      const title = `${watch.hat} Yaklaşıyor (${eta.dakika} dk)`;
+      const body = `${watch.durakAd || durakAd} durağına ${eta.dakika} dakika kaldı.`;
+      showToast(title, body, "alert");
+      fireWebNotification(title, body);
+      return;
+    }
   }
 
   /**
-   * Evaluates incoming ETAs against active watches and triggers alerts when threshold is met.
-   * @param {string} hat
-   * @param {string} durakAd
-   * @param {Array<{ dakika: number, plaka?: string }>} etas
+   * Evaluate live ETAs for a registered watch, or match legacy positional ETAs by line and stop name.
+   * Live ETAs include the source GPS timestamp in `gpsMs` and prediction status from EtaEngine.
    */
-  function checkEtas(hat, durakAd, etas = []) {
+  function checkEtas(target, durakAd, etas = []) {
+    if (target && typeof target === "object") {
+      const watch = watches.get(target.id);
+      if (watch?.durakKod) alertForEta(watch, durakAd);
+      return;
+    }
     if (!watches.size || !Array.isArray(etas) || !etas.length) return;
-    const normHat = String(hat || "").trim().toUpperCase();
+    const normHat = String(target || "").trim().toUpperCase();
     const normDurak = String(durakAd || "").trim().toLowerCase();
-    const now = Date.now();
 
     for (const w of watches.values()) {
-      if (w.hat !== normHat) continue;
+      if (w.durakKod || w.hat !== normHat) continue;
       if (w.durakAd && normDurak && w.durakAd.toLowerCase() !== normDurak) continue;
-
-      const imminent = etas.find((e) => Number.isFinite(e.dakika) && e.dakika <= w.thresholdMin);
-      if (!imminent) continue;
-
-      const cooldownKey = `${w.id}:${imminent.plaka || "next"}`;
-      const last = notifiedKeys.get(cooldownKey) || 0;
-      if (now - last < 90e3) continue;
-
-      notifiedKeys.set(cooldownKey, now);
-      const title = `${w.hat} Yaklaşıyor (${imminent.dakika} dk)`;
-      const body = `${w.durakAd || durakAd} durağına ${imminent.dakika} dakika kaldı.`;
-      showToast(title, body, "alert");
-      fireWebNotification(title, body);
+      alertForEta(w, etas, durakAd);
     }
   }
 
@@ -140,6 +182,7 @@ export const NotificationEngine = (() => {
     watchStopBus,
     unwatch,
     getWatches,
+    getStopWatch,
     clearWatches,
     checkEtas,
     checkDisruptions,

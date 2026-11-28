@@ -170,6 +170,91 @@
   background: var(--hata);
 }
 
+/* ---------------- Open Data Overlays: Top-Up (.dolum-*) & İBB Wi-Fi (.wifi-*) ---------------- */
+.dolum-pin,
+.wifi-pin,
+.dolum-kume,
+.wifi-kume {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dolum-pin {
+  background: #d97706;
+}
+
+.dolum-pin.bayi {
+  background: #0f766e;
+}
+
+.dolum-kume {
+  min-width: 34px;
+  height: 34px;
+  background: #b45309;
+  font-size: 11.5px;
+}
+
+.wifi-pin {
+  background: #0284c7;
+}
+
+.wifi-pin.bayat {
+  background: #0369a1;
+  border-style: dashed;
+}
+
+.wifi-kume {
+  min-width: 34px;
+  height: 34px;
+  background: #0369a1;
+  font-size: 11.5px;
+}
+
+.acikveri-popup {
+  min-width: 190px;
+  max-width: 260px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.acikveri-popup .popup-baslik {
+  font-weight: 800;
+  margin-bottom: 3px;
+}
+
+.acikveri-popup .popup-alt {
+  font-size: 11.5px;
+  color: var(--soluk);
+  margin-bottom: 4px;
+}
+
+.acikveri-popup .popup-uyari {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #b45309;
+  margin: 4px 0;
+}
+
+.acikveri-popup .popup-atif {
+  font-size: 10.5px;
+  color: var(--soluk);
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--cizgi);
+}
+
 /* ---------------- Stop Tooltip (.durak-etiket) & Zoom-out Scaling (.uzak) ---------------- */
 .durak-etiket {
   background: var(--cam-bg) !important;
@@ -189,7 +274,9 @@
 }
 
 .uzak .arac,
-.uzak .ispark-pin {
+.uzak .ispark-pin,
+.uzak .dolum-pin,
+.uzak .wifi-pin {
   transform: scale(0.78);
 }
 

@@ -2,42 +2,74 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  IBB_OPEN_DATA_LICENSE,
+  mergeDolumSources,
+  normalizeWifiRecords,
+  parseCsv,
+  validateDolumDataset,
+  validateWifiDataset,
+} from "../src/core/openData.js";
+import {
+  DEFAULT_TARIFE,
+  TARIFE_KAYNAKLARI,
+  mergeVerifiedTarife,
+  parseMetroTicketPriceResponse,
+  parseSehirHatlariTarifeHtml,
+  validateTarife,
+} from "../src/core/fareData.js";
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
-const dataDir = path.join(root, "public", "data");
-fs.mkdirSync(dataDir, { recursive: true });
+const defaultDataDir = path.join(root, "public", "data");
 
 const IETT = "https://api.ibb.gov.tr/iett";
 const VAPUR = "https://sehirhatlari.istanbul";
 const ISPARK = "https://api.ibb.gov.tr/ispark/Park";
-const UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0";
+const CKAN_BASE = "https://data.ibb.gov.tr/api/3/action";
+const UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/5.0";
 
-async function soap(p, method, params = {}) {
+const DOLUM_PACKAGE_ID = "istanbulkart-dolum-merkezi-bilgileri";
+const WIFI_PACKAGE_ID = "ibb-wi-fi-lokasyon";
+const DOLUM_INCLUDED_YEARS = [2025, 2024, 2023];
+
+async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs = 25000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetchImpl(url, {
+      ...options,
+      headers: { "User-Agent": UA, ...(options.headers || {}) },
+      signal: ctrl.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function soap(p, method, params = {}, fetchImpl = fetch) {
   const inner = Object.entries(params)
     .map(([k, v]) => `<${k}>${String(v).replace(/[<>&]/g, "")}</${k}>`)
     .join("");
   const body =
     '<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">' +
     `<soap:Body><${method} xmlns="http://tempuri.org/">${inner}</${method}></soap:Body></soap:Envelope>`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 25000);
-  try {
-    const r = await fetch(IETT + p, {
+  const r = await fetchWithTimeout(
+    fetchImpl,
+    IETT + p,
+    {
       method: "POST",
       headers: {
         "Content-Type": "text/xml; charset=utf-8",
         SOAPAction: `"http://tempuri.org/${method}"`,
-        "User-Agent": UA,
       },
       body,
-      signal: ctrl.signal,
-    });
-    const text = await r.text();
-    const m = new RegExp(`<${method}Result[^>]*>([\\s\\S]*?)</${method}Result>`, "i").exec(text);
-    return m ? m[1] : "";
-  } finally {
-    clearTimeout(timer);
-  }
+    },
+    25000
+  );
+  const text = await r.text();
+  const m = new RegExp(`<${method}Result[^>]*>([\\s\\S]*?)</${method}Result>`, "i").exec(text);
+  return m ? m[1] : "";
 }
 
 function decodeHtml(s) {
@@ -64,199 +96,643 @@ function dkVal(s) {
   return v;
 }
 
-console.log("1. Fetching İETT hatlar & duyurular...");
-const hatlarRaw = JSON.parse((await soap("/UlasimAnaVeri/HatDurakGuzergah.asmx", "GetHat_json", { HatKodu: "" })) || "[]");
-const hatlar = hatlarRaw.map((h) => ({
-  kod: h.SHATKODU,
-  ad: h.SHATADI,
-  tarife: h.TARIFE,
-  km: h.HAT_UZUNLUGU,
-  dk: h.SEFER_SURESI,
-}));
-fs.writeFileSync(path.join(dataDir, "iett-hatlar.json"), JSON.stringify(hatlar));
-console.log(`   -> ${hatlar.length} lines`);
+async function fetchCkanJson(fetchImpl, action, params = {}) {
+  const qs = new URLSearchParams(params).toString();
+  const url = `${CKAN_BASE}/${action}?${qs}`;
+  const res = await fetchWithTimeout(fetchImpl, url, { method: "GET" }, 30000);
+  if (!res.ok) throw new Error(`CKAN ${action} HTTP ${res.status}`);
+  const json = await res.json();
+  if (!json?.success || !json?.result) {
+    throw new Error(`CKAN ${action} başarısız yanıt döndürdü`);
+  }
+  return json.result;
+}
 
-let duyurular = [];
-try {
-  const dRaw = JSON.parse((await soap("/UlasimDinamikVeri/Duyurular.asmx", "GetDuyurular_json", {})) || "[]");
-  duyurular = dRaw.map((d) => ({
-    hat: String(d.HATKODU || "").trim(),
-    hatKod: String(d.HATKODU || "").trim(),
-    hatAdi: String(d.HAT || "").trim(),
-    tip: String(d.TIP || "Duyuru").trim(),
-    saat: String(d.GUNCELLEME_SAATI || "").trim(),
-    mesaj: String(d.MESAJ || "").trim(),
-  }));
-} catch {}
-fs.writeFileSync(path.join(dataDir, "iett-duyurular.json"), JSON.stringify(duyurular));
-console.log(`   -> ${duyurular.length} announcements`);
+async function fetchDatastoreAll(fetchImpl, resourceId, pageSize = 10000) {
+  const records = [];
+  let offset = 0;
+  let total = Infinity;
+  while (offset < total) {
+    const result = await fetchCkanJson(fetchImpl, "datastore_search", {
+      resource_id: resourceId,
+      limit: String(pageSize),
+      offset: String(offset),
+    });
+    const batch = Array.isArray(result.records) ? result.records : [];
+    total = Number.isFinite(result.total) ? result.total : batch.length;
+    records.push(...batch);
+    if (!batch.length) break;
+    offset += batch.length;
+  }
+  return records;
+}
 
-console.log("2. Fetching full İETT bus stop network (DurakDetay_GYY)...");
-const ob = { duraklar: {}, hatlar: [], zaman: Date.now() };
-let hi = 0;
-let hDone = 0;
-async function agWorker() {
-  while (hi < hatlar.length) {
-    const h = hatlar[hi++];
+function extractResourceYear(resource) {
+  const text = `${resource?.name || ""} ${resource?.url || ""}`;
+  const m = /\b(202[0-9])\b/.exec(text);
+  return m ? Number(m[1]) : 0;
+}
+
+/**
+ * Fetches and normalizes Istanbulkart top-up points from İBB Open Data (BELBİM).
+ */
+export async function buildDolumData({ fetchImpl = fetch, now = Date.now(), years = DOLUM_INCLUDED_YEARS } = {}) {
+  const fetchedAt = new Date(now).toISOString();
+  const pkg = await fetchCkanJson(fetchImpl, "package_show", { id: DOLUM_PACKAGE_ID });
+  const resources = Array.isArray(pkg.resources) ? pkg.resources : [];
+  const wantedYears = new Set(years);
+
+  const selected = resources
+    .filter((r) => r?.datastore_active && wantedYears.has(extractResourceYear(r)))
+    .sort((a, b) => extractResourceYear(b) - extractResourceYear(a));
+
+  if (!selected.length) {
+    throw new Error("İBB Açık Veri dolum paketinde uygun datastore kaynağı bulunamadı.");
+  }
+
+  const sources = [];
+  const errors = [];
+  for (const rs of selected) {
+    const yil = extractResourceYear(rs);
     try {
-      const xml = await soap("/ibb/ibb.asmx", "DurakDetay_GYY", { hat_kodu: h.kod });
-      const yon = {};
-      const rows = [];
-      const tableRe = /<Table>([\s\S]*?)<\/Table>/g;
-      let tm;
-      while ((tm = tableRe.exec(xml))) {
-        const block = tm[1];
-        const tag = (name) => {
-          const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(block);
-          return m ? decodeHtml(m[1]) : "";
-        };
-        const d = {
-          sira: +tag("SIRANO"),
-          kod: tag("DURAKKODU"),
-          ad: tag("DURAKADI"),
-          lat: +tag("YKOORDINATI"),
-          lon: +tag("XKOORDINATI"),
-          yon: tag("YON"),
-        };
-        if (!isFinite(d.lat) || !isFinite(d.lon) || !d.kod) continue;
-        rows.push(d);
-      }
-      const byYon = {};
-      for (const r of rows) (byYon[r.yon] ||= []).push(r);
-      for (const [y, list] of Object.entries(byYon)) {
-        list.sort((a, b) => a.sira - b.sira);
-        yon[y] = list.map((d) => {
-          ob.duraklar[d.kod] = [Math.round(d.lat * 1e5) / 1e5, Math.round(d.lon * 1e5) / 1e5, d.ad];
-          return d.kod;
-        });
-      }
-      if (Object.keys(yon).length) {
-        ob.hatlar.push({ kod: h.kod, mb: /METROBÜS/i.test(h.tarife || ""), yon });
-      }
-    } catch {}
-    hDone++;
-    if (hDone % 150 === 0 || hDone === hatlar.length) {
-      console.log(`   -> ${hDone}/${hatlar.length} lines`);
+      const records = await fetchDatastoreAll(fetchImpl, rs.id, 10000);
+      sources.push({
+        yil,
+        resourceId: rs.id,
+        guncelleme: rs.last_modified || rs.created || null,
+        records,
+      });
+    } catch (err) {
+      errors.push({ yil, resourceId: rs.id, error: String(err?.message || err) });
     }
   }
-}
-await Promise.all(Array.from({ length: 30 }, agWorker));
-fs.writeFileSync(path.join(dataDir, "iett-ag.json"), JSON.stringify(ob));
-console.log(`   -> Saved iett-ag.json (${ob.hatlar.length} lines, ${Object.keys(ob.duraklar).length} stops)`);
 
-console.log("3. Fetching popular & Metrobüs timetables...");
-const starterSet = new Set([
-  "14BK", "18K", "500T", "15F", "19F", "11ÜS", "16D", "14R", "129T", "25G", "40", "76D", "145T", "E-10", "E-3",
-  "16", "16A", "17", "19S", "20D", "20K", "130Ş", "133F", "KM10", "KM20", "KM21", "KM30", "KM40",
-]);
-for (const h of hatlar) {
-  if (/^34/.test(h.kod) || starterSet.size < 95) starterSet.add(h.kod);
+  if (!sources.length) {
+    throw new Error(`Dolum kaynakları alınamadı: ${errors.map((e) => e.error).join("; ")}`);
+  }
+
+  const payload = mergeDolumSources(sources, { fetchedAt, packageMeta: pkg });
+  if (errors.length) {
+    payload.meta.kismiHatalar = errors;
+  }
+  const validation = validateDolumDataset(payload, { now });
+  if (!validation.ok) {
+    throw new Error(validation.error || "Dolum veri doğrulaması başarısız.");
+  }
+
+  return { payload, validation };
 }
-const popCodes = [...starterSet];
-const seferPop = {};
-let si = 0;
-async function seferWorker() {
-  while (si < popCodes.length) {
-    const kod = popCodes[si++];
+
+/**
+ * Fetches and normalizes İBB Wi-Fi fixed hotspot locations from İBB Open Data.
+ */
+export async function buildWifiData({ fetchImpl = fetch, now = Date.now() } = {}) {
+  const fetchedAt = new Date(now).toISOString();
+  const pkg = await fetchCkanJson(fetchImpl, "package_show", { id: WIFI_PACKAGE_ID });
+  const resource = (pkg.resources || []).find((r) => r?.url || r?.datastore_active);
+  if (!resource) {
+    throw new Error("İBB Açık Veri Wi-Fi paketinde kaynak bulunamadı.");
+  }
+
+  let records = null;
+  if (resource.url && String(resource.format || "").toUpperCase() === "CSV") {
     try {
-      const jsonStr = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", { HatKodu: kod });
-      const out = {};
-      for (const s of JSON.parse(jsonStr || "[]")) {
-        const y = s.SYON;
-        const g = s.SGUNTIPI;
-        if (!y || !g || !s.DT) continue;
-        ((out[y] ||= {})[g] ||= []).push(s.DT);
+      const res = await fetchWithTimeout(fetchImpl, resource.url, { method: "GET" }, 30000);
+      if (res.ok) {
+        records = parseCsv(await res.text());
       }
-      for (const y of Object.values(out)) {
-        for (const g of Object.keys(y)) {
-          y[g] = [...new Set(y[g])].sort((a, b) => (dkVal(a) ?? 0) - (dkVal(b) ?? 0));
+    } catch {
+      records = null;
+    }
+  }
+  if (!records || !records.length) {
+    if (!resource.datastore_active) {
+      throw new Error("İBB Wi-Fi CSV indirilemedi ve datastore aktif değil.");
+    }
+    records = await fetchDatastoreAll(fetchImpl, resource.id, 5000);
+  }
+
+  const payload = normalizeWifiRecords(records, {
+    fetchedAt,
+    guncellemeTarihi: resource.last_modified || pkg.metadata_modified || null,
+    resourceId: resource.id || null,
+    resourceUrl: resource.url || null,
+  });
+
+  const validation = validateWifiDataset(payload, { now });
+  if (!validation.ok) {
+    throw new Error(validation.error || "İBB Wi-Fi veri doğrulaması başarısız.");
+  }
+
+  return { payload, validation };
+}
+
+/**
+ * Fetches and merges authoritative fare sources (Metro Istanbul live API, Şehir Hatları live HTML,
+ * IETT notice verification, TCDD Marmaray reachability probe).
+ */
+export async function buildTarifeData({ fetchImpl = fetch, now = Date.now(), probeMarmaray = false } = {}) {
+  const fetchedAt = new Date(now).toISOString();
+  const sourceReports = [];
+  let metroApi = null;
+  let sehirHatlari = null;
+
+  // 1) Metro Istanbul live Ticket Price API
+  try {
+    const res = await fetchWithTimeout(fetchImpl, TARIFE_KAYNAKLARI.metroApi.url, { method: "GET" }, 15000);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const parsed = parseMetroTicketPriceResponse(await res.json());
+    if (!parsed) throw new Error("Beklenen bilet fiyat yapısı ayrıştırılamadı");
+    metroApi = parsed;
+    sourceReports.push({
+      id: "metro-api",
+      ad: TARIFE_KAYNAKLARI.metroApi.ad,
+      url: TARIFE_KAYNAKLARI.metroApi.url,
+      erisim: "ok",
+      dogrulandi: true,
+      lisans: IBB_OPEN_DATA_LICENSE.id,
+      guncelleme: fetchedAt,
+      kapsam: "Anonim İstanbulkart, Mavi Kart aylık abonman ve elektronik bilet fiyatları",
+    });
+  } catch (err) {
+    sourceReports.push({
+      id: "metro-api",
+      ad: TARIFE_KAYNAKLARI.metroApi.ad,
+      url: TARIFE_KAYNAKLARI.metroApi.url,
+      erisim: "source_error",
+      dogrulandi: false,
+      lisans: IBB_OPEN_DATA_LICENSE.id,
+      hata: String(err?.message || err),
+      kapsam: "Canlı API erişilemedi; doğrulanmış 2026-07-20 tabanı korundu",
+    });
+  }
+
+  // 2) Şehir Hatları live HTML tariff table
+  try {
+    const res = await fetchWithTimeout(fetchImpl, TARIFE_KAYNAKLARI.sehirHatlari.url, { method: "GET" }, 15000);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const parsed = parseSehirHatlariTarifeHtml(await res.text());
+    if (!parsed) throw new Error("Şehir Hatları tarife tablosu ayrıştırılamadı");
+    sehirHatlari = parsed;
+    sourceReports.push({
+      id: "sehir-hatlari",
+      ad: TARIFE_KAYNAKLARI.sehirHatlari.ad,
+      url: TARIFE_KAYNAKLARI.sehirHatlari.url,
+      erisim: "ok",
+      dogrulandi: true,
+      lisans: TARIFE_KAYNAKLARI.sehirHatlari.lisans,
+      guncelleme: fetchedAt,
+      kapsam: `${parsed.hatlar.length} vapur hattı ve ${parsed.aktarma.length} aktarma kademesi`,
+    });
+  } catch (err) {
+    sourceReports.push({
+      id: "sehir-hatlari",
+      ad: TARIFE_KAYNAKLARI.sehirHatlari.ad,
+      url: TARIFE_KAYNAKLARI.sehirHatlari.url,
+      erisim: "source_error",
+      dogrulandi: false,
+      lisans: TARIFE_KAYNAKLARI.sehirHatlari.lisans,
+      hata: String(err?.message || err),
+      kapsam: "Canlı HTML erişilemedi; doğrulanmış 2026-07-20 tabanı korundu",
+    });
+  }
+
+  // 3) IETT official tariff page (notice image — non-tabular HTML; verified manually from 813 sayılı karar)
+  sourceReports.push({
+    id: "iett-tarife",
+    ad: TARIFE_KAYNAKLARI.iett.ad,
+    url: TARIFE_KAYNAKLARI.iett.url,
+    erisim: "verified_notice_image",
+    dogrulandi: true,
+    lisans: TARIFE_KAYNAKLARI.iett.lisans,
+    guncelleme: DEFAULT_TARIFE.meta.yururlukTarihi,
+    kapsam: "17.07.2026 / 813 sayılı Meclis Kararı (20.07.2026 yürürlük): taban, 1-5 aktarma, Mavi Kart, Metrobüs 9 kademe ve iade kuralları",
+  });
+
+  // 4) TCDD Taşımacılık Marmaray (cookie/302 gate — never bypass; mark honestly)
+  let marmarayStatus = "blocked_302_cookie_timeout";
+  let marmarayError = "TCDD marmaray-ucretlendirme otomatik erişimde HTTP 302 oturum yönlendirmesi/zaman aşımı veriyor.";
+  if (probeMarmaray) {
+    try {
+      const r = await fetchWithTimeout(
+        fetchImpl,
+        TARIFE_KAYNAKLARI.marmaray.url,
+        { method: "GET", redirect: "manual" },
+        8000
+      );
+      marmarayStatus = r.status === 302 ? "blocked_302_cookie" : `http_${r.status}`;
+      marmarayError = `TCDD yanıtı HTTP ${r.status} (otomatik doğrulanamadı).`;
+    } catch (err) {
+      marmarayStatus = "timeout_or_error";
+      marmarayError = String(err?.message || err);
+    }
+  }
+  sourceReports.push({
+    id: "tcdd-marmaray",
+    ad: TARIFE_KAYNAKLARI.marmaray.ad,
+    url: TARIFE_KAYNAKLARI.marmaray.url,
+    erisim: marmarayStatus,
+    dogrulandi: false,
+    lisans: TARIFE_KAYNAKLARI.marmaray.lisans,
+    hata: marmarayError,
+    kapsam: "6 kademeli çıkış iade modeli aktif; güncel TCDD TL tutarları birincil kaynaktan doğrulanamadı",
+  });
+
+  if (!metroApi && !sehirHatlari) {
+    throw new Error("Hiçbir canlı yetkili tarife kaynağına (Metro API / Şehir Hatları) ulaşılamadı.");
+  }
+
+  const payload = mergeVerifiedTarife({
+    metroApi,
+    sehirHatlari,
+    baseTarife: DEFAULT_TARIFE,
+    fetchedAt,
+    sourceReports,
+  });
+
+  const validation = validateTarife(payload, { now, allowFallback: false });
+  if (!validation.ok) {
+    throw new Error(validation.error || "Tarife veri doğrulaması başarısız.");
+  }
+
+  return { payload, validation };
+}
+
+/**
+ * Atomically writes validated JSON artifacts into `outDir`.
+ * If validation fails for a file, any existing file on disk is preserved untouched.
+ * @param {string} outDir
+ * @param {Record<string, any>} artifacts
+ * @param {Record<string, (data: any) => { ok: boolean, error?: string | null }>} [validators]
+ */
+export function writeValidatedArtifacts(outDir, artifacts, validators = {}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const results = {};
+
+  for (const [filename, data] of Object.entries(artifacts)) {
+    const validator = validators[filename];
+    if (validator) {
+      const check = validator(data);
+      if (!check?.ok) {
+        results[filename] = { written: false, error: check?.error || "Doğrulama başarısız" };
+        continue;
+      }
+    }
+    const serialized = JSON.stringify(data);
+    if (!serialized || serialized.length < 2) {
+      results[filename] = { written: false, error: "Boş JSON çıktısı" };
+      continue;
+    }
+    const targetPath = path.join(outDir, filename);
+    const tmpPath = path.join(outDir, `.${filename}.${process.pid}.${Date.now()}.tmp`);
+    try {
+      fs.writeFileSync(tmpPath, serialized, "utf8");
+      fs.renameSync(tmpPath, targetPath);
+      results[filename] = { written: true, bytes: Buffer.byteLength(serialized, "utf8") };
+    } catch (err) {
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+      } catch {}
+      results[filename] = { written: false, error: String(err?.message || err) };
+    }
+  }
+
+  return results;
+}
+
+async function buildLegacyTransitLayers(outDir, fetchImpl = fetch) {
+  console.log("1. Fetching İETT hatlar & duyurular...");
+  const hatlarRaw = JSON.parse(
+    (await soap("/UlasimAnaVeri/HatDurakGuzergah.asmx", "GetHat_json", { HatKodu: "" }, fetchImpl)) || "[]"
+  );
+  const hatlar = hatlarRaw.map((h) => ({
+    kod: h.SHATKODU,
+    ad: h.SHATADI,
+    tarife: h.TARIFE,
+    km: h.HAT_UZUNLUGU,
+    dk: h.SEFER_SURESI,
+  }));
+  writeValidatedArtifacts(outDir, { "iett-hatlar.json": hatlar }, {
+    "iett-hatlar.json": (d) => ({ ok: Array.isArray(d) && d.length > 0, error: "İETT hat listesi boş" }),
+  });
+  console.log(`   -> ${hatlar.length} lines`);
+
+  let duyurular = [];
+  try {
+    const dRaw = JSON.parse(
+      (await soap("/UlasimDinamikVeri/Duyurular.asmx", "GetDuyurular_json", {}, fetchImpl)) || "[]"
+    );
+    duyurular = dRaw.map((d) => ({
+      hat: String(d.HATKODU || "").trim(),
+      hatKod: String(d.HATKODU || "").trim(),
+      hatAdi: String(d.HAT || "").trim(),
+      tip: String(d.TIP || "Duyuru").trim(),
+      saat: String(d.GUNCELLEME_SAATI || "").trim(),
+      mesaj: String(d.MESAJ || "").trim(),
+    }));
+  } catch {}
+  writeValidatedArtifacts(outDir, { "iett-duyurular.json": duyurular });
+  console.log(`   -> ${duyurular.length} announcements`);
+
+  console.log("2. Fetching full İETT bus stop network (DurakDetay_GYY)...");
+  const ob = { duraklar: {}, hatlar: [], zaman: Date.now() };
+  let hi = 0;
+  let hDone = 0;
+  async function agWorker() {
+    while (hi < hatlar.length) {
+      const h = hatlar[hi++];
+      try {
+        const xml = await soap("/ibb/ibb.asmx", "DurakDetay_GYY", { hat_kodu: h.kod }, fetchImpl);
+        const yon = {};
+        const rows = [];
+        const tableRe = /<Table>([\s\S]*?)<\/Table>/g;
+        let tm;
+        while ((tm = tableRe.exec(xml))) {
+          const block = tm[1];
+          const tag = (name) => {
+            const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(block);
+            return m ? decodeHtml(m[1]) : "";
+          };
+          const d = {
+            sira: +tag("SIRANO"),
+            kod: tag("DURAKKODU"),
+            ad: tag("DURAKADI"),
+            lat: +tag("YKOORDINATI"),
+            lon: +tag("XKOORDINATI"),
+            yon: tag("YON"),
+          };
+          if (!isFinite(d.lat) || !isFinite(d.lon) || !d.kod) continue;
+          rows.push(d);
         }
+        const byYon = {};
+        for (const r of rows) (byYon[r.yon] ||= []).push(r);
+        for (const [y, list] of Object.entries(byYon)) {
+          list.sort((a, b) => a.sira - b.sira);
+          yon[y] = list.map((d) => {
+            ob.duraklar[d.kod] = [Math.round(d.lat * 1e5) / 1e5, Math.round(d.lon * 1e5) / 1e5, d.ad];
+            return d.kod;
+          });
+        }
+        if (Object.keys(yon).length) {
+          ob.hatlar.push({ kod: h.kod, mb: /METROBÜS/i.test(h.tarife || ""), yon });
+        }
+      } catch {}
+      hDone++;
+      if (hDone % 150 === 0 || hDone === hatlar.length) {
+        console.log(`   -> ${hDone}/${hatlar.length} lines`);
       }
-      if (Object.keys(out).length) seferPop[kod] = out;
-    } catch {}
+    }
+  }
+  await Promise.all(Array.from({ length: 30 }, agWorker));
+  writeValidatedArtifacts(outDir, { "iett-ag.json": ob }, {
+    "iett-ag.json": (d) => ({ ok: Array.isArray(d?.hatlar) && d.hatlar.length > 0, error: "İETT ağı boş" }),
+  });
+  console.log(`   -> Saved iett-ag.json (${ob.hatlar.length} lines, ${Object.keys(ob.duraklar).length} stops)`);
+
+  console.log("3. Fetching popular & Metrobüs timetables...");
+  const starterSet = new Set([
+    "14BK", "18K", "500T", "15F", "19F", "11ÜS", "16D", "14R", "129T", "25G", "40", "76D", "145T", "E-10", "E-3",
+    "16", "16A", "17", "19S", "20D", "20K", "130Ş", "133F", "KM10", "KM20", "KM21", "KM30", "KM40",
+  ]);
+  for (const h of hatlar) {
+    if (/^34/.test(h.kod) || starterSet.size < 95) starterSet.add(h.kod);
+  }
+  const popCodes = [...starterSet];
+  const seferPop = {};
+  let si = 0;
+  async function seferWorker() {
+    while (si < popCodes.length) {
+      const kod = popCodes[si++];
+      try {
+        const jsonStr = await soap(
+          "/UlasimAnaVeri/PlanlananSeferSaati.asmx",
+          "GetPlanlananSeferSaati_json",
+          { HatKodu: kod },
+          fetchImpl
+        );
+        const out = {};
+        for (const s of JSON.parse(jsonStr || "[]")) {
+          const y = s.SYON;
+          const g = s.SGUNTIPI;
+          if (!y || !g || !s.DT) continue;
+          ((out[y] ||= {})[g] ||= []).push(s.DT);
+        }
+        for (const y of Object.values(out)) {
+          for (const g of Object.keys(y)) {
+            y[g] = [...new Set(y[g])].sort((a, b) => (dkVal(a) ?? 0) - (dkVal(b) ?? 0));
+          }
+        }
+        if (Object.keys(out).length) seferPop[kod] = out;
+      } catch {}
+    }
+  }
+  await Promise.all(Array.from({ length: 25 }, seferWorker));
+  writeValidatedArtifacts(outDir, { "iett-sefer-populer.json": seferPop }, {
+    "iett-sefer-populer.json": (d) => ({ ok: Object.keys(d || {}).length > 0, error: "Sefer verisi boş" }),
+  });
+  console.log(`   -> Saved ${Object.keys(seferPop).length} line timetables`);
+
+  console.log("4. Fetching Şehir Hatları (Vapur) schedules...");
+  const vHtml = await (await fetchWithTimeout(fetchImpl, VAPUR + "/tr/seferler")).text();
+  const seenV = new Set();
+  const vHatlar = [];
+  const linkRe = /<a[^>]+href="([^"]*\/seferler\/ic-hatlar\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let lm;
+  while ((lm = linkRe.exec(vHtml))) {
+    const href = lm[1];
+    const parca = href.split("/").filter(Boolean);
+    if (parca.length < 5 || seenV.has(href)) continue;
+    seenV.add(href);
+    const grup =
+      {
+        "istanbul-ici-hatlar": "İstanbul İçi",
+        "bogaz-hatlari": "Boğaz",
+        "adalar-hatlari": "Adalar",
+      }[parca[3]] || "Diğer";
+    vHatlar.push({ ad: stripTags(lm[2]), url: VAPUR + href, grup });
+  }
+  const vTarifeler = {};
+  let vi = 0;
+  async function vapurWorker() {
+    while (vi < vHatlar.length) {
+      const h = vHatlar[vi++];
+      try {
+        const html = await (await fetchWithTimeout(fetchImpl, h.url)).text();
+        const tablolar = [];
+        let baslik = "";
+        const elRe = /<(h2|table)[^>]*>([\s\S]*?)<\/\1>/gi;
+        let em;
+        while ((em = elRe.exec(html))) {
+          if (em[1].toLowerCase() === "h2") {
+            baslik = stripTags(em[2]);
+            continue;
+          }
+          const satirlar = [];
+          const trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+          let trm;
+          while ((trm = trRe.exec(em[2]))) {
+            const cells = [];
+            const tdRe = /<(t[dh])[^>]*>([\s\S]*?)<\/\1>/gi;
+            let tdm;
+            while ((tdm = tdRe.exec(trm[1]))) cells.push(stripTags(tdm[2]));
+            if (cells.length) satirlar.push(cells);
+          }
+          if (!satirlar.length) continue;
+          const ilkVeri = satirlar.findIndex((r) => r.some((c) => /^\d{1,2}[:.]\d{2}/.test(c)));
+          if (ilkVeri < 0) continue;
+          const ust = satirlar.slice(0, ilkVeri);
+          const not = ust.filter((r) => r.length === 1).map((r) => r[0]).join(" ");
+          const basliklar = ust.filter((r) => r.length > 1);
+          tablolar.push({ baslik, not, basliklar, satirlar: satirlar.slice(ilkVeri) });
+        }
+        vTarifeler[h.url] = tablolar;
+      } catch {}
+    }
+  }
+  await Promise.all(Array.from({ length: 8 }, vapurWorker));
+  writeValidatedArtifacts(outDir, { "vapur.json": { hatlar: vHatlar, tarifeler: vTarifeler } }, {
+    "vapur.json": (d) => ({ ok: Array.isArray(d?.hatlar) && d.hatlar.length > 0, error: "Vapur hat listesi boş" }),
+  });
+  console.log(`   -> Saved ${vHatlar.length} ferry lines`);
+
+  console.log("5. Fetching İSPARK parking lots...");
+  const isparkRaw = await (await fetchWithTimeout(fetchImpl, ISPARK)).json();
+  const ispark = (Array.isArray(isparkRaw) ? isparkRaw : [])
+    .map((p) => ({
+      id: p.parkID,
+      ad: p.parkName,
+      lat: +p.lat,
+      lon: +p.lng,
+      kapasite: +p.capacity || 0,
+      bos: Math.max(0, +p.emptyCapacity || 0),
+      saat: p.workHours || "",
+      tip: p.parkType || "",
+      ilce: p.district || "",
+      ucretsizDk: +p.freeTime || 0,
+    }))
+    .filter((p) => isFinite(p.lat) && isFinite(p.lon) && p.lat > 40 && p.lon > 27);
+  writeValidatedArtifacts(outDir, { "ispark.json": ispark }, {
+    "ispark.json": (d) => ({ ok: Array.isArray(d) && d.length > 0, error: "İSPARK listesi boş" }),
+  });
+  console.log(`   -> Saved ${ispark.length} İSPARK lots`);
+}
+
+/**
+ * Orchestrates static data generation with per-layer fault isolation and atomic validation.
+ */
+export async function runStaticDataBuild({
+  outDir = defaultDataDir,
+  only = null,
+  fetchImpl = fetch,
+  now = Date.now(),
+  probeMarmaray = false,
+} = {}) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const selected = only && only.length ? new Set(only) : new Set(["legacy", "dolum", "wifi", "tarife"]);
+  const summary = { ok: true, layers: {} };
+
+  if (selected.has("legacy")) {
+    try {
+      await buildLegacyTransitLayers(outDir, fetchImpl);
+      summary.layers.legacy = { ok: true };
+    } catch (err) {
+      summary.ok = false;
+      summary.layers.legacy = { ok: false, error: String(err?.message || err) };
+    }
+  }
+
+  if (selected.has("dolum")) {
+    console.log("6. Fetching İstanbulkart top-up points (İBB Açık Veri)...");
+    try {
+      const { payload, validation } = await buildDolumData({ fetchImpl, now });
+      const writeRes = writeValidatedArtifacts(
+        outDir,
+        { "dolum-noktalari.json": payload },
+        { "dolum-noktalari.json": (d) => validateDolumDataset(d, { now }) }
+      );
+      summary.layers.dolum = {
+        ok: Boolean(writeRes["dolum-noktalari.json"]?.written),
+        status: validation.status,
+        count: payload.noktalar.length,
+        bytes: writeRes["dolum-noktalari.json"]?.bytes || 0,
+        warnings: validation.warnings,
+      };
+      console.log(
+        `   -> Saved dolum-noktalari.json (${payload.noktalar.length} locations, status=${validation.status})`
+      );
+    } catch (err) {
+      summary.ok = false;
+      summary.layers.dolum = { ok: false, status: "source_error", error: String(err?.message || err) };
+      console.error(`   -> dolum-noktalari failed (existing file preserved): ${err?.message || err}`);
+    }
+  }
+
+  if (selected.has("wifi")) {
+    console.log("7. Fetching İBB Wi-Fi locations (İBB Açık Veri)...");
+    try {
+      const { payload, validation } = await buildWifiData({ fetchImpl, now });
+      const writeRes = writeValidatedArtifacts(
+        outDir,
+        { "ibb-wifi.json": payload },
+        { "ibb-wifi.json": (d) => validateWifiDataset(d, { now }) }
+      );
+      summary.layers.wifi = {
+        ok: Boolean(writeRes["ibb-wifi.json"]?.written),
+        status: validation.status,
+        count: payload.noktalar.length,
+        mobileExcluded: payload.meta.kapsam.mobilKoordinatsiz,
+        bytes: writeRes["ibb-wifi.json"]?.bytes || 0,
+        warnings: validation.warnings,
+      };
+      console.log(
+        `   -> Saved ibb-wifi.json (${payload.noktalar.length} fixed points, ${payload.meta.kapsam.mobilKoordinatsiz} mobile excluded, status=${validation.status})`
+      );
+    } catch (err) {
+      summary.ok = false;
+      summary.layers.wifi = { ok: false, status: "source_error", error: String(err?.message || err) };
+      console.error(`   -> ibb-wifi failed (existing file preserved): ${err?.message || err}`);
+    }
+  }
+
+  if (selected.has("tarife")) {
+    console.log("8. Fetching authoritative fare sources (Metro API + Şehir Hatları + İETT verified base)...");
+    try {
+      const { payload, validation } = await buildTarifeData({ fetchImpl, now, probeMarmaray });
+      const writeRes = writeValidatedArtifacts(
+        outDir,
+        { "tarife.json": payload },
+        { "tarife.json": (d) => validateTarife(d, { now, allowFallback: false }) }
+      );
+      summary.layers.tarife = {
+        ok: Boolean(writeRes["tarife.json"]?.written),
+        status: validation.status,
+        yururlukTarihi: payload.meta.yururlukTarihi,
+        bytes: writeRes["tarife.json"]?.bytes || 0,
+        warnings: validation.warnings,
+      };
+      console.log(
+        `   -> Saved tarife.json (effective=${payload.meta.yururlukTarihi}, status=${validation.status}, warnings=${validation.warnings.join(",") || "none"})`
+      );
+    } catch (err) {
+      summary.ok = false;
+      summary.layers.tarife = { ok: false, status: "source_error", error: String(err?.message || err) };
+      console.error(`   -> tarife failed (existing file preserved): ${err?.message || err}`);
+    }
+  }
+
+  return summary;
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const onlyArg = process.argv.find((a) => a.startsWith("--only="));
+  const only = onlyArg ? onlyArg.slice("--only=".length).split(",").map((s) => s.trim()).filter(Boolean) : null;
+  const strict = process.argv.includes("--strict");
+  const probeMarmaray = process.argv.includes("--probe-marmaray");
+
+  const summary = await runStaticDataBuild({ only, probeMarmaray });
+  console.log("Static data build summary:", JSON.stringify(summary, null, 2));
+  if (strict && !summary.ok) {
+    process.exit(1);
   }
 }
-await Promise.all(Array.from({ length: 25 }, seferWorker));
-fs.writeFileSync(path.join(dataDir, "iett-sefer-populer.json"), JSON.stringify(seferPop));
-console.log(`   -> Saved ${Object.keys(seferPop).length} line timetables`);
-
-console.log("4. Fetching Şehir Hatları (Vapur) schedules...");
-const vHtml = await (await fetch(VAPUR + "/tr/seferler", { headers: { "User-Agent": UA } })).text();
-const seenV = new Set();
-const vHatlar = [];
-const linkRe = /<a[^>]+href="([^"]*\/seferler\/ic-hatlar\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-let lm;
-while ((lm = linkRe.exec(vHtml))) {
-  const href = lm[1];
-  const parca = href.split("/").filter(Boolean);
-  if (parca.length < 5 || seenV.has(href)) continue;
-  seenV.add(href);
-  const grup =
-    {
-      "istanbul-ici-hatlar": "İstanbul İçi",
-      "bogaz-hatlari": "Boğaz",
-      "adalar-hatlari": "Adalar",
-    }[parca[3]] || "Diğer";
-  vHatlar.push({ ad: stripTags(lm[2]), url: VAPUR + href, grup });
-}
-const vTarifeler = {};
-let vi = 0;
-async function vapurWorker() {
-  while (vi < vHatlar.length) {
-    const h = vHatlar[vi++];
-    try {
-      const html = await (await fetch(h.url, { headers: { "User-Agent": UA } })).text();
-      const tablolar = [];
-      let baslik = "";
-      const elRe = /<(h2|table)[^>]*>([\s\S]*?)<\/\1>/gi;
-      let em;
-      while ((em = elRe.exec(html))) {
-        if (em[1].toLowerCase() === "h2") {
-          baslik = stripTags(em[2]);
-          continue;
-        }
-        const satirlar = [];
-        const trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
-        let trm;
-        while ((trm = trRe.exec(em[2]))) {
-          const cells = [];
-          const tdRe = /<(t[dh])[^>]*>([\s\S]*?)<\/\1>/gi;
-          let tdm;
-          while ((tdm = tdRe.exec(trm[1]))) cells.push(stripTags(tdm[2]));
-          if (cells.length) satirlar.push(cells);
-        }
-        if (!satirlar.length) continue;
-        const ilkVeri = satirlar.findIndex((r) => r.some((c) => /^\d{1,2}[:.]\d{2}/.test(c)));
-        if (ilkVeri < 0) continue;
-        const ust = satirlar.slice(0, ilkVeri);
-        const not = ust.filter((r) => r.length === 1).map((r) => r[0]).join(" ");
-        const basliklar = ust.filter((r) => r.length > 1);
-        tablolar.push({ baslik, not, basliklar, satirlar: satirlar.slice(ilkVeri) });
-      }
-      vTarifeler[h.url] = tablolar;
-    } catch {}
-  }
-}
-await Promise.all(Array.from({ length: 8 }, vapurWorker));
-fs.writeFileSync(path.join(dataDir, "vapur.json"), JSON.stringify({ hatlar: vHatlar, tarifeler: vTarifeler }));
-console.log(`   -> Saved ${vHatlar.length} ferry lines`);
-
-console.log("5. Fetching İSPARK parking lots...");
-const isparkRaw = await (await fetch(ISPARK, { headers: { "User-Agent": UA } })).json();
-const ispark = (Array.isArray(isparkRaw) ? isparkRaw : [])
-  .map((p) => ({
-    id: p.parkID,
-    ad: p.parkName,
-    lat: +p.lat,
-    lon: +p.lng,
-    kapasite: +p.capacity || 0,
-    bos: Math.max(0, +p.emptyCapacity || 0),
-    saat: p.workHours || "",
-    tip: p.parkType || "",
-    ilce: p.district || "",
-    ucretsizDk: +p.freeTime || 0,
-  }))
-  .filter((p) => isFinite(p.lat) && isFinite(p.lon) && p.lat > 40 && p.lon > 27);
-fs.writeFileSync(path.join(dataDir, "ispark.json"), JSON.stringify(ispark));
-console.log(`   -> Saved ${ispark.length} İSPARK lots`);
-console.log("Static data build complete!");

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorite_widget_name">Favoriler</string>
+    <string name="favorite_widget_timestamp">Kayıt zamanı %1$s</string>
+    <string name="favorite_widget_no_snapshot">Favorilerinizi yüklemek için uygulamayı açın.</string>
+    <string name="favorite_widget_empty">Henüz favori durak veya hat yok.</string>
+    <string name="favorite_widget_stop_title">Durak · %1$s</string>
+    <string name="favorite_widget_line_title">Hat · %1$s</string>
+    <string name="favorite_widget_no_eta">Varış bilgisi yok</string>
+    <string name="favorite_widget_stale">Varış bilgisi güncel değil</string>
+    <string name="favorite_widget_off_route">Araç güzergâh dışında</string>
+    <string name="favorite_widget_estimate">Kayıtlı tahmin · %1$s</string>
+    <string name="favorite_widget_schedule">Kayıtlı tarife · %1$s</string>
+</resources>

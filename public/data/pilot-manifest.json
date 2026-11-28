@@ -1,0 +1,368 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-11-27T17:34:00.000Z",
+  "capabilities": {
+    "geometryOnly": true,
+    "schedules": false,
+    "realtime": false,
+    "routing": false
+  },
+  "license": {
+    "id": "ibb-license",
+    "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+    "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+    "url": "https://data.ibb.gov.tr/license",
+    "attributionRequired": true,
+    "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+    "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+    "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+    "nonEndorsement": true
+  },
+  "attribution": {
+    "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+    "licenseId": "ibb-license",
+    "licenseUrl": "https://data.ibb.gov.tr/license",
+    "noticeTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+    "noticeEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+    "nonEndorsement": true,
+    "note": "Katalog dosya tarihi (04.11.2026) güncel günlük işletme onayını garanti etmez; kaynaklar yalnızca harita pilotu geometrisi sunar."
+  },
+  "gtfsCalendar": {
+    "datasetSlug": "public-transport-gtfs-data",
+    "datasetUrl": "https://data.ibb.gov.tr/dataset/public-transport-gtfs-data",
+    "calendarResourceUrl": "https://data.ibb.gov.tr/dataset/121a9892-7945-419a-9b89-49f6083926df/resource/c84ca913-29ac-4f15-87cd-076aef3dccd6/download/calendar.csv",
+    "verifiedAt": "2026-11-27T17:34:00.000Z",
+    "minStartDate": "2018-08-01",
+    "maxEndDate": "2024-12-31",
+    "status": "expired",
+    "canProduceSchedules": false,
+    "canProduceScheduledRoutes": false,
+    "reason": "gtfs_calendar_expired"
+  },
+  "layers": {
+    "deniz": {
+      "file": "pilot-deniz.json",
+      "mode": "maritime",
+      "bytes": 78289,
+      "sha256": "22134bec2b1bd1f62b6b402d31e7b9ad9cf26fb8c55e41725fa045537de39ffa",
+      "routeCount": 67,
+      "stopCount": 98,
+      "bbox": [
+        40.81482,
+        28.5633,
+        41.18163,
+        29.30237
+      ],
+      "capabilities": {
+        "geometryOnly": true,
+        "schedules": false,
+        "realtime": false,
+        "routing": false
+      },
+      "source": {
+        "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+        "organization": "İBB Bilgi İşlem ve Ulaşım Dairesi Başkanlıkları",
+        "lastModified": "2026-11-04T11:39:00.826429Z",
+        "fetchedAt": "2026-11-27T17:34:00.000Z",
+        "license": {
+          "id": "ibb-license",
+          "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+          "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+          "url": "https://data.ibb.gov.tr/license",
+          "attributionRequired": true,
+          "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "nonEndorsement": true
+        },
+        "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+        "nonEndorsement": true,
+        "catalogDateReflectsFileUpdateOnly": true,
+        "datasets": [
+          "deniz-ulasim-hatlari-vektor-verisi",
+          "deniz-ulasim-istasyonlari-vektor-verisi"
+        ]
+      },
+      "sources": {
+        "routes": {
+          "datasetSlug": "deniz-ulasim-hatlari-vektor-verisi",
+          "datasetUrl": "https://data.ibb.gov.tr/dataset/deniz-ulasim-hatlari-vektor-verisi",
+          "resourceId": "fea04c55-7d53-4432-a7fc-b94899c109d8",
+          "resourceName": "Deniz Ulaşım Hatları Vektör Verisi",
+          "resourceUrl": "https://data.ibb.gov.tr/dataset/7b7ab555-4363-4522-b4e4-353c266906d9/resource/fea04c55-7d53-4432-a7fc-b94899c109d8/download/deniz_ulasim_hat_verisi.geojson",
+          "organization": "İBB Bilgi İşlem Dairesi Başkanlığı",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "lastModified": "2026-11-04T11:39:00.826429Z",
+          "fetchedAt": "2026-11-27T17:34:00.000Z",
+          "license": {
+            "id": "ibb-license",
+            "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+            "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+            "url": "https://data.ibb.gov.tr/license",
+            "attributionRequired": true,
+            "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+            "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+            "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+            "nonEndorsement": true
+          },
+          "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "nonEndorsement": true,
+          "scopeNote": "67 hat geometrisi (58 Şehir Hatları, 8 Özel Motor, 1 Arabalı Vapur); sefer saati, işletmeci tarifesi ve canlı konum içermez.",
+          "rawBytes": 703570,
+          "rawSha256": "41da9fb0db77561378ac6c1a1a4881f90c8a3505c39bf830b02897f7368cf04a",
+          "rawFeatureCount": 67,
+          "validFeatureCount": 67,
+          "droppedFeatureCount": 0,
+          "duplicateFeatureCount": 0,
+          "simplifyToleranceM": 10
+        },
+        "stops": {
+          "datasetSlug": "deniz-ulasim-istasyonlari-vektor-verisi",
+          "datasetUrl": "https://data.ibb.gov.tr/dataset/deniz-ulasim-istasyonlari-vektor-verisi",
+          "resourceId": "5810e77f-a557-4075-a5e7-6635ab1159ac",
+          "resourceName": "Deniz Ulaşım İstasyonları Vektör Verisi",
+          "resourceUrl": "https://data.ibb.gov.tr/dataset/1baf4d6c-0c56-43b4-a955-2efc1bdf4471/resource/5810e77f-a557-4075-a5e7-6635ab1159ac/download/deniz_iskele_verisi.geojson",
+          "organization": "İBB Ulaşım Dairesi Başkanlığı",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "lastModified": "2026-11-04T11:10:01.179060Z",
+          "fetchedAt": "2026-11-27T17:34:00.000Z",
+          "license": {
+            "id": "ibb-license",
+            "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+            "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+            "url": "https://data.ibb.gov.tr/license",
+            "attributionRequired": true,
+            "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+            "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+            "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+            "nonEndorsement": true
+          },
+          "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "nonEndorsement": true,
+          "scopeNote": "98 iskele noktası; işletmeci ipuçları yalnızca serbest metin iskele adından çıkarılır, yapılandırılmış işletmeci/tarife kimliği değildir.",
+          "rawBytes": 20016,
+          "rawSha256": "4ba3efbfb53976b4a7bf9ae69f839af4e49ac44838037e3e5d2a89b2bae3056e",
+          "rawFeatureCount": 98,
+          "validFeatureCount": 98,
+          "droppedFeatureCount": 0,
+          "duplicateFeatureCount": 0
+        }
+      }
+    },
+    "minibus_hatlar": {
+      "file": "pilot-minibus-hatlar.json",
+      "mode": "minibus",
+      "bytes": 1121250,
+      "sha256": "c014b09a8a4907749808d7f97bd05da8bd8ebadaacd696baea1b794d79d56d13",
+      "routeCount": 722,
+      "stopCount": 0,
+      "bbox": [
+        40.81312,
+        27.99837,
+        41.41339,
+        29.90751
+      ],
+      "capabilities": {
+        "geometryOnly": true,
+        "schedules": false,
+        "realtime": false,
+        "routing": false
+      },
+      "source": {
+        "datasetSlug": "minibus-hatlari-verisi",
+        "datasetUrl": "https://data.ibb.gov.tr/dataset/minibus-hatlari-verisi",
+        "resourceId": "9083216b-7afd-4eae-a242-cf5b09f748f4",
+        "resourceName": "Minibüs Hatları Verisi",
+        "resourceUrl": "https://data.ibb.gov.tr/dataset/8dad4995-0071-44de-9b14-57288ec1de97/resource/9083216b-7afd-4eae-a242-cf5b09f748f4/download/istanbul_minibus_guzergahlari.geojson",
+        "organization": "İBB Ulaşım Dairesi Başkanlığı",
+        "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+        "lastModified": "2026-11-04T11:40:01.528809Z",
+        "fetchedAt": "2026-11-27T17:34:00.000Z",
+        "license": {
+          "id": "ibb-license",
+          "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+          "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+          "url": "https://data.ibb.gov.tr/license",
+          "attributionRequired": true,
+          "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "nonEndorsement": true
+        },
+        "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+        "nonEndorsement": true,
+        "scopeNote": "722 güzergâh geometrisi (156 tekil hat kodu); sefer saati, frekans ve yönlü durak sırası içermez.",
+        "rawBytes": 7246320,
+        "rawSha256": "a222a8ee1151e9ffafe00f9150b3595b8b975a039598b2d682e7680b3a87fe53",
+        "rawFeatureCount": 722,
+        "validFeatureCount": 722,
+        "droppedFeatureCount": 0,
+        "duplicateFeatureCount": 0,
+        "simplifyToleranceM": 15,
+        "catalogDateReflectsFileUpdateOnly": true
+      }
+    },
+    "minibus_duraklar": {
+      "file": "pilot-minibus-duraklar.json",
+      "mode": "minibus",
+      "bytes": 304428,
+      "sha256": "8007c73d33eb00c0a789bfab97890e7f664fcd573965cf83b809383dece9ce7b",
+      "routeCount": 0,
+      "stopCount": 7916,
+      "bbox": [
+        40.81314,
+        27.99869,
+        41.41176,
+        29.90532
+      ],
+      "capabilities": {
+        "geometryOnly": true,
+        "schedules": false,
+        "realtime": false,
+        "routing": false
+      },
+      "source": {
+        "datasetSlug": "minibus-duraklari-verisi",
+        "datasetUrl": "https://data.ibb.gov.tr/dataset/minibus-duraklari-verisi",
+        "resourceId": "0d4fbb9f-cd5f-4005-aa57-6bb76db3fc58",
+        "resourceName": "Minibüs Durakları Verisi",
+        "resourceUrl": "https://data.ibb.gov.tr/dataset/8b4391c0-e647-4635-aaf7-5baee24c6e81/resource/0d4fbb9f-cd5f-4005-aa57-6bb76db3fc58/download/istanbul_minibus_duraklari.geojson",
+        "organization": "İBB Ulaşım Dairesi Başkanlığı",
+        "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+        "lastModified": "2026-11-04T11:11:01.298480Z",
+        "fetchedAt": "2026-11-27T17:34:00.000Z",
+        "license": {
+          "id": "ibb-license",
+          "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+          "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+          "url": "https://data.ibb.gov.tr/license",
+          "attributionRequired": true,
+          "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "nonEndorsement": true
+        },
+        "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+        "nonEndorsement": true,
+        "scopeNote": "7.931 ham durak noktası (15 birebir yineleme ayıklandı, 23 isimsiz nokta korunarak işaretlendi); hat-durak ilişkisi içermez.",
+        "rawBytes": 1603374,
+        "rawSha256": "00bdb6bbf6f5b14c9f4938e538af15486bec60f7e7b5e3c1b7b53ede9b52e5f0",
+        "rawFeatureCount": 7931,
+        "validFeatureCount": 7916,
+        "droppedFeatureCount": 0,
+        "duplicateFeatureCount": 15,
+        "unnamedCount": 23,
+        "catalogDateReflectsFileUpdateOnly": true
+      }
+    },
+    "taksi_dolmus": {
+      "file": "pilot-taksi-dolmus.json",
+      "mode": "taxi_dolmus",
+      "bytes": 84783,
+      "sha256": "8792f2533d29724f8aea5eca20d6a89460e7adef548fe14c650bea3301847603",
+      "routeCount": 65,
+      "stopCount": 44,
+      "bbox": [
+        40.95222,
+        28.83476,
+        41.0824,
+        29.23651
+      ],
+      "capabilities": {
+        "geometryOnly": true,
+        "schedules": false,
+        "realtime": false,
+        "routing": false
+      },
+      "source": {
+        "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+        "organization": "İBB Ulaşım Dairesi Başkanlığı",
+        "lastModified": "2026-11-04T13:01:00.465550Z",
+        "fetchedAt": "2026-11-27T17:34:00.000Z",
+        "license": {
+          "id": "ibb-license",
+          "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+          "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+          "url": "https://data.ibb.gov.tr/license",
+          "attributionRequired": true,
+          "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "nonEndorsement": true
+        },
+        "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+        "nonEndorsement": true,
+        "catalogDateReflectsFileUpdateOnly": true,
+        "datasets": [
+          "taksi-dolmus-hatlari-verisi",
+          "taksi-dolmus-duraklari-verisi"
+        ]
+      },
+      "sources": {
+        "routes": {
+          "datasetSlug": "taksi-dolmus-hatlari-verisi",
+          "datasetUrl": "https://data.ibb.gov.tr/dataset/taksi-dolmus-hatlari-verisi",
+          "resourceId": "1a1fdf1e-60c9-46a4-b169-ca51adcd9d6c",
+          "resourceName": "Taksi Dolmuş Hatları Verisi",
+          "resourceUrl": "https://data.ibb.gov.tr/dataset/fc5f925a-0ee8-4e1f-a4e7-17ab272eac83/resource/1a1fdf1e-60c9-46a4-b169-ca51adcd9d6c/download/istanbul_taksidolmus_guzergahlari.geojson",
+          "organization": "İBB Ulaşım Dairesi Başkanlığı",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "lastModified": "2026-11-04T13:01:00.465550Z",
+          "fetchedAt": "2026-11-27T17:34:00.000Z",
+          "license": {
+            "id": "ibb-license",
+            "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+            "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+            "url": "https://data.ibb.gov.tr/license",
+            "attributionRequired": true,
+            "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+            "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+            "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+            "nonEndorsement": true
+          },
+          "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "nonEndorsement": true,
+          "scopeNote": "65 güzergâh geometrisi (18 tekil hat kodu); sefer saati, frekans ve yönlü durak sırası içermez.",
+          "rawBytes": 380035,
+          "rawSha256": "a8f1a0050bf4f6e5201bbca2d005e88dfedfcb7f7de9e28e517ea9727277bab7",
+          "rawFeatureCount": 65,
+          "validFeatureCount": 65,
+          "droppedFeatureCount": 0,
+          "duplicateFeatureCount": 0,
+          "simplifyToleranceM": 10
+        },
+        "stops": {
+          "datasetSlug": "taksi-dolmus-duraklari-verisi",
+          "datasetUrl": "https://data.ibb.gov.tr/dataset/taksi-dolmus-duraklari-verisi",
+          "resourceId": "ac77adc1-11ed-4f3e-a05d-136c9185e510",
+          "resourceName": "Taksi Dolmuş Durakları Verisi",
+          "resourceUrl": "https://data.ibb.gov.tr/dataset/07603812-6e3e-489f-96a0-2da9c3da3193/resource/ac77adc1-11ed-4f3e-a05d-136c9185e510/download/istanbul_taksidolmus_duraklari.geojson",
+          "organization": "İBB Ulaşım Dairesi Başkanlığı",
+          "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+          "lastModified": "2026-11-04T12:44:06.286734Z",
+          "fetchedAt": "2026-11-27T17:34:00.000Z",
+          "license": {
+            "id": "ibb-license",
+            "name": "İstanbul Büyükşehir Belediyesi Açık Veri Lisansı",
+            "nameEn": "Istanbul Metropolitan Municipality Open Data License",
+            "url": "https://data.ibb.gov.tr/license",
+            "attributionRequired": true,
+            "defaultAttributionTr": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+            "defaultAttributionEn": "Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).",
+            "provider": "İstanbul Büyükşehir Belediyesi (İBB) Açık Veri Portalı",
+            "nonEndorsement": true
+          },
+          "attribution": "Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.",
+          "nonEndorsement": true,
+          "scopeNote": "44 taksi dolmuş durak noktası; durak adı ve grup/hat açıklaması içerir, tarife içermez.",
+          "rawBytes": 12625,
+          "rawSha256": "f5bc356272c61226ec4363ed06c3dd7fd0dece7eb61103a89456529961422368",
+          "rawFeatureCount": 44,
+          "validFeatureCount": 44,
+          "droppedFeatureCount": 0,
+          "duplicateFeatureCount": 0
+        }
+      }
+    }
+  }
+}

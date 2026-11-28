@@ -1,5 +1,5 @@
-import { API } from "../core/api.js";
 import { Core } from "../core/geo.js";
+import { fetchTkmAnnouncements, normalizeTkmIncident } from "./disruptionEngine.js";
 
 /**
  * High-performance Traffic Engine for Istanbul:
@@ -10,7 +10,6 @@ import { Core } from "../core/geo.js";
  */
 export const TrafficEngine = (() => {
   const CELL_DEG = 0.02;
-  const INCIDENT_URL = "https://tkmservices.ibb.gov.tr/web/api/IntensityMap/v1/CurrentAnnouncement";
 
   const CORRIDORS = [
     {
@@ -219,24 +218,13 @@ export const TrafficEngine = (() => {
       return cachedIncidents;
     }
     try {
-      const raw = await API.http(INCIDENT_URL);
-      const parsed = JSON.parse(raw || "[]");
-      const list = Array.isArray(parsed) ? parsed : parsed?.Data || [];
+      const list = await fetchTkmAnnouncements();
       cachedIncidents = list
-        .map((item, idx) => ({
-          id: item.ID ?? item.Id ?? item.id ?? idx,
-          baslik: String(item.BASLIK || item.Baslik || item.Title || "").trim(),
-          baslikEn: String(item.BASLIK_EN || item.BaslikEn || item.TitleEn || "").trim(),
-          metin: String(item.METIN || item.Metin || item.Description || "").trim(),
-          metinEn: String(item.METIN_EN || item.MetinEn || item.DescriptionEn || "").trim(),
-          lat: Number(item.LAT ?? item.LT ?? item.Enlem ?? item.Latitude),
-          lon: Number(item.LON ?? item.LN ?? item.Boylam ?? item.Longitude),
-          tur: String(item.TUR || item.Tur || item.Type || "Olay").trim(),
-          oncelik: Number(item.ONCELIK ?? item.Oncelik ?? item.Priority ?? 1),
-          giris: String(item.GIRIS_TARIHI || item.GirisTarihi || item.StartDate || "").trim(),
-          bitis: String(item.BITIS_TARIHI || item.BitisTarihi || item.EndDate || "").trim(),
-        }))
-        .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+        .map((item, idx) => {
+          const incident = normalizeTkmIncident(item);
+          return incident && { ...incident, id: incident.id ?? idx };
+        })
+        .filter((x) => x && x.lat != null && x.lon != null);
       incidentsFetchedAt = Date.now();
       return cachedIncidents;
     } catch {

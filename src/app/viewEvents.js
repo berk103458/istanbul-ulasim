@@ -1,5 +1,6 @@
 import L from "leaflet";
 import { Bridge } from "../core/bridge.js";
+import { favoriteFoldersFor } from "../core/favorites.js";
 import { KV } from "../core/storage.js";
 import { t } from "../i18n/index.js";
 import { hataMesaji } from "../map/mapController.js";
@@ -11,7 +12,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   const S = store.get();
   const { sayfa, git, geri, aracAc, selectTab } = navigation;
   const { ciz, getNearbyStop } = panelView;
-  const { modal, routeView } = views;
+  const { modal, routeView, disruptionView } = views;
 
   document.querySelector("#katmanBtn")?.addEventListener("click", async () => {
     (await modal.get()).openSettings();
@@ -37,6 +38,17 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     const installAction = pwaInstall.handleClick(e.target);
     if (installAction) return installAction;
 
+    if (sayfa().tur === "rayli" && e.target.closest("button[data-ray-sema]")) {
+      return git({ tur: "raysem" });
+    }
+
+    const refreshDisruptions = e.target.closest("button[data-kesinti-yenile]");
+    if (refreshDisruptions) {
+      if (sayfa().tur !== "kesinti" || refreshDisruptions.getAttribute("aria-disabled") === "true") return;
+      disruptionView.peek()?.refresh();
+      return ciz(false);
+    }
+
     const ar = e.target.closest("[data-arac]");
     if (ar && sayfa().tur === "hat") {
       e.stopImmediatePropagation();
@@ -60,7 +72,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
 
     const el = e.target.closest(
-      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-bacak-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
+      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-bacak-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
     );
     if (!el) return;
     const d = el.dataset;
@@ -71,17 +83,30 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
     if ("geri" in d) return geri();
     if ("yenile" in d) return ciz(true);
+    if ("favKlasor" in d) {
+      store.set({ favKlasor: d.favKlasor || null });
+      return ciz(false);
+    }
+    if ("klasorYonet" in d) {
+      return (await modal.get()).openFavoriteFolders({ folderId: d.klasorYonet || null });
+    }
+    if (d.klasorYonetHat) {
+      return (await modal.get()).openFavoriteFolders({ line: d.klasorYonetHat });
+    }
     if (d.fav) {
       e.stopPropagation();
       const i = S.favoriler.indexOf(d.fav);
       if (i >= 0) S.favoriler.splice(i, 1);
       else S.favoriler.push(d.fav);
+      S.favoriteFolders = favoriteFoldersFor(S);
       KV.set("favoriler", S.favoriler);
       const label = t(i >= 0 ? "bus.favAdd" : "bus.favRemove", { hat: d.fav });
       el.setAttribute("aria-pressed", String(i < 0));
       el.setAttribute("aria-label", label);
       el.title = label;
       el.innerHTML = iconSvg(i >= 0 ? "star" : "starFill", 20);
+      const p = sayfa();
+      if (p.tur === "hat" || (p.tur === "otobus" && S.busKat === "fav")) return ciz(false);
       return;
     }
     if (d.hat) return git({ tur: "hat", hat: d.hat });
@@ -172,6 +197,11 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
     if (d.rfiltre) {
       S.rota.filtre = d.rfiltre;
+      return ciz(false);
+    }
+    if (d.kartTipi && ["tam", "ogrenci", "ogrenci30", "sosyal"].includes(d.kartTipi)) {
+      store.set({ kartTipi: d.kartTipi });
+      KV.set("kartTipi", d.kartTipi);
       return ciz(false);
     }
     if (d.rota != null) return git({ tur: "rdetay", i: +d.rota });

@@ -1,0 +1,72 @@
+{
+  "verifiedOn": "2026-11-28",
+  "sources": {
+    "parkList": "https://api.ibb.gov.tr/ispark/Park",
+    "parkDetailCatalog": "https://data.ibb.gov.tr/dataset/ispark-otopark-detay-bilgileri-web-servisi",
+    "stations": "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetStations",
+    "pdMembership": "https://ispark.istanbul/haberler/isparkin-park-et-devam-et-otoparklari-18e-yukseldi/",
+    "railLine": "https://www.metro.istanbul/Hatlarimiz/HatDetay?hat=M7"
+  },
+  "occupancyEvidence": {
+    "checkedAt": "2026-11-27T21:44:35Z",
+    "detailSourceField": "updateDate",
+    "detailSourceZone": "Europe/Istanbul",
+    "observedDetailTimes": {
+      "3401": "28.11.2026 00:40:01",
+      "3404": "28.11.2026 00:40:02"
+    },
+    "note": "Park listesinde ölçüm zamanı ve ParkDetay yanıtında isOpen alanı bulunmadı. Örnek ölçüm zamanları kaynak doğrulamasına aittir."
+  },
+  "parks": [
+    {
+      "parkId": 3401,
+      "name": "Giyimkent Tekstilkent Metro Zemin Altı PD Otoparkı",
+      "location": { "lat": 41.0711, "lon": 28.8666 },
+      "detailSource": "https://api.ibb.gov.tr/ispark/ParkDetay?id=3401",
+      "station": {
+        "provider": "metro-istanbul",
+        "lineId": 7,
+        "lineCode": "M7",
+        "stationId": 157,
+        "name": "Giyimkent-Tekstilkent",
+        "location": { "lat": 41.0712997, "lon": 28.8668802 }
+      },
+      "walk": {
+        "from": "Giyimkent-Tekstilkent PD otopark katı",
+        "to": "Giyimkent-Tekstilkent M7 batı turnike katı",
+        "durationSeconds": null,
+        "stepFree": null,
+        "sources": [
+          "https://tr.linkedin.com/posts/isparkas_ispark-parketdevametotopark%C4%B1-topluula%C5%9F%C4%B1maentegre-activity-7419256259310256130-2yra",
+          "https://metro.istanbul/SeferDurumlari/Ariza/7"
+        ],
+        "note": "İSPARK doğrudan metro erişimini bildiriyor. Metro İstanbul iki kat arasındaki yürüyen merdiveni belgeliyor. Bağlantının anlık işletme durumu belirsiz."
+      }
+    },
+    {
+      "parkId": 3404,
+      "name": "Yenimahalle Metro Zemin Altı PD Otoparkı",
+      "location": { "lat": 41.0839, "lon": 28.8926 },
+      "detailSource": "https://api.ibb.gov.tr/ispark/ParkDetay?id=3404",
+      "station": {
+        "provider": "metro-istanbul",
+        "lineId": 7,
+        "lineCode": "M7",
+        "stationId": 155,
+        "name": "Yenimahalle",
+        "location": { "lat": 41.0837182, "lon": 28.8931096 }
+      },
+      "walk": {
+        "from": "Yenimahalle PD otoparkı, Galeri Caddesi",
+        "to": "Yenimahalle M7 istasyon girişi",
+        "durationSeconds": null,
+        "stepFree": null,
+        "sources": [
+          "https://tr.linkedin.com/posts/isparkas_ispark-topluula%C5%9F%C4%B1maentegre-s%C3%BCrd%C3%BCr%C3%BClebilirula%C5%9F%C4%B1m-activity-7419625849550757889-rs6I",
+          "https://www.metro.istanbul/dosyalar/bilgilendirme/Gece-Metrosu-Kapal%C4%B1-Giri%C5%9Fler_1.pdf"
+        ],
+        "note": "İSPARK doğrudan metro erişimini bildiriyor. Metro İstanbul Galeri Caddesi girişini 3 numara olarak listeliyor. Otoparktan geçişin giriş numarası teyit edilmedi."
+      }
+    }
+  ]
+}

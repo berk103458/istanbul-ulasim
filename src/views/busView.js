@@ -4,6 +4,7 @@
 import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
+import { favoriteFoldersFor } from "../core/favorites.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { EtaEngine } from "../engines/etaEngine.js";
@@ -46,11 +47,6 @@ const gpsClock = new Intl.DateTimeFormat("tr-TR", {
   hourCycle: "h23",
 });
 
-function isWatched(hat, durakKod) {
-  const list = typeof NotificationEngine?.getWatches === "function" ? NotificationEngine.getWatches() : [];
-  return list.some((w) => w.hat === hat && (!durakKod || w.durakKod === durakKod));
-}
-
 export function createBusView(S, mc, callbacks) {
   bindKeyboardActivators();
 
@@ -87,11 +83,20 @@ export function createBusView(S, mc, callbacks) {
         <button type="button" class="cip ${kat === "duyuru" ? "aktif" : ""}" data-bus-kat="duyuru" aria-pressed="${kat === "duyuru" ? "true" : "false"}">${iconSvg("alert", 14)} ${esc(t("bus.catAnn"))} (${duyuruMap.size})</button>
       </div>`;
 
+    const folders = favoriteFoldersFor(S);
+    const activeFolder = S.favKlasor ? folders.find((f) => f.id === S.favKlasor) || null : null;
+
     const satir = (h) => {
       const fav = S.favoriler.includes(h.kod);
       const mb = metrobusMu(h);
       const dVar = duyuruMap.has(h.kod);
       const favLabel = fav ? t("bus.favRemove", { hat: h.kod }) : t("bus.favAdd", { hat: h.kod });
+      const lineFolders = fav ? folders.filter((f) => f.lines.includes(h.kod)) : [];
+      const folderTags = lineFolders.length
+        ? `<div class="klasor-etiketler">${lineFolders
+            .map((folder) => `<span class="klasor-etiket">${iconSvg("folder", 11)} ${esc(folder.name)}</span>`)
+            .join("")}</div>`
+        : "";
       return `
         <div class="kart satir tik" role="button" tabindex="0" data-hat="${esc(h.kod)}">
           <div class="kart-sol">
@@ -101,6 +106,7 @@ export function createBusView(S, mc, callbacks) {
               ${dVar ? `<span class="rozet" style="${accessibleBadgeStyle("var(--uyari)")}" role="img" title="${esc(t("bus.hasAlert"))}" aria-label="${esc(t("bus.hasAlert"))}">${iconSvg("alert", 12)}</span>` : ""}
             </div>
             <div class="alt">${mb ? `${esc(t("bus.catMb"))} · ` : ""}${h.km ? h.km.toFixed(1) + " km · " : ""}${h.dk ? `${Math.round(h.dk)} ${esc(t("unit.minShort"))}` : ""}</div>
+            ${folderTags}
           </div>
           <div class="kart-sag">
             <button type="button" class="btn ikon fav-btn" data-fav="${esc(h.kod)}" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${fav ? "true" : "false"}">${iconSvg(fav ? "starFill" : "star", 20)}</button>
@@ -124,12 +130,47 @@ export function createBusView(S, mc, callbacks) {
       html += `<div class="baslik-satir"><h2>${esc(t("bus.mbLines"))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: mb.length }))}</span></div>`;
       html += `<div class="liste">${mb.map(satir).join("")}</div>`;
     } else if (kat === "fav") {
-      const favs = S.favoriler.map((k) => hatlar.find((h) => h.kod === k) || { kod: k, ad: "" });
-      html += `<div class="baslik-satir"><h2>${esc(t("bus.favLines"))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span></div>`;
-      html += `<div class="liste">${favs.map(satir).join("") || `<div class="bos">${esc(t("bus.noFavShort"))}</div>`}</div>`;
+      const visibleCodes = activeFolder ? S.favoriler.filter((k) => activeFolder.lines.includes(k)) : S.favoriler;
+      const favs = visibleCodes.map((k) => hatlar.find((h) => h.kod === k) || { kod: k, ad: "" });
+      html += `
+        <div class="baslik-satir">
+          <h2>${esc(t("bus.favLines"))}</h2>
+          <span style="display:flex;align-items:center;gap:8px">
+            <span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span>
+            <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
+          </span>
+        </div>`;
+      if (folders.length) {
+        html += `
+          <div class="cip-satir" role="group" aria-label="${esc(t("favorites.folderFilterAria"))}">
+            <button type="button" class="cip ${!activeFolder ? "aktif" : ""}" data-fav-klasor="" aria-pressed="${!activeFolder ? "true" : "false"}">${esc(t("common.all"))}</button>
+            ${folders
+              .map((folder) => {
+                const active = activeFolder?.id === folder.id;
+                return `<button type="button" class="cip ${active ? "aktif" : ""}" data-fav-klasor="${esc(folder.id)}" aria-pressed="${active ? "true" : "false"}">${iconSvg("folder", 13)} ${esc(folder.name)} (${folder.lines.length})</button>`;
+              })
+              .join("")}
+          </div>`;
+      }
+      if (!favs.length && activeFolder) {
+        html += `
+          <div class="bos">
+            <div>${esc(t("favorites.emptyFolderLines", { name: activeFolder.name }))}</div>
+            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+              <button type="button" class="btn kucuk birincil" data-klasor-yonet="${esc(activeFolder.id)}">${esc(t("favorites.editMembers"))}</button>
+              <button type="button" class="btn kucuk" data-fav-klasor="">${esc(t("favorites.clearFilter"))}</button>
+            </div>
+          </div>`;
+      } else {
+        html += `<div class="liste">${favs.map(satir).join("") || `<div class="bos">${esc(t("bus.noFavShort"))}</div>`}</div>`;
+      }
     } else {
       const favs = S.favoriler.map((k) => hatlar.find((h) => h.kod === k) || { kod: k, ad: "" });
-      html += `<div class="baslik-satir"><h2>${esc(t("bus.favLines"))}</h2></div>`;
+      html += `
+        <div class="baslik-satir">
+          <h2>${esc(t("bus.favLines"))}</h2>
+          <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
+        </div>`;
       html += `<div class="liste">${favs.map(satir).join("") || `<div class="bos">${esc(t("bus.noFavShort"))}</div>`}</div>`;
       const mb = hatlar.filter(metrobusMu).sort((a, b) => a.kod.localeCompare(b.kod, "tr"));
       html += `<div class="baslik-satir"><h2>${esc(t("bus.mbLines"))}</h2></div>`;
@@ -177,7 +218,10 @@ export function createBusView(S, mc, callbacks) {
     }
     mc.aracCiz(hat);
 
-    const favBtn = `<button type="button" class="btn ikon fav-btn" data-fav="${esc(hat)}" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${fav ? "true" : "false"}">${iconSvg(fav ? "starFill" : "star", 22)}</button>`;
+    const folderBtn = fav
+      ? `<button type="button" class="btn ikon" data-klasor-yonet-hat="${esc(hat)}" title="${esc(t("favorites.lineFolders"))}" aria-label="${esc(t("favorites.lineFolders"))}">${iconSvg("folder", 18)}</button>`
+      : "";
+    const favBtn = `<span style="display:inline-flex;align-items:center;gap:4px">${folderBtn}<button type="button" class="btn ikon fav-btn" data-fav="${esc(hat)}" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${fav ? "true" : "false"}">${iconSvg(fav ? "starFill" : "star", 22)}</button></span>`;
     let html = callbacks.baslikHTML(
       `<span class="rozet" style="${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 14)} ${esc(hat)}</span> <span style="font-size:15px">${esc(bas(b.ad || ""))}</span>`,
       true,
@@ -230,7 +274,7 @@ export function createBusView(S, mc, callbacks) {
     if (h) {
       mc.durakIsaretle(hat, h.d, v.renk);
       const gel = mc.yaklasanOtobusler(hat, p.yon, h.i).slice(0, 4);
-      const watched = isWatched(hat, h.d.kod);
+      const watched = Boolean(NotificationEngine.getStopWatch(hat, h.d.kod, p.yon));
       html += `
         <div class="kart" style="margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -455,7 +499,7 @@ export function createBusView(S, mc, callbacks) {
     }
 
     if (hd && s >= 0) {
-      const watched = isWatched(p.hat, hd.d.kod);
+      const watched = Boolean(NotificationEngine.getStopWatch(p.hat, hd.d.kod, a.yon));
       const minUnit = t("unit.minShort");
       const speedVal = Number.isFinite(tEta?.hizKmSa) ? `${Math.round(tEta.hizKmSa)} ${t("unit.kmh")}` : "–";
       const trafficFactor =
