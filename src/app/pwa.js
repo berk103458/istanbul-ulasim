@@ -1,22 +1,198 @@
 import { t } from "../i18n/index.js";
-import { esc } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { iconSvg } from "../ui/icons.js";
 
-export function createPwaInstall(S, { sayfa, panelYenile }) {
+export const IOS_INSTALL_DISMISSED_KEY = "istanbul-ulasim.iosInstallDismissed";
+
+export const THEME_CHROME = {
+  a: {
+    light: { themeColor: "#fcfdfd", statusBarStyle: "default" },
+    dark: { themeColor: "#111b27", statusBarStyle: "black-translucent" },
+  },
+  b: {
+    light: { themeColor: "#123a47", statusBarStyle: "black-translucent" },
+    dark: { themeColor: "#0d2028", statusBarStyle: "black-translucent" },
+  },
+};
+
+export function isIosSafari(nav = globalThis.navigator) {
+  const ua = String(nav?.userAgent || "");
+  if (!ua) return false;
+  const isIosDevice =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (/Macintosh/i.test(ua) && Number(nav?.maxTouchPoints) > 1);
+  if (!isIosDevice) return false;
+  const isSafari = /AppleWebKit/i.test(ua) && /Safari/i.test(ua);
+  const isOtherBrowser =
+    /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|GSA|DuckDuckGo|FBAN|FBAV|Instagram|Line|MicroMessenger/i.test(ua);
+  return isSafari && !isOtherBrowser;
+}
+
+export function isStandaloneDisplay(win = globalThis.window, nav = globalThis.navigator) {
+  if (nav?.standalone === true) return true;
+  if (win?.matchMedia?.("(display-mode: standalone)")?.matches) return true;
+  if (win?.Capacitor?.isNativePlatform?.()) return true;
+  return false;
+}
+
+export async function requestPersistentStorage(nav = globalThis.navigator) {
+  const storage = nav?.storage;
+  if (!storage || typeof storage.persist !== "function") return false;
+  try {
+    if (typeof storage.persisted === "function" && (await storage.persisted())) {
+      return true;
+    }
+    return Boolean(await storage.persist());
+  } catch {
+    return false;
+  }
+}
+
+export function syncThemeMeta({
+  theme = "a",
+  colorMode = "light",
+  modePreference = "system",
+  doc = globalThis.document,
+  getComputedStyleFn = globalThis.getComputedStyle,
+} = {}) {
+  const themeKey = THEME_CHROME[theme] ? theme : "a";
+  const modeKey = colorMode === "dark" ? "dark" : "light";
+  const themeSpec = THEME_CHROME[themeKey];
+  const activeSpec = themeSpec[modeKey];
+
+  let activeColor = activeSpec.themeColor;
+  if (doc?.documentElement && typeof getComputedStyleFn === "function") {
+    try {
+      const computed = getComputedStyleFn(doc.documentElement)?.getPropertyValue?.("--status-bg")?.trim();
+      if (computed) activeColor = computed;
+    } catch {
+      // Fallback to THEME_CHROME defaults in non-browser environments.
+    }
+  }
+
+  if (doc) {
+    const themeMetas = doc.querySelectorAll?.('meta[name="theme-color"]') || [];
+    for (const meta of themeMetas) {
+      const media = String(meta.getAttribute?.("media") || "");
+      let content = activeColor;
+      if (modePreference === "system") {
+        if (/prefers-color-scheme\s*:\s*light/i.test(media)) {
+          content = modeKey === "light" ? activeColor : themeSpec.light.themeColor;
+        } else if (/prefers-color-scheme\s*:\s*dark/i.test(media)) {
+          content = modeKey === "dark" ? activeColor : themeSpec.dark.themeColor;
+        }
+      }
+      meta.setAttribute("content", content);
+    }
+
+    const statusBarMeta = doc.querySelector?.('meta[name="apple-mobile-web-app-status-bar-style"]');
+    statusBarMeta?.setAttribute("content", activeSpec.statusBarStyle);
+  }
+
+  return {
+    themeColor: activeColor,
+    statusBarStyle: activeSpec.statusBarStyle,
+  };
+}
+
+function readDismissed(storage) {
+  try {
+    return storage?.getItem?.(IOS_INSTALL_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeDismissed(storage) {
+  try {
+    storage?.setItem?.(IOS_INSTALL_DISMISSED_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function createPwaInstall(
+  S,
+  {
+    sayfa,
+    panelYenile,
+    win = globalThis.window,
+    nav = globalThis.navigator,
+    doc = globalThis.document,
+    storage,
+    reload,
+  } = {}
+) {
+  const prefStorage = storage !== undefined ? storage : globalThis.localStorage;
+  const doReload = reload || (() => win?.location?.reload?.());
+
   let deferredInstallPrompt = null;
+  let iosBannerDismissed = readDismissed(prefStorage);
+  let waitingWorker = null;
+  let updateAvailable = false;
+  let updateDismissed = false;
+  let reloadOnControllerChange = false;
+  let reloaded = false;
+
+  function triggerReload() {
+    if (reloaded) return;
+    reloaded = true;
+    doReload();
+  }
+
+  function showUpdate(worker) {
+    if (worker) waitingWorker = worker;
+    updateAvailable = true;
+    updateDismissed = false;
+    panelYenile?.();
+  }
+
+  function shouldShowIosInstallBanner() {
+    if (S.sekme !== "yakin" || S.yigin.length) return false;
+    if (deferredInstallPrompt || iosBannerDismissed) return false;
+    return isIosSafari(nav) && !isStandaloneDisplay(win, nav);
+  }
 
   function renderBanner() {
-    let installBanner = "";
-    if (deferredInstallPrompt && S.sekme === "yakin" && !S.yigin.length) {
-      installBanner = `
-        <div class="duyuru bilgi" id="pwaBanner" style="justify-content:space-between;align-items:center">
-          <span>${esc(t("common.installBanner"))}</span>
-          <span style="display:flex;gap:6px">
-            <button class="btn kucuk birincil" id="pwaKurBtn">${esc(t("common.installBtn"))}</button>
-            <button class="btn kucuk" id="pwaKapatBtn">×</button>
+    let updateBanner = "";
+    if (updateAvailable && !updateDismissed) {
+      updateBanner = `
+        <div class="duyuru bilgi pwa-banner pwa-update-banner" id="pwaUpdateBanner" role="status" aria-live="polite">
+          <span class="duyuru-ikon pwa-banner-ikon">${iconSvg("refresh", 18)}</span>
+          <span class="pwa-banner-metin">
+            <strong class="pwa-banner-baslik">${esc(t("common.updateReady"))}</strong>
+            <span aria-hidden="true">—</span>
+          </span>
+          <span class="pwa-banner-aksiyon">
+            <button type="button" class="btn kucuk birincil" id="pwaYenileBtn">${esc(t("common.updateReload"))}</button>
+            <button type="button" class="btn kucuk pwa-kapat-btn" id="pwaUpdateKapatBtn" aria-label="${esc(t("common.updateDismiss"))}">×</button>
           </span>
         </div>`;
     }
-    return installBanner;
+
+    let installBanner = "";
+    if (deferredInstallPrompt && S.sekme === "yakin" && !S.yigin.length) {
+      installBanner = `
+        <div class="duyuru bilgi pwa-banner" id="pwaBanner">
+          <span class="pwa-banner-metin">${esc(t("common.installBanner"))}</span>
+          <span class="pwa-banner-aksiyon">
+            <button type="button" class="btn kucuk birincil" id="pwaKurBtn">${esc(t("common.installBtn"))}</button>
+            <button type="button" class="btn kucuk pwa-kapat-btn" id="pwaKapatBtn" aria-label="${esc(t("common.close"))}">×</button>
+          </span>
+        </div>`;
+    } else if (shouldShowIosInstallBanner()) {
+      installBanner = `
+        <div class="duyuru bilgi pwa-banner pwa-ios-banner" id="pwaIosBanner" role="region" aria-label="${esc(t("common.iosInstallTitle"))}">
+          <span class="duyuru-ikon pwa-banner-ikon">${iconSvg("share", 18)}</span>
+          <span class="pwa-banner-metin">
+            <strong class="pwa-banner-baslik">${esc(t("common.iosInstallTitle"))}</strong>
+            <span class="pwa-banner-alt">${esc(t("common.iosInstallHint"))}</span>
+          </span>
+          <button type="button" class="btn kucuk pwa-kapat-btn" id="pwaIosKapatBtn" aria-label="${esc(t("common.iosInstallDismiss"))}">×</button>
+        </div>`;
+    }
+    return updateBanner + installBanner;
   }
 
   async function install() {
@@ -27,10 +203,41 @@ export function createPwaInstall(S, { sayfa, panelYenile }) {
 
   function dismiss() {
     deferredInstallPrompt = null;
-    document.querySelector("#pwaBanner")?.remove();
+    doc?.querySelector?.("#pwaBanner")?.remove();
+  }
+
+  function dismissIosBanner() {
+    iosBannerDismissed = true;
+    writeDismissed(prefStorage);
+    doc?.querySelector?.("#pwaIosBanner")?.remove();
+  }
+
+  function dismissUpdateBanner() {
+    updateDismissed = true;
+    doc?.querySelector?.("#pwaUpdateBanner")?.remove();
+  }
+
+  function applyUpdate() {
+    if (waitingWorker && typeof waitingWorker.postMessage === "function") {
+      reloadOnControllerChange = true;
+      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+      return true;
+    }
+    triggerReload();
+    return true;
   }
 
   function handleClick(target) {
+    if (!target?.closest) return false;
+    if (target.closest("#pwaYenileBtn")) return applyUpdate();
+    if (target.closest("#pwaUpdateKapatBtn")) {
+      dismissUpdateBanner();
+      return true;
+    }
+    if (target.closest("#pwaIosKapatBtn")) {
+      dismissIosBanner();
+      return true;
+    }
     if (target.closest("#pwaKurBtn") && deferredInstallPrompt) return install();
     if (target.closest("#pwaKapatBtn")) {
       dismiss();
@@ -39,17 +246,61 @@ export function createPwaInstall(S, { sayfa, panelYenile }) {
     return false;
   }
 
-  function bind() {
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      if (sayfa().tur === "yakin") panelYenile();
+  function watchInstalling(worker, hadController) {
+    if (!worker || !hadController) return;
+    worker.addEventListener?.("statechange", () => {
+      if (worker.state === "installed" && hadController) {
+        showUpdate(worker);
+      }
     });
   }
 
-  return { bind, handleClick, renderBanner };
+  function bind() {
+    void requestPersistentStorage(nav);
+
+    const loc = win?.location || globalThis.location;
+    if (
+      nav &&
+      "serviceWorker" in nav &&
+      nav.serviceWorker &&
+      loc &&
+      (loc.protocol === "https:" || loc.hostname === "localhost" || loc.hostname === "127.0.0.1")
+    ) {
+      const hadController = Boolean(nav.serviceWorker.controller);
+
+      nav.serviceWorker.addEventListener?.("controllerchange", () => {
+        if (reloadOnControllerChange) {
+          triggerReload();
+          return;
+        }
+        if (hadController) {
+          showUpdate(null);
+        }
+      });
+
+      nav.serviceWorker
+        .register("/sw.js")
+        .then((registration) => {
+          if (!registration) return;
+          if (registration.waiting && hadController) {
+            showUpdate(registration.waiting);
+          }
+          if (registration.installing) {
+            watchInstalling(registration.installing, hadController);
+          }
+          registration.addEventListener?.("updatefound", () => {
+            watchInstalling(registration.installing, hadController);
+          });
+        })
+        .catch(() => {});
+    }
+
+    win?.addEventListener?.("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (sayfa?.()?.tur === "yakin") panelYenile?.();
+    });
+  }
+
+  return { bind, handleClick, renderBanner, shouldShowIosInstallBanner };
 }
