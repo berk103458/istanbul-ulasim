@@ -18,13 +18,25 @@ export function saveProxyUrl(S, proxyUrl) {
   configureProxy(proxyUrl);
 }
 
+/** Map toggle button state: the `aktif` class for styling and `aria-pressed` for assistive tech. */
+export function setTogglePressed(button, pressed) {
+  if (!button) return;
+  const on = Boolean(pressed);
+  button.classList?.toggle("aktif", on);
+  button.setAttribute?.("aria-pressed", on ? "true" : "false");
+}
+
 export function createSettings(store, mc) {
   const S = store.get();
 
   function bind() {
+    // Announce the toggles as "not pressed" before the saved state is restored.
+    setTogglePressed(document.querySelector("#trafikBtn"), S.trafik);
+    setTogglePressed(document.querySelector("#isparkBtn"), S.ispark);
+
     document.querySelector("#trafikBtn")?.addEventListener("click", () => {
       store.set({ trafik: !S.trafik });
-      document.querySelector("#trafikBtn")?.classList.toggle("aktif", S.trafik);
+      setTogglePressed(document.querySelector("#trafikBtn"), S.trafik);
       KV.set("trafik", S.trafik);
       if (S.trafik) mc.trafikYukle();
       else {
@@ -35,7 +47,7 @@ export function createSettings(store, mc) {
 
     document.querySelector("#isparkBtn")?.addEventListener("click", () => {
       store.set({ ispark: !S.ispark });
-      document.querySelector("#isparkBtn")?.classList.toggle("aktif", S.ispark);
+      setTogglePressed(document.querySelector("#isparkBtn"), S.ispark);
       KV.set("ispark", S.ispark);
       if (S.ispark) mc.isparkYukle();
       else {
@@ -50,11 +62,11 @@ export function createSettings(store, mc) {
     if (S.proxyUrl) configureProxy(S.proxyUrl);
 
     store.set({ trafik });
-    document.querySelector("#trafikBtn")?.classList.toggle("aktif", S.trafik);
+    setTogglePressed(document.querySelector("#trafikBtn"), S.trafik);
     if (S.trafik) mc.trafikYukle();
 
     store.set({ ispark });
-    document.querySelector("#isparkBtn")?.classList.toggle("aktif", S.ispark);
+    setTogglePressed(document.querySelector("#isparkBtn"), S.ispark);
     if (S.ispark) mc.isparkYukle();
 
     if (S.dolum && typeof mc.dolumYukle === "function") mc.dolumYukle();
