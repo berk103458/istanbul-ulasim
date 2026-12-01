@@ -234,7 +234,7 @@ body[data-page] #icerik {
 
 .baslik-satir h2 { font-size: var(--fs-xl); line-height: 1.2; }
 
-.nearby-stops .baslik-satir h2 { font-size: var(--fs-2xl); }
+.nearby-stops .baslik-satir h2 { font-size: var(--fs-xl); }
 
 .nearby-stops { margin-bottom: var(--sp-6); }
 
@@ -322,9 +322,11 @@ nav#sekmeler {
 
 nav#sekmeler button {
   min-height: 48px;
-  padding: 0 2px;
+  padding: 0;
   gap: 2px;
   font-size: var(--fs-xs);
+  /* 12 px etiketler 360 px'te altı sekmeye sığsın ("Yakınımda" en uzunu). */
+  letter-spacing: -0.02em;
 }
 
 nav#sekmeler button .nav-ikon { width: 52px; height: 28px; }
@@ -333,7 +335,7 @@ nav#sekmeler button.aktif { font-weight: 750; }
 
 nav#sekmeler button.aktif .nav-ikon { background: var(--vurgu-yumusak); color: var(--vurgu); }
 
-@media (max-width: 340px) {
+@media (max-width: 354px) {
   nav#sekmeler {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     height: auto;
@@ -422,7 +424,7 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
   gap: 2px;
 }
 
-.settings-pilot-row small { color: var(--soluk); font-size: var(--fs-sm); }
+.settings-pilot-row small { color: var(--soluk); font-size: var(--fs-xs); }
 
 /* ---------------- Desktop & tablet: fixed side panel ---------------- */
 
@@ -459,7 +461,8 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 
   .harita-konum {
     top: auto;
-    bottom: calc(var(--sp-6) + var(--safe-bottom));
+    /* Sağ alttaki atıf (ⓘ) düğmesiyle çakışmasın. */
+    bottom: calc(var(--sp-8) + var(--sp-3) + var(--safe-bottom));
     transform: none;
   }
 

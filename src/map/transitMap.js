@@ -399,6 +399,14 @@ const contentFor = (popup, content) => {
   else if (value) popup.setDOMContent(value);
 };
 
+export function collapseAttribution(container) {
+  const attrib = container?.querySelector?.(".maplibregl-ctrl-attrib.maplibregl-compact");
+  if (!attrib) return false;
+  attrib.classList.remove("maplibregl-compact-show");
+  attrib.removeAttribute("open");
+  return true;
+}
+
 export class TransitMap extends Evented {
   constructor(container, { center, zoom, interactive = true, theme, mode, detail, MapClass = GLMap }) {
     super();
@@ -434,6 +442,10 @@ export class TransitMap extends Evented {
     }
     this.container.appendChild(this.status);
     this.native?.touchZoomRotate?.disableRotation();
+    // Atıf (attribution) kompakt ve kapalı başlar: yalnız ⓘ düğmesi görünür,
+    // dokununca açılır. MapLibre varsayılanı açık başlatıp harita kontrollerinin
+    // altına uzanan geniş bir şerit gösteriyordu.
+    this.native?.once?.("load", () => collapseAttribution(this.container));
     this.native?.on("style.load", () => {
       this.ready = true;
       this.syncBasemap();

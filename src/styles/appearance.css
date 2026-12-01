@@ -212,7 +212,7 @@ body[data-page="yakin"] .home-header {
 }
 
 .home-search-item-title {
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--yazi);
   display: flex;
@@ -374,7 +374,7 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
 .nearby-stops .baslik-satir .soluk { white-space: nowrap; }
 .nearby-head-stack { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .nearby-stops .nearby-head-stack h2 { font-size: var(--fs-xl); line-height: 1.18; }
-.nearby-area-meta { font-size: var(--fs-sm); color: var(--soluk); }
+.nearby-area-meta { font-size: var(--fs-xs); color: var(--soluk); }
 .nearby-area-meta b { color: var(--yazi); }
 
 .nearby-stops-head.is-current-stop { margin: 0 0 10px; }
@@ -425,7 +425,7 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--vurgu);
 }

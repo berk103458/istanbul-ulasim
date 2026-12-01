@@ -331,7 +331,7 @@ body.tam #panel {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   line-height: 1.35;
 }
 
@@ -425,7 +425,7 @@ nav#sekmeler button > span:last-child {
   white-space: nowrap;
 }
 
-@media (max-width: 340px) {
+@media (max-width: 354px) {
   nav#sekmeler {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     height: auto;

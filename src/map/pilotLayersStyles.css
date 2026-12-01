@@ -284,7 +284,7 @@
   background: var(--kart-2);
   color: var(--yazi);
   font: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -414,7 +414,7 @@
   min-width: 200px;
   max-width: 280px;
   font-family: var(--font, sans-serif);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--yazi);
 }

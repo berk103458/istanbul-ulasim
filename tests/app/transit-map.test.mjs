@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BASE_SOURCE, BASE_URL, createBasemap } from "../../src/map/basemapStyle.js";
 import { createMapController } from "../../src/map/mapController.js";
-import { mapGraphics, TransitMap } from "../../src/map/transitMap.js";
+import { collapseAttribution, mapGraphics, TransitMap } from "../../src/map/transitMap.js";
 
 test("four appearances use distinct basemap palettes and the same OpenFreeMap source", () => {
   const appearances = [["a", "light"], ["a", "dark"], ["b", "light"], ["b", "dark"]];
@@ -104,4 +104,19 @@ test("onThemeChange recolors the main map and stop preview while preserving tran
   assert.equal(maps[0].getSource(maritime.id).data.features.length, 1);
   assert.equal(maps[0].getSource(minibus.id).data.features.length, 1);
   assert.equal(Object.keys(sources[1]).length, 2);
+});
+
+test("map attribution starts collapsed to the info button", () => {
+  const classes = new Set(["maplibregl-ctrl-attrib", "maplibregl-compact", "maplibregl-compact-show"]);
+  const attrs = new Map([["open", ""]]);
+  const attrib = {
+    classList: { remove: (c) => classes.delete(c) },
+    removeAttribute: (a) => attrs.delete(a),
+  };
+  const container = { querySelector: (sel) => (sel === ".maplibregl-ctrl-attrib.maplibregl-compact" ? attrib : null) };
+  assert.equal(collapseAttribution(container), true);
+  assert.equal(classes.has("maplibregl-compact-show"), false);
+  assert.equal(attrs.has("open"), false);
+  assert.equal(collapseAttribution({ querySelector: () => null }), false);
+  assert.equal(collapseAttribution(null), false);
 });
