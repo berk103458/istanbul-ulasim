@@ -15,6 +15,7 @@ import { t } from "../i18n/index.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { esc } from "../ui/html.js";
 import { emptyState, button } from "../ui/components/index.js";
+import { groupNearbyStops } from "../core/stopGrouping.js";
 import { bas, metre, renkKod, hataMesaji } from "../ui/format.js";
 import {
   describeEtaTrust,
@@ -90,19 +91,87 @@ export function otobusSatiriHTML(hat, x) {
       ? ` data-live-eta="${esc(key)}" data-live-dk="${info.dakika}"`
       : "";
   const rowCls = info.rowClass ? ` ${info.rowClass}` : "";
-  const dataOdakla = kapino ? ` role="button" tabindex="0" data-odakla="${esc(key)}"` : "";
+  // Araç bilinirken satır haritada aracı odaklar: gerçek <button>; değilse düz satır.
+  const tag = kapino ? "button" : "div";
+  const dataOdakla = kapino ? ` type="button" data-odakla="${esc(key)}"` : "";
 
   return `
-    <div class="kart satir tik eta-satir${rowCls}"${dataOdakla}>
-      <div class="kart-sol">
-        <div class="bas">
+    <${tag} class="kart satir tik eta-satir${rowCls}"${dataOdakla}>
+      <span class="kart-sol">
+        <span class="bas">
           <span>${esc(stopLabel)}</span>
           ${badgesHTML}
-        </div>
-        <div class="alt">${metaHTML}</div>
-      </div>
-      <div class="kart-sag"${liveAttrs}>${pillHTML}</div>
-    </div>`;
+        </span>
+        <span class="alt">${metaHTML}</span>
+      </span>
+      <span class="kart-sag"${liveAttrs}>${pillHTML}</span>
+    </${tag}>`;
+}
+
+/** Konum izni reddi (GeolocationPositionError.PERMISSION_DENIED ya da Capacitor mesajı). */
+export function isPermissionDenied(err) {
+  return err?.code === 1 || /denied|permission|izin/i.test(String(err?.message || ""));
+}
+
+/** Aynı adlı durakların tek satırda birleştiği yarıçap (m). */
+const STOP_GROUP_RADIUS_M = 60;
+
+function nearbyModeIcon(tur) {
+  return tur === "vapur"
+    ? "vapur"
+    : tur === "marmaray"
+    ? "marmaray"
+    : tur === "tram"
+    ? "tram"
+    : tur === "rayli"
+    ? "metro"
+    : tur === "minibus"
+    ? "otobus"
+    : "busStop";
+}
+
+/** Tek durak satırı: gerçek <button> (eski div role=button yerine). */
+function nearbyStopRowHTML(d, idx, extraClass = "") {
+  const dirLabel = formatStopDirection(d);
+  return `
+            <button type="button" class="kart satir tik${extraClass}" data-yakin-durak="${idx}" data-mode="${esc(d.tur)}">
+              <span class="nearby-mode" aria-hidden="true">${iconSvg(nearbyModeIcon(d.tur), 20)}</span>
+              <span class="kart-sol">
+                <span class="bas">${esc(d.ad)}</span>
+                ${dirLabel ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></span>` : ""}
+                <span class="alt">${esc(d.alt)}</span>
+              </span>
+              <span class="kart-sag">
+                <span class="sure tarife">${metre(d.m)}</span>
+                ${iconSvg("chevronRight", 16)}
+              </span>
+            </button>`;
+}
+
+/**
+ * Aynı adlı yakın duraklar: tek özet satırı, dokununca yön/tür seçenekleri açılır.
+ * Doğal <details>/<summary> klavye ve ekran okuyucuyla açılıp kapanır.
+ */
+function nearbyStopGroupHTML(g) {
+  const modes = [...new Set(g.modes.map(nearbyModeIcon))];
+  const dirs = [...new Set(g.members.map(({ stop }) => formatStopDirection(stop)).filter(Boolean))];
+  const alts = [...new Set(g.members.map(({ stop }) => stop.alt).filter(Boolean))];
+  return `
+            <details class="durak-grup" data-durak-grup="${esc(g.key)}">
+              <summary class="kart satir tik">
+                <span class="nearby-mode nearby-mode-coklu" aria-hidden="true">${modes.slice(0, 3).map((m) => iconSvg(m, modes.length > 1 ? 15 : 20)).join("")}</span>
+                <span class="kart-sol">
+                  <span class="bas">${esc(g.ad)}</span>
+                  ${dirs.length ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirs.slice(0, 2).join(" · "))}${dirs.length > 2 ? " …" : ""}</span></span>` : ""}
+                  <span class="alt">${esc(t("nearby.groupStops", { n: g.members.length }))}${alts.length ? ` · ${esc(alts.slice(0, 2).join(" · "))}` : ""}</span>
+                </span>
+                <span class="kart-sag">
+                  <span class="sure tarife">${metre(g.minM)}</span>
+                  <span class="durak-grup-ok" aria-hidden="true">${iconSvg("chevronRight", 16)}</span>
+                </span>
+              </summary>
+              <div class="liste durak-grup-secenekler">${g.members.map(({ stop, index }) => nearbyStopRowHTML(stop, index, " durak-grup-uye")).join("")}</div>
+            </details>`;
 }
 
 export function createNearbyView(S, mc, callbacks) {
@@ -131,15 +200,21 @@ export function createNearbyView(S, mc, callbacks) {
   }
 
   function triggerBackgroundGps() {
-    if (gpsPending || S.ben || S.semt || S.kesifBolge) return;
+    if (gpsPending || S.ben || S.semt || S.kesifBolge || S.konumReddedildi) return;
     gpsPending = true;
-    mc.benimKonum(true)
+    mc.benimKonum(false)
       .then((pos) => {
         if (pos && !S.semt && !S.kesifBolge && callbacks.sayfa().tur === "yakin") {
           callbacks.ciz(true);
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        // İzin reddi: bir kez uyarı göster, kullanıcı istemeden yeniden sorma.
+        if (isPermissionDenied(err)) {
+          S.konumReddedildi = true;
+          if (callbacks.sayfa().tur === "yakin") callbacks.ciz(false);
+        }
+      })
       .finally(() => {
         gpsPending = false;
       });
@@ -165,22 +240,22 @@ export function createNearbyView(S, mc, callbacks) {
 
     if (hour >= 6 && hour < 12 && is) {
       items.push(`
-        <div class="u-bg-accent-soft kart satir tik" role="button" tabindex="0" data-akilli-rota="is">
-          <div class="kart-sol">
-            <div class="bas">${iconSvg("work", 15)} <span>${esc(t("nearby.goToWork"))} · ${esc(is.ad)}</span></div>
-            <div class="alt">${esc(t("nearby.smartMorning", { ad: is.ad }))}</div>
-          </div>
-          <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-        </div>`);
+        <button type="button" class="u-bg-accent-soft kart satir tik" data-akilli-rota="is">
+          <span class="kart-sol">
+            <span class="bas">${iconSvg("work", 15)} <span>${esc(t("nearby.goToWork"))} · ${esc(is.ad)}</span></span>
+            <span class="alt">${esc(t("nearby.smartMorning", { ad: is.ad }))}</span>
+          </span>
+          <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
+        </button>`);
     } else if (hour >= 16 && hour < 23 && ev) {
       items.push(`
-        <div class="u-bg-accent-soft kart satir tik" role="button" tabindex="0" data-akilli-rota="ev">
-          <div class="kart-sol">
-            <div class="bas">${iconSvg("home", 15)} <span>${esc(t("nearby.goToHome"))} · ${esc(ev.ad)}</span></div>
-            <div class="alt">${esc(t("nearby.smartEvening", { ad: ev.ad }))}</div>
-          </div>
-          <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-        </div>`);
+        <button type="button" class="u-bg-accent-soft kart satir tik" data-akilli-rota="ev">
+          <span class="kart-sol">
+            <span class="bas">${iconSvg("home", 15)} <span>${esc(t("nearby.goToHome"))} · ${esc(ev.ad)}</span></span>
+            <span class="alt">${esc(t("nearby.smartEvening", { ad: ev.ad }))}</span>
+          </span>
+          <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
+        </button>`);
     }
 
     if (ti != null && ti >= 65) {
@@ -200,9 +275,9 @@ export function createNearbyView(S, mc, callbacks) {
 
   function buildFolderTagsHTML(matchedFolders) {
     if (!matchedFolders.length) return "";
-    return `<div class="klasor-etiketler">${matchedFolders
+    return `<span class="klasor-etiketler">${matchedFolders
       .map((folder) => `<span class="klasor-etiket">${iconSvg("folder", 11)} ${esc(folder.name)}</span>`)
-      .join("")}</div>`;
+      .join("")}</span>`;
   }
 
   function buildFolderFilterHTML(folders, activeFolder) {
@@ -253,15 +328,15 @@ export function createNearbyView(S, mc, callbacks) {
             const tags = !activeFolder && id ? buildFolderTagsHTML(folders.filter((f) => f.stops.includes(id))) : "";
             const dirLabel = formatStopDirection(getDirectionForStop(st, S) || st);
             return `
-          <div class="kart satir tik" role="button" tabindex="0" data-fav-durak="${idx}">
-            <div class="kart-sol">
-              <div class="bas">${iconSvg("starFill", 14)} <span>${esc(bas(st.ad || t("common.stop")))}</span></div>
-              ${dirLabel ? `<div class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></div>` : ""}
-              <div class="alt">${st.kod ? esc(t("common.stopCode", { kod: st.kod })) : esc(t("modal.stopBoard"))}</div>
+          <button type="button" class="kart satir tik" data-fav-durak="${idx}">
+            <span class="kart-sol">
+              <span class="bas">${iconSvg("starFill", 14)} <span>${esc(bas(st.ad || t("common.stop")))}</span></span>
+              ${dirLabel ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></span>` : ""}
+              <span class="alt">${st.kod ? esc(t("common.stopCode", { kod: st.kod })) : esc(t("modal.stopBoard"))}</span>
               ${tags}
-            </div>
-            <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-          </div>`;
+            </span>
+            <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
+          </button>`;
           })
           .join("")}
       </div>`,
@@ -416,6 +491,13 @@ export function createNearbyView(S, mc, callbacks) {
       html += `<div class="u-mb-8 alt">${esc(t("nearby.locMissing"))}</div>`;
     }
 
+    // Konum izni reddedildiyse Yakınımda başlığının hemen altında gösterilir.
+    const locationNoticeHTML = !S.ben && !isRemote && S.konumReddedildi && !S.konumHata
+      ? String(emptyState({
+        message: t("nearby.locationDenied"),
+        actions: [button({ label: t("nearby.locationRetry"), size: "kucuk", variant: "birincil", attrs: { "data-konum-iste": "" } })],
+      }))
+      : "";
     if (S.konumHata) {
       html += `<div class="duyuru hata"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(S.konumHata)}</span></div>`;
     }
@@ -526,37 +608,11 @@ export function createNearbyView(S, mc, callbacks) {
       }
     }
 
-    let yakinHTML = `<section class="nearby-stops">${yakinHeaderHTML}${buildPlaceShortcutsHTML()}`;
+    let yakinHTML = `<section class="nearby-stops">${yakinHeaderHTML}${locationNoticeHTML}${buildPlaceShortcutsHTML()}`;
     if (gosterilen.length) {
-      yakinHTML += `<div class="liste">${gosterilen
-        .map((d, idx) => {
-          const ikonAd =
-            d.tur === "vapur"
-              ? "vapur"
-              : d.tur === "marmaray"
-              ? "marmaray"
-              : d.tur === "tram"
-              ? "tram"
-              : d.tur === "rayli"
-              ? "metro"
-              : d.tur === "minibus"
-              ? "otobus"
-              : "busStop";
-          const dirLabel = formatStopDirection(d);
-          return `
-            <div class="kart satir tik" role="button" tabindex="0" data-yakin-durak="${idx}" data-mode="${esc(d.tur)}">
-              <span class="nearby-mode" aria-hidden="true">${iconSvg(ikonAd, 20)}</span>
-              <div class="kart-sol">
-                <div class="bas">${esc(d.ad)}</div>
-                ${dirLabel ? `<div class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></div>` : ""}
-                <div class="alt">${esc(d.alt)}</div>
-              </div>
-              <div class="kart-sag">
-                <span class="sure tarife">${metre(d.m)}</span>
-                ${iconSvg("chevronRight", 16)}
-              </div>
-            </div>`;
-        })
+      const groups = groupNearbyStops(gosterilen, { maxDistanceM: STOP_GROUP_RADIUS_M });
+      yakinHTML += `<div class="liste">${groups
+        .map((g) => (g.members.length === 1 ? nearbyStopRowHTML(g.members[0].stop, g.members[0].index) : nearbyStopGroupHTML(g)))
         .join("")}</div>`;
     } else if (isRemote) {
       yakinHTML += `${emptyState({ message: t("discovery.areaEmpty") })}`;

@@ -185,7 +185,8 @@ export const Bridge = {
       }
       navigator.geolocation.getCurrentPosition(
         (p) => res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }),
-        (e) => rej(new Error(e.message || "Konum alınamadı")),
+        // code korunur: 1 = PERMISSION_DENIED (Yakınımda izin uyarısı bunu kullanır)
+        (e) => rej(Object.assign(new Error(e.message || "Konum alınamadı"), { code: e.code })),
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 }
       );
     });
