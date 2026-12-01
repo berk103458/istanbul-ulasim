@@ -15,6 +15,7 @@ import pilotData from "../data/parkRidePilot.json" with { type: "json" };
 import { getLang } from "../i18n/index.js";
 import { accessibleBadgeStyle } from "../views/a11y.js";
 import { iconSvg } from "./icons.js";
+import { esc as escHtml } from "./html.js";
 
 const ISTANBUL_OFFSET_MS = 3 * 60 * 60_000;
 const M7_LINE_COLOR = "#ef3e96";
@@ -189,15 +190,6 @@ export const PARK_RIDE_STRINGS = Object.freeze({
   }),
 });
 
-function escHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  }[ch]));
-}
 
 export function resolveParkRideLang(lang) {
   if (lang === "en" || lang === "tr") return lang;

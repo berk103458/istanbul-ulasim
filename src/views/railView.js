@@ -13,7 +13,8 @@ import {
 } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
-import { esc, metre, saat, hataMesaji } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { metre, saat, hataMesaji } from "../ui/format.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
 
 // Fallback Marmaray stations if API.marmaray.istasyonlar is unavailable

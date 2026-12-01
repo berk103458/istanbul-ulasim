@@ -15,7 +15,8 @@ import { routeAccessibilityPreferenceLabel, createRouteAccessibilitySummary } fr
 import { createJourneyPanel } from "../ui/journeyPanel.js";
 import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
-import { esc, bas, metre, saat, renkKod, hataMesaji } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { bas, metre, saat, renkKod, hataMesaji } from "../ui/format.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
 
 const TUR_IKON = {

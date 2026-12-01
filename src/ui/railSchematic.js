@@ -9,6 +9,7 @@
  */
 import { getLang } from "../i18n/index.js";
 import { accessibleBadgeStyle } from "../views/a11y.js";
+import { esc as escHtml } from "./html.js";
 
 export const SCHEMA_VERSION = 1;
 export const RAIL_GROUPS = Object.freeze(["metro", "marmaray", "tram", "fun", "tf", "metrobus"]);
@@ -165,15 +166,6 @@ function msg(lang, key, params = {}) {
   return value;
 }
 
-function escHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  }[ch]));
-}
 
 function normalizeTr(value) {
   return String(value || "")

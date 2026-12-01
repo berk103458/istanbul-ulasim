@@ -8,7 +8,8 @@ import { Plan } from "../core/router.js";
 import { formatStopNameWithDirection, inferFerryPierDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
-import { esc, bas } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { bas } from "../ui/format.js";
 import { bindKeyboardActivators } from "./a11y.js";
 
 const GROUP_I18N = {

@@ -11,6 +11,7 @@ import { Bridge } from "../core/bridge.js";
 import { Core } from "../core/geo.js";
 import { getLang as defaultGetLang } from "../i18n/index.js";
 import { iconSvg } from "./icons.js";
+import { esc as escHtml } from "./html.js";
 
 export const VALID_ALERT_STOPS = Object.freeze([1, 2]);
 
@@ -210,15 +211,6 @@ function normalizeLang(lang) {
   return lang === "en" ? "en" : "tr";
 }
 
-function escHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  }[ch]));
-}
 
 /**
  * Resolve a localized journey panel message in TR or EN.
