@@ -2,7 +2,6 @@
  * İstanbul Ulaşım v5.0 — Slide-up Modal (Stop Departure Board, Favorite Stops, Settings & Provider Health)
  */
 import { Zaman } from "../core/time.js";
-import appPackage from "../../package.json" with { type: "json" };
 import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { Plan } from "../core/router.js";
@@ -21,21 +20,15 @@ import {
   inferRailStationDirection,
 } from "../core/stopDirection.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
-import { exportFavoriteBackup, importFavoriteBackup, saveFavoriteFolders } from "../state/store.js";
-import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
+import { saveFavoriteFolders } from "../state/store.js";
 import { API } from "../core/api.js";
 import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../core/favoriteWidget.js";
-import { Bridge } from "../core/bridge.js";
 import { createPlacesPanel } from "./placesPanel.js";
 import { iconSvg } from "../ui/icons.js";
-import { appearanceOptions } from "../ui/appearance.js";
-import { t, getLang, setLang } from "../i18n/index.js";
-import { DataProvider } from "../engines/dataProvider.js";
-import { GoogleMapsService } from "../services/googleMapsService.js";
+import { t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
 import { emptyState, errorState } from "../ui/components/index.js";
 import { bas, metre, saat, renkKod, hataMesaji } from "../ui/format.js";
-import { summarizeOpenDataLayer } from "../map/mapController.js";
 import {
   describeEtaTrust,
   parseGpsAgeSec,
@@ -45,6 +38,9 @@ import {
   renderEtaPillHTML,
 } from "../ui/etaIndicators.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
+import { createSettingsPanel } from "./settingsPanel.js";
+
+export { backupErrorMessage } from "./favoriteBackup.js";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -103,52 +99,6 @@ function normalizeStopForFavorites(stop) {
     lon: lonNum != null && Number.isFinite(lonNum) ? lonNum : null,
     tur: typeof stop?.tur === "string" && stop.tur ? stop.tur : "otobus",
   };
-}
-
-export function backupErrorMessage(err) {
-  const code = err?.code;
-  if (code === "invalid-json") return t("settings.backupErrInvalidJson");
-  if (code === "unsupported-version") return t("settings.backupErrUnsupportedVersion");
-  if (code === "invalid-data") return t("settings.backupErrInvalidData");
-  if (code === "storage-failed") return t("settings.backupErrStorage");
-  return t("settings.backupErrRead");
-}
-
-function backupCounts(state) {
-  const folders = favoriteFoldersFor(state);
-  return {
-    lines: Array.isArray(state?.favoriler) ? state.favoriler.length : 0,
-    stops: Array.isArray(state?.favoriDuraklar) ? state.favoriDuraklar.length : 0,
-    folders: folders.length,
-  };
-}
-
-function formatBackupFilename() {
-  const now = new Date();
-  const p2 = (n) => String(n).padStart(2, "0");
-  return `istanbul-ulasim-favoriler-${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}.json`;
-}
-
-async function saveJsonBackupFile(filename, content) {
-  return Bridge.saveFile({
-    filename,
-    content,
-    mimeType: "application/json;charset=utf-8",
-  });
-}
-
-async function readFileText(file) {
-  if (!file) return null;
-  if (typeof file.text === "function") return file.text();
-  if (typeof FileReader !== "undefined") {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ""));
-      reader.onerror = () => reject(new Error("read-failed"));
-      reader.readAsText(file);
-    });
-  }
-  throw new Error("read-failed");
 }
 
 export function renderStopBoardRowHTML(k, featured = false) {
@@ -1466,391 +1416,17 @@ export function createStopModal(S, mc, callbacks = {}) {
   }
 
   // ---------------- 3) Görünüm & Ayarlar ----------------
-  function renderHealthRows(health, gmaps) {
-    const providers = [
-      { key: "iett", label: "İETT" },
-      { key: "metro", label: "Metro İstanbul" },
-      { key: "tkm", label: "İBB Trafik (TKM)" },
-      { key: "vapur", label: "Şehir Hatları / Vapur" },
-      { key: "ispark", label: "İSPARK" },
-      { key: "transitous", label: "Transitous / MOTIS" },
-      { key: "sse", label: "SSE Live Stream" },
-    ];
-
-    const badge = (status) => {
-      if (status === "ok" || status === "healthy" || status === true) {
-        return `<span class="durum-rozet iyi">${esc(t("settings.statusOk"))}</span>`;
-      }
-      if (status === "degraded" || status === "warn" || status === "fallback") {
-        return `<span class="durum-rozet uyari">${esc(t("settings.statusWarn"))}</span>`;
-      }
-      if (status === "unconfigured") {
-        return `<span class="durum-rozet soluk">${esc(t("settings.statusUnconfigured"))}</span>`;
-      }
-      return `<span class="durum-rozet hata">${esc(t("settings.statusDown"))}</span>`;
-    };
-
-    const rows = providers.map((p) => {
-      const info = health?.[p.key] || health?.providers?.[p.key];
-      const st = info?.status ?? (info?.ok === true ? "ok" : info?.ok === false ? "down" : "ok");
-      const lat = info?.latencyMs != null ? `<span class="alt">${Math.round(info.latencyMs)} ms</span>` : "";
-      return `<div class="saglik-satir"><span>${esc(p.label)}</span><span class="u-flex u-items-center u-gap-6">${lat}${badge(st)}</span></div>`;
-    });
-
-    const gmStatus = gmaps?.available ? "ok" : gmaps?.configured === false ? "unconfigured" : "down";
-    rows.push(`<div class="saglik-satir"><span>Google Maps Platform</span><span>${badge(gmStatus)}</span></div>`);
-    return rows.join("");
-  }
-
-  function renderOpenDataLayerStatusHTML(summary, loading = false) {
-    if (loading) {
-      return `<div class="katman-durum"><span class="durum-rozet soluk">${esc(t("settings.layerLoading"))}</span></div>`;
-    }
-    if (!summary || !summary.loaded) {
-      return "";
-    }
-    if (summary.isSourceError) {
-      return `<div class="katman-durum" role="status"><span class="durum-rozet hata">${esc(t("settings.layerSourceError"))}</span></div>`;
-    }
-    if (summary.isMissing) {
-      return `<div class="katman-durum" role="status"><span class="durum-rozet hata">${esc(t("settings.layerMissing"))}</span></div>`;
-    }
-    const parts = [];
-    if (summary.isStale) {
-      parts.push(`<span class="durum-rozet uyari">${esc(t("settings.layerStaleWarn", { date: summary.updatedDate || "?" }))}</span>`);
-      parts.push(`<span>${esc(t("settings.layerCountOnly", { n: summary.count }))}</span>`);
-    } else {
-      const countLabel = summary.updatedDate
-        ? t("settings.layerCountDate", { n: summary.count, date: summary.updatedDate })
-        : t("settings.layerCountOnly", { n: summary.count });
-      parts.push(`<span class="durum-rozet iyi">${esc(countLabel)}</span>`);
-    }
-    const mobileNote =
-      summary.kind === "wifi" && summary.mobileExcludedCount > 0
-        ? `<div class="alt">${esc(t("settings.layerWifiMobileNote", { n: summary.mobileExcludedCount }))}</div>`
-        : "";
-    return `<div class="katman-durum" role="status">${parts.join("")}</div>${mobileNote}`;
-  }
-
-  function pilotLayersLabel() {
-    const trigger = typeof document !== "undefined" ? document.querySelector?.("[data-pilot-open-toggle]") : null;
-    return (trigger?.textContent || "").trim() || "Pilot Katmanlar";
-  }
-
-  function openSettings(options = {}) {
-    const tema = S.theme || "system";
-    const stil = S.mapStyle || "standart";
-    const proxy = S.proxyUrl || "";
-    const lang = getLang();
-    const counts = backupCounts(S);
-    const dolumAktif = Boolean(S.dolum);
-    const wifiAktif = Boolean(S.wifi);
-    const dolumSummary = typeof mc?.getDolumDurum === "function" ? mc.getDolumDurum() : summarizeOpenDataLayer("dolum", null);
-    const wifiSummary = typeof mc?.getWifiDurum === "function" ? mc.getWifiDurum() : summarizeOpenDataLayer("wifi", null);
-
-    renderBox(
-      `
-      <div class="modal-baslik">
-        <h3 id="modalBaslik">${iconSvg("settings", 18)} ${esc(t("settings.title"))}</h3>
-        <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
-      </div>
-
-      ${places ? `<div class="places-shortcuts">
-        <button type="button" class="btn" id="settingsAccount">${esc(t(callbacks.savedPlaces.hasSession ? "account.title" : "account.open"))}</button>
-        <button type="button" class="btn" id="settingsPlaces">${esc(t("places.title"))}</button>
-      </div>` : ""}
-
-      <fieldset class="appearance-options settings-appearance">
-        <legend>${esc(t("appearance.title"))}</legend>
-        ${appearanceOptions("settings-theme", S.appearance?.theme || "a")}
-      </fieldset>
-
-      <div class="baslik-satir"><h3>${esc(t("appearance.colorMode"))}</h3></div>
-      <div class="segment" id="temaSegment" role="group" aria-label="${esc(t("appearance.colorMode"))}">
-        <button type="button" data-tema="system" class="${tema === "system" ? "aktif" : ""}" aria-pressed="${tema === "system" ? "true" : "false"}">${esc(t("settings.themeSystem"))}</button>
-        <button type="button" data-tema="light" class="${tema === "light" ? "aktif" : ""}" aria-pressed="${tema === "light" ? "true" : "false"}">${iconSvg("sun", 15)} ${esc(t("settings.themeLight"))}</button>
-        <button type="button" data-tema="dark" class="${tema === "dark" ? "aktif" : ""}" aria-pressed="${tema === "dark" ? "true" : "false"}">${iconSvg("moon", 15)} ${esc(t("settings.themeDark"))}</button>
-      </div>
-
-      <div class="baslik-satir"><h3>${esc(t("settings.language"))}</h3></div>
-      <div class="segment" id="langSegment" role="group" aria-label="${esc(t("settings.language"))}">
-        <button type="button" data-lang="tr" class="${lang === "tr" ? "aktif" : ""}" aria-pressed="${lang === "tr" ? "true" : "false"}">Türkçe</button>
-        <button type="button" data-lang="en" class="${lang === "en" ? "aktif" : ""}" aria-pressed="${lang === "en" ? "true" : "false"}">English</button>
-      </div>
-
-      <div class="baslik-satir"><h3>${esc(t("settings.mapStyle"))}</h3></div>
-      <div class="segment" id="haritaStilSegment" role="group" aria-label="${esc(t("settings.mapStyle"))}">
-        <button type="button" data-stil="standart" class="${stil === "standart" ? "aktif" : ""}" aria-pressed="${stil === "standart" ? "true" : "false"}">${esc(t("settings.styleStandard"))}</button>
-        <button type="button" data-stil="sade" class="${stil === "sade" ? "aktif" : ""}" aria-pressed="${stil === "sade" ? "true" : "false"}">${esc(t("settings.styleClean"))}</button>
-        <button type="button" data-stil="osm" class="${stil === "osm" ? "aktif" : ""}" aria-pressed="${stil === "osm" ? "true" : "false"}">${esc(t("settings.styleOsm"))}</button>
-      </div>
-
-      <div class="baslik-satir"><h3>${esc(t("settings.mapLayers"))}</h3></div>
-      <div class="kart katman-kart" id="acikVeriKatmanKart">
-        <div class="katman-satir">
-          <div class="katman-bilgi">
-            <div class="katman-baslik">${iconSvg("card", 16)} <span>${esc(t("settings.layerDolum"))}</span></div>
-            <div class="alt">${esc(t("settings.layerDolumDesc"))}</div>
-            <div id="dolumKatmanDurum">${renderOpenDataLayerStatusHTML(dolumSummary)}</div>
-          </div>
-          <button type="button" class="btn kucuk ${dolumAktif ? "birincil" : ""}" id="katmanDolumBtn" aria-pressed="${dolumAktif ? "true" : "false"}">${esc(dolumAktif ? t("settings.layerOn") : t("settings.layerOff"))}</button>
-        </div>
-        <div class="katman-satir">
-          <div class="katman-bilgi">
-            <div class="katman-baslik">${iconSvg("wifi", 16)} <span>${esc(t("settings.layerWifi"))}</span></div>
-            <div class="alt">${esc(t("settings.layerWifiDesc"))}</div>
-            <div id="wifiKatmanDurum">${renderOpenDataLayerStatusHTML(wifiSummary)}</div>
-          </div>
-          <button type="button" class="btn kucuk ${wifiAktif ? "birincil" : ""}" id="katmanWifiBtn" aria-pressed="${wifiAktif ? "true" : "false"}">${esc(wifiAktif ? t("settings.layerOn") : t("settings.layerOff"))}</button>
-        </div>
-        <div class="katman-satir settings-pilot-satir">
-          <div class="katman-bilgi">
-            <div class="katman-baslik">${iconSvg("katman", 16)} <span>${esc(pilotLayersLabel())}</span></div>
-          </div>
-          <button type="button" class="btn kucuk" id="katmanPilotBtn" aria-haspopup="dialog">${esc(t("common.open"))}</button>
-        </div>
-        <div class="katman-atif" id="ibbAcikVeriAtif">${esc(t("settings.layerIbbAttribution"))}</div>
-      </div>
-
-      <div class="baslik-satir"><h3>${esc(t("settings.providerHealth"))}</h3></div>
-      <div class="u-mb-10 kart" id="providerHealthBox">
-        ${renderHealthRows(null, null)}
-      </div>
-
-      <div class="baslik-satir"><h3>${esc(t("settings.proxy"))}</h3></div>
-      <div class="u-mb-10 kart">
-        <label class="alt" for="proxyInput">${esc(t("settings.proxyHint"))}</label>
-        <div class="u-flex u-gap-8">
-          <input class="giris" id="proxyInput" type="url" placeholder="https://ornek.pages.dev" value="${esc(proxy)}">
-          <button type="button" class="btn" id="proxyKaydetBtn">${esc(t("common.save"))}</button>
-        </div>
-      </div>
-
-      <div class="baslik-satir">
-        <h3>${esc(t("settings.backupTitle"))}</h3>
-        <button type="button" class="btn kucuk" id="ayarKlasorYonetBtn">${iconSvg("folder", 14)} ${esc(t("favorites.manageFoldersBtn"))}</button>
-      </div>
-      <div class="kart yedek-kart" id="favYedekKart">
-        <div class="alt">${esc(t("settings.backupDesc"))}</div>
-        <div class="alt" id="yedekOzet"><b class="u-ink">${esc(t("favorites.backupSummary", counts))}</b></div>
-        <div class="yedek-aksiyonlar">
-          <button type="button" class="btn birincil" id="favYedekIndirBtn">${iconSvg("download", 15)} ${esc(t("settings.backupExport"))}</button>
-          <button type="button" class="btn" id="favYedekIceAktarBtn">${iconSvg("upload", 15)} ${esc(t("settings.backupImport"))}</button>
-          <input type="file" id="favYedekDosyaInput" class="sr-only" tabindex="-1" accept=".json,application/json" aria-label="${esc(t("settings.backupFileLabel"))}">
-        </div>
-        <div id="favYedekDurum" class="yedek-durum" role="status" aria-live="polite"></div>
-      </div>
-
-      <button type="button" class="ayar-satir tik" id="cacheTemizleBtn">
-        <span class="ayar-bilgi">
-          <span class="ayar-baslik">${esc(t("settings.clearCache"))}</span>
-          <span class="ayar-alt">${esc(t("settings.clearCacheDesc"))}</span>
-        </span>
-        <span class="btn kucuk" aria-hidden="true">${iconSvg("refresh", 14)} ${esc(t("common.clear"))}</span>
-      </button>
-
-      <div class="u-mt-12 kart">
-        <div class="bas">${esc(t("settings.version", { version: appPackage.version.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
-        <div class="alt">İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
-      </div>
-    `,
-      { ...options, kind: "settings" }
-    );
-
-    document.querySelector("#settingsAccount")?.addEventListener("click", () => openAccount(openSettings));
-    document.querySelector("#settingsPlaces")?.addEventListener("click", () => places.list(openSettings));
-    document.querySelectorAll('input[name="settings-theme"]').forEach((input) => {
-      input.addEventListener("change", () => callbacks.selectAppearance?.(input.value));
-    });
-
-    // Populate live provider health asynchronously without blocking modal open
-    Promise.all([
-      typeof DataProvider?.getHealth === "function"
-        ? Promise.resolve().then(() => DataProvider.getHealth()).catch(() => null)
-        : Promise.resolve(null),
-      typeof GoogleMapsService?.checkAvailability === "function" ? GoogleMapsService.checkAvailability().catch(() => null) : Promise.resolve(null),
-    ]).then(([health, gmaps]) => {
-      const box = document.querySelector("#providerHealthBox");
-      if (box) box.innerHTML = renderHealthRows(health, gmaps);
-    });
-
-    document.querySelectorAll("#langSegment button").forEach((b) => {
-      b.addEventListener("click", () => {
-        const nextLang = b.dataset.lang;
-        setLang(nextLang);
-        KV.set("lang", nextLang);
-        mc?.trafikBilgiYaz?.();
-        mc?.isparkBilgiYaz?.();
-        mc?.dolumBilgiYaz?.();
-        mc?.wifiBilgiYaz?.();
-        openSettings({ focusSelector: `#langSegment button[data-lang="${nextLang}"]` });
-        callbacks.ciz?.(false);
-      });
-    });
-
-    document.querySelectorAll("#temaSegment button").forEach((b) => {
-      b.addEventListener("click", () => {
-        callbacks.applyTheme?.(b.dataset.tema);
-        document.querySelectorAll("#temaSegment button").forEach((x) => {
-          const active = x === b;
-          x.classList.toggle("aktif", active);
-          x.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-      });
-    });
-
-    document.querySelectorAll("#haritaStilSegment button").forEach((b) => {
-      b.addEventListener("click", () => {
-        applyMapStyle(S, mc, b.dataset.stil);
-        document.querySelectorAll("#haritaStilSegment button").forEach((x) => {
-          const active = x === b;
-          x.classList.toggle("aktif", active);
-          x.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-      });
-    });
-
-    const syncLayerToggleBtn = (btn, active) => {
-      if (!btn) return;
-      btn.classList.toggle("birincil", active);
-      btn.setAttribute("aria-pressed", active ? "true" : "false");
-      btn.textContent = active ? t("settings.layerOn") : t("settings.layerOff");
-    };
-
-    document.querySelector("#katmanDolumBtn")?.addEventListener("click", async (e) => {
-      const btn = e.currentTarget || document.querySelector("#katmanDolumBtn");
-      const next = !S.dolum;
-      resolvedStore.set({ dolum: next });
-      KV.set("dolum", next);
-      syncLayerToggleBtn(btn, next);
-      const statusBox = document.querySelector("#dolumKatmanDurum");
-      if (next) {
-        if (statusBox) statusBox.innerHTML = renderOpenDataLayerStatusHTML(null, true);
-        const summary = typeof mc?.dolumYukle === "function" ? await mc.dolumYukle() : summarizeOpenDataLayer("dolum", null);
-        const latestBox = document.querySelector("#dolumKatmanDurum");
-        if (latestBox) latestBox.innerHTML = renderOpenDataLayerStatusHTML(summary, false);
-      } else {
-        mc?.dolumKatmani?.clearLayers?.();
-        mc?.dolumBilgiYaz?.();
-      }
-    });
-
-    // Pilot layers live inside the layers menu (Faz 12): open the floating pilot panel.
-    document.querySelector("#katmanPilotBtn")?.addEventListener("click", () => {
-      close();
-      document.querySelector("[data-pilot-open-toggle]")?.click();
-    });
-
-    document.querySelector("#katmanWifiBtn")?.addEventListener("click", async (e) => {
-      const btn = e.currentTarget || document.querySelector("#katmanWifiBtn");
-      const next = !S.wifi;
-      resolvedStore.set({ wifi: next });
-      KV.set("wifi", next);
-      syncLayerToggleBtn(btn, next);
-      const statusBox = document.querySelector("#wifiKatmanDurum");
-      if (next) {
-        if (statusBox) statusBox.innerHTML = renderOpenDataLayerStatusHTML(null, true);
-        const summary = typeof mc?.wifiYukle === "function" ? await mc.wifiYukle() : summarizeOpenDataLayer("wifi", null);
-        const latestBox = document.querySelector("#wifiKatmanDurum");
-        if (latestBox) latestBox.innerHTML = renderOpenDataLayerStatusHTML(summary, false);
-      } else {
-        mc?.wifiKatmani?.clearLayers?.();
-        mc?.wifiBilgiYaz?.();
-      }
-    });
-
-    document.querySelector("#proxyKaydetBtn")?.addEventListener("click", () => {
-      const val = document.querySelector("#proxyInput")?.value.trim() || "";
-      saveProxyUrl(S, val);
-      const btn = document.querySelector("#proxyKaydetBtn");
-      if (btn) btn.textContent = t("common.saved");
-    });
-
-    function showBackupStatus(message, tone = "success") {
-      const statusEl = document.querySelector("#favYedekDurum");
-      if (!statusEl) return;
-      const mode = typeof tone === "boolean" ? (tone ? "error" : "success") : tone;
-      const isError = mode === "error";
-      const cls = isError ? "hata" : mode === "success" ? "bilgi" : "";
-      statusEl.className = `duyuru yedek-durum${cls ? ` ${cls}` : ""}`;
-      statusEl.setAttribute("role", isError ? "alert" : "status");
-      statusEl.setAttribute("aria-live", isError ? "assertive" : "polite");
-      statusEl.innerHTML = `<span class="duyuru-ikon">${iconSvg(mode === "success" ? "check" : "alert", 16)}</span><span>${esc(message)}</span>`;
-    }
-
-    function updateBackupSummary() {
-      const summaryEl = document.querySelector("#yedekOzet");
-      if (!summaryEl) return;
-      summaryEl.innerHTML = `<b class="u-ink">${esc(t("favorites.backupSummary", backupCounts(S)))}</b>`;
-    }
-
-    document.querySelector("#ayarKlasorYonetBtn")?.addEventListener("click", () => {
-      openFavoriteFolders({ returnToSettings: true });
-    });
-
-    const exportBtn = document.querySelector("#favYedekIndirBtn");
-    exportBtn?.addEventListener("click", async () => {
-      if (exportBtn.disabled || exportBtn.hasAttribute?.("disabled")) return;
-      exportBtn.disabled = true;
-      exportBtn.setAttribute?.("disabled", "");
-      try {
-        const json = exportFavoriteBackup(resolvedStore);
-        const result = await saveJsonBackupFile(formatBackupFilename(), json);
-        if (result?.cancelled) {
-          showBackupStatus(t("settings.backupExportCancelled"), "warning");
-        } else if (result?.saved) {
-          showBackupStatus(t("settings.backupExportDone", backupCounts(S)), "success");
-        } else {
-          showBackupStatus(t("settings.backupExportError"), "error");
-        }
-      } catch (err) {
-        const knownImportErr = ["invalid-json", "unsupported-version", "invalid-data", "storage-failed"].includes(err?.code);
-        showBackupStatus(knownImportErr ? backupErrorMessage(err) : t("settings.backupExportError"), "error");
-      } finally {
-        exportBtn.disabled = false;
-        exportBtn.removeAttribute?.("disabled");
-      }
-    });
-
-    const fileInput = document.querySelector("#favYedekDosyaInput");
-    document.querySelector("#favYedekIceAktarBtn")?.addEventListener("click", () => {
-      fileInput?.click?.();
-    });
-
-    fileInput?.addEventListener("change", async (e) => {
-      const input = e?.target || fileInput;
-      const file = input?.files?.[0];
-      if (!file) return;
-      try {
-        const text = await readFileText(file);
-        const merged = await importFavoriteBackup(resolvedStore, text);
-        if (S.favKlasor && !merged.favoriteFolders.some((f) => f.id === S.favKlasor)) {
-          S.favKlasor = null;
-        }
-        updateBackupSummary();
-        showBackupStatus(t("settings.backupImportDone", backupCounts(S)), false);
-        callbacks.ciz?.(callbacks.sayfa?.()?.tur === "yakin");
-      } catch (err) {
-        showBackupStatus(backupErrorMessage(err), true);
-      } finally {
-        if (input && "value" in input) input.value = "";
-      }
-    });
-
-    document.querySelector("#cacheTemizleBtn")?.addEventListener("click", async () => {
-      try {
-        await KV.clearCache();
-        if ("caches" in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-        }
-        const alt = document.querySelector("#cacheTemizleBtn .ayar-alt");
-        if (alt) alt.textContent = t("settings.clearCacheDone");
-      } catch {
-        // ignore
-      }
-    });
-  }
+  const { openSettings } = createSettingsPanel({
+    S,
+    mc,
+    callbacks,
+    resolvedStore,
+    renderBox,
+    close,
+    places,
+    openAccount,
+    openFavoriteFolders,
+  });
 
   return {
     isOpen,
