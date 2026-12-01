@@ -13,6 +13,7 @@ import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js
 import { formatStopDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { esc } from "../ui/html.js";
+import { safeColor } from "../views/a11y.js";
 import { bas, metre, saat, renkKod, metrobusMu, hataMesaji } from "../ui/format.js";
 import { t } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
@@ -209,7 +210,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         className: "stop-preview-arrow",
         iconSize: [34, 34],
         iconAnchor: [17, 17],
-        html: `<svg style="width:34px;height:34px;transform:rotate(${Math.round(rawAci)}deg);pointer-events:none" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 1 L22.5 9.5 H11.5 Z" fill="${esc(accent)}" stroke="${esc(stroke)}" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+        html: `<svg class="map-heading-34" style="--rot:${Math.round(rawAci)}deg" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 1 L22.5 9.5 H11.5 Z" fill="${esc(accent)}" stroke="${esc(stroke)}" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
       });
     if (hasBearing) {
       const p0 = mapPalette(appearance.theme, appearance.colorMode);
@@ -479,7 +480,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const ok =
       aci == null
         ? ""
-        : `<svg style="position:absolute;inset:-6px;width:40px;height:40px;transform:rotate(${Math.round(aci)}deg);pointer-events:none" viewBox="0 0 38 38"><path d="M19 1 L24 7 H14 Z" fill="${esc(renk)}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+        : `<svg class="map-heading-40" style="--rot:${Math.round(aci)}deg" viewBox="0 0 38 38"><path d="M19 1 L24 7 H14 Z" fill="${esc(renk)}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
     return mapGraphics.divIcon({
       className: "arac" + (tahmini ? " tahmini" : ""),
       iconSize: [36, 36],
@@ -487,7 +488,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       html:
         (!tahmini ? '<div class="halka"></div>' : "") +
         ok +
-        `<div class="govde" style="background:${esc(renk)}">${svg}${etiket ? `<span class="yazi">${esc(etiket)}</span>` : ""}</div>`,
+        `<div class="govde u-bg-var" style="--bg:${esc(safeColor(renk))}">${svg}${etiket ? `<span class="yazi">${esc(etiket)}</span>` : ""}</div>`,
     });
   }
 
@@ -914,7 +915,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       const b = d[k + 1];
       if (!a || !b) continue;
       const ll = [a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f];
-      const ip = `<b>${esc(tr.hat)}</b> → ${esc(tr.hedef)}<br>Sıradaki: ${esc(b.ad)} · ${saat(t[k + 1])}<br><span style="opacity:.7;font-size:12px">Tarifeye göre tahmini konum</span>`;
+      const ip = `<b>${esc(tr.hat)}</b> → ${esc(tr.hedef)}<br>Sıradaki: ${esc(b.ad)} · ${saat(t[k + 1])}<br><span class="u-o-70 u-text-xs">Tarifeye göre tahmini konum</span>`;
       koy(tr.key, ll, tr.tur, tr.renk, Core.yonAcisi(a, b), tr.hat, ip);
     }
 
@@ -1021,8 +1022,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const i = Trafik.indeks;
     const ti = i ? t("traffic.index", { ti: esc(i.TI) }) : t("traffic.title");
     const bolge = i ? ` · And %${esc(i.TI_An)} · Avr %${esc(i.TI_Av)}` : "";
-    const bar = [1, 2, 3, 4, 5].map((k) => `<i style="display:inline-block;width:10px;height:4px;border-radius:2px;background:${TRAFIK_RENK[k]}"></i>`).join("");
-    el.innerHTML = `<span>${ti}${bolge}</span><span style="display:inline-flex;gap:2px;align-items:center">${bar}</span>`;
+    const bar = [1, 2, 3, 4, 5].map((k) => `<i class="traffic-swatch" style="--bg:${TRAFIK_RENK[k]}"></i>`).join("");
+    el.innerHTML = `<span>${ti}${bolge}</span><span class="u-inline-flex u-gap-2 u-items-center">${bar}</span>`;
   }
 
   function olayCiz() {
@@ -1043,11 +1044,11 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       });
       const tipEtiket = t(`traffic.incidentType.${kaza ? "accident" : tip === "roadwork" ? "roadwork" : tip === "congestion" ? "congestion" : "other"}`);
       const popupHtml = `
-        <div style="min-width:170px">
-          <div style="font-weight:800;margin-bottom:4px;color:${kaza ? "var(--hata)" : "var(--uyari)"}">${esc(tipEtiket)}</div>
-          ${inc.title || inc.road ? `<div style="font-weight:600;margin-bottom:3px">${esc(inc.title || inc.road)}</div>` : ""}
-          ${inc.description ? `<div style="font-size:12px;opacity:.85">${esc(inc.description)}</div>` : ""}
-          ${inc.time ? `<div style="font-size:12px;opacity:.65;margin-top:4px">${esc(inc.time)}</div>` : ""}
+        <div class="u-min-w-170">
+          <div class="u-extrabold u-mb-4 ${kaza ? "u-text-danger" : "u-text-warning"}">${esc(tipEtiket)}</div>
+          ${inc.title || inc.road ? `<div class="u-semibold u-mb-3">${esc(inc.title || inc.road)}</div>` : ""}
+          ${inc.description ? `<div class="u-text-xs u-o-85">${esc(inc.description)}</div>` : ""}
+          ${inc.time ? `<div class="u-text-xs u-o-65 u-mt-4">${esc(inc.time)}</div>` : ""}
         </div>`;
       mapGraphics.marker([lat, lon], { icon, zIndexOffset: 650 })
         .bindPopup(popupHtml)

@@ -9,6 +9,7 @@ import { formatStopNameWithDirection, inferFerryPierDirection } from "../core/st
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
+import { emptyState } from "../ui/components/index.js";
 import { bas } from "../ui/format.js";
 import { bindKeyboardActivators } from "./a11y.js";
 
@@ -82,10 +83,10 @@ export function createFerryView(S, mc, callbacks) {
     }
 
     if (!toplam) {
-      html += `<div class="bos">${esc(t("ferry.noMatch"))}</div>`;
+      html += `${emptyState({ message: t("ferry.noMatch") })}`;
     }
 
-    return html + `<p class="alt" style="margin-top:12px">${esc(t("ferry.listFootnote"))}</p>`;
+    return html + `<p class="u-mt-12 alt">${esc(t("ferry.listFootnote"))}</p>`;
   }
 
   async function renderLine(p, ilk) {
@@ -133,13 +134,13 @@ export function createFerryView(S, mc, callbacks) {
 
     const resmiBtn = `<button type="button" class="btn kucuk" data-ac="${esc(p.url)}">${esc(t("ferry.officialPage"))}</button>`;
     let html = callbacks.baslikHTML(
-      `<span class="rozet vapur">${iconSvg("vapur", 14)}</span> <span style="font-size:15px">${esc(bas(h.ad))}</span>`,
+      `<span class="rozet vapur">${iconSvg("vapur", 14)}</span> <span class="u-text-md">${esc(bas(h.ad))}</span>`,
       true,
       resmiBtn
     );
 
     if (!tablolar.length) {
-      return html + `<div class="bos">${esc(t("ferry.noTimetable"))}</div>`;
+      return html + `${emptyState({ message: t("ferry.noTimetable") })}`;
     }
 
     const sirali = tablolar
@@ -163,13 +164,13 @@ export function createFerryView(S, mc, callbacks) {
           const z = satirZaman(r);
           const iptal = Plan.satirYok(r, yok);
           let cls = "";
-          let style = "";
+          let extra = "";
           if (uygun && z != null && z < simdi) {
             cls = "gecti";
-            style = "opacity:.45";
+            extra = " u-o-45";
           } else if (iptal) {
             cls = "yok";
-            style = "opacity:.45;text-decoration:line-through";
+            extra = " u-o-45 u-strike";
           } else if (uygun && !sonrakiBulundu && z != null) {
             cls = "siradaki";
             sonrakiBulundu = true;
@@ -178,35 +179,35 @@ export function createFerryView(S, mc, callbacks) {
             gizli++;
             return "";
           }
-          return `<tr class="${cls}" style="${style}">${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`;
+          return `<tr class="${cls}${extra}">${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`;
         })
         .join("");
 
       const ilkSonraki = uygun ? tbl.satirlar.find((r) => !Plan.satirYok(r, yok) && (satirZaman(r) ?? -1) >= simdi) : null;
 
       html += `<div class="baslik-satir"><h2>${esc(tbl.baslik)}</h2>${!uygun ? `<span class="soluk">${esc(t("ferry.notToday"))}</span>` : ""}</div>`;
-      html += `<div class="kart" style="margin-bottom:10px">`;
+      html += `<div class="u-mb-10 kart">`;
       if (tbl.not) html += `<div class="alt">${esc(tbl.not)}</div>`;
       if (ilkSonraki) {
         const z = ilkSonraki.find((c) => Zaman.dk(c) != null);
-        html += `<div class="alt">${iconSvg("clock", 14)} ${esc(t("ferry.nextTrip"))} <b style="color:var(--yazi)">${esc(z)}</b> · <span class="sure yakin">${Zaman.kalanYazi(Zaman.dk(z) - simdi)} ${esc(t("bus.later"))}</span></div>`;
+        html += `<div class="alt">${iconSvg("clock", 14)} ${esc(t("ferry.nextTrip"))} <b class="u-ink">${esc(z)}</b> · <span class="sure yakin">${Zaman.kalanYazi(Zaman.dk(z) - simdi)} ${esc(t("bus.later"))}</span></div>`;
       } else if (uygun && !sonrakiBulundu && !gizli) {
         html += `<div class="alt">${esc(t("ferry.noRemainingToday"))}</div>`;
       }
 
-      html += `<div style="overflow-x:auto"><table class="tarife">${tbl.basliklar
+      html += `<div class="u-overflow-x-auto"><table class="tarife">${tbl.basliklar
         .map((r) => `<tr>${r.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr>`)
         .join("")}${govde}</table></div>`;
 
       if (gizli) {
-        html += `<div style="margin-top:8px"><button type="button" class="btn kucuk" data-tumu>${esc(t("ferry.showPast", { n: gizli }))}</button></div>`;
+        html += `<div class="u-mt-8"><button type="button" class="btn kucuk" data-tumu>${esc(t("ferry.showPast", { n: gizli }))}</button></div>`;
       } else if (p.tumu && uygun) {
-        html += `<div style="margin-top:8px"><button type="button" class="btn kucuk" data-tumu>${esc(t("ferry.hidePast"))}</button></div>`;
+        html += `<div class="u-mt-8"><button type="button" class="btn kucuk" data-tumu>${esc(t("ferry.hidePast"))}</button></div>`;
       }
       html += `</div>`;
     }
 
-    return html + `<p class="alt" style="margin-top:10px">${esc(t("ferry.detailFootnote"))}</p>`;
+    return html + `<p class="u-mt-10 alt">${esc(t("ferry.detailFootnote"))}</p>`;
   }
 
   return { renderList, renderLine };

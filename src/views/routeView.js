@@ -16,8 +16,9 @@ import { createJourneyPanel } from "../ui/journeyPanel.js";
 import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc } from "../ui/html.js";
+import { emptyState } from "../ui/components/index.js";
 import { bas, metre, saat, renkKod, hataMesaji } from "../ui/format.js";
-import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
+import { accessibleBadgeStyle, bindKeyboardActivators, safeColor } from "./a11y.js";
 
 const TUR_IKON = {
   metro: "metro",
@@ -1104,7 +1105,7 @@ export function createRouteView(S, mc, callbacks) {
   function rotaKart(r, i) {
     if (r.gecersiz) {
       return `
-        <div class="kart" style="opacity:.55">
+        <div class="u-o-55 kart">
           <div class="bas"><span class="sure tarife">${esc(t("route.noService"))}</span>${zincirHTML(r)}</div>
           <div class="alt">${esc(r.gecersiz)}</div>
         </div>`;
@@ -1123,13 +1124,13 @@ export function createRouteView(S, mc, callbacks) {
 
     return `
       <div class="kart tik" role="button" tabindex="0" data-rota="${i}">
-        <div class="bas" style="justify-content:space-between">
-          <div style="flex:1;min-width:0">${zincirHTML(r)}</div>
+        <div class="u-justify-between bas">
+          <div class="u-grow u-min-w-0">${zincirHTML(r)}</div>
           <span class="sure ${i === 0 && !gece ? "yakin" : ""}">${gece ? saat(cikis) : `${Math.round(r.sure)} ${minUnit}`}</span>
         </div>
         <div class="alt">
-          ${gece ? `<b style="color:var(--yazi)">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
-          <b style="color:var(--yazi)">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma })) : `<b style="color:var(--iyi)">${esc(t("route.direct"))}</b>`}
+          ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
+          <b class="u-ink">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma })) : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`}
         </div>
         ${renderFareSummaryInlineHTML(fare)}
         ${accessibilityHTML(r, true)}
@@ -1171,7 +1172,7 @@ export function createRouteView(S, mc, callbacks) {
       <div class="rota-ust">
         ${giris("nereden", "route.fromLabel", "route.fromPlaceholder")}
         ${giris("nereye", "route.toLabel", "route.toPlaceholder")}
-        <button type="button" class="btn ikon" data-degistir title="${esc(t("route.swap"))}" aria-label="${esc(t("route.swap"))}" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--kart)">${iconSvg("swap", 17)}</button>
+        <button type="button" class="u-pin-right-center btn ikon" data-degistir title="${esc(t("route.swap"))}" aria-label="${esc(t("route.swap"))}">${iconSvg("swap", 17)}</button>
       </div>`;
 
     if (places.length) {
@@ -1193,16 +1194,16 @@ export function createRouteView(S, mc, callbacks) {
         <button type="button" data-zaman="sec" class="${R.zaman ? "aktif" : ""}" aria-pressed="${R.zaman ? "true" : "false"}">${iconSvg("clock", 15)} ${esc(t("route.pickDate"))}</button>
       </div>`;
     if (R.zaman) {
-      html += `<input type="datetime-local" id="zamanSec" class="giris" aria-label="${esc(t("route.pickDate"))}" value="${esc(zv)}" style="margin-bottom:10px">`;
+      html += `<input type="datetime-local" id="zamanSec" class="u-mb-10 giris" aria-label="${esc(t("route.pickDate"))}" value="${esc(zv)}">`;
     }
 
     if (R.aktif) {
       const satir = (o, i) => `
         <button type="button" class="oneri-satir" data-oneri="${i}">
-          <span style="display:flex;align-items:center;gap:10px;min-width:0">
+          <span class="u-flex u-items-center u-gap-10 u-min-w-0">
             ${iconSvg(TUR_IKON[o.tur] || "konum", 18)}
-            <span style="min-width:0">
-              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.ad)}</div>
+            <span class="u-min-w-0">
+              <div class="u-semibold u-nowrap u-overflow-hidden u-ellipsis">${esc(o.ad)}</div>
               <div class="alt">${esc(o.alt || "")}</div>
             </span>
           </span>
@@ -1218,24 +1219,24 @@ export function createRouteView(S, mc, callbacks) {
           ? ozel.filter((x) => x.harita).concat(R.oneriler)
           : ozel.concat(R.son.map((x) => ({ ...x, tur: "son", alt: x.alt || t("route.recentSearch") })));
       R.gosterilen = liste;
-      html += `<div class="oneriler">${liste.map(satir).join("") || `<div class="alt" style="padding:12px">${esc(t("route.searching"))}</div>`}</div>`;
+      html += `<div class="oneriler">${liste.map(satir).join("") || `<div class="u-p-12 alt">${esc(t("route.searching"))}</div>`}</div>`;
     }
 
     if (AG.indirme && AG.indirme.toplam) {
       const pct = Math.round((100 * AG.indirme.bitti) / AG.indirme.toplam);
-      html += `<div class="alt" style="margin-bottom:8px">${esc(t("route.busGraphProgress", { done: AG.indirme.bitti, total: AG.indirme.toplam, pct }))}</div>`;
+      html += `<div class="u-mb-8 alt">${esc(t("route.busGraphProgress", { done: AG.indirme.bitti, total: AG.indirme.toplam, pct }))}</div>`;
     }
 
     if (!R.aktif) {
-      html += `<div style="margin-bottom:10px"><label class="route-accessibility-preference">
+      html += `<div class="u-mb-10"><label class="route-accessibility-preference">
         <input type="checkbox" id="${ACCESSIBILITY_INPUT}"${accessibilityPreference ? " checked" : ""}>
         ${esc(routeAccessibilityPreferenceLabel(getLang()))}
       </label></div>`;
     }
 
     if (R.nereden && R.nereye && !R.aktif) {
-      html += `<button type="button" class="btn birincil" style="width:100%;margin-bottom:10px" data-rotabul>${iconSvg("rota", 18)} ${esc(t("route.findBtn"))}</button>`;
-      if (R.durum) html += `<div class="alt" style="margin-bottom:8px">${esc(R.durum)}</div>`;
+      html += `<button type="button" class="u-w-full u-mb-10 btn birincil" data-rotabul>${iconSvg("rota", 18)} ${esc(t("route.findBtn"))}</button>`;
+      if (R.durum) html += `<div class="u-mb-8 alt">${esc(R.durum)}</div>`;
       if (R.sonuclar) {
         const filtre = R.filtre || "onerilen";
         const criteriaKeys = [
@@ -1278,7 +1279,7 @@ export function createRouteView(S, mc, callbacks) {
         }
 
         if (!sirali.length) {
-          html += `<div class="bos">${esc(t("route.noResults"))}</div>`;
+          html += `${emptyState({ message: t("route.noResults") })}`;
         } else {
           html += `<div class="liste">${sirali.map((r, i) => rotaKart(r, i)).join("")}</div>`;
         }
@@ -1393,18 +1394,18 @@ export function createRouteView(S, mc, callbacks) {
       const acik = p.acikBacak === i;
 
       html += `
-        <div class="bacak" style="border-left-color:${esc(b.renk || "var(--vurgu)")}">
+        <div class="bacak u-border-l-var" style="--border-color:${esc(safeColor(b.renk))}">
           <time>${saat(b.kalkis)}</time>
           <div class="bas">${bacakRozet(b)} <span>${esc(b.from.ad)}</span> ${canli}</div>
           <div class="alt">${esc(tur)}${b.yonAd ? " · " + esc(bas(b.yonAd)) : ""}${b.headsign ? " · " + esc(bas(b.headsign)) : ""}${b.bekleme ? ` · ${esc(t("route.waitMin", { min: Math.round(b.bekleme) }))}` : ""}</div>
-          <div class="alt">${b.durakSayisi ? `${esc(t("eta.stopsAway", { n: b.durakSayisi }))} · ` : ""}${Math.max(1, Math.round(b.varis - b.kalkis))} ${minUnit} → <b style="color:var(--yazi)">${esc(b.to.ad)}</b> (${saat(b.varis)})</div>
-          ${ara.length ? `<button type="button" class="btn kucuk" style="align-self:flex-start;margin-top:4px" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
-          ${acik && ara.length ? `<div class="alt" style="flex-direction:column;align-items:flex-start;gap:2px;margin-top:4px">${ara.map((ad) => `<span>· ${esc(ad)}</span>`).join("")}</div>` : ""}
+          <div class="alt">${b.durakSayisi ? `${esc(t("eta.stopsAway", { n: b.durakSayisi }))} · ` : ""}${Math.max(1, Math.round(b.varis - b.kalkis))} ${minUnit} → <b class="u-ink">${esc(b.to.ad)}</b> (${saat(b.varis)})</div>
+          ${ara.length ? `<button type="button" class="u-self-start u-mt-4 btn kucuk" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
+          ${acik && ara.length ? `<div class="u-col u-items-start u-gap-2 u-mt-4 alt">${ara.map((ad) => `<span>· ${esc(ad)}</span>`).join("")}</div>` : ""}
         </div>`;
     });
 
     html += `
-      <div class="bacak" style="border-left-color:var(--hata)">
+      <div class="u-border-l-danger bacak">
         <time>${saat(r.varis)}</time>
         <div class="bas">${esc(t("route.destination"))}</div>
         <div class="alt">${esc(yerAdi(S.rota.nereye))}</div>

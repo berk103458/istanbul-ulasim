@@ -1,0 +1,89 @@
+/* ==========================================================================
+   Yardımcı sınıflar (Faz 3) — JS şablonlarındaki inline style="…" yerine.
+   utilities katmanı en son katman olduğu için inline stile en yakın önceliği
+   verir; bileşen stillerini ezer. Boşluk ve yazı boyutu tokenlardan gelir;
+   ölçek dışı değerler (6, 10, 14 px …) eski görünümü korumak için olduğu gibi.
+   Yeni kodda önce bileşen sınıfı (src/ui/components) tercih edilmeli.
+   ========================================================================== */
+
+@layer utilities {
+.u-bg-accent-soft { background: var(--vurgu-yumusak); }
+.u-bg-surface-2 { background: var(--kart-2); }
+.u-bold { font-weight: 700; }
+.u-border-l-danger { border-left-color: var(--hata); }
+.u-col { flex-direction: column; }
+.u-ellipsis { text-overflow: ellipsis; }
+.u-flex { display: flex; }
+.u-gap-10 { gap: 10px; }
+.u-gap-2 { gap: 2px; }
+.u-gap-4 { gap: var(--sp-1); }
+.u-gap-6 { gap: 6px; }
+.u-gap-8 { gap: var(--sp-2); }
+.u-grow { flex: 1; }
+.u-ink { color: var(--yazi); }
+.u-inline-flex { display: inline-flex; }
+.u-items-center { align-items: center; }
+.u-items-start { align-items: flex-start; }
+.u-justify-between { justify-content: space-between; }
+.u-justify-center { justify-content: center; }
+.u-m-6-0-4 { margin: 6px 0 4px; }
+.u-mb-10 { margin-bottom: 10px; }
+.u-mb-12 { margin-bottom: var(--sp-3); }
+.u-mb-3 { margin-bottom: 3px; }
+.u-mb-8 { margin-bottom: var(--sp-2); }
+.u-min-w-0 { min-width: 0; }
+.u-min-w-170 { min-width: 170px; }
+.u-mt-10 { margin-top: 10px; }
+.u-mt-12 { margin-top: var(--sp-3); }
+.u-mt-14 { margin-top: 14px; }
+.u-mt-2 { margin-top: 2px; }
+.u-mt-4 { margin-top: var(--sp-1); }
+.u-mt-6 { margin-top: 6px; }
+.u-mt-8 { margin-top: var(--sp-2); }
+.u-my-6 { margin: 6px 0; }
+.u-nowrap { white-space: nowrap; }
+.u-o-55 { opacity: 0.55; }
+.u-o-65 { opacity: 0.65; }
+.u-o-70 { opacity: 0.7; }
+.u-o-85 { opacity: 0.85; }
+.u-overflow-hidden { overflow: hidden; }
+.u-overflow-x-auto { overflow-x: auto; }
+.u-p-12 { padding: var(--sp-3); }
+.u-pin-right-center { position: absolute; right: var(--sp-3); top: 50%; transform: translateY(-50%); background: var(--kart); }
+.u-pl-8 { padding-left: var(--sp-2); }
+.u-self-start { align-self: flex-start; }
+.u-semibold { font-weight: 600; }
+.u-square-36 { width: 36px; height: 36px; min-width: 36px; }
+.u-tap { min-width: var(--tap); min-height: var(--tap); }
+.u-text-danger { color: var(--hata); }
+.u-text-md { font-size: var(--fs-md); }
+.u-text-ok { color: var(--iyi); }
+.u-text-sm { font-size: var(--fs-sm); }
+.u-text-xs { font-size: var(--fs-xs); }
+.u-touch-none { touch-action: none; }
+.u-w-full { width: 100%; }
+.u-wrap { flex-wrap: wrap; }
+
+/* --- Dinamik değerler: JS yalnız CSS değişkeni atar (style="--x:…"), görünüm burada --- */
+/* Hat rozetleri: accessibleBadgeStyle() → --line-color / --line-ink (WCAG AA kontrastlı). */
+[style*="--line-color"] { background: var(--line-color); color: var(--line-ink); }
+.u-bg-var { background: var(--bg); }
+.u-fg-var { color: var(--fg); }
+.u-border-l-var { border-left-color: var(--border-color); }
+.doluluk-bar > span[style*="--fill"] { width: var(--fill); background: var(--bg); }
+.pilot-swatch[style*="--bg"] { background: var(--bg); }
+.traffic-swatch { display: inline-block; width: 10px; height: 4px; border-radius: 2px; background: var(--bg); }
+.map-heading-34 { width: 34px; height: 34px; transform: rotate(var(--rot, 0deg)); pointer-events: none; }
+.map-heading-40 { position: absolute; inset: -6px; width: 40px; height: 40px; transform: rotate(var(--rot, 0deg)); pointer-events: none; }
+
+/* --- Durum sınıfları --- */
+.u-extrabold { font-weight: 800; }
+.u-text-warning { color: var(--uyari); }
+.u-muted { color: var(--soluk); }
+.u-bg-transparent { background: transparent; }
+.u-next-time { color: var(--yazi); border: 1px solid var(--cizgi); }
+.u-border-0 { border: 0; }
+.u-pointer { cursor: pointer; }
+.u-o-45 { opacity: 0.45; }
+.u-strike { text-decoration: line-through; }
+}

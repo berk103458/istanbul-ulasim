@@ -545,7 +545,10 @@ describe("Viewport yakınlaştırma/kaydırma ve etkileşimli bağlama (mountRai
     });
 
     assert.match(container.innerHTML, /data-schematic-action="zoom-in"/);
-    assert.match(container.innerHTML, /min-width:44px;min-height:44px/);
+    // Faz 3: 44 px dokunma hedefi inline stil yerine u-tap yardımcı sınıfıyla (--tap: 44px).
+    assert.match(container.innerHTML, /class="u-tap btn kucuk" data-schematic-action="zoom-in"/);
+    const utilCss = fs.readFileSync(new URL("../../src/styles/utilities.css", import.meta.url), "utf8");
+    assert.match(utilCss, /\.u-tap \{ min-width: var\(--tap\); min-height: var\(--tap\); \}/);
 
     // + düğmesi tıklaması
     emit("click", {
