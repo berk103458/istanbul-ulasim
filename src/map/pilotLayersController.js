@@ -18,6 +18,7 @@ import {
   tPilot,
 } from "./pilotLayersI18n.js";
 import { esc as escHtml } from "../ui/html.js";
+import { safeColor } from "../views/a11y.js";
 
 export const PILOT_LAYER_IDS = Object.freeze([
   "deniz",
@@ -746,7 +747,7 @@ export function renderPilotSelectorHTML(snapshot, opts = {}) {
       <li class="pilot-row${summary.enabled ? " pilot-row--active" : ""}" data-pilot-layer="${escHtml(layerId)}">
         <div class="pilot-row-info">
           <div class="pilot-row-title">
-            <span class="pilot-swatch${meta.dashArray ? " pilot-swatch--dashed" : ""}" style="background:${escHtml(meta.color)}" aria-hidden="true"></span>
+            <span class="pilot-swatch${meta.dashArray ? " pilot-swatch--dashed" : ""}" style="--bg:${escHtml(safeColor(meta.color))}" aria-hidden="true"></span>
             <span>${escHtml(title)}</span>
           </div>
           <div class="pilot-row-desc" id="${escHtml(descId)}">${escHtml(desc)}</div>

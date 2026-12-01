@@ -11,6 +11,7 @@ import { EtaEngine } from "../engines/etaEngine.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { esc } from "../ui/html.js";
+import { emptyState, button } from "../ui/components/index.js";
 import { bas, metre, saat, renkKod, metrobusMu } from "../ui/format.js";
 import {
   describeEtaTrust,
@@ -22,7 +23,7 @@ import {
   summarizeVehiclesFreshness,
 } from "../ui/etaIndicators.js";
 import { otobusSatiriHTML } from "./nearbyView.js";
-import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
+import { accessibleBadgeStyle, bindKeyboardActivators, safeColor } from "./a11y.js";
 
 function dayLabel(code) {
   if (code === "C") return t("bus.daySaturday");
@@ -121,11 +122,11 @@ export function createBusView(S, mc, callbacks) {
         .concat(hatlar.filter((h) => !h.kod.startsWith(q) && (h.kod.includes(q) || h.ad.toLocaleUpperCase("tr").includes(q))))
         .slice(0, 40);
       html += `<div class="baslik-satir"><h2>${esc(t("bus.results"))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: bulunan.length }))}</span></div>`;
-      html += `<div class="liste">${bulunan.map(satir).join("") || `<div class="bos">${esc(t("bus.noMatch"))}</div>`}</div>`;
+      html += `<div class="liste">${bulunan.map(satir).join("") || `${emptyState({ message: t("bus.noMatch") })}`}</div>`;
     } else if (kat === "duyuru") {
       const duyurulu = hatlar.filter((h) => duyuruMap.has(h.kod));
       html += `<div class="baslik-satir"><h2>${esc(t("bus.annLines"))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: duyurulu.length }))}</span></div>`;
-      html += `<div class="liste">${duyurulu.map(satir).join("") || `<div class="bos">${esc(t("bus.noAnn"))}</div>`}</div>`;
+      html += `<div class="liste">${duyurulu.map(satir).join("") || `${emptyState({ message: t("bus.noAnn") })}`}</div>`;
     } else if (kat === "mb") {
       const mb = hatlar.filter(metrobusMu).sort((a, b) => a.kod.localeCompare(b.kod, "tr"));
       html += `<div class="baslik-satir"><h2>${esc(t("bus.mbLines"))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: mb.length }))}</span></div>`;
@@ -136,7 +137,7 @@ export function createBusView(S, mc, callbacks) {
       html += `
         <div class="baslik-satir">
           <h2>${esc(t("bus.favLines"))}</h2>
-          <span style="display:flex;align-items:center;gap:8px">
+          <span class="u-flex u-items-center u-gap-8">
             <span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span>
             <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
           </span>
@@ -155,15 +156,15 @@ export function createBusView(S, mc, callbacks) {
       }
       if (!favs.length && activeFolder) {
         html += `
-          <div class="bos">
-            <div>${esc(t("favorites.emptyFolderLines", { name: activeFolder.name }))}</div>
-            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">
-              <button type="button" class="btn kucuk birincil" data-klasor-yonet="${esc(activeFolder.id)}">${esc(t("favorites.editMembers"))}</button>
-              <button type="button" class="btn kucuk" data-fav-klasor="">${esc(t("favorites.clearFilter"))}</button>
-            </div>
-          </div>`;
+          ${emptyState({
+            message: t("favorites.emptyFolderLines", { name: activeFolder.name }),
+            actions: [
+              button({ label: t("favorites.editMembers"), size: "kucuk", variant: "birincil", attrs: { "data-klasor-yonet": activeFolder.id } }),
+              button({ label: t("favorites.clearFilter"), size: "kucuk", attrs: { "data-fav-klasor": "" } }),
+            ],
+          })}`;
       } else {
-        html += `<div class="liste">${favs.map(satir).join("") || `<div class="bos">${esc(t("bus.noFavShort"))}</div>`}</div>`;
+        html += `<div class="liste">${favs.map(satir).join("") || `${emptyState({ message: t("bus.noFavShort") })}`}</div>`;
       }
     } else {
       const favs = S.favoriler.map((k) => hatlar.find((h) => h.kod === k) || { kod: k, ad: "" });
@@ -172,11 +173,11 @@ export function createBusView(S, mc, callbacks) {
           <h2>${esc(t("bus.favLines"))}</h2>
           <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
         </div>`;
-      html += `<div class="liste">${favs.map(satir).join("") || `<div class="bos">${esc(t("bus.noFavShort"))}</div>`}</div>`;
+      html += `<div class="liste">${favs.map(satir).join("") || `${emptyState({ message: t("bus.noFavShort") })}`}</div>`;
       const mb = hatlar.filter(metrobusMu).sort((a, b) => a.kod.localeCompare(b.kod, "tr"));
       html += `<div class="baslik-satir"><h2>${esc(t("bus.mbLines"))}</h2></div>`;
       html += `<div class="liste">${mb.map(satir).join("")}</div>`;
-      html += `<p class="alt" style="margin-top:12px">${esc(t("bus.totalInfo", { n: hatlar.length }))}</p>`;
+      html += `<p class="u-mt-12 alt">${esc(t("bus.totalInfo", { n: hatlar.length }))}</p>`;
     }
 
     return html;
@@ -231,9 +232,9 @@ export function createBusView(S, mc, callbacks) {
     const folderBtn = fav
       ? `<button type="button" class="btn ikon" data-klasor-yonet-hat="${esc(hat)}" title="${esc(t("favorites.lineFolders"))}" aria-label="${esc(t("favorites.lineFolders"))}">${iconSvg("folder", 18)}</button>`
       : "";
-    const favBtn = `<span style="display:inline-flex;align-items:center;gap:4px">${folderBtn}<button type="button" class="btn ikon fav-btn" data-fav="${esc(hat)}" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${fav ? "true" : "false"}">${iconSvg(fav ? "starFill" : "star", 22)}</button></span>`;
+    const favBtn = `<span class="u-inline-flex u-items-center u-gap-4">${folderBtn}<button type="button" class="btn ikon fav-btn" data-fav="${esc(hat)}" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${fav ? "true" : "false"}">${iconSvg(fav ? "starFill" : "star", 22)}</button></span>`;
     let html = callbacks.baslikHTML(
-      `<span class="rozet" style="${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 14)} ${esc(hat)}</span> <span style="font-size:15px">${esc(bas(b.ad || ""))}</span>`,
+      `<span class="rozet" style="${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 14)} ${esc(hat)}</span> <span class="u-text-md">${esc(bas(b.ad || ""))}</span>`,
       true,
       favBtn
     );
@@ -260,7 +261,7 @@ export function createBusView(S, mc, callbacks) {
         ? `<span class="durum-rozet soluk">${esc(t("eta.gpsUnknown"))}</span>`
         : `<span class="durum-rozet soluk">${esc(t("eta.noLiveVehicle"))}</span>`;
 
-    html += `<div class="alt" style="margin-bottom:8px">${[
+    html += `<div class="u-mb-8 alt">${[
       b.km ? b.km.toFixed(1) + " km" : "",
       b.dk ? t("bus.tripDuration", { n: Math.round(b.dk) }) : "",
       b.tarife ? bas(b.tarife) : "",
@@ -309,15 +310,15 @@ export function createBusView(S, mc, callbacks) {
           ? `<div class="alt"><span class="durum-rozet tarife">${esc(t("eta.sourceSchedule"))}</span> ${esc(t("bus.scheduleEstimate", { time: sonraki }))}</div>`
           : `<div class="alt">${esc(liveErr ? liveErrText : t("nearby.noApproaching"))}</div>`;
       html += `
-        <div class="kart" style="margin-bottom:10px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <div class="alt">${esc(h.secili ? t("nearby.myStop") : t("nearby.nearestStop"))}: <b style="color:var(--yazi)">${esc(bas(h.d.ad))}</b>${h.metre != null ? " · " + metre(h.metre) : ""}</div>
+        <div class="u-mb-10 kart">
+          <div class="u-flex u-items-center u-justify-between u-gap-8 u-wrap">
+            <div class="alt">${esc(h.secili ? t("nearby.myStop") : t("nearby.nearestStop"))}: <b class="u-ink">${esc(bas(h.d.ad))}</b>${h.metre != null ? " · " + metre(h.metre) : ""}</div>
             <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(hat)}" data-bildir-durak="${esc(h.d.kod)}" data-bildir-ad="${esc(bas(h.d.ad))}" data-bildir-yon="${esc(p.yon)}" aria-pressed="${watched ? "true" : "false"}">🔔 ${esc(watched ? t("eta.notifying") : t("eta.notify3m"))}</button>
           </div>
-          <div class="liste" style="margin-top:6px">${gel.length ? gel.map((x) => otobusSatiriHTML(hat, x)).join("") : emptyApproachingHTML}</div>
+          <div class="u-mt-6 liste">${gel.length ? gel.map((x) => otobusSatiriHTML(hat, x)).join("") : emptyApproachingHTML}</div>
         </div>`;
     } else {
-      html += `<div class="alt" style="margin-bottom:8px">${esc(t("bus.pickStopHint"))}</div>`;
+      html += `<div class="u-mb-8 alt">${esc(t("bus.pickStopHint"))}</div>`;
     }
 
     // Timetable
@@ -330,7 +331,7 @@ export function createBusView(S, mc, callbacks) {
       })
       .join("")}</div>`;
 
-    html += `<div class="kart" style="margin-bottom:12px">`;
+    html += `<div class="u-mb-12 kart">`;
     if (saatler.length) {
       if (sonraki) {
         const remaining = Zaman.dk(sonraki) - simdi;
@@ -339,13 +340,13 @@ export function createBusView(S, mc, callbacks) {
           : remaining < 60
           ? t("bus.departureIn", { n: remaining })
           : t("bus.departureInHours", { h: Math.floor(remaining / 60), m: remaining % 60 });
-        html += `<div class="alt"><span class="durum-rozet tarife">${esc(t("eta.sourceSchedule"))}</span> ${esc(t("bus.nextDep"))} <b style="color:var(--yazi)">${esc(sonraki)}</b> · ${esc(countdown)}</div>`;
+        html += `<div class="alt"><span class="durum-rozet tarife">${esc(t("eta.sourceSchedule"))}</span> ${esc(t("bus.nextDep"))} <b class="u-ink">${esc(sonraki)}</b> · ${esc(countdown)}</div>`;
       }
-      html += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${saatler
+      html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${saatler
         .map((s) => {
           const gecti = bugun && Zaman.dk(s) < simdi;
           const isNext = s === sonraki;
-          return `<span class="sure tarife" style="${gecti ? "background:transparent" : isNext ? "color:var(--yazi);border:1px solid var(--cizgi)" : ""}">${esc(s)}</span>`;
+          return `<span class="sure tarife${gecti ? " u-bg-transparent" : isNext ? " u-next-time" : ""}">${esc(s)}</span>`;
         })
         .join("")}</div>`;
     } else {
@@ -391,7 +392,7 @@ export function createBusView(S, mc, callbacks) {
       for (const k of (arada[i] || []).sort((x, y) => y.yer.oran - x.yer.oran)) {
         const staleCls = k.trust?.isStale ? " eski" : "";
         lis += `
-          <li class="tik" role="button" tabindex="0" data-arac="${esc(k.a.kapino)}" style="padding-left:8px">
+          <li class="u-pl-8 tik" role="button" tabindex="0" data-arac="${esc(k.a.kapino)}">
             <span class="arac-cip${staleCls}" style="${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 12)} ${esc(k.a.kapino)}</span>
             <span class="alt">${esc(t("bus.toStopDist", { ad: bas(d.ad), m: metre(k.yer.metre) }))}${kalanYazi(k)}</span>
           </li>`;
@@ -400,8 +401,8 @@ export function createBusView(S, mc, callbacks) {
       lis += `
         <li data-durak="${i}" role="button" tabindex="0" class="tik ${h && h.i === i ? "aktif" : ""}">
           <span>${esc(bas(d.ad))}</span>
-          <span style="display:flex;align-items:center;gap:6px">
-            ${bu.map((k) => `<button type="button" class="arac-cip${k.trust?.isStale ? " eski" : ""}" data-arac="${esc(k.a.kapino)}" style="border:0;cursor:pointer;${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 12)} ${esc(k.a.kapino)}</button>`).join("")}
+          <span class="u-flex u-items-center u-gap-6">
+            ${bu.map((k) => `<button type="button" class="u-border-0 u-pointer arac-cip${k.trust?.isStale ? " eski" : ""}" data-arac="${esc(k.a.kapino)}" style="${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 12)} ${esc(k.a.kapino)}</button>`).join("")}
           </span>
         </li>`;
     });
@@ -459,7 +460,7 @@ export function createBusView(S, mc, callbacks) {
     }
 
     const baslik = callbacks.baslikHTML(
-      `<span class="rozet" style="${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 14)} ${esc(p.hat)}</span> <span style="font-size:15px">${esc(t("bus.vehicleLabel", { id: p.kapino }))}</span>`,
+      `<span class="rozet" style="${accessibleBadgeStyle(v.renk)}">${iconSvg(v.mb ? "mb" : "otobus", 14)} ${esc(p.hat)}</span> <span class="u-text-md">${esc(t("bus.vehicleLabel", { id: p.kapino }))}</span>`,
       true
     );
 
@@ -469,7 +470,7 @@ export function createBusView(S, mc, callbacks) {
       : "";
 
     if (!a) {
-      return baslik + liveErrBanner + `<div class="bos">${esc(t("bus.vehicleMissing"))}</div>`;
+      return baslik + liveErrBanner + `${emptyState({ message: t("bus.vehicleMissing") })}`;
     }
 
     const liste = v.duraklar?.[a.yon] || [];
@@ -513,7 +514,7 @@ export function createBusView(S, mc, callbacks) {
     const gpsAgeSpan = renderGpsAgeHTML(refTrust, { prefix: false, liveMs: validMs });
     const lastUpdateDetail =
       refTrust.sonGuncellemeSn != null && validMs != null
-        ? `<b style="color:var(--yazi)">${esc(gpsClock.format(validMs))}</b> · ${gpsAgeSpan}`
+        ? `<b class="u-ink">${esc(gpsClock.format(validMs))}</b> · ${gpsAgeSpan}`
         : gpsAgeSpan;
 
     let kart = `${liveErrBanner}<div class="kart">`;
@@ -521,20 +522,20 @@ export function createBusView(S, mc, callbacks) {
       kart += `<div class="eta-not">${iconSvg("alert", 14)} <span>${esc(t("bus.lastSeenNotice"))}</span></div>`;
     }
     if (liste.length) {
-      kart += `<div class="bas" style="justify-content:space-between"><span>→ ${esc(bas(liste[liste.length - 1].ad))}</span><span style="display:flex;gap:4px;flex-wrap:wrap">${badges.join("")}</span></div>`;
+      kart += `<div class="u-justify-between bas"><span>→ ${esc(bas(liste[liste.length - 1].ad))}</span><span class="u-flex u-gap-4 u-wrap">${badges.join("")}</span></div>`;
     } else if (badges.length) {
       kart += `<div class="eta-guven-serit">${badges.join("")}</div>`;
     }
     if (v.bilgi?.ad) kart += `<div class="alt">${esc(bas(v.bilgi.ad))}</div>`;
     kart += `<div class="alt">${esc(t("eta.lastUpdate"))}: ${lastUpdateDetail}${a.hiz != null ? ` · ~${Math.round(a.hiz)} ${esc(t("unit.kmh"))}` : ""}</div>`;
     if (plaka || operator) {
-      kart += `<div class="alt">${plaka ? `${esc(t("eta.plate"))}: <b style="color:var(--yazi)">${esc(plaka)}</b>` : ""}${plaka && operator ? " · " : ""}${operator ? `${esc(t("eta.operator"))}: <b style="color:var(--yazi)">${esc(operator)}</b>` : ""}</div>`;
+      kart += `<div class="alt">${plaka ? `${esc(t("eta.plate"))}: <b class="u-ink">${esc(plaka)}</b>` : ""}${plaka && operator ? " · " : ""}${operator ? `${esc(t("eta.operator"))}: <b class="u-ink">${esc(operator)}</b>` : ""}</div>`;
     }
 
     const yer = liste.length ? mc.aracYeri(liste, a) : null;
     if (yer) {
-      kart += `<div class="kart" style="background:var(--kart-2);margin:6px 0">
-        <div class="alt">${iconSvg("konum", 14)} <b style="color:var(--yazi)">${esc(t("bus.nowAt"))}</b> ${
+      kart += `<div class="u-bg-surface-2 u-my-6 kart">
+        <div class="alt">${iconSvg("konum", 14)} <b class="u-ink">${esc(t("bus.nowAt"))}</b> ${
         yer.durakta != null
           ? esc(t("bus.atStop", { ad: bas(liste[yer.durakta].ad) }))
           : yer.sonraki > 0
@@ -577,20 +578,20 @@ export function createBusView(S, mc, callbacks) {
       const liveEtaAttr = etaTrust?.canSurgicalUpdate ? ` data-live-eta="${esc(key)}"` : "";
 
       kart += `<div class="kart eta-detay-kart ${cardVariant}">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div class="u-flex u-items-center u-justify-between u-gap-8 u-wrap">
           <div class="alt">${esc(hd.secili ? t("nearby.myStop") : t("nearby.nearestStop"))} (${esc(bas(hd.d.ad))})</div>
           <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(p.hat)}" data-bildir-durak="${esc(hd.d.kod)}" data-bildir-ad="${esc(bas(hd.d.ad))}" data-bildir-yon="${esc(a.yon)}" aria-pressed="${watched ? "true" : "false"}">🔔 ${esc(watched ? t("eta.notifying") : t("eta.notify3m"))}</button>
         </div>
         ${
           tEta && etaTrust
-            ? `<div class="bas" style="color:${etaHeadlineColor};font-size:20px"${liveEtaAttr}>${esc(etaTrust.pillText)} <span class="alt">${esc(t("eta.stopsAway", { n: tEta.durakSayisi }))} · ${metre(tEta.metre)}${clockText ? ` · ${esc(clockText)}` : ""}</span></div>
+            ? `<div class="u-fg-var u-text-xl bas" style="--fg:${etaHeadlineColor}"${liveEtaAttr}>${esc(etaTrust.pillText)} <span class="alt">${esc(t("eta.stopsAway", { n: tEta.durakSayisi }))} · ${metre(tEta.metre)}${clockText ? ` · ${esc(clockText)}` : ""}</span></div>
                <div class="eta-guven-serit">
                  ${renderTrustBadgesHTML(etaTrust, { compact: false, showOnTime: true })}
                  ${renderGpsAgeHTML(etaTrust, { prefix: true, liveMs: validMs })}
                  ${delayBadge}
                </div>
                ${etaTrust.notice ? `<div class="eta-not">${iconSvg("alert", 14)} <span>${esc(etaTrust.notice)}</span></div>` : ""}
-               <div class="alt" style="margin-top:4px;gap:8px;flex-wrap:wrap">
+               <div class="u-mt-4 u-gap-8 u-wrap alt">
                  <span>${esc(t("eta.speed"))}: <b>${esc(speedVal)}</b></span>
                  <span>· ${esc(t("eta.trafficImpact"))}: <b>${esc(trafficFactor)}</b></span>
                  <span>· ${esc(t("eta.stopDwell"))}: <b>${esc(dwellMin)}</b></span>
@@ -608,22 +609,22 @@ export function createBusView(S, mc, callbacks) {
       for (let i = s; i <= son && satirlar.length < 5; i++) {
         const tItem = tah(i);
         if (tItem && Number.isFinite(tItem.dakika)) {
-          satirlar.push(`<div class="alt" style="justify-content:space-between;width:100%"><span>${esc(bas(liste[i].ad))}</span><b style="color:${approxPrefix ? "var(--soluk)" : "var(--yazi)"}">${approxPrefix}${saat(simdi + tItem.dakika)}</b></div>`);
+          satirlar.push(`<div class="u-justify-between u-w-full alt"><span>${esc(bas(liste[i].ad))}</span><b class="${approxPrefix ? "u-muted" : "u-ink"}">${approxPrefix}${saat(simdi + tItem.dakika)}</b></div>`);
         }
       }
       const yuzde = Math.round((s / Math.max(1, son)) * 100);
       kart += `
-        <div class="baslik-satir" style="margin:6px 0 4px"><h3>${esc(t("bus.nextStops"))}</h3><span class="soluk">${esc(t("bus.remaining", { n: son - s + 1 }))}</span></div>
+        <div class="u-m-6-0-4 baslik-satir"><h3>${esc(t("bus.nextStops"))}</h3><span class="soluk">${esc(t("bus.remaining", { n: son - s + 1 }))}</span></div>
         ${satirlar.join("")}
-        <div class="doluluk-bar"><span style="width:${yuzde}%;background:${esc(v.renk)}"></span></div>
-        <div class="alt" style="justify-content:space-between"><span>${esc(bas(liste[0].ad))}</span><span>%${yuzde}</span></div>`;
+        <div class="doluluk-bar"><span style="--fill:${yuzde}%;--bg:${esc(safeColor(v.renk))}"></span></div>
+        <div class="u-justify-between alt"><span>${esc(bas(liste[0].ad))}</span><span>%${yuzde}</span></div>`;
     }
 
     const tracking = mc.getTakipArac() === key;
     kart += `
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button type="button" class="btn" style="flex:1" data-ak="takip" aria-pressed="${tracking ? "true" : "false"}">${esc(tracking ? t("bus.following") : t("bus.followMap"))}</button>
-        <button type="button" class="btn birincil" style="flex:1" data-ak="hat" data-akhat="${esc(p.hat)}" data-akyon="${esc(a.yon)}">${esc(t("bus.linePage"))}</button>
+      <div class="u-flex u-gap-8 u-mt-10">
+        <button type="button" class="u-grow btn" data-ak="takip" aria-pressed="${tracking ? "true" : "false"}">${esc(tracking ? t("bus.following") : t("bus.followMap"))}</button>
+        <button type="button" class="u-grow btn birincil" data-ak="hat" data-akhat="${esc(p.hat)}" data-akyon="${esc(a.yon)}">${esc(t("bus.linePage"))}</button>
       </div>
     </div>`;
 

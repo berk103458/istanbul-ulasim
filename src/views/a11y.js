@@ -39,33 +39,25 @@ const WHITE_LUM = 1;
 const DARK_LUM = relativeLuminance(17, 24, 39); // #111827
 
 /**
- * Returns an inline CSS style string ("background:...;color:...") guaranteed to
- * satisfy WCAG AA (>= 4.5:1) contrast for small badge text.
+ * Rozet zemin ve yazı rengini WCAG AA (>= 4.5:1) kontrastla hesaplar: { bg, ink }.
+ * Geçersiz ya da güvensiz renk değerleri (API'den gelebilir) vurgu rengine düşer.
  */
-export function accessibleBadgeStyle(bgColor) {
+export function badgeColors(bgColor) {
   const raw = String(bgColor || "").trim();
-  if (!raw) return "background:var(--vurgu);color:var(--vurgu-yazi)";
+  if (!raw || !isSafeCssColor(raw)) return { bg: "var(--vurgu)", ink: "var(--vurgu-yazi)" };
   if (raw.startsWith("var(")) {
-    if (raw.includes("--uyari") || raw.includes("--iyi") || raw.includes("--hata")) {
-      return `background:${raw};color:var(--pin-yazi)`;
-    }
-    if (raw.includes("--vurgu")) {
-      return `background:${raw};color:var(--vurgu-yazi)`;
-    }
-    return `background:${raw};color:#ffffff`;
+    if (raw.includes("--uyari") || raw.includes("--iyi") || raw.includes("--hata")) return { bg: raw, ink: "var(--pin-yazi)" };
+    if (raw.includes("--vurgu")) return { bg: raw, ink: "var(--vurgu-yazi)" };
+    return { bg: raw, ink: "#ffffff" };
   }
 
   const parsed = parseColor(raw);
-  if (!parsed) return `background:${raw};color:#ffffff`;
+  if (!parsed) return { bg: raw, ink: "#ffffff" };
 
   let [r, g, b] = parsed;
   const lum = relativeLuminance(r, g, b);
-  if (contrastRatio(lum, WHITE_LUM) >= 4.6) {
-    return `background:${raw};color:#ffffff`;
-  }
-  if (contrastRatio(lum, DARK_LUM) >= 4.6 && lum >= 0.35) {
-    return `background:${raw};color:#111827`;
-  }
+  if (contrastRatio(lum, WHITE_LUM) >= 4.6) return { bg: raw, ink: "#ffffff" };
+  if (contrastRatio(lum, DARK_LUM) >= 4.6 && lum >= 0.35) return { bg: raw, ink: "#111827" };
 
   // Darken medium-brightness colors (e.g., M4 magenta #e91e76) slightly so #ffffff text >= 4.7:1
   for (let i = 0; i < 20; i++) {
@@ -74,7 +66,26 @@ export function accessibleBadgeStyle(bgColor) {
     b = Math.max(0, Math.floor(b * 0.92));
     if (contrastRatio(relativeLuminance(r, g, b), WHITE_LUM) >= 4.7) break;
   }
-  return `background:rgb(${r},${g},${b});color:#ffffff`;
+  return { bg: `rgb(${r},${g},${b})`, ink: "#ffffff" };
+}
+
+/** style="" içine konabilecek güvenli renk mi: #hex, rgb()/rgba(), hsl()/hsla(), var(--ad) ya da renk adı. */
+export function isSafeCssColor(value) {
+  return /^(#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\)|hsla?\([\d.,\s%deg]+\)|var\(--[\w-]+\)|[a-z]{3,20})$/i.test(String(value || "").trim());
+}
+
+/** Güvenli renk ya da yedek değer (style="--x:…" atamaları için). */
+export function safeColor(value, fallback = "var(--vurgu)") {
+  return isSafeCssColor(value) ? String(value).trim() : fallback;
+}
+
+/**
+ * Hat rozeti için style="" değeri: CSS değişkenleri --line-color ve --line-ink.
+ * utilities.css'teki [style*="--line-color"] kuralı bunları zemin ve yazı rengi yapar.
+ */
+export function accessibleBadgeStyle(bgColor) {
+  const { bg, ink } = badgeColors(bgColor);
+  return `--line-color:${bg};--line-ink:${ink}`;
 }
 
 let keyboardBound = false;

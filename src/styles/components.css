@@ -243,6 +243,15 @@
   border-radius: var(--radius);
 }
 
+/* emptyState/errorState eylem düğmeleri (src/ui/components/states.js) */
+.bos-eylemler {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
 /* ---------------- Transit Badges (.rozet) ---------------- */
 .rozet {
   display: inline-flex;

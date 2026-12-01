@@ -14,6 +14,7 @@ import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { esc } from "../ui/html.js";
+import { emptyState, button } from "../ui/components/index.js";
 import { bas, metre, renkKod, hataMesaji } from "../ui/format.js";
 import {
   describeEtaTrust,
@@ -164,7 +165,7 @@ export function createNearbyView(S, mc, callbacks) {
 
     if (hour >= 6 && hour < 12 && is) {
       items.push(`
-        <div class="kart satir tik" role="button" tabindex="0" data-akilli-rota="is" style="background:var(--vurgu-yumusak)">
+        <div class="u-bg-accent-soft kart satir tik" role="button" tabindex="0" data-akilli-rota="is">
           <div class="kart-sol">
             <div class="bas">${iconSvg("work", 15)} <span>${esc(t("nearby.goToWork"))} · ${esc(is.ad)}</span></div>
             <div class="alt">${esc(t("nearby.smartMorning", { ad: is.ad }))}</div>
@@ -173,7 +174,7 @@ export function createNearbyView(S, mc, callbacks) {
         </div>`);
     } else if (hour >= 16 && hour < 23 && ev) {
       items.push(`
-        <div class="kart satir tik" role="button" tabindex="0" data-akilli-rota="ev" style="background:var(--vurgu-yumusak)">
+        <div class="u-bg-accent-soft kart satir tik" role="button" tabindex="0" data-akilli-rota="ev">
           <div class="kart-sol">
             <div class="bas">${iconSvg("home", 15)} <span>${esc(t("nearby.goToHome"))} · ${esc(ev.ad)}</span></div>
             <div class="alt">${esc(t("nearby.smartEvening", { ad: ev.ad }))}</div>
@@ -186,7 +187,7 @@ export function createNearbyView(S, mc, callbacks) {
       items.push(`
         <div class="uyari-banner">
           <span>${iconSvg("alert", 15)} ${esc(t("nearby.heavyTrafficTip", { ti: Math.round(ti) }))}</span>
-          <span style="display:flex;gap:6px">
+          <span class="u-flex u-gap-6">
             <button type="button" class="btn kucuk" data-sekme="rayli">${iconSvg("metro", 13)} ${esc(t("nav.rayli"))}</button>
             <button type="button" class="btn kucuk" data-sekme="vapur">${iconSvg("vapur", 13)} ${esc(t("nav.vapur"))}</button>
           </span>
@@ -240,7 +241,7 @@ export function createNearbyView(S, mc, callbacks) {
       html: `
       <div class="baslik-satir">
         <h2>${esc(t("nearby.favStops"))}</h2>
-        <span style="display:flex;align-items:center;gap:8px">
+        <span class="u-flex u-items-center u-gap-8">
           <span class="soluk">${visibleStops.length}</span>
           ${!folders.length ? `<button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>` : ""}
         </span>
@@ -284,8 +285,8 @@ export function createNearbyView(S, mc, callbacks) {
           .map(
             (c) => `
           <div class="saglik-satir">
-            <span style="font-weight:600">${esc(c.name || c.ad || "")}</span>
-            <span style="display:flex;align-items:center;gap:6px">
+            <span class="u-semibold">${esc(c.name || c.ad || "")}</span>
+            <span class="u-flex u-items-center u-gap-6">
               ${c.speedKmh != null ? `<span class="alt">${Math.round(c.speedKmh)} ${esc(t("unit.kmh"))}</span>` : ""}
               <span class="durum-rozet ${badgeCls(c.level ?? 1)}">${esc(levelLabel(c.level ?? 1))}</span>
             </span>
@@ -294,11 +295,11 @@ export function createNearbyView(S, mc, callbacks) {
           .join("")}
         ${
           incList.length
-            ? `<div class="alt" style="margin-top:8px;font-weight:700">${esc(t("traffic.incidentsTitle"))}</div>` +
+            ? `<div class="u-mt-8 u-bold alt">${esc(t("traffic.incidentsTitle"))}</div>` +
               incList
                 .map(
                   (inc) => `
-                <div class="alt" style="margin-top:4px">
+                <div class="u-mt-4 alt">
                   ${iconSvg("alert", 13)} <span>${esc(inc.title || inc.road || inc.description || "")}</span>
                 </div>`
                 )
@@ -406,13 +407,13 @@ export function createNearbyView(S, mc, callbacks) {
     let html = callbacks.baslikHTML(esc(t("nearby.quickHubsTitle")), false, fleetBtn);
 
     if (isRemote) {
-      html += `<div class="alt" style="margin-bottom:8px">${iconSvg("konum", 14)} <b style="color:var(--yazi)">${esc(remoteArea.ad || t("nearby.thisArea"))}</b> ${esc(t("nearby.hubSelected"))} · <button type="button" class="btn kucuk" data-semt-temizle>${esc(S.ben ? t("nearby.backToLocation") : t("common.clear"))}</button></div>`;
+      html += `<div class="u-mb-8 alt">${iconSvg("konum", 14)} <b class="u-ink">${esc(remoteArea.ad || t("nearby.thisArea"))}</b> ${esc(t("nearby.hubSelected"))} · <button type="button" class="btn kucuk" data-semt-temizle>${esc(S.ben ? t("nearby.backToLocation") : t("common.clear"))}</button></div>`;
     } else if (S.ben) {
-      html += `<div class="alt" style="margin-bottom:8px">${esc(t("nearby.locLive", { acc: Math.round(S.ben.acc || 0) }))} <span class="canli">${esc(t("common.live"))}</span></div>`;
+      html += `<div class="u-mb-8 alt">${esc(t("nearby.locLive", { acc: Math.round(S.ben.acc || 0) }))} <span class="canli">${esc(t("common.live"))}</span></div>`;
     } else if (gpsPending) {
-      html += `<div class="alt" style="margin-bottom:8px">${iconSvg("konum", 13)} ${esc(t("nearby.locPending", { ad: refPoint.ad }))}</div>`;
+      html += `<div class="u-mb-8 alt">${iconSvg("konum", 13)} ${esc(t("nearby.locPending", { ad: refPoint.ad }))}</div>`;
     } else {
-      html += `<div class="alt" style="margin-bottom:8px">${esc(t("nearby.locMissing"))}</div>`;
+      html += `<div class="u-mb-8 alt">${esc(t("nearby.locMissing"))}</div>`;
     }
 
     if (S.konumHata) {
@@ -558,7 +559,7 @@ export function createNearbyView(S, mc, callbacks) {
         })
         .join("")}</div>`;
     } else if (isRemote) {
-      yakinHTML += `<div class="bos">${esc(t("discovery.areaEmpty"))}</div>`;
+      yakinHTML += `${emptyState({ message: t("discovery.areaEmpty") })}`;
     }
     yakinHTML += `</section>`;
 
@@ -571,7 +572,7 @@ export function createNearbyView(S, mc, callbacks) {
     let favHTML = `
       <div class="baslik-satir">
         <h2>${esc(t("nearby.favLines"))}</h2>
-        <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="u-flex u-items-center u-gap-8 u-wrap">
           ${activeBadgeHTML}
           <span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span>
           <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
@@ -585,15 +586,15 @@ export function createNearbyView(S, mc, callbacks) {
             ? t("favorites.emptyFolder", { name: activeFolder.name })
             : t("favorites.emptyFolderLines", { name: activeFolder.name });
         favHTML += `
-          <div class="bos">
-            <div>${esc(emptyText)}</div>
-            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">
-              <button type="button" class="btn kucuk birincil" data-klasor-yonet="${esc(activeFolder.id)}">${esc(t("favorites.editMembers"))}</button>
-              <button type="button" class="btn kucuk" data-fav-klasor="">${esc(t("favorites.clearFilter"))}</button>
-            </div>
-          </div>`;
+          ${emptyState({
+            message: emptyText,
+            actions: [
+              button({ label: t("favorites.editMembers"), size: "kucuk", variant: "birincil", attrs: { "data-klasor-yonet": activeFolder.id } }),
+              button({ label: t("favorites.clearFilter"), size: "kucuk", attrs: { "data-fav-klasor": "" } }),
+            ],
+          })}`;
       } else {
-        favHTML += `<div class="bos">${esc(t("nearby.noFavLines"))}</div>`;
+        favHTML += `${emptyState({ message: t("nearby.noFavLines") })}`;
       }
     } else {
       favHTML += `<div class="liste">`;
@@ -635,19 +636,19 @@ export function createNearbyView(S, mc, callbacks) {
               const a = S.arac.get(hat + "/" + gel[0].bus.kapino);
               if (a) noktalar.push([a.gor.lat, a.gor.lon]);
             }
-            govde = `<div class="alt">${esc(h.secili ? t("nearby.myStop") : t("nearby.nearestStop"))}: <b style="color:var(--yazi)">${esc(bas(h.d.ad))}</b>${h.metre != null ? " · " + metre(h.metre) : ""}</div>`;
+            govde = `<div class="alt">${esc(h.secili ? t("nearby.myStop") : t("nearby.nearestStop"))}: <b class="u-ink">${esc(bas(h.d.ad))}</b>${h.metre != null ? " · " + metre(h.metre) : ""}</div>`;
             govde +=
-              `<div class="liste" style="margin-top:4px">` +
+              `<div class="u-mt-4 liste">` +
               (gel.length ? gel.map((x) => otobusSatiriHTML(hat, x)).join("") : `<div class="alt">${esc(t("nearby.noApproaching"))}</div>`) +
               `</div>`;
           }
 
           favHTML += `
             <div class="kart">
-              <div class="bas tik" role="button" tabindex="0" data-hat="${esc(hat)}" style="justify-content:space-between">
-                <span style="display:flex;align-items:center;gap:8px;min-width:0">
+              <div class="u-justify-between bas tik" role="button" tabindex="0" data-hat="${esc(hat)}">
+                <span class="u-flex u-items-center u-gap-8 u-min-w-0">
                   <span class="rozet" style="${accessibleBadgeStyle(v.renk)}">${esc(hat)}</span>
-                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">→ ${esc(bas(liste[liste.length - 1].ad))}</span>
+                  <span class="u-overflow-hidden u-ellipsis u-nowrap">→ ${esc(bas(liste[liste.length - 1].ad))}</span>
                   ${duyuruBadge}
                 </span>
                 ${iconSvg("chevronRight", 16)}
@@ -676,7 +677,7 @@ export function createNearbyView(S, mc, callbacks) {
       html +
       favHTML +
       corridorsHTML +
-      `<p class="alt" style="margin-top:14px">${esc(t("nearby.etaFootnote"))}</p>`
+      `<p class="u-mt-14 alt">${esc(t("nearby.etaFootnote"))}</p>`
     );
   }
 

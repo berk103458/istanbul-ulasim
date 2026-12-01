@@ -1,5 +1,6 @@
 import { getLang, t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
+import { skeleton } from "../ui/components/index.js";
 import { hataMesaji } from "../ui/format.js";
 import { iconSvg } from "../ui/icons.js";
 import { renderHomeHeader } from "../ui/appearance.js";
@@ -8,9 +9,9 @@ import "../styles/offlineRailScreen.css";
 
 export function baslikHTML(metin, geriVar, ek = "") {
   return `
-    <div class="baslik-satir" style="margin-top:4px">
-      <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
-        ${geriVar ? `<button class="btn ikon" data-geri aria-label="${esc(t("common.back"))}" style="width:36px;height:36px;min-width:36px">${iconSvg("chevronLeft", 18)}</button>` : ""}
+    <div class="u-mt-4 baslik-satir">
+      <div class="u-flex u-items-center u-gap-8 u-min-w-0 u-grow">
+        ${geriVar ? `<button class="u-square-36 btn ikon" data-geri aria-label="${esc(t("common.back"))}">${iconSvg("chevronLeft", 18)}</button>` : ""}
         <h2>${metin}</h2>
       </div>
       ${ek}
@@ -51,7 +52,7 @@ export function onYukle(b, g, ek = "") {
   if (!ic) return;
   ic.innerHTML =
     baslikHTML(b, g, ek) +
-    `<div class="skeleton skeleton-kart"></div><div class="skeleton skeleton-kart"></div><div class="skeleton skeleton-satir"></div>`;
+    `${skeleton({ cards: 2, rows: 1 })}`;
 }
 
 function railSchematicEntry() {

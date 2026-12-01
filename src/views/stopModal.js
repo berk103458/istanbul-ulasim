@@ -33,6 +33,7 @@ import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
 import { esc } from "../ui/html.js";
+import { emptyState, errorState } from "../ui/components/index.js";
 import { bas, metre, saat, renkKod, hataMesaji } from "../ui/format.js";
 import { summarizeOpenDataLayer } from "../map/mapController.js";
 import {
@@ -376,12 +377,12 @@ export function createStopModal(S, mc, callbacks = {}) {
 
     renderBox(`
       <div class="modal-baslik">
-        <div style="min-width:0;flex:1">
+        <div class="u-min-w-0 u-grow">
           <h3 id="modalBaslik">${baslikAd}</h3>
           <div id="modalDurakYon" class="stop-detail-dir"${initialDirLabel ? "" : " hidden"}>${initialDirLabel ? `<span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(initialDirLabel)}</span>` : ""}</div>
           <div class="alt">${esc(subtitle)}${mesafeYazi}</div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px">
+        <div class="u-flex u-items-center u-gap-6">
           <button type="button" class="btn kucuk ${favStop ? "birincil" : ""}" id="favDurakBtn" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${favStop ? "true" : "false"}">
             ${iconSvg(favStop ? "starFill" : "star", 15)}
           </button>
@@ -397,9 +398,9 @@ export function createStopModal(S, mc, callbacks = {}) {
         </div>
         ${mapAfterDepartures ? mapHTML : ""}
       </div>
-      <div style="display:flex;gap:8px;margin-top:12px">
-        <button type="button" class="btn" style="flex:1" data-durak-rota="nereden">${iconSvg("rota", 16)} ${esc(t("modal.routeFrom"))}</button>
-        <button type="button" class="btn birincil" style="flex:1" data-durak-rota="nereye">${iconSvg("konum", 16)} ${esc(t("modal.routeTo"))}</button>
+      <div class="u-flex u-gap-8 u-mt-12">
+        <button type="button" class="u-grow btn" data-durak-rota="nereden">${iconSvg("rota", 16)} ${esc(t("modal.routeFrom"))}</button>
+        <button type="button" class="u-grow btn birincil" data-durak-rota="nereye">${iconSvg("konum", 16)} ${esc(t("modal.routeTo"))}</button>
       </div>
     `, { kind: "stop" });
     const stopMap = document.querySelector("#stopContextMap");
@@ -432,7 +433,7 @@ export function createStopModal(S, mc, callbacks = {}) {
       const folders = favoriteFoldersFor(S);
       bar.removeAttribute("hidden");
       bar.innerHTML = `
-        <div class="alt" style="justify-content:space-between;width:100%">
+        <div class="u-justify-between u-w-full alt">
           <span>${iconSvg("folder", 14)} ${esc(t("favorites.stopFolders"))}</span>
           <button type="button" class="btn kucuk" id="durakKlasorYonetBtn">${iconSvg("plus", 13)} ${esc(t("favorites.folders"))}</button>
         </div>
@@ -448,7 +449,7 @@ export function createStopModal(S, mc, callbacks = {}) {
               </div>`
             : ""
         }
-        <div id="durakKlasorHata" class="alt" role="alert" style="color:var(--hata)" hidden></div>`;
+        <div id="durakKlasorHata" class="u-text-danger alt" role="alert" hidden></div>`;
 
       bar.querySelector("#durakKlasorYonetBtn")?.addEventListener("click", () => {
         openFavoriteFolders({ targetStop: savedStop });
@@ -580,12 +581,12 @@ export function createStopModal(S, mc, callbacks = {}) {
                 (a) => `
               <div class="duyuru">
                 <span class="duyuru-ikon">${iconSvg("alert", 16)}</span>
-                <div style="min-width:0;flex:1">
-                  <div class="bas" style="font-size:13px">
+                <div class="u-min-w-0 u-grow">
+                  <div class="u-text-sm bas">
                     ${a.hat ? `<span class="rozet" style="${accessibleBadgeStyle(renkKod(a.hat))}">${esc(a.hat)}</span>` : ""}
                     ${a.saat ? `<span class="alt">${esc(a.saat)}</span>` : ""}
                   </div>
-                  <div class="alt" style="color:var(--yazi);margin-top:2px">${esc(a.mesaj)}</div>
+                  <div class="u-ink u-mt-2 alt">${esc(a.mesaj)}</div>
                 </div>
               </div>`
               )
@@ -645,7 +646,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         (Core.gecerliKonum(stop) ? istasyonlar.find((s) => Core.mesafe(s, stop) < 120) : null);
       const hat = station ? hatlar.find((h) => h.id === station.hatId) : null;
       if (!station || !hat) {
-        govde.innerHTML = `<div class="bos">${esc(t("rail.stationDataError"))}</div>`;
+        govde.innerHTML = `${errorState({ message: t("rail.stationDataError") })}`;
         return;
       }
       updateModalDirection(inferRailStationDirection(station, istasyonlar));
@@ -668,7 +669,7 @@ export function createStopModal(S, mc, callbacks = {}) {
       const hatMap = new Map(hatlar.map((h) => [h.id, h]));
 
       let html = `
-        <div class="stop-passing-lines" style="margin-bottom:8px">
+        <div class="u-mb-8 stop-passing-lines">
           <span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${iconSvg("metro", 13)} ${esc(hat.ad)}</span>
           ${hat.ilk && hat.son ? `<span class="alt">${esc(t("rail.firstLast", { first: hat.ilk, last: hat.son }))}</span>` : ""}
         </div>`;
@@ -686,8 +687,8 @@ export function createStopModal(S, mc, callbacks = {}) {
           } else {
             const first = res.saatler[0];
             const rem = Zaman.kalan(first);
-            html += `<div class="alt">${esc(t("rail.nextTrain"))} <b style="color:var(--yazi)">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>`;
-            html += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${res.saatler
+            html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>`;
+            html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${res.saatler
               .slice(0, 8)
               .map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`)
               .join("")}</div>`;
@@ -696,7 +697,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         }
         html += `</div>`;
       } else {
-        html += `<div class="bos">${esc(t("modal.noDepartures"))}</div>`;
+        html += `${emptyState({ message: t("modal.noDepartures") })}`;
       }
 
       if (transfers.length) {
@@ -708,7 +709,7 @@ export function createStopModal(S, mc, callbacks = {}) {
           .join("")}</div></div>`;
       }
 
-      html += `<div style="margin-top:10px"><button type="button" class="btn kucuk" data-modal-ist="${esc(station.id)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
+      html += `<div class="u-mt-10"><button type="button" class="btn kucuk" data-modal-ist="${esc(station.id)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
       govde.innerHTML = html;
       bindModalNavigation(govde);
     }
@@ -728,7 +729,7 @@ export function createStopModal(S, mc, callbacks = {}) {
       }
       const station = mrIst[idx];
       if (!station) {
-        govde.innerHTML = `<div class="bos">${esc(t("rail.stationNotFoundDesc"))}</div>`;
+        govde.innerHTML = `${emptyState({ message: t("rail.stationNotFoundDesc") })}`;
         return;
       }
       updateModalDirection(inferMarmarayStationDirection({ ...station, idx }, mrIst));
@@ -738,7 +739,7 @@ export function createStopModal(S, mc, callbacks = {}) {
       const transfers = (metroIst || []).filter((x) => Core.mesafe(x, station) < 350);
 
       let html = `
-        <div class="stop-passing-lines" style="margin-bottom:8px">
+        <div class="u-mb-8 stop-passing-lines">
           <span class="rozet marmaray">${iconSvg("marmaray", 13)} MR</span>
           <span class="alt">${esc(t("rail.marmarayMeta"))}</span>
         </div>
@@ -750,8 +751,8 @@ export function createStopModal(S, mc, callbacks = {}) {
         html += `
           <div class="kart">
             <div class="bas">→ ${esc(t("rail.dirTo", { dest: dir.hedef }))}</div>
-            <div class="alt">${esc(t("rail.nextTrain"))} <b style="color:var(--yazi)">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+            <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>
+            <div class="u-flex u-wrap u-gap-6 u-mt-4">
               ${dir.saatler.slice(0, 8).map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`).join("")}
             </div>
           </div>`;
@@ -767,7 +768,7 @@ export function createStopModal(S, mc, callbacks = {}) {
           .join("")}</div></div>`;
       }
 
-      html += `<div style="margin-top:10px"><button type="button" class="btn kucuk" data-modal-ist="mr:${esc(station.ad)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
+      html += `<div class="u-mt-10"><button type="button" class="btn kucuk" data-modal-ist="mr:${esc(station.ad)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
       govde.innerHTML = html;
       bindModalNavigation(govde);
     }
@@ -873,7 +874,7 @@ export function createStopModal(S, mc, callbacks = {}) {
           ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
           ${tekil.slice(1, 12).map((dep) => renderStopBoardRowHTML(dep)).join("")}</div>`;
       } else {
-        html += `<div class="bos">${esc(t("modal.noDepartures"))}</div>`;
+        html += `${emptyState({ message: t("modal.noDepartures") })}`;
       }
 
       if (matchedLines.length) {
@@ -916,10 +917,10 @@ export function createStopModal(S, mc, callbacks = {}) {
       if (isStale()) return;
 
       let html = `
-        <div class="stop-passing-lines" style="margin-bottom:8px">
+        <div class="u-mb-8 stop-passing-lines">
           <span class="rozet" style="${accessibleBadgeStyle("var(--mod-aktarma)")}">${iconSvg("otobus", 13)} ${esc(t("discovery.minibusLabel"))}</span>
         </div>
-        <div class="bos">${esc(t("modal.minibusNoLive"))}</div>`;
+        ${emptyState({ message: t("modal.minibusNoLive") })}`;
 
       if (nearby.length) {
         html += `
@@ -1090,7 +1091,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         ? `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
             ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
             ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`
-        : `<div class="bos">${esc(t("modal.noDepartures"))}</div>`;
+        : `${emptyState({ message: t("modal.noDepartures") })}`;
 
       govde.innerHTML = departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
       bindModalNavigation(govde);
@@ -1117,22 +1118,22 @@ export function createStopModal(S, mc, callbacks = {}) {
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
       </div>
       <div class="kart">
-        <div class="bas" style="justify-content:space-between">
+        <div class="u-justify-between bas">
           <span>${esc(t("modal.isparkEmpty"))}</span>
           <span class="sure ${bosOran > 0.3 ? "yakin" : ""}">${esc(t("modal.isparkSpaces", { empty: bos, cap: park.kapasite || "–" }))}</span>
         </div>
-        <div class="doluluk-bar"><span style="width:${doluOran}%;background:${barRenk}"></span></div>
-        <div class="alt" style="justify-content:space-between;margin-top:4px">
+        <div class="doluluk-bar"><span style="--fill:${doluOran}%;--bg:${barRenk}"></span></div>
+        <div class="u-justify-between u-mt-4 alt">
           <span>${esc(t("modal.isparkOccupancy", { pct: doluOran }))}</span>
           <span>${esc(park.isOpen ? t("modal.isparkOpen") : t("modal.isparkClosed"))}</span>
         </div>
       </div>
       <div class="kart">
-        <div class="alt">${iconSvg("clock", 14)} ${esc(t("modal.isparkHours"))}: <b style="color:var(--yazi)">${esc(park.saatler || t("modal.ispark24h"))}</b></div>
-        ${park.ucretsizDk ? `<div class="alt">${esc(t("modal.isparkFree"))}: <b style="color:var(--yazi)">${esc(t("modal.isparkFirstMin", { n: park.ucretsizDk }))}</b></div>` : ""}
+        <div class="alt">${iconSvg("clock", 14)} ${esc(t("modal.isparkHours"))}: <b class="u-ink">${esc(park.saatler || t("modal.ispark24h"))}</b></div>
+        ${park.ucretsizDk ? `<div class="alt">${esc(t("modal.isparkFree"))}: <b class="u-ink">${esc(t("modal.isparkFirstMin", { n: park.ucretsizDk }))}</b></div>` : ""}
       </div>
-      <div style="display:flex;gap:8px;margin-top:12px">
-        <button type="button" class="btn birincil" style="flex:1" id="isparkRotaBtn">${iconSvg("rota", 16)} ${esc(t("modal.isparkRoute"))}</button>
+      <div class="u-flex u-gap-8 u-mt-12">
+        <button type="button" class="u-grow btn birincil" id="isparkRotaBtn">${iconSvg("rota", 16)} ${esc(t("modal.isparkRoute"))}</button>
       </div>
     `);
 
@@ -1256,12 +1257,12 @@ export function createStopModal(S, mc, callbacks = {}) {
               })
               .join("")}
           </div>`
-        : `<div class="bos">${esc(t("favorites.noFolders"))}</div>`;
+        : `${emptyState({ message: t("favorites.noFolders") })}`;
 
       renderBox(
         `
         <div class="modal-baslik">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+          <div class="u-flex u-items-center u-gap-8 u-min-w-0 u-grow">
             ${backBtn}
             <h3 id="modalBaslik">${iconSvg("folder", 18)} ${esc(t("favorites.manageFolders"))}</h3>
           </div>
@@ -1271,7 +1272,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         ${statusMsg ? `<div class="duyuru bilgi" id="klasorDurum" role="status" aria-live="polite"><span class="duyuru-ikon">${iconSvg("check", 16)}</span><span>${esc(statusMsg)}</span></div>` : '<div id="klasorDurum" class="sr-only" role="status" aria-live="polite"></div>'}
         ${errorMsg ? `<div class="duyuru hata" id="klasorHata" role="alert"><span class="duyuru-ikon">${iconSvg("alert", 16)}</span><span>${esc(errorMsg)}</span></div>` : ""}
 
-        <div class="kart" style="margin-bottom:12px">
+        <div class="u-mb-12 kart">
           <label class="alt" for="klasorAdInput">${esc(t("favorites.newFolderLabel"))}</label>
           <form class="klasor-form" id="klasorOlusturForm" novalidate>
             <input class="giris" id="klasorAdInput" type="text" maxlength="48" autocomplete="off" enterkeyhint="done" placeholder="${esc(t("favorites.newFolderPlaceholder"))}">
@@ -1493,7 +1494,7 @@ export function createStopModal(S, mc, callbacks = {}) {
       const info = health?.[p.key] || health?.providers?.[p.key];
       const st = info?.status ?? (info?.ok === true ? "ok" : info?.ok === false ? "down" : "ok");
       const lat = info?.latencyMs != null ? `<span class="alt">${Math.round(info.latencyMs)} ms</span>` : "";
-      return `<div class="saglik-satir"><span>${esc(p.label)}</span><span style="display:flex;align-items:center;gap:6px">${lat}${badge(st)}</span></div>`;
+      return `<div class="saglik-satir"><span>${esc(p.label)}</span><span class="u-flex u-items-center u-gap-6">${lat}${badge(st)}</span></div>`;
     });
 
     const gmStatus = gmaps?.available ? "ok" : gmaps?.configured === false ? "unconfigured" : "down";
@@ -1612,14 +1613,14 @@ export function createStopModal(S, mc, callbacks = {}) {
       </div>
 
       <div class="baslik-satir"><h3>${esc(t("settings.providerHealth"))}</h3></div>
-      <div class="kart" id="providerHealthBox" style="margin-bottom:10px">
+      <div class="u-mb-10 kart" id="providerHealthBox">
         ${renderHealthRows(null, null)}
       </div>
 
       <div class="baslik-satir"><h3>${esc(t("settings.proxy"))}</h3></div>
-      <div class="kart" style="margin-bottom:10px">
+      <div class="u-mb-10 kart">
         <label class="alt" for="proxyInput">${esc(t("settings.proxyHint"))}</label>
-        <div style="display:flex;gap:8px">
+        <div class="u-flex u-gap-8">
           <input class="giris" id="proxyInput" type="url" placeholder="https://ornek.pages.dev" value="${esc(proxy)}">
           <button type="button" class="btn" id="proxyKaydetBtn">${esc(t("common.save"))}</button>
         </div>
@@ -1631,7 +1632,7 @@ export function createStopModal(S, mc, callbacks = {}) {
       </div>
       <div class="kart yedek-kart" id="favYedekKart">
         <div class="alt">${esc(t("settings.backupDesc"))}</div>
-        <div class="alt" id="yedekOzet"><b style="color:var(--yazi)">${esc(t("favorites.backupSummary", counts))}</b></div>
+        <div class="alt" id="yedekOzet"><b class="u-ink">${esc(t("favorites.backupSummary", counts))}</b></div>
         <div class="yedek-aksiyonlar">
           <button type="button" class="btn birincil" id="favYedekIndirBtn">${iconSvg("download", 15)} ${esc(t("settings.backupExport"))}</button>
           <button type="button" class="btn" id="favYedekIceAktarBtn">${iconSvg("upload", 15)} ${esc(t("settings.backupImport"))}</button>
@@ -1648,7 +1649,7 @@ export function createStopModal(S, mc, callbacks = {}) {
         <span class="btn kucuk" aria-hidden="true">${iconSvg("refresh", 14)} ${esc(t("common.clear"))}</span>
       </button>
 
-      <div class="kart" style="margin-top:12px">
+      <div class="u-mt-12 kart">
         <div class="bas">${esc(t("settings.version", { version: appPackage.version.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
         <div class="alt">İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
       </div>
@@ -1780,7 +1781,7 @@ export function createStopModal(S, mc, callbacks = {}) {
     function updateBackupSummary() {
       const summaryEl = document.querySelector("#yedekOzet");
       if (!summaryEl) return;
-      summaryEl.innerHTML = `<b style="color:var(--yazi)">${esc(t("favorites.backupSummary", backupCounts(S)))}</b>`;
+      summaryEl.innerHTML = `<b class="u-ink">${esc(t("favorites.backupSummary", backupCounts(S)))}</b>`;
     }
 
     document.querySelector("#ayarKlasorYonetBtn")?.addEventListener("click", () => {

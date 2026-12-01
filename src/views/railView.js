@@ -14,6 +14,7 @@ import {
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
+import { emptyState, errorState } from "../ui/components/index.js";
 import { metre, saat, hataMesaji } from "../ui/format.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
 
@@ -178,7 +179,7 @@ export function createRailView(S, mc, callbacks) {
     const hatlar = await API.metro.hatlar();
     const hat = hatlar.find((h) => h.id === p.id);
     if (!hat) {
-      return callbacks.baslikHTML(esc(t("rail.lineNotFound")), true) + `<div class="bos">${esc(t("rail.lineNotFoundDesc"))}</div>`;
+      return callbacks.baslikHTML(esc(t("rail.lineNotFound")), true) + `${emptyState({ message: t("rail.lineNotFoundDesc") })}`;
     }
     if (ilk) {
       callbacks.onYukle(esc(hat.ad), true);
@@ -221,13 +222,13 @@ export function createRailView(S, mc, callbacks) {
     if (S.ben && ist.length) yakinId = ist[Core.enYakinIndex(ist, S.ben).index].id;
 
     let html = callbacks.baslikHTML(
-      `<span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${esc(hat.ad)}</span> <span style="font-size:15px">${esc(hat.uzun)}</span>`,
+      `<span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${esc(hat.ad)}</span> <span class="u-text-md">${esc(hat.uzun)}</span>`,
       true
     );
     html += durum
       .map((d) => `<div class="duyuru"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(d.metin)}</span></div>`)
       .join("");
-    html += `<div class="alt" style="margin-bottom:8px">${esc(t("rail.firstLast", { first: hat.ilk || "–", last: hat.son || "–" }))}${
+    html += `<div class="u-mb-8 alt">${esc(t("rail.firstLast", { first: hat.ilk || "–", last: hat.son || "–" }))}${
       p.trenSayisi != null ? ` · ${esc(t("rail.estTrainsOnMap", { n: p.trenSayisi }))}` : ""
     }</div>`;
     html += `<div class="baslik-satir"><h2>${esc(t("rail.stationsHeading", { n: ist.length }))}</h2><span class="soluk">${esc(t("rail.tapForTimes"))}</span></div>`;
@@ -276,10 +277,10 @@ export function createRailView(S, mc, callbacks) {
     if (S.ben && ist.length) yakinId = ist[Core.enYakinIndex(ist, S.ben).index].id;
 
     let html = callbacks.baslikHTML(
-      `<span class="rozet marmaray">${iconSvg("marmaray", 14)} MR</span> <span style="font-size:15px">Marmaray (Gebze – Halkalı)</span>`,
+      `<span class="rozet marmaray">${iconSvg("marmaray", 14)} MR</span> <span class="u-text-md">Marmaray (Gebze – Halkalı)</span>`,
       true
     );
-    html += `<div class="alt" style="margin-bottom:8px">${esc(t("rail.marmarayLineMeta", { n: p.trenSayisi ?? 0 }))}</div>`;
+    html += `<div class="u-mb-8 alt">${esc(t("rail.marmarayLineMeta", { n: p.trenSayisi ?? 0 }))}</div>`;
     html += `<div class="baslik-satir"><h2>${esc(t("rail.stationsHeading", { n: ist.length }))}</h2><span class="soluk">${esc(t("rail.tapForTimes"))}</span></div>`;
     html += `<div class="kart"><ol class="duraklar">${ist
       .map(
@@ -301,7 +302,7 @@ export function createRailView(S, mc, callbacks) {
     const s = tum.find((x) => x.id === p.id);
     const hat = s && hatlar.find((h) => h.id === s.hatId);
     if (!s || !hat) {
-      return callbacks.baslikHTML(esc(t("rail.stationNotFound")), true) + `<div class="bos">${esc(t("rail.stationDataError"))}</div>`;
+      return callbacks.baslikHTML(esc(t("rail.stationNotFound")), true) + `${errorState({ message: t("rail.stationDataError") })}`;
     }
 
     if (ilk) {
@@ -326,17 +327,17 @@ export function createRailView(S, mc, callbacks) {
 
     const aktarma = tum.filter((x) => x.hatId !== s.hatId && Core.mesafe(x, s) < 250);
     let html = callbacks.baslikHTML(`<span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${esc(hat.ad)}</span> ${esc(s.ad)}`, true);
-    if (S.ben) html += `<div class="alt" style="margin-bottom:8px">${esc(t("rail.distanceFromYou", { m: metre(Core.mesafe(S.ben, s)) }))}</div>`;
+    if (S.ben) html += `<div class="u-mb-8 alt">${esc(t("rail.distanceFromYou", { m: metre(Core.mesafe(S.ben, s)) }))}</div>`;
 
     for (const { y, t: tt, e } of ss) {
-      html += `<div class="baslik-satir"><h2>→ ${esc(tt?.hedef || y.ad.split("->").pop())}</h2></div><div class="kart" style="margin-bottom:10px">`;
+      html += `<div class="baslik-satir"><h2>→ ${esc(tt?.hedef || y.ad.split("->").pop())}</h2></div><div class="u-mb-10 kart">`;
       if (e) {
         html += `<div class="duyuru hata"><span class="duyuru-ikon">${iconSvg("alert", 16)}</span><span>${esc(hataMesaji(e))}</span></div>`;
       } else if (!tt.saatler.length) {
         html += `<div class="alt">${esc(t("rail.noUpcoming"))}</div>`;
       } else {
-        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b style="color:var(--yazi)">${esc(tt.saatler[0])}</b> · ${Zaman.kalanYazi(Zaman.kalan(tt.saatler[0]))} ${esc(t("bus.later"))}</div>`;
-        html += `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${tt.saatler
+        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(tt.saatler[0])}</b> · ${Zaman.kalanYazi(Zaman.kalan(tt.saatler[0]))} ${esc(t("bus.later"))}</div>`;
+        html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${tt.saatler
           .map((x, i) => `<span class="sure ${i === 0 ? "" : "tarife"}">${esc(x)}</span>`)
           .join("")}</div>`;
       }
@@ -365,7 +366,7 @@ export function createRailView(S, mc, callbacks) {
     const idx = ist.findIndex((s) => s.ad === ad);
     const s = ist[idx];
     if (!s) {
-      return callbacks.baslikHTML(esc(t("rail.marmarayStation")), true) + `<div class="bos">${esc(t("rail.stationNotFoundDesc"))}</div>`;
+      return callbacks.baslikHTML(esc(t("rail.marmarayStation")), true) + `${emptyState({ message: t("rail.stationNotFoundDesc") })}`;
     }
 
     if (ilk) {
@@ -384,16 +385,16 @@ export function createRailView(S, mc, callbacks) {
     const aktarma = (metroIst || []).filter((x) => Core.mesafe(x, s) < 350);
 
     let html = callbacks.baslikHTML(`<span class="rozet marmaray">${iconSvg("marmaray", 14)} MR</span> ${esc(s.ad)}`, true);
-    if (S.ben) html += `<div class="alt" style="margin-bottom:8px">${esc(t("rail.distanceFromYou", { m: metre(Core.mesafe(S.ben, s)) }))}</div>`;
+    if (S.ben) html += `<div class="u-mb-8 alt">${esc(t("rail.distanceFromYou", { m: metre(Core.mesafe(S.ben, s)) }))}</div>`;
 
     const yonKutu = (baslik, liste) => {
       if (!liste.length) return "";
       const ilkK = liste[0];
       return `
         <div class="baslik-satir"><h2>→ ${esc(baslik)}</h2><span class="soluk">${esc(ilkK.tur)}</span></div>
-        <div class="kart" style="margin-bottom:10px">
-          <div class="alt">${esc(t("rail.nextTrain"))} <b style="color:var(--yazi)">${saat(ilkK.dk)}</b> · ${Zaman.kalanYazi(ilkK.dk - simdi)} ${esc(t("bus.later"))}</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+        <div class="u-mb-10 kart">
+          <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${saat(ilkK.dk)}</b> · ${Zaman.kalanYazi(ilkK.dk - simdi)} ${esc(t("bus.later"))}</div>
+          <div class="u-flex u-wrap u-gap-6 u-mt-4">
             ${liste.map((item, i) => `<span class="sure ${i === 0 ? "" : "tarife"}">${saat(item.dk)}</span>`).join("")}
           </div>
         </div>`;
@@ -411,7 +412,7 @@ export function createRailView(S, mc, callbacks) {
         .join("")}</div>`;
     }
 
-    return html + `<p class="alt" style="margin-top:10px">${esc(t("rail.marmarayFootnote"))}</p>`;
+    return html + `<p class="u-mt-10 alt">${esc(t("rail.marmarayFootnote"))}</p>`;
   }
 
   return { renderList, renderLine, renderStation };

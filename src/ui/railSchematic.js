@@ -1263,12 +1263,12 @@ export function mountRailSchematic(container, schematicData, options = {}) {
     container.innerHTML =
       `<div class="rail-schematic-shell">` +
       `<div class="rail-schematic-toolbar" role="toolbar" aria-label="${escHtml(msg(lang, "mapTitle"))}">` +
-      `<button type="button" class="btn kucuk" data-schematic-action="zoom-in" aria-label="${escHtml(msg(lang, "zoomIn"))}" style="min-width:44px;min-height:44px">+</button>` +
-      `<button type="button" class="btn kucuk" data-schematic-action="zoom-out" aria-label="${escHtml(msg(lang, "zoomOut"))}" style="min-width:44px;min-height:44px">−</button>` +
-      `<button type="button" class="btn kucuk" data-schematic-action="reset" aria-label="${escHtml(msg(lang, "zoomReset"))}" style="min-width:44px;min-height:44px">1:1</button>` +
+      `<button type="button" class="u-tap btn kucuk" data-schematic-action="zoom-in" aria-label="${escHtml(msg(lang, "zoomIn"))}">+</button>` +
+      `<button type="button" class="u-tap btn kucuk" data-schematic-action="zoom-out" aria-label="${escHtml(msg(lang, "zoomOut"))}">−</button>` +
+      `<button type="button" class="u-tap btn kucuk" data-schematic-action="reset" aria-label="${escHtml(msg(lang, "zoomReset"))}">1:1</button>` +
       `<span class="alt" data-schematic-zoom-readout aria-live="polite">${escHtml(msg(lang, "zoomLevel", { pct: st.zoomPct }))}</span>` +
       `</div>` +
-      `<div class="rail-schematic-stage" style="touch-action:none">${svgHtml}</div>` +
+      `<div class="u-touch-none rail-schematic-stage">${svgHtml}</div>` +
       `</div>`;
   }
 
