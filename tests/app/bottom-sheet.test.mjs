@@ -5,6 +5,8 @@ import { test } from "node:test";
 import {
   REVEAL_MS,
   SETTLE_MS,
+  SHEET_LABEL_KEYS,
+  nextDetent,
   SHEET_DETENTS,
   shouldReveal,
   SIDE_PANEL_MIN_WIDTH,
@@ -16,7 +18,13 @@ import {
   settleDetent,
 } from "../../src/app/bottomSheet.js";
 
-const css = readFileSync(new URL("../../src/styles/spacious.css", import.meta.url), "utf8");
+// Faz 4: eski spacious.css; sıradan kurallar appearance.css'in "ferah düzen" bölümünde,
+// zorlamalı olanlar layout.css'in shell katmanında.
+const appearanceCss = readFileSync(new URL("../../src/styles/appearance.css", import.meta.url), "utf8");
+const layoutCss = readFileSync(new URL("../../src/styles/layout.css", import.meta.url), "utf8");
+const themePart = appearanceCss.slice(appearanceCss.indexOf("Uygulama kabuğu — ferah düzen"));
+const shellPart = layoutCss.slice(layoutCss.indexOf("@layer shell {"), layoutCss.lastIndexOf("@layer utilities {"));
+const css = themePart + "\n" + shellPart;
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 // Faz 2: boşluk/ölçü tokenları tokens.css'te tek kaynakta.
 const tokensCss = readFileSync(new URL("../../src/styles/tokens.css", import.meta.url), "utf8");
@@ -101,8 +109,6 @@ test("sheet state drives legacy body classes and persists", async () => {
 
 test("sheet moves with transform, not top/height", () => {
   // Faz 2: sıradan kurallar theme katmanında, eskiden !important olanlar shell katmanında.
-  const themePart = css.slice(css.indexOf("@layer theme {"), css.indexOf("@layer shell {"));
-  const shellPart = css.slice(css.indexOf("@layer shell {"), css.indexOf("@layer utilities {"));
   const movePanel = themePart.match(/body #panel,[\s\S]*?\{([\s\S]*?)\}/)[1];
   assert.match(movePanel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
   const shellPanel = shellPart.match(/\n#panel \{([\s\S]*?)\}/)[1];
@@ -119,8 +125,10 @@ test("desktop and tablet (>= 900px) use a fixed left side panel", () => {
   const media = css.slice(css.indexOf("@media (min-width: 900px)"));
   assert.ok(media.length > 30, "side panel media query exists");
   assert.match(media, /#panel[\s\S]*?width:\s*var\(--side-w\)/);
-  assert.match(media, /\n  #panel \{[^}]*left:\s*0;[^}]*transform:\s*none;/);
-  assert.match(media, /#harita[\s\S]*?left:\s*var\(--side-w\);/);
+  // Faz 4: panel sol gezinme menüsünün (--rail-w) yanında, harita panelin sağında.
+  assert.match(media, /\n  #panel \{[^}]*left:\s*var\(--rail-w\);[^}]*transform:\s*none;/);
+  assert.match(media, /#harita \{ left: calc\(var\(--rail-w\) \+ var\(--side-w\)\); \}/);
+  assert.match(media, /--rail-w:\s*88px/);
   assert.match(media, /#tutamak\s*\{\s*display:\s*none/);
 });
 
@@ -130,7 +138,7 @@ test("map controls are one group, locate is separate, pilot pill is hidden", () 
   assert.ok(!group.includes('id="konumBtn"'));
   assert.match(html, /class="harita-konum">\s*<button type="button" id="konumBtn"/);
   // Faz 2: shell katmanı views'tan (pilot stilleri) sonra gelir.
-  assert.match(css.slice(css.indexOf("@layer shell {")), /\.pilot-trigger\s*\{\s*display:\s*none/);
+  assert.match(shellPart, /\.pilot-trigger\s*\{\s*display:\s*none/);
   assert.match(css, /\.harita-ust-sag button \+ button\s*\{\s*border-top/);
 });
 
@@ -198,4 +206,133 @@ test("floating search bar keeps 20px side insets in both themes (shell layer bea
   // appearance.css (theme) shell'den önce gelmeli ki id özgüllüğü kazanmasın.
   const order = readFileSync(new URL("../../src/styles/index.css", import.meta.url), "utf8").match(/@layer ([^;{]+);/)[1].split(/,\s*/);
   assert.ok(order.indexOf("theme") < order.indexOf("shell"));
+});
+
+// ---- Faz 4: tutamak erişilebilirliği ----
+
+function handleDom({ t = (key) => `çeviri:${key}`, detent = null } = {}) {
+  const dom = fakeDom();
+  const attrs = new Map([["aria-label", "Panel yüksekliğini değiştir"]]);
+  const handle = {
+    attrs,
+    getAttribute: (k) => attrs.get(k) ?? null,
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    closest: (q) => (q === "#tutamak" ? handle : null),
+  };
+  const listeners = {};
+  const panel = {
+    style: {},
+    classList: { contains: () => false, add() {}, remove() {} },
+    getBoundingClientRect: () => ({ top: 650 }),
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+  };
+  const calls = [];
+  globalThis.document = {
+    body: dom.body,
+    querySelector: (q) => (q === "#panel" ? panel : q === "#tutamak" ? handle : null),
+  };
+  if (detent) dom.storage.setItem("iu.sheetDetent", detent);
+  const sheet = createBottomSheet(dom.mc, {
+    storage: dom.storage,
+    win: dom.win,
+    t: (key) => { calls.push(key); return t(key); },
+  });
+  const key = (name) => {
+    const e = { key: name, target: handle, prevented: false, preventDefault() { this.prevented = true; } };
+    listeners.keydown(e);
+    return e;
+  };
+  const click = () => listeners.click({ target: handle });
+  // Settling on "yarim" cancels the pending map-reveal timer before the fake DOM goes away.
+  const done = () => {
+    sheet.setDetent("yarim");
+    delete globalThis.document;
+  };
+  return { ...dom, handle, attrs, listeners, sheet, calls, key, click, done };
+}
+
+test("handle exposes aria-expanded: false only when collapsed", () => {
+  const dom = handleDom();
+  dom.sheet.bind();
+  assert.equal(dom.attrs.get("aria-expanded"), "true", "default yarim is expanded");
+  dom.sheet.setDetent("kapali");
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  dom.sheet.setDetent("tam");
+  assert.equal(dom.attrs.get("aria-expanded"), "true");
+  dom.sheet.panelAyarla("tam"); // legacy name for collapsed
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  assert.equal(dom.attrs.has("aria-valuenow"), false, "stays a plain button");
+  assert.equal(dom.attrs.has("role"), false);
+  dom.done();
+});
+
+test("handle label names the detent through t() and changes with it", () => {
+  const dom = handleDom();
+  dom.sheet.bind();
+  const labels = new Set();
+  for (const d of ["kapali", "yarim", "tam"]) {
+    dom.sheet.setDetent(d);
+    assert.equal(dom.attrs.get("aria-label"), `çeviri:${SHEET_LABEL_KEYS[d]}`);
+    labels.add(dom.attrs.get("aria-label"));
+  }
+  assert.equal(labels.size, 3);
+  assert.deepEqual(Object.keys(SHEET_LABEL_KEYS), ["kapali", "yarim", "tam"]);
+  for (const k of Object.values(SHEET_LABEL_KEYS)) {
+    assert.match(k, /^panel\./);
+    assert.ok(dom.calls.includes(k));
+  }
+  dom.done();
+});
+
+test("an untranslated label key keeps the static handle label", () => {
+  const dom = handleDom({ t: (key) => key });
+  dom.sheet.bind();
+  dom.sheet.setDetent("kapali");
+  assert.equal(dom.attrs.get("aria-label"), "Panel yüksekliğini değiştir");
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  dom.done();
+});
+
+test("i18n sets a detent-aware handle label instead of the static drag label", () => {
+  const i18nSrc = readFileSync(new URL("../../src/i18n/index.js", import.meta.url), "utf8");
+  assert.match(i18nSrc, /setLabel\("#tutamak", `panel\.sheetState\.\$\{/);
+  for (const d of ["kapali", "yarim", "tam"]) assert.match(i18nSrc, new RegExp(`"panel\\.sheetState\\.${d}"`));
+});
+
+test("handle keys: arrows step, Home opens fully, End collapses", () => {
+  const dom = handleDom();
+  dom.sheet.bind();
+  assert.equal(dom.key("Home").prevented, true);
+  assert.equal(dom.sheet.sheetDetent(), "tam");
+  assert.equal(dom.key("End").prevented, true);
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  assert.equal(dom.key("ArrowUp").prevented, true);
+  assert.equal(dom.sheet.sheetDetent(), "yarim");
+  dom.key("ArrowDown");
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  const other = dom.key("a");
+  assert.equal(other.prevented, false);
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  // Keys outside the handle are ignored.
+  const outside = { key: "Home", target: { closest: () => null }, preventDefault() { throw new Error("must not prevent"); } };
+  dom.listeners.keydown(outside);
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  dom.done();
+});
+
+test("handle click follows nextDetent, which the labels describe", () => {
+  assert.equal(nextDetent("kapali"), "yarim");
+  assert.equal(nextDetent("yarim"), "tam");
+  assert.equal(nextDetent("tam"), "yarim");
+  const dom = handleDom({ detent: "kapali" });
+  dom.sheet.bind();
+  assert.equal(dom.attrs.get("aria-expanded"), "false", "restored detent is announced at bind");
+  dom.click();
+  assert.equal(dom.sheet.sheetDetent(), "yarim");
+  dom.click();
+  assert.equal(dom.sheet.sheetDetent(), "tam");
+  dom.click();
+  assert.equal(dom.sheet.sheetDetent(), "yarim");
+  dom.done();
 });

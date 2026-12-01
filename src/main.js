@@ -6,8 +6,6 @@ import "./styles/layout.css";
 import "./styles/components.css";
 import "./styles/map.css";
 import "./styles/appearance.css";
-import "./styles/places.css";
-import "./styles/spacious.css";
 import "./styles/utilities.css";
 import { bootstrap } from "./app/bootstrap.js";
 

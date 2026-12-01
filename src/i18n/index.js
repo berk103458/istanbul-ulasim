@@ -33,6 +33,11 @@ const BASE_STRINGS = {
     "nav.rayli": "Raylı",
     "nav.vapur": "Vapur",
     "nav.kesinti": "Kesinti",
+    "nav.hatlar": "Hatlar",
+    "panel.sheetState.kapali": "Panel kapalı. Yarıya açmak için etkinleştirin",
+    "panel.sheetState.yarim": "Panel yarı açık. Tam açmak için etkinleştirin",
+    "panel.sheetState.tam": "Panel tam açık. Yarıya indirmek için etkinleştirin",
+    "nav.alertsBadge": "{n} etkin kesinti",
     "disruption.title": "Ulaşım kesintileri",
     "disruption.refresh": "Kesinti duyurularını yenile",
     "disruption.loading": "Kesinti duyuruları yükleniyor…",
@@ -663,6 +668,11 @@ const BASE_STRINGS = {
     "nav.rayli": "Rail",
     "nav.vapur": "Ferry",
     "nav.kesinti": "Alerts",
+    "nav.hatlar": "Lines",
+    "panel.sheetState.kapali": "Panel collapsed. Activate to open halfway",
+    "panel.sheetState.yarim": "Panel half open. Activate to open fully",
+    "panel.sheetState.tam": "Panel fully open. Activate to reduce to half",
+    "nav.alertsBadge": "{n} active alerts",
     "disruption.title": "Transport disruptions",
     "disruption.refresh": "Refresh disruption notices",
     "disruption.loading": "Loading disruption notices…",
@@ -1297,27 +1307,30 @@ function syncDomLang() {
   document.documentElement.lang = currentLang;
   document.title = t("app.title");
 
-  const srH1 = document.querySelector("h1.sr-only");
-  if (srH1) srH1.textContent = t("app.title");
 
   const navMap = {
     yakin: "nav.yakin",
     rota: "nav.rota",
+    hatlar: "nav.hatlar",
     otobus: "nav.otobus",
     rayli: "nav.rayli",
     vapur: "nav.vapur",
     kesinti: "nav.kesinti",
   };
-  document.querySelectorAll("#sekmeler button[data-sekme]").forEach((btn) => {
+  document.querySelectorAll("#sekmeler button[data-sekme], #altSekmeler button[data-sekme]").forEach((btn) => {
     const key = navMap[btn.dataset.sekme];
-    const span = btn.querySelector("span:last-child");
+    const span = [...btn.querySelectorAll(":scope > span")].find((el) => !el.classList.contains("nav-ikon") && !el.classList.contains("nav-rozet"));
     if (key && span) span.textContent = t(key);
   });
+  setLabel("#altSekmeler", "nav.hatlar", false);
 
   setLabel("#sekmeler", "nav.mainMenu", false);
   setLabel("#harita", "map.regionLabel", false);
   setLabel("#panel", "panel.regionLabel", false);
-  setLabel("#tutamak", "panel.dragHandle", true);
+  // Tutamak etiketi panelin durumunu söyler (src/app/bottomSheet.js aynı anahtarları kullanır).
+  const sheet = document.body?.dataset?.sheet;
+  setLabel("#tutamak", `panel.sheetState.${["kapali", "yarim", "tam"].includes(sheet) ? sheet : "yarim"}`, false);
+  document.querySelector("#tutamak")?.setAttribute("title", t("panel.dragHandle"));
   setLabel("#trafikBtn", "traffic.title", true);
   setLabel("#isparkBtn", "map.isparkTitle", true);
   setLabel("#katmanBtn", "map.layersTitle", true);

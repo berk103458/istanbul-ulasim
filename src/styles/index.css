@@ -9,13 +9,12 @@
    base       — html/body tipografisi
    layout     — uygulama kabuğu: harita, panel, alt menü, modal (layout.css)
    components — ortak bileşenler ve harita öğeleri (components.css, map.css)
-   theme      — A/B tema kompozisyonları (appearance.css), kayıtlı yerler (places.css)
-                ve ferah düzenin sıradan kuralları (spacious.css). Bu üçü eskiden
-                aynı sırayla ve özgüllükle yarışıyordu; aynı katmanda kalarak
-                görünüm birebir korunur.
+   theme      — appearance.css: A/B tema kompozisyonları, kayıtlı yerler paneli ve
+                ferah düzen bileşimi (bu sırayla; eski places.css ve spacious.css).
+                Aynı katmanda özgüllük + sıra ile yarışırlar.
    views      — ekran/özellik stilleri (rota, canlı yolculuk, P&R, pilot, çevrimdışı raylı)
-   shell      — ferah düzenin eskiden zorlamalı yazılmış bildirimleri (spacious.css);
-                views'tan sonra gelir. Faz 4'te layout katmanına eritilecek.
+   shell      — layout.css sonundaki kabuk geçersiz kılmaları (eskiden zorlamalı yazılan
+                bildirimler); views'tan sonra gelir.
    utilities  — erişilebilirlik ve hareket azaltma geçersiz kılmaları
    ========================================================================== */
 @layer reset, vendor, tokens, base, layout, components, theme, views, shell, utilities;

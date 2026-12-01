@@ -120,13 +120,27 @@ export function bindKeyboardActivators() {
     if (typeof Element === "undefined" || !(target instanceof Element)) return;
     const panel = document.getElementById("icerik");
     if (!panel || !panel.contains(target)) return;
+    // Yalnız klavye odağında kaydır: fare/dokunma basışında kaydırmak, parmak
+    // kalktığında tıklamanın satırın dışına düşmesine yol açıyordu.
+    if (typeof target.matches === "function") {
+      try {
+        if (!target.matches(":focus-visible")) return;
+      } catch {
+        // :focus-visible desteklenmiyorsa eski davranış
+      }
+    }
     if (typeof target.scrollIntoView === "function") {
       target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     if (typeof target.getBoundingClientRect !== "function" || typeof panel.getBoundingClientRect !== "function") return;
     const panelRect = panel.getBoundingClientRect();
     const nav = document.getElementById("sekmeler");
-    const navTop = nav && typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().top : window.innerHeight;
+    // Alt menü yalnız panelin altında yatay bir çubukken görünür alanı kısaltır;
+    // masaüstünde sol dikey menü (rail) panelle çakışmaz, hesaba katılmaz.
+    const navRect = nav && typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect() : null;
+    const navTop = navRect && navRect.top > panelRect.top && navRect.left < panelRect.right && navRect.right > panelRect.left
+      ? navRect.top
+      : window.innerHeight;
     const visibleTop = Math.max(0, panelRect.top);
     const visibleBottom = Math.min(window.innerHeight || navTop, navTop) - 8;
     const rect = target.getBoundingClientRect();

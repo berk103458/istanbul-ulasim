@@ -1,4 +1,5 @@
 import { getLang, t } from "../i18n/index.js";
+import { syncPageTitle } from "../ui/pageTitle.js";
 import { esc } from "../ui/html.js";
 import { skeleton } from "../ui/components/index.js";
 import { hataMesaji } from "../ui/format.js";
@@ -47,6 +48,20 @@ function updateRouteMast(state, page) {
   }
 }
 
+const LINE_PAGES = ["otobus", "rayli", "vapur"];
+
+/** Hatlar alt sekmeleri yalnız hat listesi sayfalarında görünür (#icerik dışında; hata durumunda da kalır). */
+export function syncLineSubTabs(page) {
+  const bar = document.querySelector("#altSekmeler");
+  if (!bar) return;
+  const show = LINE_PAGES.includes(page.tur);
+  bar.hidden = !show;
+  bar.querySelectorAll("button[data-sekme]").forEach((b) => {
+    if (b.dataset.sekme === page.tur) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+}
+
 export function onYukle(b, g, ek = "") {
   const ic = document.querySelector("#icerik");
   if (!ic) return;
@@ -70,6 +85,7 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
     const p = sayfa();
     renderHomeHeader(S, p.tur, DEFAULT_HUB);
     updateRouteMast(S, p);
+    syncLineSubTabs(p);
     const returnToRail = Boolean(offlineRail && p.tur === "rayli");
     if (offlineRail && p.tur !== "raysem") {
       offlineRail.destroy();
@@ -130,6 +146,7 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         ic.innerHTML = baslikHTML(esc(t("rail.title")), true);
         ic.append(host);
         offlineRail = mountOfflineRailScreen(host, { lang: getLang() });
+        syncPageTitle(p);
         const heading = host.querySelector("h2");
         heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
@@ -147,6 +164,7 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         : [];
 
       ic.innerHTML = pwaInstall.renderBanner() + html;
+      syncPageTitle(p);
       if (p.tur === "rdetay") {
         const summary = ic.querySelector(".route-result-summary");
         document.querySelector("#routeMapSummary").replaceChildren(...(summary ? [summary.cloneNode(true)] : []));
@@ -188,6 +206,7 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         baslikHTML(esc(t("common.error")), S.yigin.length > 0, p.tur === "rayli" ? railSchematicEntry() : "") +
         `<div class="duyuru hata"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(hataMesaji(e))}</span></div>` +
         `<button class="btn" data-yenile>${iconSvg("refresh", 16)} ${esc(t("common.retry"))}</button>`;
+      syncPageTitle(p);
       if (entryFocused) ic.querySelector("[data-ray-sema]")?.focus({ preventScroll: true });
     }
   }

@@ -1,3 +1,17 @@
+/** Alt menünün "Hatlar" grubundaki sekmeler (Faz 4: 6 sekme → 4). */
+export const LINE_TABS = Object.freeze(["otobus", "rayli", "vapur"]);
+
+/** Menüde etkin görünecek düğme: hat sekmeleri "hatlar" altında toplanır. */
+export function navGroup(sekme) {
+  return LINE_TABS.includes(sekme) ? "hatlar" : sekme;
+}
+
+/** "hatlar" seçimini gerçek sekmeye çevirir; S.sekme hiçbir zaman "hatlar" olmaz. */
+export function resolveTab(sekme, lastLineTab) {
+  if (sekme !== "hatlar") return sekme;
+  return LINE_TABS.includes(lastLineTab) ? lastLineTab : "otobus";
+}
+
 export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
   const S = store.get();
 
@@ -6,16 +20,21 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
   }
 
   function syncNav() {
-    document.querySelectorAll("#sekmeler button").forEach((b) => {
-      const active = b.dataset.sekme === S.sekme;
+    const group = navGroup(S.sekme);
+    document.querySelectorAll("#sekmeler button[data-sekme]").forEach((b) => {
+      const active = b.dataset.sekme === group;
       b.classList.toggle("aktif", active);
       if (active) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
   }
 
+  /** "hatlar" bir sekme değil, gruptur: son kullanılan hat sekmesine (varsayılan otobüs) gider. */
   function selectTab(sekme) {
-    store.set({ sekme, yigin: [] });
+    const resolved = resolveTab(sekme, S.hatSekme);
+    const patch = { sekme: resolved, yigin: [] };
+    if (LINE_TABS.includes(resolved)) patch.hatSekme = resolved;
+    store.set(patch);
     syncNav();
   }
 

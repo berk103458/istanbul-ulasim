@@ -118,7 +118,7 @@ export function createNearbyView(S, mc, callbacks) {
     try {
       const tab = new URLSearchParams(window.location.search).get("tab");
       if (tab && ["rota", "otobus", "rayli", "vapur"].includes(tab)) {
-        const btn = document.querySelector(`#sekmeler button[data-sekme="${tab}"]`);
+        const btn = document.querySelector(`#sekmeler button[data-sekme="${tab}"], #altSekmeler button[data-sekme="${tab}"]`);
         if (btn) {
           queueMicrotask(() => btn.click());
           return true;

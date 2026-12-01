@@ -89,6 +89,23 @@ function renderNightService(at) {
   </section>`;
 }
 
+/**
+ * Alt menüdeki Kesinti rozeti: yalnız zaten yüklenmiş sonuçtan (ek istek yok).
+ * Sayı 0 ya da bilinmiyorsa rozet gizlenir.
+ */
+export function updateAlertsBadge(count, doc = typeof document !== "undefined" ? document : null) {
+  const badge = doc?.querySelector?.("#kesintiRozet");
+  if (!badge) return;
+  const n = Number.isFinite(count) && count > 0 ? Math.min(count, 99) : 0;
+  badge.hidden = n === 0;
+  badge.textContent = n ? String(n) : "";
+  const button = badge.closest?.("button");
+  if (button) {
+    if (n) button.setAttribute("title", t("nav.alertsBadge", { n }));
+    else button.removeAttribute("title");
+  }
+}
+
 export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
   load = loadDisruptions,
   now = () => new Date(),
@@ -100,7 +117,7 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
     if (pending) return pending;
     result = null;
     pending = Promise.resolve().then(load).then(
-      (data) => { result = data; },
+      (data) => { result = data; updateAlertsBadge(data?.items?.length ?? 0); },
       () => { result = NO_RESULTS; },
     ).finally(() => {
       pending = null;
