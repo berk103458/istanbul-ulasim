@@ -952,6 +952,8 @@ describe("Faz 6A — Favori klasörleri ve hesapsız JSON yedekleme arayüzü", 
     const layoutCss = readFileSync(new URL("../../src/styles/layout.css", import.meta.url), "utf8");
     const compCss = readFileSync(new URL("../../src/styles/components.css", import.meta.url), "utf8");
     assert.match(layoutCss, /max-height:\s*84dvh/);
-    assert.match(compCss, /\.klasor-form input\.giris[\s\S]*font-size:\s*16px/);
+    assert.match(compCss, /\.klasor-form input\.giris[\s\S]*font-size:\s*var\(--fs-input\)/);
+    const tokensCss = readFileSync(new URL("../../src/styles/tokens.css", import.meta.url), "utf8");
+    assert.match(tokensCss, /--fs-input:\s*16px/);
   });
 });

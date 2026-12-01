@@ -18,6 +18,8 @@ import {
 
 const css = readFileSync(new URL("../../src/styles/spacious.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+// Faz 2: boşluk/ölçü tokenları tokens.css'te tek kaynakta.
+const tokensCss = readFileSync(new URL("../../src/styles/tokens.css", import.meta.url), "utf8");
 
 function fakeDom() {
   const classes = new Set();
@@ -50,7 +52,7 @@ test("sheet has three detents at ~22%, ~50% and ~90%", () => {
 });
 
 test("CSS detent offsets match the JS detents", () => {
-  assert.match(css, /--sheet-top:\s*10dvh/);
+  assert.match(tokensCss, /--sheet-top:\s*10dvh/);
   assert.match(css, /body\s*\{\s*--sheet-y:\s*40dvh/);
   assert.match(css, /body\.genis\s*\{\s*--sheet-y:\s*0px/);
   assert.match(css, /body\.tam,[\s\S]*?--sheet-y:\s*68dvh/);
@@ -98,11 +100,16 @@ test("sheet state drives legacy body classes and persists", async () => {
 });
 
 test("sheet moves with transform, not top/height", () => {
-  const panel = css.match(/body #panel,[\s\S]*?\{([\s\S]*?)\}/)[1];
-  assert.match(panel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
-  assert.match(panel, /transition:\s*transform/);
-  assert.doesNotMatch(panel, /transition:[^;]*\btop\b/);
-  assert.match(css, /#harita[\s\S]*?inset:\s*0 !important/);
+  // Faz 2: sıradan kurallar theme katmanında, eskiden !important olanlar shell katmanında.
+  const themePart = css.slice(css.indexOf("@layer theme {"), css.indexOf("@layer shell {"));
+  const shellPart = css.slice(css.indexOf("@layer shell {"), css.indexOf("@layer utilities {"));
+  const movePanel = themePart.match(/body #panel,[\s\S]*?\{([\s\S]*?)\}/)[1];
+  assert.match(movePanel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
+  const shellPanel = shellPart.match(/\n#panel \{([\s\S]*?)\}/)[1];
+  assert.match(shellPanel, /transition:\s*transform/);
+  assert.doesNotMatch(shellPanel, /transition:[^;]*\btop\b/);
+  assert.match(shellPart, /#harita[\s\S]*?inset:\s*0;/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /!important/);
 });
 
 test("desktop and tablet (>= 900px) use a fixed left side panel", () => {
@@ -111,8 +118,9 @@ test("desktop and tablet (>= 900px) use a fixed left side panel", () => {
   assert.equal(isSidePanel(899), false);
   const media = css.slice(css.indexOf("@media (min-width: 900px)"));
   assert.ok(media.length > 30, "side panel media query exists");
-  assert.match(media, /#panel[\s\S]*?left:\s*0 !important[\s\S]*?width:\s*var\(--side-w\)[\s\S]*?transform:\s*none !important/);
-  assert.match(media, /#harita[\s\S]*?left:\s*var\(--side-w\) !important/);
+  assert.match(media, /#panel[\s\S]*?width:\s*var\(--side-w\)/);
+  assert.match(media, /\n  #panel \{[^}]*left:\s*0;[^}]*transform:\s*none;/);
+  assert.match(media, /#harita[\s\S]*?left:\s*var\(--side-w\);/);
   assert.match(media, /#tutamak\s*\{\s*display:\s*none/);
 });
 
@@ -121,18 +129,20 @@ test("map controls are one group, locate is separate, pilot pill is hidden", () 
   for (const id of ["trafikBtn", "isparkBtn", "katmanBtn"]) assert.ok(group.includes(`id="${id}"`), id);
   assert.ok(!group.includes('id="konumBtn"'));
   assert.match(html, /class="harita-konum">\s*<button type="button" id="konumBtn"/);
-  assert.match(css, /\.pilot-trigger\s*\{\s*display:\s*none/);
+  // Faz 2: shell katmanı views'tan (pilot stilleri) sonra gelir.
+  assert.match(css.slice(css.indexOf("@layer shell {")), /\.pilot-trigger\s*\{\s*display:\s*none/);
   assert.match(css, /\.harita-ust-sag button \+ button\s*\{\s*border-top/);
 });
 
 test("spacing scale: 20px edges, >=64px rows, >=44px targets, chips scroll in one row", () => {
-  assert.match(css, /--edge:\s*20px/);
+  assert.match(tokensCss, /--edge:\s*var\(--sp-5\)/);
+  assert.match(tokensCss, /--sp-5:\s*20px/);
   assert.match(css, /\.kart\.satir\s*\{[^}]*min-height:\s*64px/);
-  assert.match(css, /--tap:\s*44px/);
+  assert.match(tokensCss, /--tap:\s*44px/);
   const chips = css.match(/\.places-shortcuts,\s*\.nearby-stops \.places-shortcuts\s*\{([^}]*)\}/)[1];
   assert.match(chips, /flex-wrap:\s*nowrap/);
   assert.match(chips, /overflow-x:\s*auto/);
-  assert.match(css, /body \.home-wordmark\s*\{\s*display:\s*none/);
+  assert.match(css, /\.home-wordmark\s*\{\s*display:\s*none/);
 });
 
 test("map recentres only when settling on kapali/tam, once, with a short pan", async () => {
@@ -180,9 +190,12 @@ test("revealPoint pans only when the point is hidden", async () => {
   assert.equal(proto.revealPoint.call(self, { lat: 1, lon: 80 }, { top: 76, bottom: 760 }), false, "band too small (tam) → no pan");
 });
 
-test("floating search bar keeps 20px side insets in both themes (beats the #harita :is() rule)", () => {
-  const rule = css.match(/body\[data-page="yakin"\] \.home-header,\s*\[data-theme\] body\[data-page="yakin"\] \.home-header\s*\{([^}]*)\}/)[1];
-  assert.match(rule, /left:\s*calc\(var\(--edge\) \+ var\(--safe-left\)\) !important/);
-  assert.match(rule, /right:\s*calc\(var\(--edge\) \+ var\(--safe-right\)\) !important/);
-  assert.match(rule, /margin:\s*0 !important/);
+test("floating search bar keeps 20px side insets in both themes (shell layer beats the #harita :is() rule)", () => {
+  const rule = css.match(/\nbody\[data-page="yakin"\] \.home-header\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /left:\s*calc\(var\(--edge\) \+ var\(--safe-left\)\);/);
+  assert.match(rule, /right:\s*calc\(var\(--edge\) \+ var\(--safe-right\)\);/);
+  assert.match(rule, /margin:\s*0;/);
+  // appearance.css (theme) shell'den önce gelmeli ki id özgüllüğü kazanmasın.
+  const order = readFileSync(new URL("../../src/styles/index.css", import.meta.url), "utf8").match(/@layer ([^;{]+);/)[1].split(/,\s*/);
+  assert.ok(order.indexOf("theme") < order.indexOf("shell"));
 });

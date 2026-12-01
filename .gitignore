@@ -9,3 +9,6 @@ android/capacitor-cordova-android-plugins/build/
 android/local.properties
 ios/App/Version.xcconfig
 .DS_Store
+
+# Python önbelleği (ui-ux-pro-max skill script'leri)
+__pycache__/

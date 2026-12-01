@@ -7,64 +7,39 @@
    - screen edge 20px, section gap 24–32px, list rows >= 64px, targets >= 44px
    - map is full-bleed on every page; the sheet moves with transform only
    - >= 900px: the sheet becomes a fixed left side panel, the map sits right
+
+   Kaskat katmanları (Faz 2):
+   - theme katmanı: bu dosyanın sıradan kuralları. appearance.css ve places.css ile
+     aynı katmanda olduğu için özgüllük ve sıra ilişkisi eskisiyle aynı.
+   - shell katmanı: eskiden zorlamalı (important) yazılan bildirimler. shell, views'tan
+     sonra gelir; böylece bu bildirimler zorlama bayrağı olmadan her şeyi ezer.
+   Boşluk ve ölçü tokenları tokens.css'e taşındı. Faz 4'te dosya layout'a eritilecek.
    ========================================================================== */
 
-:root {
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 24px;
-  --sp-8: 32px;
-  --edge: 20px;
-  --float-inset: var(--edge);
-  --float-bar-h: 56px;
-  --sekme: 58px;
-  --tap: 44px;
-  --sheet-top: 10dvh;
-  --side-w: 400px;
+@layer theme {
+body {
+  --sheet-y: 40dvh;
+  --float-bottom: calc(var(--safe-top) + var(--float-inset) + var(--float-bar-h));
 }
 
-:where([data-theme="a"], [data-theme="b"], :root) {
-  --gutter: var(--edge);
-  --stack-gap: var(--sp-6);
-}
-
-body { --sheet-y: 40dvh; --float-bottom: calc(var(--safe-top) + var(--float-inset) + var(--float-bar-h)); }
 body.genis { --sheet-y: 0px; }
+
 body.tam,
-body.harita-buyuk:not(.genis) { --sheet-y: 68dvh; }
+body.harita-buyuk:not(.genis) {
+  --sheet-y: 68dvh;
+}
 
 /* ---------------- Full-bleed map ---------------- */
-body #harita,
-body[data-page] #harita,
-[data-theme] body[data-page] #harita {
-  inset: 0 !important;
-  top: 0 !important;
-  height: auto !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  transition: none !important;
-}
 
 /* ---------------- Floating search bar (replaces the big header) ---------------- */
-body .home-wordmark { display: none !important; }
 
 body[data-page="yakin"] .home-header,
 [data-theme] body[data-page="yakin"] .home-header {
-  display: block !important;
   position: fixed;
-  z-index: 25;
+  z-index: var(--z-float-search);
   top: calc(var(--safe-top) + var(--float-inset));
-  /* !important: appearance.css targets this via :is(.home-header, #harita), whose id specificity wins otherwise (theme A drifted to x=0). */
-  left: calc(var(--edge) + var(--safe-left)) !important;
-  right: calc(var(--edge) + var(--safe-right)) !important;
-  margin: 0 !important;
   width: auto;
 }
-
-body[data-page="yakin"].genis .home-header { display: none !important; }
 
 .home-search-row {
   display: flex;
@@ -92,29 +67,15 @@ body[data-page="yakin"].genis .home-header { display: none !important; }
 }
 
 @media (max-width: 340px) {
-  body[data-page="yakin"] .home-header,
-  [data-theme] body[data-page="yakin"] .home-header {
-    left: calc(8px + var(--safe-left)) !important;
-    right: calc(8px + var(--safe-right)) !important;
-  }
-  .home-search-row {
-    padding: 4px;
-    gap: 4px;
-  }
-  .home-search-row .home-search {
-    padding: 0 4px 0 8px;
-    gap: 4px;
-  }
-  .home-search-row .home-search-icon {
-    display: none;
-  }
-  .home-search-input {
-    min-width: 84px;
-  }
-  .home-search-row .home-profile {
-    width: 36px;
-    height: 36px;
-  }
+  .home-search-row { padding: 4px; gap: 4px; }
+
+  .home-search-row .home-search { padding: 0 4px 0 8px; gap: 4px; }
+
+  .home-search-row .home-search-icon { display: none; }
+
+  .home-search-input { min-width: 84px; }
+
+  .home-search-row .home-profile { width: 36px; height: 36px; }
 }
 
 .home-search-row .home-search:focus-within { box-shadow: none; }
@@ -131,6 +92,7 @@ body[data-page="yakin"].genis .home-header { display: none !important; }
 .home-search-results { top: calc(100% + var(--sp-3)); }
 
 /* Brand: theme A stays word-less; theme B keeps its ferry crest as a small logo. */
+
 .home-logo { display: none; }
 
 [data-theme="b"] .home-logo {
@@ -153,15 +115,14 @@ body[data-page="yakin"].genis .home-header { display: none !important; }
 }
 
 [data-theme="b"] .home-search-row .home-search { padding-left: var(--sp-2); }
+
 [data-theme="b"] .home-search-row .home-search-icon { display: none; }
 
 /* ---------------- Map controls: one grouped rail + separate locate button ---------------- */
+
 .harita-ust-sag,
 body[data-page] .harita-ust-sag,
 [data-theme] body[data-page] .harita-ust-sag {
-  top: calc(var(--safe-top) + var(--float-inset)) !important;
-  bottom: auto !important;
-  right: calc(var(--float-inset) + var(--safe-right)) !important;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -171,10 +132,6 @@ body[data-page] .harita-ust-sag,
   border: 1px solid color-mix(in srgb, var(--cizgi) 70%, transparent);
   box-shadow: var(--golge);
   overflow: hidden;
-}
-
-body[data-page="yakin"]:not(.genis) .harita-ust-sag {
-  top: calc(var(--float-bottom) + var(--sp-3)) !important;
 }
 
 .harita-ust-sag button,
@@ -201,11 +158,11 @@ body[data-page="yakin"]:not(.genis) .harita-ust-sag {
 
 .harita-konum {
   position: fixed;
-  z-index: 16;
+  z-index: var(--z-float-locate);
   right: calc(var(--float-inset) + var(--safe-right));
   top: calc(var(--sheet-top) - 48px - var(--sp-3));
   transform: translate3d(0, var(--sheet-y), 0);
-  transition: transform 0.32s var(--ease-sheet), opacity 0.18s ease;
+  transition: transform var(--dur-sheet) var(--ease-sheet), opacity var(--dur-fast) var(--ease-standard);
   will-change: transform;
 }
 
@@ -222,50 +179,43 @@ body[data-page="yakin"]:not(.genis) .harita-ust-sag {
 }
 
 body.genis .harita-konum,
-body:has(#panel.suruk) .harita-konum { opacity: 0; pointer-events: none; }
+body:has(#panel.suruk) .harita-konum {
+  opacity: 0;
+  pointer-events: none;
+}
 
 .harita-ust-sol,
 body[data-page] .harita-ust-sol,
 [data-theme] body[data-page] .harita-ust-sol {
-  top: calc(var(--safe-top) + var(--float-inset)) !important;
-  left: calc(var(--float-inset) + var(--safe-left)) !important;
   max-width: calc(100vw - 48px - var(--float-inset) * 3);
 }
 
-body[data-page="yakin"]:not(.genis) .harita-ust-sol { top: calc(var(--float-bottom) + var(--sp-3)) !important; }
-
-/* "Pilot Katmanlar" is reached from the layers menu, not a floating pill. */
-.pilot-trigger { display: none !important; }
 
 .harita-alan-ara,
-body[data-page="yakin"].tam .harita-alan-ara { top: calc(var(--float-bottom) + var(--sp-3)); }
+body[data-page="yakin"].tam .harita-alan-ara {
+  top: calc(var(--float-bottom) + var(--sp-3));
+}
 
 /* ---------------- Bottom sheet (three detents, transform only) ---------------- */
+
 body #panel,
 body[data-page] #panel,
 [data-theme] body[data-page] #panel {
-  top: var(--sheet-top) !important;
-  bottom: 0 !important;
   left: 0;
   right: 0;
   padding-bottom: 0;
-  border: 0 !important;
-  border-radius: 24px 24px 0 0 !important;
-  box-shadow: 0 -2px 0 color-mix(in srgb, var(--cizgi) 60%, transparent), var(--golge) !important;
   transform: translate3d(0, var(--sheet-y), 0);
-  transition: transform 0.32s var(--ease-sheet) !important;
   will-change: transform;
   contain: layout paint;
 }
 
-body #panel.suruk { transition: none !important; }
+#tutamak { height: 24px; flex: 0 0 24px; }
 
-#tutamak {
-  height: 24px;
-  flex: 0 0 24px;
+#tutamak span {
+  width: 40px;
+  height: 5px;
+  opacity: 0.4;
 }
-
-#tutamak span { width: 40px; height: 5px; opacity: 0.4; }
 
 #icerik,
 body[data-page] #icerik {
@@ -273,22 +223,41 @@ body[data-page] #icerik {
 }
 
 /* ---------------- Section rhythm ---------------- */
+
 .baslik-satir { margin: var(--sp-8) 0 var(--sp-3); gap: var(--sp-3); }
+
 #icerik > .baslik-satir:first-child,
 #icerik > section:first-child > .baslik-satir:first-child,
-.nearby-stops .baslik-satir { margin-top: var(--sp-1); }
-.baslik-satir h2 { font-size: 20px; line-height: 1.2; }
-.nearby-stops .baslik-satir h2 { font-size: 22px; }
+.nearby-stops .baslik-satir {
+  margin-top: var(--sp-1);
+}
+
+.baslik-satir h2 { font-size: var(--fs-xl); line-height: 1.2; }
+
+.nearby-stops .baslik-satir h2 { font-size: var(--fs-2xl); }
 
 .nearby-stops { margin-bottom: var(--sp-6); }
+
 .nearby-stops-head.is-current-stop { margin: var(--sp-1) 0 var(--sp-4); }
-.current-stop-heading { padding: var(--sp-4); gap: var(--sp-1); min-height: 64px; }
-.nearest-stop-bar { min-height: 48px; padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
+
+.current-stop-heading {
+  padding: var(--sp-4);
+  gap: var(--sp-1);
+  min-height: 64px;
+}
+
+.nearest-stop-bar {
+  min-height: 48px;
+  padding: var(--sp-3) var(--sp-4);
+  margin: 0 0 var(--sp-4);
+}
 
 .liste { gap: var(--sp-3); }
 
 .kart { padding: var(--sp-4); gap: var(--sp-2); }
+
 .kart.satir { min-height: 64px; gap: var(--sp-4); }
+
 .kart > .bas.tik[role="button"] { min-height: 44px; align-items: center; }
 
 .nearby-stops .kart,
@@ -299,12 +268,18 @@ body[data-page] #icerik {
 }
 
 .nearby-mode,
-.stop-mode-icon { width: 40px; height: 40px; flex-basis: 40px; }
+.stop-mode-icon {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+}
 
 .kart-sol { gap: var(--sp-1); }
+
 .kart-sag { gap: var(--sp-2); }
 
 /* Saved places: one horizontally scrolling row of chips */
+
 .places-shortcuts,
 .nearby-stops .places-shortcuts {
   display: flex;
@@ -320,15 +295,25 @@ body[data-page] #icerik {
 }
 
 .places-shortcuts::-webkit-scrollbar { display: none; }
-.places-shortcuts .cip { min-height: 44px; padding: var(--sp-2) var(--sp-4); scroll-snap-align: start; }
+
+.places-shortcuts .cip {
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-4);
+  scroll-snap-align: start;
+}
 
 .cip-satir,
-.hizli-yerler { gap: var(--sp-2); padding: var(--sp-1) 0 var(--sp-3); }
+.hizli-yerler {
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0 var(--sp-3);
+}
+
 .cip { min-height: 44px; padding: var(--sp-2) var(--sp-4); }
 
 .duyuru { margin-block: var(--sp-3); }
 
 /* ---------------- Bottom tabs: lighter, clear active state ---------------- */
+
 nav#sekmeler {
   height: calc(var(--sekme) + var(--safe-bottom));
   padding-top: 0;
@@ -339,11 +324,13 @@ nav#sekmeler button {
   min-height: 48px;
   padding: 0 2px;
   gap: 2px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 nav#sekmeler button .nav-ikon { width: 52px; height: 28px; }
+
 nav#sekmeler button.aktif { font-weight: 750; }
+
 nav#sekmeler button.aktif .nav-ikon { background: var(--vurgu-yumusak); color: var(--vurgu); }
 
 @media (max-width: 340px) {
@@ -353,41 +340,71 @@ nav#sekmeler button.aktif .nav-ikon { background: var(--vurgu-yumusak); color: v
     min-height: var(--sekme);
     padding-block: 4px calc(4px + var(--safe-bottom));
   }
+
   nav#sekmeler button {
     min-height: 36px;
     padding: 3px 2px;
     gap: 1px;
-    font-size: 10px;
+    font-size: var(--fs-xs);
   }
-  nav#sekmeler button .nav-ikon {
-    width: 34px;
-    height: 20px;
-  }
+
+  nav#sekmeler button .nav-ikon { width: 34px; height: 20px; }
 }
 
 /* ---------------- Route result page ---------------- */
+
 body[data-page="rdetay"] .route-mast,
-[data-theme] body[data-page="rdetay"] .route-mast { height: auto; padding-bottom: var(--sp-3); }
+[data-theme] body[data-page="rdetay"] .route-mast {
+  height: auto;
+  padding-bottom: var(--sp-3);
+}
+
 body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge); }
-[data-theme] body[data-page="rdetay"] #routeMapSummary { display: none !important; }
-[data-theme] body[data-page="rdetay"] #icerik > .route-result-summary { display: flex !important; }
-body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol) { top: calc(var(--safe-top) + 112px) !important; }
-.route-result-summary { padding: var(--sp-2) 0 var(--sp-4); margin-bottom: var(--sp-6); gap: var(--sp-3); }
+
+.route-result-summary {
+  padding: var(--sp-2) 0 var(--sp-4);
+  margin-bottom: var(--sp-6);
+  gap: var(--sp-3);
+}
 
 /* ---------------- Modals: stop detail, account, settings ---------------- */
+
 .alt-modal-kutu { padding: var(--sp-4) var(--edge) calc(var(--sp-8) + var(--safe-bottom)); }
-.modal-baslik { padding-bottom: var(--sp-4); margin-bottom: var(--sp-6); gap: var(--sp-4); min-height: 48px; }
-.modal-baslik h3 { font-size: 20px; line-height: 1.2; }
+
+.modal-baslik {
+  padding-bottom: var(--sp-4);
+  margin-bottom: var(--sp-6);
+  gap: var(--sp-4);
+  min-height: 48px;
+}
+
+.modal-baslik h3 { font-size: var(--fs-xl); line-height: 1.2; }
+
 .modal-baslik .btn.ikon { min-width: 44px; min-height: 44px; }
+
 .alt-modal-kutu .stop-section { margin-top: var(--sp-6); }
+
 .alt-modal-kutu fieldset,
 .alt-modal-kutu .ayar-grup,
-.alt-modal-kutu form > section { margin-block: 0 var(--sp-6); }
-.alt-modal-kutu .ayar-satir { min-height: 56px; padding-block: var(--sp-3); gap: var(--sp-4); }
+.alt-modal-kutu form > section {
+  margin-block: 0 var(--sp-6);
+}
+
+.alt-modal-kutu .ayar-satir {
+  min-height: 56px;
+  padding-block: var(--sp-3);
+  gap: var(--sp-4);
+}
+
 .alt-modal-kutu label + input,
-.alt-modal-kutu label > input { margin-top: var(--sp-1); }
+.alt-modal-kutu label > input {
+  margin-top: var(--sp-1);
+}
+
 .alt-modal-kutu .btn { min-height: 44px; }
+
 .alt-modal-kutu .liste { gap: var(--sp-2); }
+
 .alt-modal-kutu .places-shortcuts { margin-inline: calc(-1 * var(--edge)); }
 
 .settings-pilot-row {
@@ -399,64 +416,46 @@ body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol)
   margin-block: 0 var(--sp-6);
 }
 
-.settings-pilot-row span { display: flex; flex-direction: column; gap: 2px; }
-.settings-pilot-row small { color: var(--soluk); font-size: 12.5px; }
+.settings-pilot-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-pilot-row small { color: var(--soluk); font-size: var(--fs-sm); }
 
 /* ---------------- Desktop & tablet: fixed side panel ---------------- */
+
 @media (min-width: 900px) {
   body { --sheet-y: 0px; --float-inset: 16px; }
 
   body #panel,
   body[data-page] #panel,
   [data-theme] body[data-page] #panel {
-    top: 0 !important;
-    left: 0 !important;
-    right: auto !important;
-    bottom: calc(var(--sekme) + var(--safe-bottom)) !important;
     width: var(--side-w);
-    transform: none !important;
-    border-radius: 0 !important;
-    border-right: 1px solid var(--cizgi) !important;
-    box-shadow: 4px 0 24px color-mix(in srgb, var(--yazi) 8%, transparent) !important;
-    transition: none !important;
-    z-index: 22;
+    z-index: var(--z-side-panel);
   }
 
   body[data-page="yakin"] #panel { padding-top: calc(var(--float-bottom) + var(--sp-2)); }
+
   #tutamak { display: none; }
+
   #icerik, body[data-page] #icerik { padding-bottom: var(--sp-8); }
 
-  body #harita,
-  body[data-page] #harita,
-  [data-theme] body[data-page] #harita { left: var(--side-w) !important; }
-
-  nav#sekmeler { right: auto; width: var(--side-w); z-index: 23; border-right: 1px solid var(--cizgi); }
+  nav#sekmeler {
+    right: auto;
+    width: var(--side-w);
+    z-index: var(--z-side-nav);
+    border-right: 1px solid var(--cizgi);
+  }
 
   body[data-page="yakin"] .home-header,
   [data-theme] body[data-page="yakin"] .home-header,
   body[data-page="yakin"].genis .home-header {
-    display: block !important;
-    left: calc(var(--float-inset) + var(--safe-left)) !important;
-    right: auto !important;
     width: calc(var(--side-w) - var(--float-inset) * 2);
   }
 
   .home-search-row { box-shadow: var(--golge-hafif); }
-
-  .harita-ust-sag,
-  body[data-page] .harita-ust-sag,
-  [data-theme] body[data-page] .harita-ust-sag,
-  body[data-page="yakin"]:not(.genis) .harita-ust-sag,
-  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sag { top: calc(var(--safe-top) + var(--float-inset)) !important; }
-
-  .harita-ust-sol,
-  body[data-page] .harita-ust-sol,
-  [data-theme] body[data-page] .harita-ust-sol,
-  body[data-page="yakin"]:not(.genis) .harita-ust-sol,
-  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sol {
-    top: calc(var(--safe-top) + var(--float-inset)) !important;
-    left: calc(var(--side-w) + var(--float-inset)) !important;
-  }
 
   .harita-konum {
     top: auto;
@@ -471,21 +470,133 @@ body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol)
     top: calc(var(--safe-top) + var(--float-inset));
     left: calc(var(--side-w) + (100vw - var(--side-w)) / 2);
   }
+
   body[data-page="yakin"].genis .harita-alan-ara:not([hidden]) { display: inline-flex; }
 
   .route-mast,
-  body[data-page="rdetay"] .route-mast { right: auto; width: var(--side-w); }
+  body[data-page="rdetay"] .route-mast {
+    right: auto;
+    width: var(--side-w);
+  }
+
   body[data-page="rdetay"]:not(.genis, .tam) #panel { padding-top: 112px; }
 
   .places-shortcuts,
-  .nearby-stops .places-shortcuts { margin-inline: calc(-1 * var(--edge)); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body #panel,
-  .harita-konum { transition: none !important; }
+  .nearby-stops .places-shortcuts {
+    margin-inline: calc(-1 * var(--edge));
+  }
 }
 
 /* Theme B crest lives in the floating search bar now; keep modal headers clear for actions. */
+
 [data-theme="b"] .modal-stop .modal-baslik::after { display: none; }
+
 [data-theme="b"] .modal-stop .modal-baslik { padding-right: 0; }
+}
+
+/* Eskiden zorlamalı (important) olan bildirimler. */
+@layer shell {
+#harita {
+  inset: 0;
+  top: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  transition: none;
+}
+
+.home-wordmark { display: none; }
+
+body[data-page="yakin"] .home-header {
+  display: block;
+  left: calc(var(--edge) + var(--safe-left));
+  right: calc(var(--edge) + var(--safe-right));
+  margin: 0;
+}
+
+body[data-page="yakin"].genis .home-header { display: none; }
+
+@media (max-width: 340px) {
+  body[data-page="yakin"] .home-header { left: calc(8px + var(--safe-left)); right: calc(8px + var(--safe-right)); }
+}
+
+.harita-ust-sag {
+  top: calc(var(--safe-top) + var(--float-inset));
+  bottom: auto;
+  right: calc(var(--float-inset) + var(--safe-right));
+}
+
+body[data-page="yakin"]:not(.genis) .harita-ust-sag { top: calc(var(--float-bottom) + var(--sp-3)); }
+
+.harita-ust-sol {
+  top: calc(var(--safe-top) + var(--float-inset));
+  left: calc(var(--float-inset) + var(--safe-left));
+}
+
+body[data-page="yakin"]:not(.genis) .harita-ust-sol { top: calc(var(--float-bottom) + var(--sp-3)); }
+
+.pilot-trigger { display: none; }
+
+#panel {
+  top: var(--sheet-top);
+  bottom: 0;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -2px 0 color-mix(in srgb, var(--cizgi) 60%, transparent), var(--golge);
+  transition: transform var(--dur-sheet) var(--ease-sheet);
+}
+
+#panel.suruk { transition: none; }
+
+body[data-page="rdetay"] #routeMapSummary { display: none; }
+
+body[data-page="rdetay"] #icerik > .route-result-summary { display: flex; }
+
+body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol) { top: calc(var(--safe-top) + 112px); }
+
+@media (min-width: 900px) {
+  #panel {
+    top: 0;
+    left: 0;
+    right: auto;
+    bottom: calc(var(--sekme) + var(--safe-bottom));
+    transform: none;
+    border-radius: 0;
+    border-right: 1px solid var(--cizgi);
+    box-shadow: 4px 0 24px color-mix(in srgb, var(--yazi) 8%, transparent);
+    transition: none;
+  }
+
+  #harita { left: var(--side-w); }
+
+  body[data-page="yakin"] .home-header,
+  body[data-page="yakin"].genis .home-header {
+    display: block;
+    left: calc(var(--float-inset) + var(--safe-left));
+    right: auto;
+  }
+
+  .harita-ust-sag,
+  body[data-page="yakin"]:not(.genis) .harita-ust-sag,
+  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sag {
+    top: calc(var(--safe-top) + var(--float-inset));
+  }
+
+  .harita-ust-sol,
+  body[data-page="yakin"]:not(.genis) .harita-ust-sol,
+  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sol {
+    top: calc(var(--safe-top) + var(--float-inset));
+    left: calc(var(--side-w) + var(--float-inset));
+  }
+}
+
+}
+
+@layer utilities {
+@media (prefers-reduced-motion: reduce) {
+  body #panel,
+  .harita-konum {
+    transition: none;
+  }
+}
+}

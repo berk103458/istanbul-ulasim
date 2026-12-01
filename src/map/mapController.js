@@ -1079,7 +1079,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
           <div style="font-weight:800;margin-bottom:4px;color:${kaza ? "var(--hata)" : "var(--uyari)"}">${esc(tipEtiket)}</div>
           ${inc.title || inc.road ? `<div style="font-weight:600;margin-bottom:3px">${esc(inc.title || inc.road)}</div>` : ""}
           ${inc.description ? `<div style="font-size:12px;opacity:.85">${esc(inc.description)}</div>` : ""}
-          ${inc.time ? `<div style="font-size:11px;opacity:.65;margin-top:4px">${esc(inc.time)}</div>` : ""}
+          ${inc.time ? `<div style="font-size:12px;opacity:.65;margin-top:4px">${esc(inc.time)}</div>` : ""}
         </div>`;
       mapGraphics.marker([lat, lon], { icon, zIndexOffset: 650 })
         .bindPopup(popupHtml)
