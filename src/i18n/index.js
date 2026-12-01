@@ -2,9 +2,13 @@
  * İstanbul Ulaşım v5.0 — Bilingual i18n (TR / EN)
  */
 
+import { PILOT_I18N_STRINGS } from "./pilot.js";
+import { PARK_RIDE_STRINGS } from "./parkRide.js";
+import { JOURNEY_STRINGS } from "./journey.js";
+
 const LS_KEY = "ulasim.lang";
 
-const STRINGS = {
+const BASE_STRINGS = {
   tr: {
     // App & Shell
     "app.title": "İstanbul Ulaşım",
@@ -1267,6 +1271,17 @@ const STRINGS = {
   },
 };
 
+// Tek sözlük: temel metinler + ad alanlı özellik sözlükleri (pilot.*, pr.*, journey.*).
+// Anahtar çakışması tests/app/i18n.test.mjs ile engellenir.
+const NAMESPACES = [PILOT_I18N_STRINGS, PARK_RIDE_STRINGS, JOURNEY_STRINGS];
+const STRINGS = {
+  tr: Object.assign({}, BASE_STRINGS.tr, ...NAMESPACES.map((d) => d.tr)),
+  en: Object.assign({}, BASE_STRINGS.en, ...NAMESPACES.map((d) => d.en)),
+};
+
+/** Test ve araçlar için: sözlüklerin salt okunur görünümü. */
+export const I18N_SOURCES = Object.freeze({ base: BASE_STRINGS, namespaces: NAMESPACES });
+
 let currentLang = "tr";
 
 function setLabel(selector, key, alsoTitle = true) {
@@ -1363,8 +1378,14 @@ export function setLang(lang) {
   return currentLang;
 }
 
-export function t(key, vars) {
-  const dict = STRINGS[currentLang] || STRINGS.tr;
+/**
+ * Metni çevirir. lang verilmezse etkin dil kullanılır; "tr" ya da "en" verilirse o dil.
+ * {ad} biçimindeki yer tutucular vars ile doldurulur. Eksik anahtar TR'ye, o da yoksa
+ * anahtarın kendisine düşer.
+ */
+export function t(key, vars, lang) {
+  const code = lang === "tr" || lang === "en" ? lang : currentLang;
+  const dict = STRINGS[code] || STRINGS.tr;
   let str = dict[key] ?? STRINGS.tr[key] ?? key;
   if (vars && typeof vars === "object") {
     for (const [k, v] of Object.entries(vars)) {
@@ -1372,4 +1393,9 @@ export function t(key, vars) {
     }
   }
   return str;
+}
+
+/** Anahtar sözlükte tanımlı mı (TR esas alınır). */
+export function hasKey(key) {
+  return Object.prototype.hasOwnProperty.call(STRINGS.tr, key);
 }
