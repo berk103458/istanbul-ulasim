@@ -1250,12 +1250,11 @@ nav#sekmeler {
 }
 
 nav#sekmeler button {
+  position: relative;
   min-height: 48px;
-  padding: 0;
+  padding: 0 var(--sp-1);
   gap: 2px;
   font-size: var(--fs-xs);
-  /* 12 px etiketler 360 px'te altı sekmeye sığsın ("Yakınımda" en uzunu). */
-  letter-spacing: -0.02em;
 }
 
 nav#sekmeler button .nav-ikon { width: 52px; height: 28px; }
@@ -1264,23 +1263,67 @@ nav#sekmeler button.aktif { font-weight: 750; }
 
 nav#sekmeler button.aktif .nav-ikon { background: var(--vurgu-yumusak); color: var(--vurgu); }
 
-@media (max-width: 354px) {
-  nav#sekmeler {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    height: auto;
-    min-height: var(--sekme);
-    padding-block: 4px calc(4px + var(--safe-bottom));
-  }
+/* Masaüstü sol menüdeki marka işareti; telefonda gizli. */
+.nav-marka { display: none; }
 
-  nav#sekmeler button {
-    min-height: 36px;
-    padding: 3px 2px;
-    gap: 1px;
-    font-size: var(--fs-xs);
-  }
-
-  nav#sekmeler button .nav-ikon { width: 34px; height: 20px; }
+/* Kesinti sekmesindeki etkin kesinti sayısı rozeti. */
+.nav-rozet {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 10px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--hata);
+  color: var(--kart);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
 }
+
+/* Hatlar alt sekmeleri (Otobüs / Raylı / Vapur): panelin üstünde, #icerik dışında. */
+.alt-sekmeler {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-1);
+  margin: 0 calc(var(--edge) + var(--safe-right)) var(--sp-2) calc(var(--edge) + var(--safe-left));
+  padding: var(--sp-1);
+  border-radius: 999px;
+  background: var(--kart-2);
+}
+
+[data-theme="b"] .alt-sekmeler { border-radius: var(--radius); }
+
+.alt-sekmeler[hidden] { display: none; }
+
+.alt-sekmeler button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--soluk);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+[data-theme="b"] .alt-sekmeler button { border-radius: var(--radius-sm); }
+
+.alt-sekmeler button[aria-current="page"] {
+  background: var(--kart);
+  color: var(--vurgu);
+  box-shadow: var(--golge-hafif);
+}
+
+.alt-sekmeler button:focus-visible { outline: 2.5px solid var(--odak); outline-offset: 1px; }
 
 /* ---------------- Route result page ---------------- */
 
@@ -1358,7 +1401,7 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 /* ---------------- Desktop & tablet: fixed side panel ---------------- */
 
 @media (min-width: 900px) {
-  body { --sheet-y: 0px; --float-inset: 16px; }
+  body { --sheet-y: 0px; --float-inset: 16px; --rail-w: 88px; }
 
   body #panel,
   body[data-page] #panel,
@@ -1373,12 +1416,41 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 
   #icerik, body[data-page] #icerik { padding-bottom: var(--sp-8); }
 
+  /* Sol dikey gezinme menüsü (rail) */
   nav#sekmeler {
+    top: 0;
     right: auto;
-    width: var(--side-w);
+    bottom: 0;
+    width: var(--rail-w);
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-1);
+    padding: calc(var(--safe-top) + var(--sp-4)) var(--sp-2) var(--sp-4) calc(var(--sp-2) + var(--safe-left));
     z-index: var(--z-side-nav);
+    border-top: 0;
     border-right: 1px solid var(--cizgi);
   }
+
+  .alt-sekmeler { margin-top: calc(var(--safe-top) + var(--sp-4)); }
+
+  .nav-marka {
+    display: grid;
+    place-items: center;
+    margin-bottom: var(--sp-4);
+  }
+
+  .nav-marka img { width: 36px; height: 36px; border-radius: 10px; }
+
+  nav#sekmeler button {
+    flex: 0 0 auto;
+    min-height: 64px;
+    gap: var(--sp-1);
+    border-radius: var(--radius-sm);
+  }
+
+  nav#sekmeler button .nav-ikon { width: 56px; height: 32px; }
 
   body[data-page="yakin"] .home-header,
   [data-theme] body[data-page="yakin"] .home-header,
@@ -1400,13 +1472,14 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
   .harita-alan-ara,
   body[data-page="yakin"].tam .harita-alan-ara {
     top: calc(var(--safe-top) + var(--float-inset));
-    left: calc(var(--side-w) + (100vw - var(--side-w)) / 2);
+    left: calc(var(--rail-w) + var(--side-w) + (100vw - var(--rail-w) - var(--side-w)) / 2);
   }
 
   body[data-page="yakin"].genis .harita-alan-ara:not([hidden]) { display: inline-flex; }
 
   .route-mast,
   body[data-page="rdetay"] .route-mast {
+    left: var(--rail-w);
     right: auto;
     width: var(--side-w);
   }

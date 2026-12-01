@@ -69,6 +69,11 @@
     --float-bar-h: 56px;
     --sheet-top: 10dvh;
     --side-w: 400px;
+    /* Masaüstü (>= 900 px) sol gezinme menüsü genişliği; telefonda 0. */
+    --rail-w: 0px;
+    /* Kırılma noktaları (media query'lerde değişken kullanılamadığı için belge
+       amaçlı): 360 küçük telefon · 600 büyük telefon/tablet · 900 masaüstü
+       (SIDE_PANEL_MIN_WIDTH, src/app/bottomSheet.js) · 1280 geniş masaüstü. */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);

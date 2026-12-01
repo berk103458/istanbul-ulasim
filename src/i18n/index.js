@@ -33,6 +33,8 @@ const BASE_STRINGS = {
     "nav.rayli": "Raylı",
     "nav.vapur": "Vapur",
     "nav.kesinti": "Kesinti",
+    "nav.hatlar": "Hatlar",
+    "nav.alertsBadge": "{n} etkin kesinti",
     "disruption.title": "Ulaşım kesintileri",
     "disruption.refresh": "Kesinti duyurularını yenile",
     "disruption.loading": "Kesinti duyuruları yükleniyor…",
@@ -663,6 +665,8 @@ const BASE_STRINGS = {
     "nav.rayli": "Rail",
     "nav.vapur": "Ferry",
     "nav.kesinti": "Alerts",
+    "nav.hatlar": "Lines",
+    "nav.alertsBadge": "{n} active alerts",
     "disruption.title": "Transport disruptions",
     "disruption.refresh": "Refresh disruption notices",
     "disruption.loading": "Loading disruption notices…",
@@ -1297,22 +1301,22 @@ function syncDomLang() {
   document.documentElement.lang = currentLang;
   document.title = t("app.title");
 
-  const srH1 = document.querySelector("h1.sr-only");
-  if (srH1) srH1.textContent = t("app.title");
 
   const navMap = {
     yakin: "nav.yakin",
     rota: "nav.rota",
+    hatlar: "nav.hatlar",
     otobus: "nav.otobus",
     rayli: "nav.rayli",
     vapur: "nav.vapur",
     kesinti: "nav.kesinti",
   };
-  document.querySelectorAll("#sekmeler button[data-sekme]").forEach((btn) => {
+  document.querySelectorAll("#sekmeler button[data-sekme], #altSekmeler button[data-sekme]").forEach((btn) => {
     const key = navMap[btn.dataset.sekme];
-    const span = btn.querySelector("span:last-child");
+    const span = [...btn.querySelectorAll(":scope > span")].find((el) => !el.classList.contains("nav-ikon") && !el.classList.contains("nav-rozet"));
     if (key && span) span.textContent = t(key);
   });
+  setLabel("#altSekmeler", "nav.hatlar", false);
 
   setLabel("#sekmeler", "nav.mainMenu", false);
   setLabel("#harita", "map.regionLabel", false);

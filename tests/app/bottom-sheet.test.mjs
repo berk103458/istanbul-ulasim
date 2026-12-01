@@ -123,8 +123,10 @@ test("desktop and tablet (>= 900px) use a fixed left side panel", () => {
   const media = css.slice(css.indexOf("@media (min-width: 900px)"));
   assert.ok(media.length > 30, "side panel media query exists");
   assert.match(media, /#panel[\s\S]*?width:\s*var\(--side-w\)/);
-  assert.match(media, /\n  #panel \{[^}]*left:\s*0;[^}]*transform:\s*none;/);
-  assert.match(media, /#harita[\s\S]*?left:\s*var\(--side-w\);/);
+  // Faz 4: panel sol gezinme menüsünün (--rail-w) yanında, harita panelin sağında.
+  assert.match(media, /\n  #panel \{[^}]*left:\s*var\(--rail-w\);[^}]*transform:\s*none;/);
+  assert.match(media, /#harita \{ left: calc\(var\(--rail-w\) \+ var\(--side-w\)\); \}/);
+  assert.match(media, /--rail-w:\s*88px/);
   assert.match(media, /#tutamak\s*\{\s*display:\s*none/);
 });
 

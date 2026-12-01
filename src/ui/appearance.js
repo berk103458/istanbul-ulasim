@@ -1,6 +1,7 @@
 import { t } from "../i18n/index.js";
 import { formatStopDirection } from "../core/stopDirection.js";
 import { iconSvg } from "./icons.js";
+import { syncPageTitle } from "./pageTitle.js";
 
 export function appearanceOptions(name, selected) {
   return ["a", "b"].map((theme) => `
@@ -98,6 +99,7 @@ export function renderHomeHeader(state, page, defaultHub) {
   }
   const brand = document.querySelector("#homeBrand");
   if (brand) brand.textContent = t("app.title");
+  if (page === "yakin") syncPageTitle({ tur: "yakin" });
   const searchInput = document.querySelector("#homeSearchInput");
   if (searchInput) {
     const label = t("appearance.search");
