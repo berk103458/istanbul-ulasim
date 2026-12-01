@@ -1,0 +1,65 @@
+name: Web yayını (Cloudflare Pages)
+
+# main'e her push'ta: testler → derleme → Cloudflare Pages'e yayın.
+# dist/ ve functions/ (proxy, hesap API'si) birlikte yayınlanır; D1 bağlantısı
+# wrangler.jsonc'den gelir.
+#
+# Gerekli GitHub secret'ları (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN   — "Cloudflare Pages: Edit" yetkili API token'ı
+#   CLOUDFLARE_ACCOUNT_ID  — Cloudflare hesap kimliği
+# Anahtarlar yalnız secret olarak tutulur; koda veya log'a yazılmaz.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test, derle ve yayınla
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      - name: Testler (derlemeyi de çalıştırır)
+        run: npm test
+
+      - name: Secret kontrolü
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID secret'ları tanımlı değil (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Cloudflare Pages'e yayınla
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >
+          npx --yes wrangler@4.168.0 pages deploy dist
+          --project-name istanbul-ulasim
+          --branch main
+          --commit-hash "${{ github.sha }}"
