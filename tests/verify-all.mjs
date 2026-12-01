@@ -179,34 +179,43 @@ async function runTests() {
   });
 
   console.log("5. Core data & fare tests...");
-  execFileSync(process.execPath, ["--test", "tests/core/"], {
+  execFileSync(process.execPath, ["--test", ...testFiles("tests/core")], {
     cwd: root,
     stdio: "inherit",
     timeout: 60000,
   });
 
   console.log("6. Engine tests...");
-  execFileSync(process.execPath, ["--test", "tests/engines/"], {
+  execFileSync(process.execPath, ["--test", ...testFiles("tests/engines")], {
     cwd: root,
     stdio: "inherit",
     timeout: 60000,
   });
 
   console.log("7. App tests...");
-  execFileSync(process.execPath, ["--test", "--experimental-test-module-mocks", "tests/app/"], {
+  execFileSync(process.execPath, ["--test", "--experimental-test-module-mocks", ...testFiles("tests/app")], {
     cwd: root,
     stdio: "inherit",
     timeout: 60000,
   });
 
   console.log("8. Build & platform smoke tests...");
-  execFileSync(process.execPath, ["--test", "tests/smoke/"], {
+  execFileSync(process.execPath, ["--test", ...testFiles("tests/smoke")], {
     cwd: root,
     stdio: "inherit",
     timeout: 60000,
   });
 
   console.log("ALL VERIFICATION CHECKS PASSED!");
+}
+
+// `node --test <dizin>` Node 22.x/24'te MODULE_NOT_FOUND ile kırılıyor; dosyaları açıkça listele.
+function testFiles(dir) {
+  const abs = path.join(root, dir);
+  return fs.readdirSync(abs, { recursive: true })
+    .filter((f) => /\.test\.m?js$/.test(f))
+    .sort()
+    .map((f) => path.join(dir, f));
 }
 
 runTests().catch((err) => {
