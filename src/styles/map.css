@@ -273,7 +273,7 @@
 .acikveri-popup {
   min-width: 190px;
   max-width: 260px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   line-height: 1.35;
 }
 
@@ -313,7 +313,7 @@
 }
 
 .stop-map-popup-title {
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--yazi);
   line-height: 1.25;
@@ -323,7 +323,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--vurgu);
   line-height: 1.3;

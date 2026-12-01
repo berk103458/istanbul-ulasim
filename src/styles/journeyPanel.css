@@ -127,7 +127,7 @@
   background: var(--kart-2);
   color: var(--yazi);
   font-family: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -211,7 +211,7 @@
 }
 
 .jp-metric-value {
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--yazi);
   font-variant-numeric: tabular-nums;
@@ -221,7 +221,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   color: var(--yazi);
 }
 
@@ -249,7 +249,7 @@
   gap: 8px;
   padding: 9px 11px;
   border-radius: var(--radius-sm, 12px);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   line-height: 1.45;
   background: var(--kart-2);
   color: var(--yazi);
