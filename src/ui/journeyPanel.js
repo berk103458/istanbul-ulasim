@@ -9,7 +9,7 @@
  */
 import { Bridge } from "../core/bridge.js";
 import { Core } from "../core/geo.js";
-import { getLang as defaultGetLang } from "../i18n/index.js";
+import { getLang as defaultGetLang, hasKey, t } from "../i18n/index.js";
 import { iconSvg } from "./icons.js";
 import { esc as escHtml } from "./html.js";
 
@@ -26,186 +26,7 @@ const TRANSIT_MODES = new Set([
   "vapur",
 ]);
 
-const MODE_LABELS = {
-  tr: {
-    otobus: "Otobüs",
-    mb: "Metrobüs",
-    metro: "Metro",
-    marmaray: "Marmaray",
-    tram: "Tramvay",
-    fun: "Füniküler",
-    tf: "Teleferik",
-    vapur: "Vapur",
-    yuru: "Yürüme",
-    transit: "Toplu Taşıma",
-    walk: "Yürüme",
-  },
-  en: {
-    otobus: "Bus",
-    mb: "Metrobus",
-    metro: "Metro",
-    marmaray: "Marmaray",
-    tram: "Tram",
-    fun: "Funicular",
-    tf: "Cable Car",
-    vapur: "Ferry",
-    yuru: "Walk",
-    transit: "Transit",
-    walk: "Walk",
-  },
-};
 
-const MESSAGES = {
-  tr: {
-    regionLabel: "Canlı yolculuk takibi",
-    title: "Canlı Yolculuk",
-    alertStopsLabel: "İniş alarmı eşiği",
-    alertStopsGroupAria: "İniş alarmı durağı seçimi",
-    alertStops1: "1 durak önce",
-    alertStops2: "2 durak önce",
-    alertStopsHint: "İniş durağına seçilen durak sayısı veya 300 m kaldığında Android servisi alarm üretir.",
-    startBtn: "Yolculuğu Başlat",
-    startingBtn: "Başlatılıyor…",
-    cancelBtn: "Yolculuğu İptal Et",
-    cancellingBtn: "İptal ediliyor…",
-    loadingState: "Yolculuk durumu kontrol ediliyor…",
-    statusIdle: "Hazır",
-    statusStarting: "Başlatılıyor",
-    statusActive: "Takipte",
-    statusCompleted: "Varıldı",
-    statusCancelled: "İptal Edildi",
-    statusFailed: "Başlatılamadı",
-    statusStopped: "Durduruldu",
-    statusUnsupported: "Desteklenmiyor",
-    gpsLive: "Canlı GPS",
-    gpsEstimated: "Tahmini İlerleme",
-    gpsWaiting: "GPS Bekleniyor",
-    gpsOffRoute: "Rota Dışı",
-    gpsLost: "GPS Sinyali Yok",
-    gpsAge: "GPS {age}",
-    secAgo: "{n} sn önce",
-    minAgo: "{n} dk önce",
-    legProgress: "Bacak {current}/{total}",
-    legCurrent: "Bacak {current}",
-    remainingStopsLabel: "Kalan durak",
-    remainingDistanceLabel: "Kalan mesafe",
-    remainingStopsVal: "{n} durak",
-    nextStopLabel: "Sıradaki durak",
-    alightStopLabel: "İniş durağı",
-    walkTargetLabel: "Hedef",
-    confirmedStopLabel: "Onaylı son durak",
-    confirmedStopFallback: "Durak #{n}",
-    unknownStop: "Belirtilmedi",
-    waitingFixNote: "İlk GPS konumu bekleniyor. Konum alındığında kalan durak ve mesafe gösterilir.",
-    estimatedNote: "GPS sinyali eski ({age}). İlerleme durak sürelerine göre tahmin ediliyor; onaylı durak değişmedi.",
-    offRouteNote: "Konumunuz rota koridorunun dışında. Rotaya döndüğünüzde takip otomatik sürer.",
-    staleNoTimingNote: "GPS sinyali eski ({age}) ve bu bacak için süre tahmini bulunmuyor.",
-    alarmTitle: "İniş alarmı tetiklendi",
-    alarmBodyWithStop: "{stop} durağına yaklaşılıyor ({source}). Bildirim Android servisi tarafından gönderildi.",
-    alarmBodyGeneric: "İniş durağınıza yaklaşılıyor ({source}). Bildirim Android servisi tarafından gönderildi.",
-    alarmSourceGps: "Canlı GPS",
-    alarmSourceEstimated: "Tahmini",
-    completedTitle: "Varış tamamlandı",
-    completedNote: "Hedefinize ulaştınız. Canlı yolculuk takibi sonlandırıldı.",
-    cancelledNote: "Yolculuk takibi iptal edildi.",
-    error: {
-      "android-journey-unavailable": "Canlı yolculuk takibi ve iniş alarmı yalnızca Android uygulamasında kullanılabilir.",
-      "location-permission-denied": "Konum izni reddedildi. Canlı takip için uygulama ayarlarından hassas konum izni verin.",
-      "precise-location-required": "Yaklaşık konum yeterli değil. İniş alarmı için hassas konum (GPS) izni gereklidir.",
-      "location-disabled": "Cihaz konum servisi (GPS) kapalı. Konumu açıp tekrar deneyin.",
-      "notification-permission-denied": "Bildirim izni reddedildi. Arka planda iniş alarmı alabilmek için bildirim izni verin.",
-      "notifications-disabled": "Uygulama bildirimleri sistem ayarlarında kapalı. İniş alarmı için bildirimleri açın.",
-      "alarm-channel-disabled": "İniş alarmı bildirim kanalı kapatılmış. Android ayarlarından 'İniş alarmı' kanalını açın.",
-      "journey-already-active": "Zaten aktif bir yolculuk takibi çalışıyor.",
-      "foreground-required": "Yolculuk takibi yalnızca uygulama ekranda açıkken başlatılabilir.",
-      "foreground-start-denied": "Android arka plan konum servisi başlatılamadı. Uygulama açıkken tekrar deneyin.",
-      "invalid-journey": "Rota verisi yolculuk takibi için geçerli değil.",
-      "tracking-unavailable": "Konum takibi bu cihazda başlatılamadı.",
-      "tracking-stopped": "Yolculuk takibi sistem tarafından durduruldu.",
-      "missing-route": "Canlı takip başlatmak için geçerli bir rota seçilmelidir.",
-      "invalid-route": "Geçersiz veya seferi olmayan rota için canlı takip başlatılamaz.",
-      "missing-stop-coordinates": "Bu rotada ara durak koordinatları eksik olduğu için canlı iniş alarmı başlatılamıyor.",
-      "invalid-leg-stops": "Rota bacaklarında geçerli ve birbirinden farklı durak koordinatları bulunamadı.",
-      "invalid-alert-stops": "İniş alarmı eşiği 1 veya 2 durak olmalıdır.",
-      unknown: "Yolculuk takibi başlatılamadı.",
-    },
-  },
-  en: {
-    regionLabel: "Live journey tracking",
-    title: "Live Journey",
-    alertStopsLabel: "Alight alarm lead time",
-    alertStopsGroupAria: "Alight alarm threshold",
-    alertStops1: "1 stop before",
-    alertStops2: "2 stops before",
-    alertStopsHint: "The Android service alerts at the selected stop count or within 300 m of your stop.",
-    startBtn: "Start Journey",
-    startingBtn: "Starting…",
-    cancelBtn: "Cancel Journey",
-    cancellingBtn: "Cancelling…",
-    loadingState: "Checking journey status…",
-    statusIdle: "Ready",
-    statusStarting: "Starting",
-    statusActive: "Tracking",
-    statusCompleted: "Arrived",
-    statusCancelled: "Cancelled",
-    statusFailed: "Could Not Start",
-    statusStopped: "Stopped",
-    statusUnsupported: "Unsupported",
-    gpsLive: "Live GPS",
-    gpsEstimated: "Estimated Progress",
-    gpsWaiting: "Waiting for GPS",
-    gpsOffRoute: "Off Route",
-    gpsLost: "GPS Signal Lost",
-    gpsAge: "GPS {age}",
-    secAgo: "{n}s ago",
-    minAgo: "{n}m ago",
-    legProgress: "Leg {current}/{total}",
-    legCurrent: "Leg {current}",
-    remainingStopsLabel: "Stops left",
-    remainingDistanceLabel: "Distance left",
-    remainingStopsOne: "1 stop",
-    remainingStopsMany: "{n} stops",
-    nextStopLabel: "Next stop",
-    alightStopLabel: "Alight at",
-    walkTargetLabel: "Destination",
-    confirmedStopLabel: "Last GPS-confirmed stop",
-    confirmedStopFallback: "Stop #{n}",
-    unknownStop: "Not specified",
-    waitingFixNote: "Waiting for first GPS fix. Remaining stops and distance appear once located.",
-    estimatedNote: "GPS signal is stale ({age}). Progress is estimated from segment times; confirmed stop is unchanged.",
-    offRouteNote: "Your location is outside the route corridor. Tracking resumes automatically once back on route.",
-    staleNoTimingNote: "GPS signal is stale ({age}) and no timing estimate is available for this leg.",
-    alarmTitle: "Alight alarm triggered",
-    alarmBodyWithStop: "Approaching {stop} ({source}). Notification was delivered by the Android service.",
-    alarmBodyGeneric: "Approaching your alight stop ({source}). Notification was delivered by the Android service.",
-    alarmSourceGps: "Live GPS",
-    alarmSourceEstimated: "Estimated",
-    completedTitle: "Arrival complete",
-    completedNote: "You have arrived at your destination. Live journey tracking has ended.",
-    cancelledNote: "Journey tracking was cancelled.",
-    error: {
-      "android-journey-unavailable": "Live journey tracking and alight alarms are only available in the Android app.",
-      "location-permission-denied": "Location permission was denied. Grant precise location access in app settings to start tracking.",
-      "precise-location-required": "Approximate location is not enough. Precise location (GPS) permission is required for alight alarms.",
-      "location-disabled": "Device location services (GPS) are turned off. Turn on GPS and try again.",
-      "notification-permission-denied": "Notification permission was denied. Allow notifications to receive background alight alarms.",
-      "notifications-disabled": "App notifications are disabled in system settings. Enable notifications for alight alarms.",
-      "alarm-channel-disabled": "The alight alarm notification channel is disabled. Enable the 'Alight alarm' channel in Android settings.",
-      "journey-already-active": "A live journey is already active.",
-      "foreground-required": "Journey tracking can only be started while the app is visible in the foreground.",
-      "foreground-start-denied": "Android could not start the foreground location service. Try again while the app is open.",
-      "invalid-journey": "Route data is not valid for live journey tracking.",
-      "tracking-unavailable": "Location tracking could not be started on this device.",
-      "tracking-stopped": "Journey tracking was stopped by the system.",
-      "missing-route": "Select a valid route before starting live tracking.",
-      "invalid-route": "Live tracking cannot be started for an invalid or unavailable route.",
-      "missing-stop-coordinates": "Live alight alarm cannot start because intermediate stop coordinates are missing for this route.",
-      "invalid-leg-stops": "Route legs are missing valid, distinct stop coordinates.",
-      "invalid-alert-stops": "Alight alarm threshold must be 1 or 2 stops.",
-      unknown: "Could not start journey tracking.",
-    },
-  },
-};
 
 function normalizeLang(lang) {
   return lang === "en" ? "en" : "tr";
@@ -220,15 +41,7 @@ function normalizeLang(lang) {
  * @returns {string}
  */
 export function getJourneyMessage(key, vars, lang = defaultGetLang()) {
-  const code = normalizeLang(lang);
-  const dict = MESSAGES[code] || MESSAGES.tr;
-  let template = dict[key] ?? MESSAGES.tr[key] ?? key;
-  if (vars && typeof vars === "object") {
-    for (const [k, v] of Object.entries(vars)) {
-      template = template.replaceAll(`{${k}}`, String(v ?? ""));
-    }
-  }
-  return template;
+  return t(`journey.${key}`, vars, normalizeLang(lang));
 }
 
 /**
@@ -239,11 +52,13 @@ export function getJourneyMessage(key, vars, lang = defaultGetLang()) {
  */
 export function describeJourneyError(reason, lang = defaultGetLang()) {
   const code = normalizeLang(lang);
-  const errors = MESSAGES[code]?.error || MESSAGES.tr.error;
-  if (reason && Object.prototype.hasOwnProperty.call(errors, reason)) {
-    return errors[reason];
-  }
-  return errors.unknown;
+  if (reason && hasKey(`journey.error.${reason}`)) return t(`journey.error.${reason}`, null, code);
+  return t("journey.error.unknown", null, code);
+}
+
+/** Bacak türü etiketi (bilinmeyen türler "Toplu Taşıma"). */
+function modeLabel(mode, code) {
+  return hasKey(`journey.mode.${mode}`) ? t(`journey.mode.${mode}`, null, code) : t("journey.mode.transit", null, code);
 }
 
 function isValidCoord(lat, lon) {
@@ -656,12 +471,11 @@ export function createJourneyPanelModel({
     const legIndex = Number.isInteger(p.legIndex) ? p.legIndex : 0;
     const meta = Array.isArray(legMeta) ? legMeta[legIndex] || null : null;
     const totalLegs = Array.isArray(legMeta) && legMeta.length > 0 ? legMeta.length : null;
-    const modeLabels = MODE_LABELS[code] || MODE_LABELS.tr;
-    const modeLabel = meta
+    const legModeLabel = meta
       ? meta.line && meta.mode !== "vapur"
-        ? `${modeLabels[meta.mode] || modeLabels.transit} ${meta.line}`
-        : modeLabels[meta.mode] || modeLabels.transit
-      : modeLabels[p.legKind] || modeLabels.transit;
+        ? `${modeLabel(meta.mode, code)} ${meta.line}`
+        : modeLabel(meta.mode, code)
+      : modeLabel(p.legKind, code);
     const legCounter = totalLegs
       ? getJourneyMessage("legProgress", { current: legIndex + 1, total: totalLegs }, code)
       : getJourneyMessage("legCurrent", { current: legIndex + 1 }, code);
@@ -702,7 +516,7 @@ export function createJourneyPanelModel({
     }
 
     progressView = {
-      legTitle: `${legCounter} · ${modeLabel}`,
+      legTitle: `${legCounter} · ${legModeLabel}`,
       legKind: p.legKind === "walk" ? "walk" : "transit",
       source: p.source || "unavailable",
       sourceBadge,
