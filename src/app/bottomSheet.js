@@ -162,12 +162,6 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
     const panel = panelEl();
     if (!panel) return;
     apply();
-    // The i18n layer rewrites the handle's static label on startup and on a
-    // language switch; put the detent label back (in the new language).
-    const handle = handleEl();
-    if (handle && typeof MutationObserver === "function") {
-      new MutationObserver(syncHandle).observe(handle, { attributes: true, attributeFilter: ["aria-label"] });
-    }
     let y0 = null, x0 = 0, dy = 0, lastY = 0, lastT = 0, vel = 0;
     let bastan = false, surukle = false, iptal = false, k0 = "yarim", ust0 = true, base = 0, H = 0;
     let frame = 0;

@@ -293,27 +293,10 @@ test("an untranslated label key keeps the static handle label", () => {
   dom.done();
 });
 
-test("handle label is restored after the i18n layer rewrites it", () => {
-  const observers = [];
-  globalThis.MutationObserver = class {
-    constructor(cb) { this.cb = cb; observers.push(this); }
-    observe(target, options) { this.target = target; this.options = options; }
-  };
-  let dom;
-  try {
-    dom = handleDom();
-    dom.sheet.bind();
-    assert.equal(observers.length, 1);
-    assert.equal(observers[0].target, dom.handle);
-    assert.deepEqual(observers[0].options.attributeFilter, ["aria-label"]);
-    dom.sheet.setDetent("tam");
-    dom.handle.setAttribute("aria-label", "Toggle panel height"); // syncDomLang()
-    observers[0].cb();
-    assert.equal(dom.attrs.get("aria-label"), `çeviri:${SHEET_LABEL_KEYS.tam}`);
-  } finally {
-    delete globalThis.MutationObserver;
-    dom?.done();
-  }
+test("i18n sets a detent-aware handle label instead of the static drag label", () => {
+  const i18nSrc = readFileSync(new URL("../../src/i18n/index.js", import.meta.url), "utf8");
+  assert.match(i18nSrc, /setLabel\("#tutamak", `panel\.sheetState\.\$\{/);
+  for (const d of ["kapali", "yarim", "tam"]) assert.match(i18nSrc, new RegExp(`"panel\\.sheetState\\.${d}"`));
 });
 
 test("handle keys: arrows step, Home opens fully, End collapses", () => {

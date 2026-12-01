@@ -34,6 +34,9 @@ const BASE_STRINGS = {
     "nav.vapur": "Vapur",
     "nav.kesinti": "Kesinti",
     "nav.hatlar": "Hatlar",
+    "panel.sheetState.kapali": "Panel kapalı. Yarıya açmak için etkinleştirin",
+    "panel.sheetState.yarim": "Panel yarı açık. Tam açmak için etkinleştirin",
+    "panel.sheetState.tam": "Panel tam açık. Yarıya indirmek için etkinleştirin",
     "nav.alertsBadge": "{n} etkin kesinti",
     "disruption.title": "Ulaşım kesintileri",
     "disruption.refresh": "Kesinti duyurularını yenile",
@@ -666,6 +669,9 @@ const BASE_STRINGS = {
     "nav.vapur": "Ferry",
     "nav.kesinti": "Alerts",
     "nav.hatlar": "Lines",
+    "panel.sheetState.kapali": "Panel collapsed. Activate to open halfway",
+    "panel.sheetState.yarim": "Panel half open. Activate to open fully",
+    "panel.sheetState.tam": "Panel fully open. Activate to reduce to half",
     "nav.alertsBadge": "{n} active alerts",
     "disruption.title": "Transport disruptions",
     "disruption.refresh": "Refresh disruption notices",
@@ -1321,7 +1327,10 @@ function syncDomLang() {
   setLabel("#sekmeler", "nav.mainMenu", false);
   setLabel("#harita", "map.regionLabel", false);
   setLabel("#panel", "panel.regionLabel", false);
-  setLabel("#tutamak", "panel.dragHandle", true);
+  // Tutamak etiketi panelin durumunu söyler (src/app/bottomSheet.js aynı anahtarları kullanır).
+  const sheet = document.body?.dataset?.sheet;
+  setLabel("#tutamak", `panel.sheetState.${["kapali", "yarim", "tam"].includes(sheet) ? sheet : "yarim"}`, false);
+  document.querySelector("#tutamak")?.setAttribute("title", t("panel.dragHandle"));
   setLabel("#trafikBtn", "traffic.title", true);
   setLabel("#isparkBtn", "map.isparkTitle", true);
   setLabel("#katmanBtn", "map.layersTitle", true);
