@@ -16,7 +16,13 @@ import {
   settleDetent,
 } from "../../src/app/bottomSheet.js";
 
-const css = readFileSync(new URL("../../src/styles/spacious.css", import.meta.url), "utf8");
+// Faz 4: eski spacious.css; sıradan kurallar appearance.css'in "ferah düzen" bölümünde,
+// zorlamalı olanlar layout.css'in shell katmanında.
+const appearanceCss = readFileSync(new URL("../../src/styles/appearance.css", import.meta.url), "utf8");
+const layoutCss = readFileSync(new URL("../../src/styles/layout.css", import.meta.url), "utf8");
+const themePart = appearanceCss.slice(appearanceCss.indexOf("Uygulama kabuğu — ferah düzen"));
+const shellPart = layoutCss.slice(layoutCss.indexOf("@layer shell {"), layoutCss.lastIndexOf("@layer utilities {"));
+const css = themePart + "\n" + shellPart;
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 // Faz 2: boşluk/ölçü tokenları tokens.css'te tek kaynakta.
 const tokensCss = readFileSync(new URL("../../src/styles/tokens.css", import.meta.url), "utf8");
@@ -101,8 +107,6 @@ test("sheet state drives legacy body classes and persists", async () => {
 
 test("sheet moves with transform, not top/height", () => {
   // Faz 2: sıradan kurallar theme katmanında, eskiden !important olanlar shell katmanında.
-  const themePart = css.slice(css.indexOf("@layer theme {"), css.indexOf("@layer shell {"));
-  const shellPart = css.slice(css.indexOf("@layer shell {"), css.indexOf("@layer utilities {"));
   const movePanel = themePart.match(/body #panel,[\s\S]*?\{([\s\S]*?)\}/)[1];
   assert.match(movePanel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
   const shellPanel = shellPart.match(/\n#panel \{([\s\S]*?)\}/)[1];
@@ -130,7 +134,7 @@ test("map controls are one group, locate is separate, pilot pill is hidden", () 
   assert.ok(!group.includes('id="konumBtn"'));
   assert.match(html, /class="harita-konum">\s*<button type="button" id="konumBtn"/);
   // Faz 2: shell katmanı views'tan (pilot stilleri) sonra gelir.
-  assert.match(css.slice(css.indexOf("@layer shell {")), /\.pilot-trigger\s*\{\s*display:\s*none/);
+  assert.match(shellPart, /\.pilot-trigger\s*\{\s*display:\s*none/);
   assert.match(css, /\.harita-ust-sag button \+ button\s*\{\s*border-top/);
 });
 

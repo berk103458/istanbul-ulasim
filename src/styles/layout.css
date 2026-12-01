@@ -556,6 +556,107 @@ nav#sekmeler button:focus-visible {
 }
 }
 
+/* ==========================================================================
+   Kabuk geçersiz kılmaları (eski spacious.css'te zorlamalı yazılan bildirimler).
+   shell katmanı views'tan sonra gelir; bu bildirimler bayrak olmadan her şeyi ezer.
+   Faz 4'te alt menü ve masaüstü düzeni yeniden yazılırken sadeleştirilecek.
+   ========================================================================== */
+@layer shell {
+#harita {
+  inset: 0;
+  top: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  transition: none;
+}
+
+.home-wordmark { display: none; }
+
+body[data-page="yakin"] .home-header {
+  display: block;
+  left: calc(var(--edge) + var(--safe-left));
+  right: calc(var(--edge) + var(--safe-right));
+  margin: 0;
+}
+
+body[data-page="yakin"].genis .home-header { display: none; }
+
+@media (max-width: 340px) {
+  body[data-page="yakin"] .home-header { left: calc(8px + var(--safe-left)); right: calc(8px + var(--safe-right)); }
+}
+
+.harita-ust-sag {
+  top: calc(var(--safe-top) + var(--float-inset));
+  bottom: auto;
+  right: calc(var(--float-inset) + var(--safe-right));
+}
+
+body[data-page="yakin"]:not(.genis) .harita-ust-sag { top: calc(var(--float-bottom) + var(--sp-3)); }
+
+.harita-ust-sol {
+  top: calc(var(--safe-top) + var(--float-inset));
+  left: calc(var(--float-inset) + var(--safe-left));
+}
+
+body[data-page="yakin"]:not(.genis) .harita-ust-sol { top: calc(var(--float-bottom) + var(--sp-3)); }
+
+.pilot-trigger { display: none; }
+
+#panel {
+  top: var(--sheet-top);
+  bottom: 0;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -2px 0 color-mix(in srgb, var(--cizgi) 60%, transparent), var(--golge);
+  transition: transform var(--dur-sheet) var(--ease-sheet);
+}
+
+#panel.suruk { transition: none; }
+
+body[data-page="rdetay"] #routeMapSummary { display: none; }
+
+body[data-page="rdetay"] #icerik > .route-result-summary { display: flex; }
+
+body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol) { top: calc(var(--safe-top) + 112px); }
+
+@media (min-width: 900px) {
+  #panel {
+    top: 0;
+    left: 0;
+    right: auto;
+    bottom: calc(var(--sekme) + var(--safe-bottom));
+    transform: none;
+    border-radius: 0;
+    border-right: 1px solid var(--cizgi);
+    box-shadow: 4px 0 24px color-mix(in srgb, var(--yazi) 8%, transparent);
+    transition: none;
+  }
+
+  #harita { left: var(--side-w); }
+
+  body[data-page="yakin"] .home-header,
+  body[data-page="yakin"].genis .home-header {
+    display: block;
+    left: calc(var(--float-inset) + var(--safe-left));
+    right: auto;
+  }
+
+  .harita-ust-sag,
+  body[data-page="yakin"]:not(.genis) .harita-ust-sag,
+  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sag {
+    top: calc(var(--safe-top) + var(--float-inset));
+  }
+
+  .harita-ust-sol,
+  body[data-page="yakin"]:not(.genis) .harita-ust-sol,
+  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sol {
+    top: calc(var(--safe-top) + var(--float-inset));
+    left: calc(var(--side-w) + var(--float-inset));
+  }
+}
+}
+
 @layer utilities {
 /* iOS Safari odakta yakınlaştırmasın diye form alanları en az 16 px.
    Bileşen stillerini de ezmesi gerektiği için utilities katmanında. */
@@ -574,6 +675,13 @@ textarea {
   nav#sekmeler button,
   nav#sekmeler button .nav-ikon {
     animation: none;
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body #panel,
+  .harita-konum {
     transition: none;
   }
 }

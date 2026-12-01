@@ -12,3 +12,6 @@ ios/App/Version.xcconfig
 
 # Python önbelleği (ui-ux-pro-max skill script'leri)
 __pycache__/
+
+# Claude alt ajan çalışma kopyaları
+.claude/worktrees/
