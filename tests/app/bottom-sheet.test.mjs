@@ -126,7 +126,9 @@ test("map controls are one group, locate is separate, pilot pill is hidden", () 
   for (const id of ["trafikBtn", "isparkBtn", "katmanBtn"]) assert.ok(group.includes(`id="${id}"`), id);
   assert.ok(!group.includes('id="konumBtn"'));
   assert.match(html, /class="harita-konum">\s*<button type="button" id="konumBtn"/);
-  assert.match(css, /\.pilot-trigger\s*\{\s*display:\s*none/);
+  // Faz 2: kural views katmanında, pilot stillerinin sonunda (shell'den sonra gelir).
+  const pilotCss = readFileSync(new URL("../../src/map/pilotLayersStyles.css", import.meta.url), "utf8");
+  assert.match(pilotCss.slice(pilotCss.lastIndexOf("@layer views")), /\.pilot-trigger\s*\{\s*display:\s*none/);
   assert.match(css, /\.harita-ust-sag button \+ button\s*\{\s*border-top/);
 });
 

@@ -207,8 +207,7 @@ body:has(#panel.suruk) .harita-konum { opacity: 0; pointer-events: none; }
 
 body[data-page="yakin"]:not(.genis) .harita-ust-sol { top: calc(var(--float-bottom) + var(--sp-3)); }
 
-/* "Pilot Katmanlar" is reached from the layers menu, not a floating pill. */
-.pilot-trigger { display: none; }
+/* "Pilot Katmanlar" düğmesi gizleme kuralı views katmanında: src/map/pilotLayersStyles.css (dosya sonu). */
 
 .harita-alan-ara,
 body[data-page="yakin"].tam .harita-alan-ara { top: calc(var(--float-bottom) + var(--sp-3)); }
