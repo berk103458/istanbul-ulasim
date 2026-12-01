@@ -7,64 +7,42 @@
    - screen edge 20px, section gap 24–32px, list rows >= 64px, targets >= 44px
    - map is full-bleed on every page; the sheet moves with transform only
    - >= 900px: the sheet becomes a fixed left side panel, the map sits right
+   Katman: shell. Kaskat katmanı sayesinde layout/components/theme'i
+   !important olmadan ezer. Boşluk ve ölçü tokenları tokens.css'e taşındı.
+   Faz 4'te bu dosya layout katmanına eritilecek.
    ========================================================================== */
 
-:root {
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 20px;
-  --sp-6: 24px;
-  --sp-8: 32px;
-  --edge: 20px;
-  --float-inset: var(--edge);
-  --float-bar-h: 56px;
-  --sekme: 58px;
-  --tap: 44px;
-  --sheet-top: 10dvh;
-  --side-w: 400px;
-}
-
-:where([data-theme="a"], [data-theme="b"], :root) {
-  --gutter: var(--edge);
-  --stack-gap: var(--sp-6);
-}
-
+@layer shell {
 body { --sheet-y: 40dvh; --float-bottom: calc(var(--safe-top) + var(--float-inset) + var(--float-bar-h)); }
 body.genis { --sheet-y: 0px; }
 body.tam,
 body.harita-buyuk:not(.genis) { --sheet-y: 68dvh; }
 
 /* ---------------- Full-bleed map ---------------- */
-body #harita,
-body[data-page] #harita,
-[data-theme] body[data-page] #harita {
-  inset: 0 !important;
-  top: 0 !important;
-  height: auto !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  transition: none !important;
+#harita {
+  inset: 0;
+  top: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  transition: none;
 }
 
 /* ---------------- Floating search bar (replaces the big header) ---------------- */
-body .home-wordmark { display: none !important; }
+.home-wordmark { display: none; }
 
-body[data-page="yakin"] .home-header,
-[data-theme] body[data-page="yakin"] .home-header {
-  display: block !important;
+body[data-page="yakin"] .home-header {
+  display: block;
   position: fixed;
-  z-index: 25;
+  z-index: var(--z-float-search);
   top: calc(var(--safe-top) + var(--float-inset));
-  /* !important: appearance.css targets this via :is(.home-header, #harita), whose id specificity wins otherwise (theme A drifted to x=0). */
-  left: calc(var(--edge) + var(--safe-left)) !important;
-  right: calc(var(--edge) + var(--safe-right)) !important;
-  margin: 0 !important;
+  left: calc(var(--edge) + var(--safe-left));
+  right: calc(var(--edge) + var(--safe-right));
+  margin: 0;
   width: auto;
 }
 
-body[data-page="yakin"].genis .home-header { display: none !important; }
+body[data-page="yakin"].genis .home-header { display: none; }
 
 .home-search-row {
   display: flex;
@@ -92,10 +70,9 @@ body[data-page="yakin"].genis .home-header { display: none !important; }
 }
 
 @media (max-width: 340px) {
-  body[data-page="yakin"] .home-header,
-  [data-theme] body[data-page="yakin"] .home-header {
-    left: calc(8px + var(--safe-left)) !important;
-    right: calc(8px + var(--safe-right)) !important;
+  body[data-page="yakin"] .home-header {
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
   }
   .home-search-row {
     padding: 4px;
@@ -156,12 +133,10 @@ body[data-page="yakin"].genis .home-header { display: none !important; }
 [data-theme="b"] .home-search-row .home-search-icon { display: none; }
 
 /* ---------------- Map controls: one grouped rail + separate locate button ---------------- */
-.harita-ust-sag,
-body[data-page] .harita-ust-sag,
-[data-theme] body[data-page] .harita-ust-sag {
-  top: calc(var(--safe-top) + var(--float-inset)) !important;
-  bottom: auto !important;
-  right: calc(var(--float-inset) + var(--safe-right)) !important;
+.harita-ust-sag {
+  top: calc(var(--safe-top) + var(--float-inset));
+  bottom: auto;
+  right: calc(var(--float-inset) + var(--safe-right));
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -174,7 +149,7 @@ body[data-page] .harita-ust-sag,
 }
 
 body[data-page="yakin"]:not(.genis) .harita-ust-sag {
-  top: calc(var(--float-bottom) + var(--sp-3)) !important;
+  top: calc(var(--float-bottom) + var(--sp-3));
 }
 
 .harita-ust-sag button,
@@ -201,11 +176,11 @@ body[data-page="yakin"]:not(.genis) .harita-ust-sag {
 
 .harita-konum {
   position: fixed;
-  z-index: 16;
+  z-index: var(--z-float-locate);
   right: calc(var(--float-inset) + var(--safe-right));
   top: calc(var(--sheet-top) - 48px - var(--sp-3));
   transform: translate3d(0, var(--sheet-y), 0);
-  transition: transform 0.32s var(--ease-sheet), opacity 0.18s ease;
+  transition: transform var(--dur-sheet) var(--ease-sheet), opacity var(--dur-fast) var(--ease-standard);
   will-change: transform;
 }
 
@@ -224,41 +199,37 @@ body[data-page="yakin"]:not(.genis) .harita-ust-sag {
 body.genis .harita-konum,
 body:has(#panel.suruk) .harita-konum { opacity: 0; pointer-events: none; }
 
-.harita-ust-sol,
-body[data-page] .harita-ust-sol,
-[data-theme] body[data-page] .harita-ust-sol {
-  top: calc(var(--safe-top) + var(--float-inset)) !important;
-  left: calc(var(--float-inset) + var(--safe-left)) !important;
+.harita-ust-sol {
+  top: calc(var(--safe-top) + var(--float-inset));
+  left: calc(var(--float-inset) + var(--safe-left));
   max-width: calc(100vw - 48px - var(--float-inset) * 3);
 }
 
-body[data-page="yakin"]:not(.genis) .harita-ust-sol { top: calc(var(--float-bottom) + var(--sp-3)) !important; }
+body[data-page="yakin"]:not(.genis) .harita-ust-sol { top: calc(var(--float-bottom) + var(--sp-3)); }
 
 /* "Pilot Katmanlar" is reached from the layers menu, not a floating pill. */
-.pilot-trigger { display: none !important; }
+.pilot-trigger { display: none; }
 
 .harita-alan-ara,
 body[data-page="yakin"].tam .harita-alan-ara { top: calc(var(--float-bottom) + var(--sp-3)); }
 
 /* ---------------- Bottom sheet (three detents, transform only) ---------------- */
-body #panel,
-body[data-page] #panel,
-[data-theme] body[data-page] #panel {
-  top: var(--sheet-top) !important;
-  bottom: 0 !important;
+#panel {
+  top: var(--sheet-top);
+  bottom: 0;
   left: 0;
   right: 0;
   padding-bottom: 0;
-  border: 0 !important;
-  border-radius: 24px 24px 0 0 !important;
-  box-shadow: 0 -2px 0 color-mix(in srgb, var(--cizgi) 60%, transparent), var(--golge) !important;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -2px 0 color-mix(in srgb, var(--cizgi) 60%, transparent), var(--golge);
   transform: translate3d(0, var(--sheet-y), 0);
-  transition: transform 0.32s var(--ease-sheet) !important;
+  transition: transform var(--dur-sheet) var(--ease-sheet);
   will-change: transform;
   contain: layout paint;
 }
 
-body #panel.suruk { transition: none !important; }
+#panel.suruk { transition: none; }
 
 #tutamak {
   height: 24px;
@@ -267,8 +238,7 @@ body #panel.suruk { transition: none !important; }
 
 #tutamak span { width: 40px; height: 5px; opacity: 0.4; }
 
-#icerik,
-body[data-page] #icerik {
+#icerik {
   padding: 0 calc(var(--edge) + var(--safe-right)) calc(var(--sheet-y) + var(--sekme) + var(--safe-bottom) + var(--sp-8)) calc(var(--edge) + var(--safe-left));
 }
 
@@ -277,8 +247,8 @@ body[data-page] #icerik {
 #icerik > .baslik-satir:first-child,
 #icerik > section:first-child > .baslik-satir:first-child,
 .nearby-stops .baslik-satir { margin-top: var(--sp-1); }
-.baslik-satir h2 { font-size: 20px; line-height: 1.2; }
-.nearby-stops .baslik-satir h2 { font-size: 22px; }
+.baslik-satir h2 { font-size: var(--fs-xl); line-height: 1.2; }
+.nearby-stops .baslik-satir h2 { font-size: var(--fs-2xl); }
 
 .nearby-stops { margin-bottom: var(--sp-6); }
 .nearby-stops-head.is-current-stop { margin: var(--sp-1) 0 var(--sp-4); }
@@ -339,7 +309,7 @@ nav#sekmeler button {
   min-height: 48px;
   padding: 0 2px;
   gap: 2px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 nav#sekmeler button .nav-ikon { width: 52px; height: 28px; }
@@ -357,7 +327,7 @@ nav#sekmeler button.aktif .nav-ikon { background: var(--vurgu-yumusak); color: v
     min-height: 36px;
     padding: 3px 2px;
     gap: 1px;
-    font-size: 10px;
+    font-size: var(--fs-xs);
   }
   nav#sekmeler button .nav-ikon {
     width: 34px;
@@ -366,18 +336,17 @@ nav#sekmeler button.aktif .nav-ikon { background: var(--vurgu-yumusak); color: v
 }
 
 /* ---------------- Route result page ---------------- */
-body[data-page="rdetay"] .route-mast,
-[data-theme] body[data-page="rdetay"] .route-mast { height: auto; padding-bottom: var(--sp-3); }
+body[data-page="rdetay"] .route-mast { height: auto; padding-bottom: var(--sp-3); }
 body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge); }
-[data-theme] body[data-page="rdetay"] #routeMapSummary { display: none !important; }
-[data-theme] body[data-page="rdetay"] #icerik > .route-result-summary { display: flex !important; }
-body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol) { top: calc(var(--safe-top) + 112px) !important; }
+body[data-page="rdetay"] #routeMapSummary { display: none; }
+body[data-page="rdetay"] #icerik > .route-result-summary { display: flex; }
+body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol) { top: calc(var(--safe-top) + 112px); }
 .route-result-summary { padding: var(--sp-2) 0 var(--sp-4); margin-bottom: var(--sp-6); gap: var(--sp-3); }
 
 /* ---------------- Modals: stop detail, account, settings ---------------- */
 .alt-modal-kutu { padding: var(--sp-4) var(--edge) calc(var(--sp-8) + var(--safe-bottom)); }
 .modal-baslik { padding-bottom: var(--sp-4); margin-bottom: var(--sp-6); gap: var(--sp-4); min-height: 48px; }
-.modal-baslik h3 { font-size: 20px; line-height: 1.2; }
+.modal-baslik h3 { font-size: var(--fs-xl); line-height: 1.2; }
 .modal-baslik .btn.ikon { min-width: 44px; min-height: 44px; }
 .alt-modal-kutu .stop-section { margin-top: var(--sp-6); }
 .alt-modal-kutu fieldset,
@@ -400,62 +369,53 @@ body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol)
 }
 
 .settings-pilot-row span { display: flex; flex-direction: column; gap: 2px; }
-.settings-pilot-row small { color: var(--soluk); font-size: 12.5px; }
+.settings-pilot-row small { color: var(--soluk); font-size: var(--fs-sm); }
 
 /* ---------------- Desktop & tablet: fixed side panel ---------------- */
 @media (min-width: 900px) {
   body { --sheet-y: 0px; --float-inset: 16px; }
 
-  body #panel,
-  body[data-page] #panel,
-  [data-theme] body[data-page] #panel {
-    top: 0 !important;
-    left: 0 !important;
-    right: auto !important;
-    bottom: calc(var(--sekme) + var(--safe-bottom)) !important;
+  #panel {
+    top: 0;
+    left: 0;
+    right: auto;
+    bottom: calc(var(--sekme) + var(--safe-bottom));
     width: var(--side-w);
-    transform: none !important;
-    border-radius: 0 !important;
-    border-right: 1px solid var(--cizgi) !important;
-    box-shadow: 4px 0 24px color-mix(in srgb, var(--yazi) 8%, transparent) !important;
-    transition: none !important;
-    z-index: 22;
+    transform: none;
+    border-radius: 0;
+    border-right: 1px solid var(--cizgi);
+    box-shadow: 4px 0 24px color-mix(in srgb, var(--yazi) 8%, transparent);
+    transition: none;
+    z-index: var(--z-side-panel);
   }
 
   body[data-page="yakin"] #panel { padding-top: calc(var(--float-bottom) + var(--sp-2)); }
   #tutamak { display: none; }
-  #icerik, body[data-page] #icerik { padding-bottom: var(--sp-8); }
+  #icerik { padding-bottom: var(--sp-8); }
 
-  body #harita,
-  body[data-page] #harita,
-  [data-theme] body[data-page] #harita { left: var(--side-w) !important; }
+  #harita { left: var(--side-w); }
 
-  nav#sekmeler { right: auto; width: var(--side-w); z-index: 23; border-right: 1px solid var(--cizgi); }
+  nav#sekmeler { right: auto; width: var(--side-w); z-index: var(--z-side-nav); border-right: 1px solid var(--cizgi); }
 
   body[data-page="yakin"] .home-header,
-  [data-theme] body[data-page="yakin"] .home-header,
   body[data-page="yakin"].genis .home-header {
-    display: block !important;
-    left: calc(var(--float-inset) + var(--safe-left)) !important;
-    right: auto !important;
+    display: block;
+    left: calc(var(--float-inset) + var(--safe-left));
+    right: auto;
     width: calc(var(--side-w) - var(--float-inset) * 2);
   }
 
   .home-search-row { box-shadow: var(--golge-hafif); }
 
   .harita-ust-sag,
-  body[data-page] .harita-ust-sag,
-  [data-theme] body[data-page] .harita-ust-sag,
   body[data-page="yakin"]:not(.genis) .harita-ust-sag,
-  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sag { top: calc(var(--safe-top) + var(--float-inset)) !important; }
+  body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sag { top: calc(var(--safe-top) + var(--float-inset)); }
 
   .harita-ust-sol,
-  body[data-page] .harita-ust-sol,
-  [data-theme] body[data-page] .harita-ust-sol,
   body[data-page="yakin"]:not(.genis) .harita-ust-sol,
   body[data-page="rdetay"]:not(.genis, .tam) .harita-ust-sol {
-    top: calc(var(--safe-top) + var(--float-inset)) !important;
-    left: calc(var(--side-w) + var(--float-inset)) !important;
+    top: calc(var(--safe-top) + var(--float-inset));
+    left: calc(var(--side-w) + var(--float-inset));
   }
 
   .harita-konum {
@@ -481,11 +441,16 @@ body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol)
   .nearby-stops .places-shortcuts { margin-inline: calc(-1 * var(--edge)); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  body #panel,
-  .harita-konum { transition: none !important; }
-}
+
 
 /* Theme B crest lives in the floating search bar now; keep modal headers clear for actions. */
 [data-theme="b"] .modal-stop .modal-baslik::after { display: none; }
 [data-theme="b"] .modal-stop .modal-baslik { padding-right: 0; }
+}
+
+@layer utilities {
+@media (prefers-reduced-motion: reduce) {
+  body #panel,
+  .harita-konum { transition: none; }
+}
+}

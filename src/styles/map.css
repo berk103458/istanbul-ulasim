@@ -1,10 +1,11 @@
+@layer components {
 .maplibregl-map {
   font-family: var(--font);
   background: var(--kart-2);
 }
 
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
   background: var(--kart);
   border-radius: var(--radius-sm);
@@ -31,7 +32,7 @@
 .maplibregl-map .maplibregl-popup-close-button {
   color: var(--yazi);
   padding: 0 5px;
-  font-size: 17px;
+  font-size: var(--fs-lg);
 }
 
 .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--kart); }
@@ -52,7 +53,7 @@
 
 .map-availability {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-raised-2);
   top: 50%;
   left: 50%;
   translate: -50% -50%;
@@ -62,7 +63,7 @@
   border-radius: var(--radius-sm);
   background: var(--kart);
   color: var(--soluk);
-  font: 600 12px/1.4 var(--font);
+  font: 600 var(--fs-xs)/1.4 var(--font);
   text-align: center;
   pointer-events: none;
 }
@@ -102,7 +103,7 @@
 }
 
 .arac .yazi {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.01em;
@@ -179,7 +180,7 @@
   align-items: center;
   justify-content: center;
   color: var(--simge-beyaz);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 800;
 }
 
@@ -204,7 +205,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -233,7 +234,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -250,7 +251,7 @@
   min-width: 34px;
   height: 34px;
   background: var(--mod-otobus);
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
 }
 
 .wifi-pin {
@@ -266,13 +267,13 @@
   min-width: 34px;
   height: 34px;
   background: var(--mod-vapur);
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
 }
 
 .acikveri-popup {
   min-width: 190px;
   max-width: 260px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 
@@ -282,20 +283,20 @@
 }
 
 .acikveri-popup .popup-alt {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
   margin-bottom: 4px;
 }
 
 .acikveri-popup .popup-uyari {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--mod-otobus);
   margin: 4px 0;
 }
 
 .acikveri-popup .popup-atif {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
   margin-top: 6px;
   padding-top: 5px;
@@ -312,7 +313,7 @@
 }
 
 .stop-map-popup-title {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
   color: var(--yazi);
   line-height: 1.25;
@@ -322,14 +323,14 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--vurgu);
   line-height: 1.3;
 }
 
 .stop-map-popup-meta {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
   line-height: 1.3;
 }
@@ -343,20 +344,20 @@
 
 /* ---------------- Stop Tooltip (.durak-etiket) & Zoom-out Scaling (.uzak) ---------------- */
 .durak-etiket {
-  background: var(--cam-bg) !important;
-  color: var(--yazi) !important;
-  border: 1px solid var(--cam-cizgi) !important;
+  background: var(--cam-bg);
+  color: var(--yazi);
+  border: 1px solid var(--cam-cizgi);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border-radius: 8px !important;
-  padding: 4px 8px !important;
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  box-shadow: var(--golge-hafif) !important;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  box-shadow: var(--golge-hafif);
 }
 
 .durak-etiket::before {
-  display: none !important;
+  display: none;
 }
 
 .uzak .arac,
@@ -367,12 +368,16 @@
 }
 
 .uzak .durak-etiket {
-  display: none !important;
+  display: none;
+}
 }
 
+/* Hareket azaltma: son katmanda, !important gerekmez. */
+@layer utilities {
 @media (prefers-reduced-motion: reduce) {
   .arac .halka,
   .ben-ikon::after {
-    animation: none !important;
+    animation: none;
   }
+}
 }

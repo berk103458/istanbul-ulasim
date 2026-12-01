@@ -1,3 +1,13 @@
+/* ==========================================================================
+   Tasarım tokenları — tek kaynak
+   Renk, tipografi, boşluk, köşe, gölge, hareket ve z-index değerleri yalnızca
+   burada tanımlanır. Bileşen CSS'leri sabit hex veya sayısal z-index yazmaz,
+   bu tokenları kullanır.
+
+   Katman sırası src/styles/index.css içinde ilan edilir:
+     reset, vendor, tokens, base, layout, components, theme, shell, views, utilities
+   ========================================================================== */
+
 @font-face {
   font-family: "Source Serif 4";
   src: url("../assets/source-serif-4-latin-400-normal.woff2") format("woff2");
@@ -14,168 +24,263 @@
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
-:root {
-  --font: "Segoe UI Variable", "Segoe UI", Roboto, system-ui, sans-serif;
-  --sekme: 66px;
-  --tap: 44px;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
+@layer tokens {
+  :root {
+    /* ---------- Tipografi ---------- */
+    --font: "Segoe UI Variable", "Segoe UI", Roboto, system-ui, sans-serif;
+    /* Skala: 12 / 13 / 15 / 17 / 20 / 24 / 30. 12 px altı yazı yok. */
+    --fs-xs: 12px;
+    --fs-sm: 13px;
+    --fs-md: 15px;
+    --fs-lg: 17px;
+    --fs-xl: 20px;
+    --fs-2xl: 24px;
+    --fs-3xl: 30px;
+    /* Form alanları: iOS Safari odakta yakınlaştırmasın diye en az 16 px. */
+    --fs-input: 16px;
+    /* Akışkan başlıklar (ekran genişliğine göre ölçeklenir). */
+    --fs-display: 36px;
+    --fs-fluid-sm: clamp(20px, 5.5vw, 27px);
+    --fs-fluid-md: clamp(23px, 7vw, 34px);
+    --fs-fluid-lg: clamp(26px, 8.4vw, 39px);
+    --fs-fluid-xl: clamp(29px, 10vw, 43px);
+    --fs-fluid-mast: clamp(20px, 7vw, 35px);
+    --lh-tight: 1.12;
+    --lh-heading: 1.2;
+    --lh-body: 1.45;
 
-  /* Stable transport and map symbols */
-  --simge-beyaz: #fff;
-  --mod-otobus: #b45309;
-  --mod-mb: #c83219;
-  --mod-metro: #0a56e0;
-  --mod-marmaray: #1d4ed8;
-  --mod-tram: #0f766e;
-  --mod-vapur: #0369a1;
-  --mod-fun: #7c3aed;
-  --mod-aktarma: #d97706;
-  --mod-wifi: #0284c7;
-  --map-pin-shadow: 0 3px 10px #0f172a47;
-  --map-feature-shadow: 0 4px 12px #0f172a4d;
-}
+    /* ---------- Boşluk (4/8 tabanlı) ---------- */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+    --sp-7: 28px;
+    --sp-8: 32px;
+    --edge: var(--sp-5);
+    --gutter: var(--edge);
+    --stack-gap: var(--sp-6);
 
-:where(:root, [data-theme="a"], [data-theme="b"]) {
-  color-scheme: light;
-  --odak: var(--vurgu);
-  --odak-halka: color-mix(in srgb, var(--vurgu), transparent 66%);
-  --pin-yazi: var(--vurgu-yazi);
-  --iyi-yumusak: var(--rail-tint);
-  --uyari-yumusak: color-mix(in srgb, var(--uyari), transparent 87%);
-  --uyari-cizgi: color-mix(in srgb, var(--uyari), transparent 65%);
-  --hata-yumusak: color-mix(in srgb, var(--hata), transparent 88%);
-  --cam-bg: var(--kart);
-  --cam-cizgi: var(--cizgi);
-  --golge-yuksek: var(--golge);
-  --r-orta: var(--radius);
-  --r-kucuk: var(--radius-sm);
-  --map-location-shadow: 0 2px 10px color-mix(in srgb, var(--vurgu), transparent 55%);
-  --map-location-area: color-mix(in srgb, var(--vurgu), transparent 74%);
-}
+    /* ---------- Ölçüler ---------- */
+    --sekme: 58px;
+    --tap: 44px;
+    --float-inset: var(--edge);
+    --float-bar-h: 56px;
+    --sheet-top: 10dvh;
+    --side-w: 400px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
 
-:where(:root, [data-theme="a"]) {
-  --bg: #fcfdfd;
-  --kart: #fff;
-  --kart-2: #edf2f6;
-  --yazi: #152132;
-  --soluk: #526476;
-  --cizgi: #dce4ea;
-  --vurgu: #2456ca;
-  --vurgu-yazi: #fff;
-  --vurgu-yumusak: #eaf0ff;
-  --iyi: #166446;
-  --rail-tint: #e6f3ee;
-  --uyari: #914903;
-  --hata: #b42225;
-  --water: #2456ca;
-  --water-tint: #eaf0ff;
-  --map-water: #a8cdea;
-  --golge: 0 8px 28px #182c4524;
-  --golge-hafif: 0 3px 14px #182c451a;
-  --golge-panel: 0 -4px 18px #1424361a;
-  --backdrop: #16263573;
-  --skeleton-glint: #ffffff59;
-  --status-bg: var(--bg);
-  --status-ink: var(--yazi);
-  --status-muted: var(--soluk);
-  --radius: 16px;
-  --radius-sm: 12px;
-  --radius-lg: 25px;
-  --nav-radius: 999px;
-  --gutter: 20px;
-  --stack-gap: 10px;
-  --heading-font: var(--font);
-  --heading-weight: 700;
-}
+    /* ---------- Hareket ---------- */
+    --ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-standard: ease;
+    --dur-fast: 0.18s;
+    --dur-sheet: 0.32s;
 
-:where([data-theme="b"]) {
-  --bg: #faf5e8;
-  --kart: #fffbf0;
-  --kart-2: #f1e9d8;
-  --yazi: #19343a;
-  --soluk: #50635f;
-  --cizgi: #d7cbb4;
-  --vurgu: #87362f;
-  --vurgu-yazi: #fff7e7;
-  --vurgu-yumusak: #f3e6d1;
-  --iyi: #266652;
-  --rail-tint: #e5ecdf;
-  --uyari: #8b4704;
-  --hata: #a42a27;
-  --water: #8b352d;
-  --water-tint: #f2dfd0;
-  --map-water: #adcbd0;
-  --golge: 0 8px 24px #123a4729;
-  --golge-hafif: 0 2px 6px #123a471a;
-  --golge-panel: none;
-  --backdrop: #112a3380;
-  --skeleton-glint: #ffffff59;
-  --status-bg: #123a47;
-  --status-ink: #fff0d7;
-  --status-muted: #e7d4af;
-  --pier-rule: #b96d57;
-  --pier-live: #b2e8c9;
-  --radius: 7px;
-  --radius-sm: 5px;
-  --radius-lg: 11px;
-  --nav-radius: var(--radius);
-  --gutter: 22px;
-  --stack-gap: 12px;
-  --heading-font: "Source Serif 4", Georgia, serif;
-  --heading-weight: 400;
-}
+    /* ---------- Katman sırası (z-index) ----------
+       Sıra: harita < panel < harita üstü kontroller < üst bantlar < alt menü
+             < modal < pilot katman paneli < bildirim. Değerler eski düzenle
+       aynı kalacak şekilde seçildi; yeni öğe eklerken bu tokenları kullan. */
+    --z-raised: 1;            /* bileşen içi öne alma */
+    --z-raised-2: 2;
+    --z-raised-3: 3;
+    --z-map: 1;
+    --z-sheet: 15;            /* alt panel (bottom sheet) */
+    --z-float-locate: 16;     /* konum düğmesi */
+    --z-float-search-area: 18;/* "bu alanda ara" */
+    --z-float-header: 19;
+    --z-float: 20;            /* harita üstü kontroller */
+    --z-mast: 21;             /* rota başlığı */
+    --z-side-panel: 22;       /* masaüstü sol panel */
+    --z-side-nav: 23;         /* masaüstü sekmeleri */
+    --z-float-search: 25;     /* yüzen arama çubuğu */
+    --z-banner: 30;           /* seçim bandı */
+    --z-popover: 35;          /* arama sonuçları */
+    --z-nav: 40;              /* alt menü */
+    --z-modal: 100;
+    --z-pilot: 620;           /* pilot katman paneli */
+    --z-toast: 2600;
 
-:where([data-theme="a"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="a"]) {
-  color-scheme: dark;
-  --bg: #111b27;
-  --kart: #1c2837;
-  --kart-2: #243246;
-  --yazi: #f3f7ff;
-  --soluk: #aebed1;
-  --cizgi: #334359;
-  --vurgu: #9ebaff;
-  --vurgu-yazi: #131e33;
-  --vurgu-yumusak: #293b59;
-  --iyi: #8addb9;
-  --rail-tint: #244138;
-  --uyari: #f7c269;
-  --hata: #ff9797;
-  --water: #a7c0ff;
-  --water-tint: #293b59;
-  --map-water: #304d6b;
-  --golge: 0 8px 28px #0008;
-  --golge-hafif: 0 3px 14px #0005;
-  --golge-panel: 0 -4px 18px #0005;
-  --backdrop: #000a;
-  --skeleton-glint: #ffffff14;
-}
+    /* ---------- Sabit ulaşım ve harita renkleri (temadan bağımsız) ---------- */
+    --simge-beyaz: #fff;
+    --mod-otobus: #b45309;
+    --mod-mb: #c83219;
+    --mod-metro: #0a56e0;
+    --mod-marmaray: #1d4ed8;
+    --mod-tram: #0f766e;
+    --mod-vapur: #0369a1;
+    --mod-fun: #7c3aed;
+    --mod-aktarma: #d97706;
+    --mod-wifi: #0284c7;
+    --map-pin-shadow: 0 3px 10px #0f172a47;
+    --map-feature-shadow: 0 4px 12px #0f172a4d;
+    /* Çevrimdışı raylı ekranı: seçili istasyon zemini (eski görünüm korunuyor). */
+    --offline-rail-surface: #f8fafc;
+  }
 
-:where([data-theme="b"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="b"]) {
-  color-scheme: dark;
-  --bg: #1a2728;
-  --kart: #233435;
-  --kart-2: #2b3b3a;
-  --yazi: #f9efd9;
-  --soluk: #cccebd;
-  --cizgi: #49554e;
-  --vurgu: #f3aa9d;
-  --vurgu-yazi: #43211f;
-  --vurgu-yumusak: #40382f;
-  --iyi: #a2dbc6;
-  --rail-tint: #32463e;
-  --uyari: #ffd585;
-  --hata: #ffa398;
-  --water: #f5b2a3;
-  --water-tint: #4d3531;
-  --map-water: #2d4d56;
-  --golge: 0 8px 24px #0008;
-  --golge-hafif: 0 2px 6px #0005;
-  --backdrop: #000a;
-  --skeleton-glint: #ffffff14;
-  --status-bg: #0d2028;
-  --status-muted: #d6c6a7;
+  /* ---------- Anlamsal renkler ----------
+     --color-* adları kaynaktır. Eski Türkçe adlar (--bg, --kart, --yazi …)
+     geçiş için takma addır; yeni kodda --color-* kullan.
+     Takma adlar [data-theme] olan her öğede yeniden çözülür, böylece tema
+     önizlemeleri (iç içe data-theme) doğru renk alır. */
+  :where(:root, [data-theme="a"], [data-theme="b"]) {
+    color-scheme: light;
+    /* Takma adlar (eski) */
+    --bg: var(--color-bg);
+    --kart: var(--color-surface);
+    --kart-2: var(--color-surface-2);
+    --yazi: var(--color-text);
+    --soluk: var(--color-muted);
+    --cizgi: var(--color-border);
+    --vurgu: var(--color-accent);
+    --vurgu-yazi: var(--color-accent-ink);
+    --vurgu-yumusak: var(--color-accent-soft);
+    --iyi: var(--color-success);
+    --uyari: var(--color-warning);
+    --hata: var(--color-danger);
+    --golge: var(--shadow-md);
+    --golge-hafif: var(--shadow-sm);
+    --golge-panel: var(--shadow-panel);
+    /* Türetilmiş tokenlar */
+    --odak: var(--color-accent);
+    --odak-halka: color-mix(in srgb, var(--color-accent), transparent 66%);
+    --pin-yazi: var(--color-accent-ink);
+    --iyi-yumusak: var(--rail-tint);
+    --uyari-yumusak: color-mix(in srgb, var(--color-warning), transparent 87%);
+    --uyari-cizgi: color-mix(in srgb, var(--color-warning), transparent 65%);
+    --hata-yumusak: color-mix(in srgb, var(--color-danger), transparent 88%);
+    --cam-bg: var(--color-surface);
+    --cam-cizgi: var(--color-border);
+    --golge-yuksek: var(--shadow-md);
+    --r-orta: var(--radius);
+    --r-kucuk: var(--radius-sm);
+    --map-location-shadow: 0 2px 10px color-mix(in srgb, var(--color-accent), transparent 55%);
+    --map-location-area: color-mix(in srgb, var(--color-accent), transparent 74%);
+  }
+
+  /* Tema A — açık */
+  :where(:root, [data-theme="a"]) {
+    --color-bg: #fcfdfd;
+    --color-surface: #fff;
+    --color-surface-2: #edf2f6;
+    --color-text: #152132;
+    --color-muted: #526476;
+    --color-border: #dce4ea;
+    --color-accent: #2456ca;
+    --color-accent-ink: #fff;
+    --color-accent-soft: #eaf0ff;
+    --color-success: #166446;
+    --color-warning: #914903;
+    --color-danger: #b42225;
+    --rail-tint: #e6f3ee;
+    --water: #2456ca;
+    --water-tint: #eaf0ff;
+    --map-water: #a8cdea;
+    --shadow-md: 0 8px 28px #182c4524;
+    --shadow-sm: 0 3px 14px #182c451a;
+    --shadow-panel: 0 -4px 18px #1424361a;
+    --backdrop: #16263573;
+    --skeleton-glint: #ffffff59;
+    --status-bg: var(--color-bg);
+    --status-ink: var(--color-text);
+    --status-muted: var(--color-muted);
+    --radius: 16px;
+    --radius-sm: 12px;
+    --radius-lg: 25px;
+    --nav-radius: 999px;
+    --heading-font: var(--font);
+    --heading-weight: 700;
+  }
+
+  /* Tema B — açık */
+  :where([data-theme="b"]) {
+    --color-bg: #faf5e8;
+    --color-surface: #fffbf0;
+    --color-surface-2: #f1e9d8;
+    --color-text: #19343a;
+    --color-muted: #50635f;
+    --color-border: #d7cbb4;
+    --color-accent: #87362f;
+    --color-accent-ink: #fff7e7;
+    --color-accent-soft: #f3e6d1;
+    --color-success: #266652;
+    --color-warning: #8b4704;
+    --color-danger: #a42a27;
+    --rail-tint: #e5ecdf;
+    --water: #8b352d;
+    --water-tint: #f2dfd0;
+    --map-water: #adcbd0;
+    --shadow-md: 0 8px 24px #123a4729;
+    --shadow-sm: 0 2px 6px #123a471a;
+    --shadow-panel: none;
+    --backdrop: #112a3380;
+    --skeleton-glint: #ffffff59;
+    --status-bg: #123a47;
+    --status-ink: #fff0d7;
+    --status-muted: #e7d4af;
+    --pier-rule: #b96d57;
+    --pier-live: #b2e8c9;
+    --radius: 7px;
+    --radius-sm: 5px;
+    --radius-lg: 11px;
+    --nav-radius: var(--radius);
+    --heading-font: "Source Serif 4", Georgia, serif;
+    --heading-weight: 400;
+  }
+
+  /* Tema A — koyu */
+  :where([data-theme="a"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="a"]) {
+    color-scheme: dark;
+    --color-bg: #111b27;
+    --color-surface: #1c2837;
+    --color-surface-2: #243246;
+    --color-text: #f3f7ff;
+    --color-muted: #aebed1;
+    --color-border: #334359;
+    --color-accent: #9ebaff;
+    --color-accent-ink: #131e33;
+    --color-accent-soft: #293b59;
+    --color-success: #8addb9;
+    --color-warning: #f7c269;
+    --color-danger: #ff9797;
+    --rail-tint: #244138;
+    --water: #a7c0ff;
+    --water-tint: #293b59;
+    --map-water: #304d6b;
+    --shadow-md: 0 8px 28px #0008;
+    --shadow-sm: 0 3px 14px #0005;
+    --shadow-panel: 0 -4px 18px #0005;
+    --backdrop: #000a;
+    --skeleton-glint: #ffffff14;
+  }
+
+  /* Tema B — koyu */
+  :where([data-theme="b"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="b"]) {
+    color-scheme: dark;
+    --color-bg: #1a2728;
+    --color-surface: #233435;
+    --color-surface-2: #2b3b3a;
+    --color-text: #f9efd9;
+    --color-muted: #cccebd;
+    --color-border: #49554e;
+    --color-accent: #f3aa9d;
+    --color-accent-ink: #43211f;
+    --color-accent-soft: #40382f;
+    --color-success: #a2dbc6;
+    --color-warning: #ffd585;
+    --color-danger: #ffa398;
+    --rail-tint: #32463e;
+    --water: #f5b2a3;
+    --water-tint: #4d3531;
+    --map-water: #2d4d56;
+    --shadow-md: 0 8px 24px #0008;
+    --shadow-sm: 0 2px 6px #0005;
+    --backdrop: #000a;
+    --skeleton-glint: #ffffff14;
+    --status-bg: #0d2028;
+    --status-muted: #d6c6a7;
+  }
 }

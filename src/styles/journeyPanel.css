@@ -3,6 +3,7 @@
    Uses shared design tokens from src/styles/tokens.css (Light & Dark WCAG AA)
    ========================================================================== */
 
+@layer views {
 .jp-panel {
   display: flex;
   flex-direction: column;
@@ -10,22 +11,22 @@
   padding: 14px;
   margin-bottom: 10px;
   border-radius: var(--radius, 16px);
-  background: var(--kart, #ffffff);
-  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
-  color: var(--yazi, #111827);
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
+  color: var(--yazi);
   box-shadow: var(--golge-hafif, 0 2px 10px rgba(15, 23, 42, 0.06));
 }
 
 .jp-panel[data-status="active"] {
-  border-color: color-mix(in srgb, var(--vurgu, #0a56e0) 42%, var(--cizgi, rgba(15, 23, 42, 0.1)));
+  border-color: color-mix(in srgb, var(--vurgu) 42%, var(--cizgi));
 }
 
 .jp-panel[data-status="completed"] {
-  border-color: color-mix(in srgb, var(--iyi, #0b7a3b) 42%, var(--cizgi, rgba(15, 23, 42, 0.1)));
+  border-color: color-mix(in srgb, var(--iyi) 42%, var(--cizgi));
 }
 
 .jp-panel[data-status="failed"] {
-  border-color: color-mix(in srgb, var(--hata, #c81e1e) 40%, var(--cizgi, rgba(15, 23, 42, 0.1)));
+  border-color: color-mix(in srgb, var(--hata) 40%, var(--cizgi));
 }
 
 .jp-header {
@@ -41,9 +42,9 @@
   align-items: center;
   gap: 7px;
   margin: 0;
-  font-size: 14.5px;
+  font-size: var(--fs-md);
   font-weight: 700;
-  color: var(--yazi, #111827);
+  color: var(--yazi);
 }
 
 .jp-badges {
@@ -59,41 +60,41 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
 }
 
 .jp-badge--info {
-  background: var(--vurgu-yumusak, rgba(10, 86, 224, 0.11));
-  color: var(--vurgu, #0a56e0);
+  background: var(--vurgu-yumusak);
+  color: var(--vurgu);
 }
 
 .jp-badge--good {
-  background: var(--iyi-yumusak, rgba(11, 122, 59, 0.12));
-  color: var(--iyi, #0b7a3b);
+  background: var(--iyi-yumusak);
+  color: var(--iyi);
 }
 
 .jp-badge--warn {
-  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
-  color: var(--uyari, #a15403);
+  background: var(--uyari-yumusak);
+  color: var(--uyari);
 }
 
 .jp-badge--estimated {
-  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
-  color: var(--uyari, #a15403);
-  border: 1px dashed color-mix(in srgb, var(--uyari, #a15403) 55%, transparent);
+  background: var(--uyari-yumusak);
+  color: var(--uyari);
+  border: 1px dashed color-mix(in srgb, var(--uyari) 55%, transparent);
 }
 
 .jp-badge--error {
-  background: var(--hata-yumusak, rgba(200, 30, 30, 0.12));
-  color: var(--hata, #c81e1e);
+  background: var(--hata-yumusak);
+  color: var(--hata);
 }
 
 .jp-badge--muted {
-  background: var(--kart-2, #eef2f7);
-  color: var(--soluk, #525c6e);
+  background: var(--kart-2);
+  color: var(--soluk);
 }
 
 .jp-threshold {
@@ -103,9 +104,9 @@
 }
 
 .jp-threshold-label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--soluk, #525c6e);
+  color: var(--soluk);
 }
 
 .jp-threshold-group {
@@ -122,11 +123,11 @@
   min-height: var(--tap, 44px);
   padding: 6px 12px;
   border-radius: 999px;
-  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
-  background: var(--kart-2, #eef2f7);
-  color: var(--yazi, #111827);
+  border: 1px solid var(--cizgi);
+  background: var(--kart-2);
+  color: var(--yazi);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -134,9 +135,9 @@
 
 .jp-chip.jp-chip--active,
 .jp-chip[aria-pressed="true"] {
-  background: var(--vurgu, #0a56e0);
-  border-color: var(--vurgu, #0a56e0);
-  color: var(--vurgu-yazi, #ffffff);
+  background: var(--vurgu);
+  border-color: var(--vurgu);
+  color: var(--vurgu-yazi);
 }
 
 .jp-chip:disabled {
@@ -145,9 +146,9 @@
 }
 
 .jp-hint {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
-  color: var(--soluk, #525c6e);
+  color: var(--soluk);
 }
 
 .jp-progress {
@@ -156,14 +157,14 @@
   gap: 8px;
   padding: 10px 12px;
   border-radius: var(--radius-sm, 12px);
-  background: var(--kart-2, #eef2f7);
-  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart-2);
+  border: 1px solid var(--cizgi);
 }
 
 .jp-progress--estimated {
-  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
+  background: var(--uyari-yumusak);
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--uyari, #a15403) 50%, transparent);
+  border-color: color-mix(in srgb, var(--uyari) 50%, transparent);
 }
 
 .jp-progress-top {
@@ -175,15 +176,15 @@
 }
 
 .jp-leg-title {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
-  color: var(--yazi, #111827);
+  color: var(--yazi);
 }
 
 .jp-gps-age {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--soluk, #525c6e);
+  color: var(--soluk);
   font-variant-numeric: tabular-nums;
 }
 
@@ -199,20 +200,20 @@
   gap: 2px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: var(--kart, #ffffff);
-  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart);
+  border: 1px solid var(--cizgi);
 }
 
 .jp-metric-label {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
-  color: var(--soluk, #525c6e);
+  color: var(--soluk);
 }
 
 .jp-metric-value {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
-  color: var(--yazi, #111827);
+  color: var(--yazi);
   font-variant-numeric: tabular-nums;
 }
 
@@ -220,8 +221,8 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 12.5px;
-  color: var(--yazi, #111827);
+  font-size: var(--fs-sm);
+  color: var(--yazi);
 }
 
 .jp-stop-line {
@@ -233,13 +234,13 @@
 }
 
 .jp-stop-key {
-  color: var(--soluk, #525c6e);
+  color: var(--soluk);
   font-weight: 600;
 }
 
 .jp-stop-val {
   font-weight: 700;
-  color: var(--yazi, #111827);
+  color: var(--yazi);
 }
 
 .jp-notice {
@@ -248,31 +249,31 @@
   gap: 8px;
   padding: 9px 11px;
   border-radius: var(--radius-sm, 12px);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
-  background: var(--kart-2, #eef2f7);
-  color: var(--yazi, #111827);
-  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
+  background: var(--kart-2);
+  color: var(--yazi);
+  border: 1px solid var(--cizgi);
 }
 
 .jp-notice--good {
-  background: var(--iyi-yumusak, rgba(11, 122, 59, 0.12));
-  border-color: color-mix(in srgb, var(--iyi, #0b7a3b) 42%, transparent);
+  background: var(--iyi-yumusak);
+  border-color: color-mix(in srgb, var(--iyi) 42%, transparent);
 }
 
 .jp-notice--warn {
-  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
-  border-color: color-mix(in srgb, var(--uyari, #a15403) 42%, transparent);
+  background: var(--uyari-yumusak);
+  border-color: color-mix(in srgb, var(--uyari) 42%, transparent);
 }
 
 .jp-notice--error {
-  background: var(--hata-yumusak, rgba(200, 30, 30, 0.12));
-  border-color: color-mix(in srgb, var(--hata, #c81e1e) 42%, transparent);
+  background: var(--hata-yumusak);
+  border-color: color-mix(in srgb, var(--hata) 42%, transparent);
 }
 
 .jp-notice--alarm {
-  background: var(--uyari-yumusak, rgba(161, 84, 3, 0.13));
-  border: 1.5px solid var(--uyari, #a15403);
+  background: var(--uyari-yumusak);
+  border: 1.5px solid var(--uyari);
 }
 
 .jp-notice-body {
@@ -284,7 +285,7 @@
 
 .jp-notice-title {
   font-weight: 700;
-  color: var(--yazi, #111827);
+  color: var(--yazi);
 }
 
 .jp-actions {
@@ -303,26 +304,26 @@
   min-height: var(--tap, 44px);
   padding: 10px 14px;
   border-radius: var(--radius-sm, 12px);
-  border: 1px solid var(--cizgi, rgba(15, 23, 42, 0.1));
-  background: var(--kart-2, #eef2f7);
-  color: var(--yazi, #111827);
+  border: 1px solid var(--cizgi);
+  background: var(--kart-2);
+  color: var(--yazi);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
 .jp-btn--primary {
-  background: var(--vurgu, #0a56e0);
-  border-color: var(--vurgu, #0a56e0);
-  color: var(--vurgu-yazi, #ffffff);
+  background: var(--vurgu);
+  border-color: var(--vurgu);
+  color: var(--vurgu-yazi);
 }
 
 .jp-btn--danger {
-  background: var(--hata-yumusak, rgba(200, 30, 30, 0.12));
-  border-color: color-mix(in srgb, var(--hata, #c81e1e) 45%, transparent);
-  color: var(--hata, #c81e1e);
+  background: var(--hata-yumusak);
+  border-color: color-mix(in srgb, var(--hata) 45%, transparent);
+  color: var(--hata);
 }
 
 .jp-btn:disabled {
@@ -332,9 +333,9 @@
 
 .jp-btn:focus-visible,
 .jp-chip:focus-visible {
-  outline: 2.5px solid var(--odak, #0a56e0);
+  outline: 2.5px solid var(--odak);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--odak-halka, rgba(10, 86, 224, 0.34));
+  box-shadow: 0 0 0 4px var(--odak-halka);
 }
 
 @media (max-width: 480px) {
@@ -352,10 +353,14 @@
     flex: 1 1 auto;
   }
 }
+}
 
+/* Hareket azaltma: son katmanda, !important gerekmez. */
+@layer utilities {
 @media (prefers-reduced-motion: reduce) {
   .jp-btn,
   .jp-chip {
     transition: none;
   }
+}
 }

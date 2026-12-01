@@ -2,28 +2,12 @@
    İstanbul Ulaşım v4.0 — App Shell, Map, Draggable Sheet, Bottom Nav & Modal
    ========================================================================== */
 
+@layer reset {
 *,
 *::before,
 *::after {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  font-family: var(--font);
-  font-size: 15px;
-  line-height: 1.45;
-  background: var(--bg);
-  color: var(--yazi);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  user-select: none;
 }
 
 button,
@@ -33,17 +17,28 @@ textarea {
   font-family: inherit;
   color: inherit;
 }
-
-/* Prevent iOS Safari auto-zoom on form field focus (requires >= 16px) */
-input:not([type="checkbox"]):not([type="radio"]),
-select,
-textarea,
-body input:not([type="checkbox"]):not([type="radio"]),
-body .yer-giris input,
-body .offline-rail-screen select {
-  font-size: max(16px, 1rem);
 }
 
+@layer base {
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  background: var(--bg);
+  color: var(--yazi);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+}
+
+@layer layout {
 .sr-only {
   position: absolute;
   width: 1px;
@@ -80,7 +75,7 @@ table.tarife td,
   right: 0;
   height: 44vh;
   height: 44dvh;
-  z-index: 1;
+  z-index: var(--z-map);
   background: var(--kart-2);
   transition: height 0.28s var(--ease-sheet);
 }
@@ -105,7 +100,7 @@ body.tam #harita {
   position: fixed;
   top: calc(12px + var(--safe-top));
   left: calc(12px + var(--safe-left));
-  z-index: 20;
+  z-index: var(--z-float);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -130,7 +125,7 @@ body.tam #harita {
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--cam-cizgi);
   box-shadow: var(--golge-hafif);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--yazi);
   line-height: 1.25;
@@ -154,7 +149,7 @@ body.tam #harita {
   position: fixed;
   top: calc(12px + var(--safe-top));
   right: calc(12px + var(--safe-right));
-  z-index: 20;
+  z-index: var(--z-float);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -202,7 +197,7 @@ body.tam #harita {
   top: calc(14px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: var(--z-banner);
   display: none;
   align-items: center;
   gap: 10px;
@@ -213,7 +208,7 @@ body.tam #harita {
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--cam-cizgi);
   box-shadow: var(--golge);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -230,7 +225,7 @@ body.tam #harita {
   top: 41vh;
   top: 41dvh;
   bottom: calc(var(--sekme) + var(--safe-bottom));
-  z-index: 15;
+  z-index: var(--z-sheet);
   background: var(--bg);
   border-top-left-radius: var(--radius-lg);
   border-top-right-radius: var(--radius-lg);
@@ -336,12 +331,12 @@ body.tam #panel {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 
 .pwa-banner-baslik {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--yazi);
 }
@@ -369,7 +364,7 @@ body.tam #panel {
   min-height: 36px;
   padding: 0 8px;
   line-height: 1;
-  font-size: 18px;
+  font-size: var(--fs-lg);
   flex: 0 0 auto;
 }
 
@@ -393,7 +388,7 @@ nav#sekmeler {
   bottom: 0;
   height: calc(var(--sekme) + var(--safe-bottom));
   padding: 4px var(--safe-right) var(--safe-bottom) var(--safe-left);
-  z-index: 40;
+  z-index: var(--z-nav);
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   align-items: center;
@@ -415,7 +410,7 @@ nav#sekmeler button {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: -0.01em;
   cursor: pointer;
@@ -441,7 +436,7 @@ nav#sekmeler button > span:last-child {
     min-height: 36px;
     padding: 3px 2px;
     gap: 1px;
-    font-size: 10px;
+    font-size: var(--fs-xs);
   }
   nav#sekmeler button .nav-ikon {
     width: 34px;
@@ -482,7 +477,7 @@ nav#sekmeler button:focus-visible {
 .alt-modal {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: var(--z-modal);
   background: var(--backdrop);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -559,6 +554,16 @@ nav#sekmeler button:focus-visible {
   background: var(--cizgi);
   border-radius: 999px;
 }
+}
+
+@layer utilities {
+/* iOS Safari odakta yakınlaştırmasın diye form alanları en az 16 px.
+   Bileşen stillerini de ezmesi gerektiği için utilities katmanında. */
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea {
+  font-size: var(--fs-input);
+}
 
 @media (prefers-reduced-motion: reduce) {
   #harita,
@@ -568,7 +573,8 @@ nav#sekmeler button:focus-visible {
   .harita-ust-sag button,
   nav#sekmeler button,
   nav#sekmeler button .nav-ikon {
-    animation: none !important;
-    transition: none !important;
+    animation: none;
+    transition: none;
   }
+}
 }

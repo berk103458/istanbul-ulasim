@@ -3,6 +3,7 @@
    Standalone module stylesheet (consumes design tokens from tokens.css).
    ========================================================================== */
 
+@layer views {
 .pr-panel {
   display: flex;
   flex-direction: column;
@@ -28,7 +29,7 @@
 
 .pr-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 700;
   color: var(--yazi);
   display: inline-flex;
@@ -38,7 +39,7 @@
 
 .pr-scope-note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
   color: var(--soluk);
 }
@@ -61,7 +62,7 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--yazi);
 }
@@ -134,14 +135,14 @@
 }
 
 .pr-station-name {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--yazi);
 }
 
 .pr-park-name {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--soluk);
   display: inline-flex;
@@ -152,7 +153,7 @@
 
 .pr-distance-pill {
   flex: 0 0 auto;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--soluk);
   background: var(--kart);
@@ -179,7 +180,7 @@
 }
 
 .pr-status-label {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -195,7 +196,7 @@
 
 .pr-status-meta,
 .pr-occupancy-reading {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--yazi);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
@@ -205,7 +206,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
   font-variant-numeric: tabular-nums;
 }
@@ -218,7 +219,7 @@
   border-radius: var(--radius-sm);
   background: var(--kart);
   border: 1px solid var(--cizgi);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--yazi);
 }
@@ -238,7 +239,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
 }
 
@@ -262,7 +263,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
   color: var(--yazi);
 }
@@ -276,7 +277,7 @@
 }
 
 .pr-details-sources {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
   display: flex;
   flex-wrap: wrap;
@@ -300,20 +301,20 @@
 
 .pr-empty-title {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--yazi);
 }
 
 .pr-empty-body {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--soluk);
 }
 
 .pr-footer {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--soluk);
   padding-top: 8px;
@@ -340,4 +341,5 @@
   .pr-actions .btn {
     flex: 1 1 auto;
   }
+}
 }

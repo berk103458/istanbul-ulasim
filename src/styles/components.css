@@ -2,6 +2,7 @@
    İstanbul Ulaşım v4.0 — UI Components & Transit Primitives
    ========================================================================== */
 
+@layer components {
 /* ---------------- Interactive Press Feedback ---------------- */
 .tik {
   cursor: pointer;
@@ -37,7 +38,7 @@
 }
 
 .disruption-panel h3 {
-  font-size: 1rem;
+  font-size: var(--fs-lg);
 }
 
 .disruption-source,
@@ -69,7 +70,7 @@
 
 .disruption-kind {
   color: var(--soluk);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 
 .disruption-panel .disruption-warning {
@@ -100,7 +101,7 @@
   border: 1px solid var(--cizgi);
   background: var(--kart);
   color: var(--yazi);
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -135,7 +136,7 @@
 .btn.kucuk {
   min-height: 36px;
   padding: 6px 12px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   border-radius: 999px;
 }
 
@@ -159,13 +160,13 @@
 .baslik-satir h2,
 .baslik-satir h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 700;
   letter-spacing: -0.015em;
 }
 
 .baslik-satir .soluk {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--soluk);
   font-weight: 500;
 }
@@ -212,7 +213,7 @@
 }
 
 .bas {
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--yazi);
@@ -223,7 +224,7 @@
 }
 
 .alt {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--soluk);
   line-height: 1.38;
   display: flex;
@@ -236,7 +237,7 @@
   text-align: center;
   padding: 28px 16px;
   color: var(--soluk);
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   background: var(--kart);
   border: 1px dashed var(--cizgi);
   border-radius: var(--radius);
@@ -251,7 +252,7 @@
   min-width: 34px;
   padding: 3px 9px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1.25;
@@ -281,7 +282,7 @@
   gap: 4px;
   padding: 5px 10px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: var(--vurgu-yumusak);
@@ -308,7 +309,7 @@
   border-radius: 999px;
   background: var(--iyi-yumusak);
   color: var(--iyi);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -354,7 +355,7 @@
   border-radius: 10px;
   background: transparent;
   color: var(--soluk);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -396,7 +397,7 @@
   border: 1px solid var(--cizgi);
   background: var(--kart);
   color: var(--yazi);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -440,7 +441,7 @@ input.giris {
   border: 1px solid var(--cizgi);
   background: var(--kart);
   color: var(--yazi);
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 500;
   outline: none;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
@@ -543,7 +544,7 @@ input.giris::placeholder {
   border: 0;
   background: transparent;
   outline: none;
-  font-size: 14.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--yazi);
 }
@@ -584,7 +585,7 @@ input.giris::placeholder {
 
 .zincir .ok {
   color: var(--soluk);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 /* Route Leg Timeline */
@@ -629,7 +630,7 @@ input.giris::placeholder {
   background: var(--uyari-yumusak);
   color: var(--yazi);
   border: 1px solid color-mix(in srgb, var(--uyari) 30%, transparent);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   margin-bottom: 10px;
 }
@@ -728,7 +729,7 @@ ol.duraklar li {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 500;
 }
 
@@ -743,7 +744,7 @@ ol.duraklar li::before {
   border-radius: 50%;
   background: var(--kart);
   border: 2.5px solid var(--vurgu);
-  z-index: 1;
+  z-index: var(--z-raised);
 }
 
 ol.duraklar li.aktif {
@@ -764,7 +765,7 @@ ol.duraklar li.aktif::before {
   border-radius: 999px;
   background: var(--iyi);
   color: var(--pin-yazi);
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   box-shadow: var(--golge-hafif);
@@ -779,7 +780,7 @@ table.tarife {
   border: 1px solid var(--cizgi);
   border-radius: var(--radius);
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
 }
 
 table.tarife th,
@@ -791,7 +792,7 @@ table.tarife td {
 }
 
 table.tarife th {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -834,12 +835,12 @@ table.tarife tr.siradaki td {
 }
 
 .ayar-satir .ayar-baslik {
-  font-size: 14.5px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .ayar-satir .ayar-alt {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
 }
 
@@ -857,7 +858,7 @@ table.tarife tr.siradaki td {
 .modal-baslik h2,
 .modal-baslik h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -889,7 +890,7 @@ table.tarife tr.siradaki td {
   top: calc(12px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 2600;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -909,7 +910,7 @@ table.tarife tr.siradaki td {
   color: var(--yazi);
   border: 1px solid var(--cizgi);
   box-shadow: var(--golge-yuksek);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -924,7 +925,7 @@ table.tarife tr.siradaki td {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 800;
 }
 
@@ -945,7 +946,7 @@ table.tarife tr.siradaki td {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -960,7 +961,7 @@ table.tarife tr.siradaki td {
   border-radius: var(--r-kucuk);
   background: var(--vurgu-yumusak);
   color: var(--yazi);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   flex-wrap: wrap;
 }
@@ -971,7 +972,7 @@ table.tarife tr.siradaki td {
   gap: 4px;
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1.4;
 }
@@ -1094,7 +1095,7 @@ table.tarife tr.siradaki td {
 }
 
 .eta-not {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--yazi);
   margin-top: 4px;
@@ -1118,7 +1119,7 @@ table.tarife tr.siradaki td {
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px solid var(--cizgi);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .saglik-satir:last-child {
@@ -1136,7 +1137,7 @@ table.tarife tr.siradaki td {
   background: var(--uyari-yumusak);
   border: 1px solid var(--uyari-cizgi);
   color: var(--yazi);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   flex-wrap: wrap;
 }
 
@@ -1159,7 +1160,7 @@ table.tarife tr.siradaki td {
 .klasor-form input.giris {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 16px;
+  font-size: var(--fs-input);
 }
 
 .klasor-kart {
@@ -1204,7 +1205,7 @@ table.tarife tr.siradaki td {
 }
 
 .klasor-uye-baslik {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--soluk);
   text-transform: uppercase;
@@ -1251,7 +1252,7 @@ table.tarife tr.siradaki td {
   border-radius: 999px;
   background: var(--vurgu-yumusak);
   color: var(--vurgu);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1.35;
 }
@@ -1314,7 +1315,7 @@ table.tarife tr.siradaki td {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 700;
   color: var(--yazi);
 }
@@ -1324,12 +1325,12 @@ table.tarife tr.siradaki td {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
 }
 
 .katman-atif {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
   line-height: 1.4;
   padding-top: 8px;
@@ -1346,7 +1347,7 @@ table.tarife tr.siradaki td {
 .ucret-kart-bar .cip {
   min-height: 36px;
   padding: 5px 11px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 
 .ucret-ozet-satir {
@@ -1354,7 +1355,7 @@ table.tarife tr.siradaki td {
   flex-wrap: wrap;
   align-items: center;
   gap: 5px 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--soluk);
 }
 
@@ -1365,7 +1366,7 @@ table.tarife tr.siradaki td {
 }
 
 .ucret-tarih {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--soluk);
 }
 
@@ -1397,12 +1398,12 @@ table.tarife tr.siradaki td {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   flex-wrap: wrap;
 }
 
 .ucret-not {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
@@ -1422,7 +1423,7 @@ table.tarife tr.siradaki td {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1.3;
   color: var(--vurgu);
@@ -1447,7 +1448,7 @@ table.tarife tr.siradaki td {
 .stop-detail-dir {
   margin-top: 3px;
   margin-bottom: 2px;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
 }
 
 .stop-detail-dir[hidden] {
@@ -1455,7 +1456,7 @@ table.tarife tr.siradaki td {
 }
 
 .home-search-item-dir {
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 @media (max-width: 480px) {
@@ -1471,10 +1472,14 @@ table.tarife tr.siradaki td {
     flex-wrap: wrap;
   }
 }
+}
 
+/* Hareket azaltma: son katmanda, !important gerekmez. */
+@layer utilities {
 @media (prefers-reduced-motion: reduce) {
   .canli::before,
   .skeleton::after {
-    animation: none !important;
+    animation: none;
   }
+}
 }

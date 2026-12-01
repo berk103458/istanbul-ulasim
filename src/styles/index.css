@@ -1,0 +1,19 @@
+/* ==========================================================================
+   Stil girişi: katman (cascade layer) sırası burada bir kez ilan edilir.
+   Sonraki katman, önceki katmanı seçici özgüllüğünden bağımsız olarak ezer;
+   bu yüzden !important gerekmez.
+
+   reset      — kutu modeli, form öğesi sıfırlamaları (kütüphanelerden de önce)
+   vendor     — üçüncü taraf CSS (MapLibre)
+   tokens     — tasarım tokenları (tokens.css)
+   base       — html/body tipografisi
+   layout     — uygulama kabuğu: harita, panel, alt menü, modal (layout.css)
+   components — ortak bileşenler ve harita öğeleri (components, map, places)
+   theme      — A/B tema kompozisyonları (appearance.css)
+   shell      — Faz 12 ferah düzen (spacious.css; Faz 4'te layout'a eritilecek)
+   views      — ekran/özellik stilleri (rota, canlı yolculuk, P&R, pilot, çevrimdışı raylı)
+   utilities  — erişilebilirlik ve hareket azaltma geçersiz kılmaları
+   ========================================================================== */
+@layer reset, vendor, tokens, base, layout, components, theme, shell, views, utilities;
+
+@import "maplibre-gl/dist/maplibre-gl.css" layer(vendor);
