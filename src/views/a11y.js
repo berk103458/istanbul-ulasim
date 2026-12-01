@@ -126,7 +126,12 @@ export function bindKeyboardActivators() {
     if (typeof target.getBoundingClientRect !== "function" || typeof panel.getBoundingClientRect !== "function") return;
     const panelRect = panel.getBoundingClientRect();
     const nav = document.getElementById("sekmeler");
-    const navTop = nav && typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().top : window.innerHeight;
+    // Alt menü yalnız panelin altında yatay bir çubukken görünür alanı kısaltır;
+    // masaüstünde sol dikey menü (rail) panelle çakışmaz, hesaba katılmaz.
+    const navRect = nav && typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect() : null;
+    const navTop = navRect && navRect.top > panelRect.top && navRect.left < panelRect.right && navRect.right > panelRect.left
+      ? navRect.top
+      : window.innerHeight;
     const visibleTop = Math.max(0, panelRect.top);
     const visibleBottom = Math.min(window.innerHeight || navTop, navTop) - 8;
     const rect = target.getBoundingClientRect();
