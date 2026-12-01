@@ -13,54 +13,22 @@ import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js
 import { formatStopDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { esc } from "../ui/html.js";
+import { bas, metre, saat, renkKod, metrobusMu, hataMesaji } from "../ui/format.js";
 import { t } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { EtaEngine, parseIettGpsTimestamp, STALE_GPS_SEC } from "../engines/etaEngine.js";
 import { TrackingEngine } from "../engines/trackingEngine.js";
 
-const RENKLER = ["#e4572e", "#0f62fe", "#0a8f4f", "#8e44ad", "#d97706", "#0891b2", "#be185d", "#4d7c0f"];
 const TRAFIK_RENK = { 0: "#9ca3af", 1: "#16a34a", 2: "#84cc16", 3: "#f59e0b", 4: "#dc2626", 5: "#7f1d1d" };
 
 // ---------------- Shared Pure Helpers ----------------
 export { esc };
-
-export const bas = (s) =>
-  String(s || "")
-    .toLocaleLowerCase("tr")
-    .replace(/(^|[\s/(.\-])([^\s/(.\-])/g, (_, a, b) => a + b.toLocaleUpperCase("tr"))
-    .trim();
-
-export const metre = (m) =>
-  m == null ? "" : m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km";
-
-export const saat = (dk) => {
-  dk = Math.round(dk);
-  dk = ((dk % 1440) + 1440) % 1440;
-  return String(Math.floor(dk / 60)).padStart(2, "0") + ":" + String(dk % 60).padStart(2, "0");
-};
+// Biçimlendiriciler src/ui/format.js'te; geriye uyumluluk için buradan da dışa aktarılır.
+export { bas, metre, saat, renkKod, metrobusMu, hataMesaji };
 
 export const sureEtiket = (k) =>
   `<span class="sure ${k != null && k <= 3 ? "yakin" : ""}">${k == null ? "–" : k <= 1 ? esc(t("eta.arriving")) : "~" + Zaman.kalanYazi(Math.round(k))}</span>`;
-
-export const renkKod = (kod) => {
-  let h = 0;
-  for (const c of String(kod)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return RENKLER[h % RENKLER.length];
-};
-
-export const metrobusMu = (h) => Boolean(h && /METROBÜS/i.test(h.tarife || ""));
-
-export const hataMesaji = (e) => {
-  const m = String((e && e.message) || e);
-  if (e?.status === 503 || /\b503\b|circuit open/i.test(m)) {
-    return t("bus.liveServiceUnavailable");
-  }
-  if (/Sunucu hatası|network|Load failed|timed out|Could not connect|offline|Failed to fetch/i.test(m)) {
-    return t("common.networkError");
-  }
-  return m;
-};
 
 export { parseIettGpsTimestamp as iettZaman };
 

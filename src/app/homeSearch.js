@@ -14,7 +14,7 @@ import {
 } from "../core/stopDiscovery.js";
 import { t } from "../i18n/index.js";
 import { formatStopDirection } from "../core/stopDirection.js";
-import { esc } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
 import { iconSvg } from "../ui/icons.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";
 

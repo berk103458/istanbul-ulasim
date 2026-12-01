@@ -13,7 +13,8 @@ import { renderHomeHeader } from "../ui/appearance.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
-import { esc, bas, metre, renkKod, hataMesaji } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { bas, metre, renkKod, hataMesaji } from "../ui/format.js";
 import {
   describeEtaTrust,
   parseGpsAgeSec,

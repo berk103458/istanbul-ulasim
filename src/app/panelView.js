@@ -1,5 +1,6 @@
 import { getLang, t } from "../i18n/index.js";
-import { esc, hataMesaji } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { hataMesaji } from "../ui/format.js";
 import { iconSvg } from "../ui/icons.js";
 import { renderHomeHeader } from "../ui/appearance.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";

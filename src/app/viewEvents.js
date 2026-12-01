@@ -3,7 +3,7 @@ import { favoriteFoldersFor } from "../core/favorites.js";
 import { KV } from "../core/storage.js";
 import { placeLabel, routePlace } from "../core/savedPlaces.js";
 import { t } from "../i18n/index.js";
-import { hataMesaji } from "../map/mapController.js";
+import { hataMesaji } from "../ui/format.js";
 import { iconSvg } from "../ui/icons.js";
 import { HIZLI_SEMTLER } from "../views/nearbyView.js";
 import { toggleStopWatch } from "./notifications.js";

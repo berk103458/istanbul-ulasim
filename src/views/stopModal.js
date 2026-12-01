@@ -32,7 +32,9 @@ import { appearanceOptions } from "../ui/appearance.js";
 import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
-import { esc, bas, metre, saat, renkKod, hataMesaji, summarizeOpenDataLayer } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { bas, metre, saat, renkKod, hataMesaji } from "../ui/format.js";
+import { summarizeOpenDataLayer } from "../map/mapController.js";
 import {
   describeEtaTrust,
   parseGpsAgeSec,

@@ -10,7 +10,8 @@ import { t } from "../i18n/index.js";
 import { EtaEngine } from "../engines/etaEngine.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
-import { esc, bas, metre, saat, renkKod, metrobusMu } from "../map/mapController.js";
+import { esc } from "../ui/html.js";
+import { bas, metre, saat, renkKod, metrobusMu } from "../ui/format.js";
 import {
   describeEtaTrust,
   parseGpsAgeSec,

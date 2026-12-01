@@ -5,6 +5,7 @@
  */
 import { t } from "../i18n/index.js";
 import { parseIettGpsTimestamp, STALE_GPS_SEC } from "../engines/etaEngine.js";
+import { esc as escHtml } from "./html.js";
 
 export { parseIettGpsTimestamp as parseGpsTimestampMs, STALE_GPS_SEC };
 export const FRESH_GPS_SEC = 60;
@@ -12,15 +13,6 @@ export const FRESH_GPS_SEC = 60;
 const VALID_DURUM = new Set(["ON_TIME", "DELAYED", "OFF_ROUTE", "STALE", "AT_TERMINAL"]);
 const VALID_GUVEN = new Set(["high", "medium", "low"]);
 
-function escHtml(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  }[c]));
-}
 
 /**
  * Compute GPS signal age in seconds from a raw timestamp, or null when missing/invalid.

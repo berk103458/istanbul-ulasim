@@ -17,6 +17,7 @@ import {
   resolvePilotLang,
   tPilot,
 } from "./pilotLayersI18n.js";
+import { esc as escHtml } from "../ui/html.js";
 
 export const PILOT_LAYER_IDS = Object.freeze([
   "deniz",
@@ -115,15 +116,6 @@ const STOP_LIMIT_BY_ZOOM = (zoom) => {
   return 260;
 };
 
-function escHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  }[ch]));
-}
 
 export function formatPilotDate(raw) {
   if (!raw || typeof raw !== "string") return "";
