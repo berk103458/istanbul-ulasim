@@ -5,6 +5,8 @@ import { test } from "node:test";
 import {
   REVEAL_MS,
   SETTLE_MS,
+  SHEET_LABEL_KEYS,
+  nextDetent,
   SHEET_DETENTS,
   shouldReveal,
   SIDE_PANEL_MIN_WIDTH,
@@ -198,4 +200,150 @@ test("floating search bar keeps 20px side insets in both themes (shell layer bea
   // appearance.css (theme) shell'den önce gelmeli ki id özgüllüğü kazanmasın.
   const order = readFileSync(new URL("../../src/styles/index.css", import.meta.url), "utf8").match(/@layer ([^;{]+);/)[1].split(/,\s*/);
   assert.ok(order.indexOf("theme") < order.indexOf("shell"));
+});
+
+// ---- Faz 4: tutamak erişilebilirliği ----
+
+function handleDom({ t = (key) => `çeviri:${key}`, detent = null } = {}) {
+  const dom = fakeDom();
+  const attrs = new Map([["aria-label", "Panel yüksekliğini değiştir"]]);
+  const handle = {
+    attrs,
+    getAttribute: (k) => attrs.get(k) ?? null,
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    closest: (q) => (q === "#tutamak" ? handle : null),
+  };
+  const listeners = {};
+  const panel = {
+    style: {},
+    classList: { contains: () => false, add() {}, remove() {} },
+    getBoundingClientRect: () => ({ top: 650 }),
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+  };
+  const calls = [];
+  globalThis.document = {
+    body: dom.body,
+    querySelector: (q) => (q === "#panel" ? panel : q === "#tutamak" ? handle : null),
+  };
+  if (detent) dom.storage.setItem("iu.sheetDetent", detent);
+  const sheet = createBottomSheet(dom.mc, {
+    storage: dom.storage,
+    win: dom.win,
+    t: (key) => { calls.push(key); return t(key); },
+  });
+  const key = (name) => {
+    const e = { key: name, target: handle, prevented: false, preventDefault() { this.prevented = true; } };
+    listeners.keydown(e);
+    return e;
+  };
+  const click = () => listeners.click({ target: handle });
+  // Settling on "yarim" cancels the pending map-reveal timer before the fake DOM goes away.
+  const done = () => {
+    sheet.setDetent("yarim");
+    delete globalThis.document;
+  };
+  return { ...dom, handle, attrs, listeners, sheet, calls, key, click, done };
+}
+
+test("handle exposes aria-expanded: false only when collapsed", () => {
+  const dom = handleDom();
+  dom.sheet.bind();
+  assert.equal(dom.attrs.get("aria-expanded"), "true", "default yarim is expanded");
+  dom.sheet.setDetent("kapali");
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  dom.sheet.setDetent("tam");
+  assert.equal(dom.attrs.get("aria-expanded"), "true");
+  dom.sheet.panelAyarla("tam"); // legacy name for collapsed
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  assert.equal(dom.attrs.has("aria-valuenow"), false, "stays a plain button");
+  assert.equal(dom.attrs.has("role"), false);
+  dom.done();
+});
+
+test("handle label names the detent through t() and changes with it", () => {
+  const dom = handleDom();
+  dom.sheet.bind();
+  const labels = new Set();
+  for (const d of ["kapali", "yarim", "tam"]) {
+    dom.sheet.setDetent(d);
+    assert.equal(dom.attrs.get("aria-label"), `çeviri:${SHEET_LABEL_KEYS[d]}`);
+    labels.add(dom.attrs.get("aria-label"));
+  }
+  assert.equal(labels.size, 3);
+  assert.deepEqual(Object.keys(SHEET_LABEL_KEYS), ["kapali", "yarim", "tam"]);
+  for (const k of Object.values(SHEET_LABEL_KEYS)) {
+    assert.match(k, /^panel\./);
+    assert.ok(dom.calls.includes(k));
+  }
+  dom.done();
+});
+
+test("an untranslated label key keeps the static handle label", () => {
+  const dom = handleDom({ t: (key) => key });
+  dom.sheet.bind();
+  dom.sheet.setDetent("kapali");
+  assert.equal(dom.attrs.get("aria-label"), "Panel yüksekliğini değiştir");
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  dom.done();
+});
+
+test("handle label is restored after the i18n layer rewrites it", () => {
+  const observers = [];
+  globalThis.MutationObserver = class {
+    constructor(cb) { this.cb = cb; observers.push(this); }
+    observe(target, options) { this.target = target; this.options = options; }
+  };
+  let dom;
+  try {
+    dom = handleDom();
+    dom.sheet.bind();
+    assert.equal(observers.length, 1);
+    assert.equal(observers[0].target, dom.handle);
+    assert.deepEqual(observers[0].options.attributeFilter, ["aria-label"]);
+    dom.sheet.setDetent("tam");
+    dom.handle.setAttribute("aria-label", "Toggle panel height"); // syncDomLang()
+    observers[0].cb();
+    assert.equal(dom.attrs.get("aria-label"), `çeviri:${SHEET_LABEL_KEYS.tam}`);
+  } finally {
+    delete globalThis.MutationObserver;
+    dom?.done();
+  }
+});
+
+test("handle keys: arrows step, Home opens fully, End collapses", () => {
+  const dom = handleDom();
+  dom.sheet.bind();
+  assert.equal(dom.key("Home").prevented, true);
+  assert.equal(dom.sheet.sheetDetent(), "tam");
+  assert.equal(dom.key("End").prevented, true);
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  assert.equal(dom.attrs.get("aria-expanded"), "false");
+  assert.equal(dom.key("ArrowUp").prevented, true);
+  assert.equal(dom.sheet.sheetDetent(), "yarim");
+  dom.key("ArrowDown");
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  const other = dom.key("a");
+  assert.equal(other.prevented, false);
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  // Keys outside the handle are ignored.
+  const outside = { key: "Home", target: { closest: () => null }, preventDefault() { throw new Error("must not prevent"); } };
+  dom.listeners.keydown(outside);
+  assert.equal(dom.sheet.sheetDetent(), "kapali");
+  dom.done();
+});
+
+test("handle click follows nextDetent, which the labels describe", () => {
+  assert.equal(nextDetent("kapali"), "yarim");
+  assert.equal(nextDetent("yarim"), "tam");
+  assert.equal(nextDetent("tam"), "yarim");
+  const dom = handleDom({ detent: "kapali" });
+  dom.sheet.bind();
+  assert.equal(dom.attrs.get("aria-expanded"), "false", "restored detent is announced at bind");
+  dom.click();
+  assert.equal(dom.sheet.sheetDetent(), "yarim");
+  dom.click();
+  assert.equal(dom.sheet.sheetDetent(), "tam");
+  dom.click();
+  assert.equal(dom.sheet.sheetDetent(), "yarim");
+  dom.done();
 });

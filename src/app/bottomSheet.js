@@ -12,11 +12,24 @@
  * On >= 900px the sheet becomes a fixed side panel and detents are ignored.
  */
 
+import { t as translate } from "../i18n/index.js";
+
 export const SHEET_DETENTS = Object.freeze({ kapali: 0.22, yarim: 0.5, tam: 0.9 });
 export const SIDE_PANEL_MIN_WIDTH = 900;
 const STORAGE_KEY = "iu.sheetDetent";
 const LEGACY = { normal: "yarim", genis: "tam", tam: "kapali" };
 const ORDER = ["kapali", "yarim", "tam"];
+/** Accessible name of the handle per detent: current state + what activating it does. */
+export const SHEET_LABEL_KEYS = Object.freeze({
+  kapali: "panel.sheetState.kapali",
+  yarim: "panel.sheetState.yarim",
+  tam: "panel.sheetState.tam",
+});
+
+/** Detent a click / Enter / Space on the handle moves to. */
+export function nextDetent(detent) {
+  return detent === "yarim" ? "tam" : "yarim";
+}
 
 /** Normalises legacy ("normal" | "genis" | "tam") and new detent names. */
 export function normalizeDetent(name, legacy = true) {
@@ -70,8 +83,9 @@ export function shouldReveal(detent, sidePanel = false) {
   return !sidePanel && (detent === "kapali" || detent === "tam");
 }
 
-export function createBottomSheet(mc, { storage = safeStorage(), win = typeof window !== "undefined" ? window : null, getFocus = null } = {}) {
+export function createBottomSheet(mc, { storage = safeStorage(), win = typeof window !== "undefined" ? window : null, getFocus = null, t = translate } = {}) {
   const panelEl = () => document.querySelector("#panel");
+  const handleEl = () => document.querySelector("#tutamak");
   let detent = normalizeDetent(storage?.getItem?.(STORAGE_KEY) || "yarim", false);
   let revealTimer = null;
 
@@ -80,7 +94,22 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
     b.classList.toggle("tam", detent === "kapali");
     b.classList.toggle("genis", detent === "tam");
     b.dataset.sheet = detent;
+    syncHandle();
     if (prev && prev !== detent) scheduleReveal();
+  }
+
+  /**
+   * The handle stays a <button>: aria-expanded says whether the sheet is open
+   * at all, the label names the detent and the result of activating it.
+   * A missing translation leaves the static label from the markup untouched.
+   */
+  function syncHandle() {
+    const handle = handleEl();
+    if (!handle?.setAttribute) return;
+    handle.setAttribute("aria-expanded", detent === "kapali" ? "false" : "true");
+    const key = SHEET_LABEL_KEYS[detent];
+    const label = t(key);
+    if (label && label !== key && handle.getAttribute?.("aria-label") !== label) handle.setAttribute("aria-label", label);
   }
 
   /**
@@ -133,6 +162,12 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
     const panel = panelEl();
     if (!panel) return;
     apply();
+    // The i18n layer rewrites the handle's static label on startup and on a
+    // language switch; put the detent label back (in the new language).
+    const handle = handleEl();
+    if (handle && typeof MutationObserver === "function") {
+      new MutationObserver(syncHandle).observe(handle, { attributes: true, attributeFilter: ["aria-label"] });
+    }
     let y0 = null, x0 = 0, dy = 0, lastY = 0, lastT = 0, vel = 0;
     let bastan = false, surukle = false, iptal = false, k0 = "yarim", ust0 = true, base = 0, H = 0;
     let frame = 0;
@@ -206,13 +241,15 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
     panel.addEventListener("touchcancel", bitir);
     panel.addEventListener("click", (e) => {
       if (!e.target.closest("#tutamak")) return;
-      setDetent(detent === "kapali" ? "yarim" : detent === "yarim" ? "tam" : "yarim");
+      setDetent(nextDetent(detent));
     });
     panel.addEventListener("keydown", (e) => {
       if (!e.target.closest("#tutamak")) return;
       const i = ORDER.indexOf(detent);
       if (e.key === "ArrowUp") setDetent(ORDER[Math.min(2, i + 1)]);
       else if (e.key === "ArrowDown") setDetent(ORDER[Math.max(0, i - 1)]);
+      else if (e.key === "Home") setDetent("tam");
+      else if (e.key === "End") setDetent("kapali");
       else return;
       e.preventDefault();
     });
