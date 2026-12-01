@@ -14,10 +14,51 @@ import { API } from "../../core/api.js";
 import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../../core/favoriteWidget.js";
 import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
-import { emptyState } from "../../ui/components/index.js";
+import { emptyState, lineBadge, statusPill } from "../../ui/components/index.js";
 import { bas, saat, renkKod } from "../../ui/format.js";
 import { renderAnnouncementsHTML } from "./announcements.js";
 import { renderPassingLinesHTML, renderStopBoardRowHTML } from "./rows.js";
+
+/**
+ * Tarife yedeği: her hat ve yön için bugünkü gün tipinde hat başından sıradaki kalkış.
+ * İETT tarifesi duraktan değil hattın ilk durağından verildiği için böyle etiketlenir.
+ */
+export async function scheduleFallback(mc, lines, simdi, { fetchSeferler = (hat) => API.iett.seferler(hat), gunTipi = Zaman.gunTipi() } = {}) {
+  const rows = [];
+  await Promise.all(
+    (lines || []).map(async (hat) => {
+      try {
+        const v = await mc.hatHazirla(hat);
+        if (!v.seferler) v.seferler = await fetchSeferler(hat).catch(() => ({}));
+        for (const [yon, gunler] of Object.entries(v.seferler || {})) {
+          const next = (gunler?.[gunTipi] || []).find((s) => Zaman.dk(s) >= simdi);
+          if (!next) continue;
+          const liste = v.duraklar?.[yon] || [];
+          rows.push({ hat, hedef: bas(liste[liste.length - 1]?.ad || ""), saat: next, dk: Zaman.dk(next), renk: v.renk || renkKod(hat) });
+        }
+      } catch {
+        // hat verisi yoksa atla
+      }
+    })
+  );
+  return rows.sort((a, b) => a.dk - b.dk).slice(0, 6);
+}
+
+export function renderScheduleFallbackHTML(rows) {
+  return `<div class="stop-schedule-fallback">
+            <div class="alt">${statusPill({ kind: "tarife", text: t("eta.sourceSchedule") })} <b class="u-ink">${esc(t("modal.scheduleFallbackTitle"))}</b></div>
+            <p class="alt u-mt-4">${esc(t("modal.scheduleFallbackHint"))}</p>
+            <div class="liste u-mt-8">${rows
+    .map((r) => `
+              <div class="kart satir">
+                <span class="kart-sol">
+                  <span class="bas">${lineBadge({ code: r.hat, color: r.renk })}${r.hedef ? ` <span>→ ${esc(r.hedef)}</span>` : ""}</span>
+                  <span class="alt">${esc(t("modal.fromLineStart", { time: r.saat }))}</span>
+                </span>
+              </div>`)
+    .join("")}</div>
+          </div>`;
+}
 
 // widget: openStopBoard'un sahip olduğu { vehicles, gps, schedule } durumu (favori widget ETA'ları).
 export async function renderBusBoard({
@@ -146,11 +187,19 @@ export async function renderBusBoard({
   }
 
   const stopAlerts = filterStopAnnouncements(duyurular, stop, allPassingLines);
-  const departuresHTML = tekil.length
-    ? `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
+  let departuresHTML;
+  if (tekil.length) {
+    departuresHTML = `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
             ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
-            ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`
-    : `${emptyState({ message: t("modal.noDepartures") })}`;
+            ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
+  } else {
+    // Canlı/tarifeli kalkış yok: geçen hatların hat başından sıradaki kalkışları (tarife yedeği).
+    const fallback = await scheduleFallback(mc, prioritizedLines, simdi);
+    if (isStale()) return;
+    departuresHTML = fallback.length
+      ? renderScheduleFallbackHTML(fallback)
+      : `${emptyState({ message: t("modal.noDepartures") })}`;
+  }
 
   govde.innerHTML = departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
   bindModalNavigation(govde);

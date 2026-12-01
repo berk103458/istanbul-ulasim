@@ -39,14 +39,14 @@ export async function renderMinibusBoard({ S, stop, govde, isStale, openStopBoar
             .map((n, idx) => {
               const nDir = formatStopDirection(n);
               return `
-                <div class="kart satir tik" role="button" tabindex="0" data-modal-nearby="${idx}">
-                  <div class="kart-sol">
-                    <div class="bas">${esc(n.ad)}</div>
-                    ${nDir ? `<div class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(nDir)}</span></div>` : ""}
-                    <div class="alt">${esc(n.alt || "")}</div>
-                  </div>
-                  <div class="kart-sag"><span class="sure tarife">${metre(n.m)}</span>${iconSvg("chevronRight", 16)}</div>
-                </div>`;
+                <button type="button" class="kart satir tik" data-modal-nearby="${idx}">
+                  <span class="kart-sol">
+                    <span class="bas">${esc(n.ad)}</span>
+                    ${nDir ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(nDir)}</span></span>` : ""}
+                    <span class="alt">${esc(n.alt || "")}</span>
+                  </span>
+                  <span class="kart-sag"><span class="sure tarife">${metre(n.m)}</span>${iconSvg("chevronRight", 16)}</span>
+                </button>`;
             })
             .join("")}
             </div>

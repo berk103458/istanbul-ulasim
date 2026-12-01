@@ -126,13 +126,13 @@ export async function renderFerryBoard({ stop, govde, updateModalDirection, bind
             .slice(0, 8)
             .map(
               (line) => `
-                <div class="kart satir tik" role="button" tabindex="0" data-modal-vhat="${esc(line.url)}">
-                  <div class="kart-sol">
-                    <div class="bas"><span class="rozet vapur">${iconSvg("vapur", 13)} ${esc(t("nav.vapur"))}</span> <span>${esc(bas(line.ad))}</span></div>
-                    <div class="alt">${esc(line.grup || "")}</div>
-                  </div>
-                  <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-                </div>`
+                <button type="button" class="kart satir tik" data-modal-vhat="${esc(line.url)}">
+                  <span class="kart-sol">
+                    <span class="bas"><span class="rozet vapur">${iconSvg("vapur", 13)} ${esc(t("nav.vapur"))}</span> <span>${esc(bas(line.ad))}</span></span>
+                    <span class="alt">${esc(line.grup || "")}</span>
+                  </span>
+                  <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
+                </button>`
             )
             .join("")}
             </div>

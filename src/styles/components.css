@@ -14,7 +14,7 @@
   text-align: start;
   appearance: none;
 }
-:where(button.kart, summary.kart) :where(.kart-sol, .kart-sag, .bas, .alt, .stop-dir, .klasor-etiketler) {
+:where(button.kart, summary.kart) :where(.kart-sol, .kart-sag, .bas, .alt, .stop-dir, .klasor-etiketler, .stop-next-label) {
   display: block;
 }
 

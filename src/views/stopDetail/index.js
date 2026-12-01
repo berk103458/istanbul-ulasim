@@ -11,7 +11,9 @@ import { favoriteFoldersFor } from "../../core/favorites.js";
 import { iconSvg } from "../../ui/icons.js";
 import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
-import { bas, metre, hataMesaji } from "../../ui/format.js";
+import { bas, metre, hataMesaji, saat } from "../../ui/format.js";
+import { button, errorState } from "../../ui/components/index.js";
+import { Zaman } from "../../core/time.js";
 import { renderBusBoard } from "./bus.js";
 import { findFavStopIndex, isFavStop, normalizeStopForFavorites } from "./favorites.js";
 import { renderFerryBoard } from "./ferry.js";
@@ -164,28 +166,30 @@ export function createStopDetail({
       bindModalNavigation: (rootEl) => bindModalNavigation(rootEl, { close, mc, callbacks }),
     };
 
+    // Panonun altında "Son güncelleme · Yenile"; hata durumunda yeniden dene.
+    govde.addEventListener?.("click", (e) => {
+      if (e.target.closest?.("[data-durak-yenile]")) void openStopBoard(stop);
+    });
+    const refreshButton = (label) => button({ label, size: "kucuk", attrs: { "data-durak-yenile": "" } });
+    const appendFooter = () => {
+      if (isStale()) return;
+      const footer = `<div class="durak-guncelleme alt">${esc(t("modal.lastUpdated", { time: saat(Zaman.simdi()) }))} ${refreshButton(t("modal.refresh"))}</div>`;
+      if (typeof govde.insertAdjacentHTML === "function") govde.insertAdjacentHTML("beforeend", footer);
+      else govde.innerHTML += footer;
+    };
+
     try {
       const mode = detectStopMode(stop);
-      if (mode === "rayli") {
-        await renderRailBoard(board);
-        return;
-      }
-      if (mode === "marmaray") {
-        await renderMarmarayBoard(board);
-        return;
-      }
-      if (mode === "vapur") {
-        await renderFerryBoard(board);
-        return;
-      }
-      if (mode === "minibus") {
-        await renderMinibusBoard(board);
-        return;
-      }
-
-      await renderBusBoard({ ...board, initialDirLabel, widget, publishWidgetEtas });
+      if (mode === "rayli") await renderRailBoard(board);
+      else if (mode === "marmaray") await renderMarmarayBoard(board);
+      else if (mode === "vapur") await renderFerryBoard(board);
+      else if (mode === "minibus") await renderMinibusBoard(board);
+      else await renderBusBoard({ ...board, initialDirLabel, widget, publishWidgetEtas });
+      appendFooter();
     } catch (e) {
-      if (govde) govde.innerHTML = `<div class="duyuru hata"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(hataMesaji(e))}</span></div>`;
+      if (govde && !isStale()) {
+        govde.innerHTML = String(errorState({ message: hataMesaji(e), actions: [refreshButton(t("common.retry"))] }));
+      }
     }
   }
 

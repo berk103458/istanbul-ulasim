@@ -7,6 +7,33 @@ import { esc } from "../../ui/html.js";
 import { renkKod } from "../../ui/format.js";
 import { accessibleBadgeStyle } from "../a11y.js";
 
+/**
+ * Tamamı BÜYÜK HARF gelen API duyurularını cümle düzenine çevirir (Türkçe kurallarıyla).
+ * Karışık harfli metne dokunmaz. Türkçe karakterleri olmayan metni düzeltmez — eksik
+ * harfleri tahmin etmek yanlış bilgi üretebilir.
+ */
+export function readableAnnouncement(text) {
+  const s = String(text || "").replace(/\s+/g, " ").trim();
+  const letters = s.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, "");
+  if (letters.length < 12 || letters !== letters.toLocaleUpperCase("tr")) return s;
+  // Türkçe büyük harf (İ, Ş, Ğ, Ç, Ö, Ü) yoksa metin ASCII'ye indirgenmiştir: "I"yı "ı"
+  // yapmamak için Türkçe olmayan kuralla küçült ("CALISMASI" → "calismasi", "calısması" değil).
+  const locale = /[İŞĞÇÖÜ]/.test(s) ? "tr" : "en";
+  const lower = s.toLocaleLowerCase(locale);
+  return lower.replace(/(^|[.!?]\s+)(\p{L})/gu, (_, sep, ch) => sep + ch.toLocaleUpperCase(locale));
+}
+
+/** Uzun duyurular 3 satırda kesilir; "devamı" ile tamamı açılır (<details>, JS gerekmez). */
+const LONG_ANNOUNCEMENT = 140;
+
+function messageHTML(text) {
+  const msg = readableAnnouncement(text);
+  if (msg.length <= LONG_ANNOUNCEMENT) return `<div class="u-ink u-mt-2 alt">${esc(msg)}</div>`;
+  return `<details class="duyuru-uzun u-mt-2">
+                    <summary><span class="u-ink alt duyuru-ozet">${esc(msg)}</span><span class="duyuru-devami">${esc(t("modal.readMore"))}</span></summary>
+                  </details>`;
+}
+
 export function renderAnnouncementsHTML(items) {
   if (!items?.length) return "";
   return `
@@ -24,7 +51,7 @@ export function renderAnnouncementsHTML(items) {
                     ${a.hat ? `<span class="rozet" style="${accessibleBadgeStyle(renkKod(a.hat))}">${esc(a.hat)}</span>` : ""}
                     ${a.saat ? `<span class="alt">${esc(a.saat)}</span>` : ""}
                   </div>
-                  <div class="u-ink u-mt-2 alt">${esc(a.mesaj)}</div>
+                  ${messageHTML(a.mesaj)}
                 </div>
               </div>`
           )

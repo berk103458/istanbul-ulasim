@@ -356,7 +356,8 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
     });
     assert.match(schedRow, /Tarife/);
     assert.match(schedRow, /class="sure tarife"/);
-    assert.match(schedRow, /role="button" tabindex="0" data-modal-hat="14BK"/);
+    // Faz 5: durak panosu satırı gerçek <button>
+    assert.match(schedRow, /<button type="button" class="kart satir tik eta-satir[^"]*" data-modal-hat="14BK"/);
     assert.match(schedRow, /class="rozet" style="--line-color:[^"]+;--line-ink:/);
     assert.doesNotMatch(schedRow, /class="canli"/);
     assert.doesNotMatch(schedRow, /geliyor/);

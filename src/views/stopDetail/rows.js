@@ -39,23 +39,23 @@ export function renderStopBoardRowHTML(k, featured = false) {
   if (k.saatStr) metaParts.push(`<span>${esc(clockPrefix + k.saatStr)}</span>`);
 
   return `
-          <div class="kart satir tik eta-satir${rowCls}${featured ? " stop-next" : ""}" role="button" tabindex="0" data-modal-hat="${esc(k.hat)}" ${k.kapino ? `data-modal-arac="${esc(k.kapino)}"` : ""}${k.ferry ? " data-modal-ferry" : ""}${k.vhatUrl ? ` data-modal-vhat-url="${esc(k.vhatUrl)}"` : ""}>
+          <button type="button" class="kart satir tik eta-satir${rowCls}${featured ? " stop-next" : ""}" data-modal-hat="${esc(k.hat)}" ${k.kapino ? `data-modal-arac="${esc(k.kapino)}"` : ""}${k.ferry ? " data-modal-ferry" : ""}${k.vhatUrl ? ` data-modal-vhat-url="${esc(k.vhatUrl)}"` : ""}>
             ${k.ferry ? `<span class="stop-mode-icon" aria-label="${esc(t("nav.vapur"))}">${iconSvg("vapur", 19)}</span>` : ""}
-            <div class="kart-sol">
-              ${featured ? `<div class="stop-next-label">${esc(t("appearance.nextDeparture"))}</div>` : ""}
-              <div class="bas">
+            <span class="kart-sol">
+              ${featured ? `<span class="stop-next-label">${esc(t("appearance.nextDeparture"))}</span>` : ""}
+              <span class="bas">
                 ${!k.ferry || (k.yon && k.hat !== k.yon) ? `<span class="rozet" style="${accessibleBadgeStyle(k.renk)}">${esc(k.hat)}</span>` : ""}
                 <span>${esc(k.yon || (k.ferry ? k.hat : t("modal.center")))}</span>
-              </div>
-              <div class="alt">
+              </span>
+              <span class="alt">
                 ${metaParts.filter(Boolean).join('<span aria-hidden="true">·</span>')}
-              </div>
-            </div>
-            <div class="kart-sag">
+              </span>
+            </span>
+            <span class="kart-sag">
               ${featured && k.saatStr ? `<time class="stop-next-time">${esc(clockPrefix + k.saatStr)}</time>` : ""}
               ${pillHTML}
-            </div>
-          </div>`;
+            </span>
+          </button>`;
 }
 
 export function renderPassingLinesHTML(lines) {
