@@ -120,6 +120,15 @@ export function bindKeyboardActivators() {
     if (typeof Element === "undefined" || !(target instanceof Element)) return;
     const panel = document.getElementById("icerik");
     if (!panel || !panel.contains(target)) return;
+    // Yalnız klavye odağında kaydır: fare/dokunma basışında kaydırmak, parmak
+    // kalktığında tıklamanın satırın dışına düşmesine yol açıyordu.
+    if (typeof target.matches === "function") {
+      try {
+        if (!target.matches(":focus-visible")) return;
+      } catch {
+        // :focus-visible desteklenmiyorsa eski davranış
+      }
+    }
     if (typeof target.scrollIntoView === "function") {
       target.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
