@@ -491,7 +491,7 @@
 }
 }
 
-/* Hareket azaltma: son katmanda, !important gerekmez. */
+/* Hareket azaltma: utilities son katman olduğu için zorlama gerekmez. */
 @layer utilities {
 @media (prefers-reduced-motion: reduce) {
   .pilot-trigger,
@@ -502,9 +502,3 @@
 }
 }
 
-/* Faz 12 düzeni: "Pilot Katmanlar" yüzen düğmesi gizli, katmanlar menüsünden açılır.
-   Bu kural shell katmanındaydı; views katmanı shell'den sonra geldiği için buraya,
-   aynı katmanın sonuna taşındı. */
-@layer views {
-.pilot-trigger { display: none; }
-}

@@ -38,7 +38,7 @@
 }
 
 .disruption-panel h3 {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
 }
 
 .disruption-source,
@@ -70,7 +70,7 @@
 
 .disruption-kind {
   color: var(--soluk);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
 }
 
 .disruption-panel .disruption-warning {
@@ -1474,7 +1474,7 @@ table.tarife tr.siradaki td {
 }
 }
 
-/* Hareket azaltma: son katmanda, !important gerekmez. */
+/* Hareket azaltma: utilities son katman olduğu için zorlama gerekmez. */
 @layer utilities {
 @media (prefers-reduced-motion: reduce) {
   .canli::before,

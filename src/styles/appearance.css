@@ -71,7 +71,7 @@ body[data-page="yakin"] .home-header {
   background: var(--kart);
   color: var(--vurgu);
   box-shadow: var(--golge-hafif);
-  font: 700 var(--fs-lg)/1 var(--heading-font);
+  font: 700 var(--fs-md)/1 var(--heading-font);
   cursor: pointer;
 }
 

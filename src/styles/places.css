@@ -1,4 +1,6 @@
-@layer components {
+/* Kayıtlı yerler. appearance.css ile spacious.css arasında, aynı (theme) katmanda:
+   eski kaskat sırası ve özgüllük ilişkisi korunur. */
+@layer theme {
 .alt-modal-kutu.modal-places {
   width: min(100%, 540px);
   background: var(--kart);
@@ -17,7 +19,7 @@
   border-bottom: 1px solid var(--cizgi);
 }
 
-.places-heading h3 { flex: 1; font-size: var(--fs-2xl); }
+.places-heading h3 { flex: 1; font-size: var(--fs-xl); }
 .places-body, .places-form { display: grid; gap: 12px; }
 .places-body > p, .places-form > p { margin: 0; }
 .places-body > p:not(:empty) { line-height: 1.5; }
@@ -34,7 +36,7 @@
 .places-body label { display: grid; gap: 5px; font-weight: 600; }
 .places-body .btn { min-height: 44px; }
 .places-actions, .places-coordinate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.places-coordinate { margin-top: 8px; font-size: var(--fs-sm); }
+.places-coordinate { margin-top: 8px; font-size: var(--fs-xs); }
 .places-caption, .place-main small, .place-conflict small { color: var(--soluk); font-size: var(--fs-sm); }
 .places-feedback:empty, .places-results:empty { display: none; }
 .places-feedback, .places-results { overflow-wrap: anywhere; }

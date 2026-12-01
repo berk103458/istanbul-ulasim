@@ -100,13 +100,15 @@ test("sheet state drives legacy body classes and persists", async () => {
 });
 
 test("sheet moves with transform, not top/height", () => {
-  const panel = css.match(/\n#panel \{([\s\S]*?)\}/)[1];
-  assert.match(panel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
-  assert.match(panel, /transition:\s*transform/);
-  assert.doesNotMatch(panel, /transition:[^;]*\btop\b/);
-  assert.match(css, /#harita[\s\S]*?inset:\s*0;/);
-  // Faz 2: ferah düzen kaskat katmanıyla kazanır, !important yok.
-  assert.match(css, /@layer shell \{/);
+  // Faz 2: sıradan kurallar theme katmanında, eskiden !important olanlar shell katmanında.
+  const themePart = css.slice(css.indexOf("@layer theme {"), css.indexOf("@layer shell {"));
+  const shellPart = css.slice(css.indexOf("@layer shell {"), css.indexOf("@layer utilities {"));
+  const movePanel = themePart.match(/body #panel,[\s\S]*?\{([\s\S]*?)\}/)[1];
+  assert.match(movePanel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
+  const shellPanel = shellPart.match(/\n#panel \{([\s\S]*?)\}/)[1];
+  assert.match(shellPanel, /transition:\s*transform/);
+  assert.doesNotMatch(shellPanel, /transition:[^;]*\btop\b/);
+  assert.match(shellPart, /#harita[\s\S]*?inset:\s*0;/);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /!important/);
 });
 
@@ -116,7 +118,8 @@ test("desktop and tablet (>= 900px) use a fixed left side panel", () => {
   assert.equal(isSidePanel(899), false);
   const media = css.slice(css.indexOf("@media (min-width: 900px)"));
   assert.ok(media.length > 30, "side panel media query exists");
-  assert.match(media, /#panel[\s\S]*?left:\s*0;[\s\S]*?width:\s*var\(--side-w\)[\s\S]*?transform:\s*none;/);
+  assert.match(media, /#panel[\s\S]*?width:\s*var\(--side-w\)/);
+  assert.match(media, /\n  #panel \{[^}]*left:\s*0;[^}]*transform:\s*none;/);
   assert.match(media, /#harita[\s\S]*?left:\s*var\(--side-w\);/);
   assert.match(media, /#tutamak\s*\{\s*display:\s*none/);
 });
@@ -126,9 +129,8 @@ test("map controls are one group, locate is separate, pilot pill is hidden", () 
   for (const id of ["trafikBtn", "isparkBtn", "katmanBtn"]) assert.ok(group.includes(`id="${id}"`), id);
   assert.ok(!group.includes('id="konumBtn"'));
   assert.match(html, /class="harita-konum">\s*<button type="button" id="konumBtn"/);
-  // Faz 2: kural views katmanında, pilot stillerinin sonunda (shell'den sonra gelir).
-  const pilotCss = readFileSync(new URL("../../src/map/pilotLayersStyles.css", import.meta.url), "utf8");
-  assert.match(pilotCss.slice(pilotCss.lastIndexOf("@layer views")), /\.pilot-trigger\s*\{\s*display:\s*none/);
+  // Faz 2: shell katmanı views'tan (pilot stilleri) sonra gelir.
+  assert.match(css.slice(css.indexOf("@layer shell {")), /\.pilot-trigger\s*\{\s*display:\s*none/);
   assert.match(css, /\.harita-ust-sag button \+ button\s*\{\s*border-top/);
 });
 
