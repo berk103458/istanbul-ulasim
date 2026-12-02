@@ -483,8 +483,8 @@ export function createJourneyPanelModel({
     const ageText = formatGpsAge(bridgeState.gpsAgeMs, code);
     const gpsAgeLabel = ageText ? getJourneyMessage("gpsAge", { age: ageText }, code) : null;
 
-    let sourceBadge = getJourneyMessage("gpsWaiting", null, code);
-    let sourceTone = "muted";
+    let sourceBadge;
+    let sourceTone;
     let progressNote = "";
 
     if (p.source === "gps") {

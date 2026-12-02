@@ -11,7 +11,7 @@ const RENKLER = ["#e4572e", "#0f62fe", "#0a8f4f", "#8e44ad", "#d97706", "#0891b2
 export const bas = (s) =>
   String(s || "")
     .toLocaleLowerCase("tr")
-    .replace(/(^|[\s/(.\-])([^\s/(.\-])/g, (_, a, b) => a + b.toLocaleUpperCase("tr"))
+    .replace(/(^|[\s/(.-])([^\s/(.-])/g, (_, a, b) => a + b.toLocaleUpperCase("tr"))
     .trim();
 
 export const metre = (m) =>

@@ -69,7 +69,7 @@ function compactText(value) {
 function titleCaseTr(value) {
   return String(value || "")
     .toLocaleLowerCase("tr")
-    .replace(/(^|[\s/(.\-])([^\s/(.\-])/g, (_, a, b) => a + b.toLocaleUpperCase("tr"))
+    .replace(/(^|[\s/(.-])([^\s/(.-])/g, (_, a, b) => a + b.toLocaleUpperCase("tr"))
     .trim();
 }
 
@@ -913,7 +913,7 @@ export function searchAreasAndStops(query, options = {}) {
   // 1) Area / Place matches from geocoder (Transitous / OSM covers all 39 districts, mahalles, semts)
   const localizePlaceAlt = (place) => {
     const type = String(place.placeType || "").toUpperCase();
-    let typeLabel = "";
+    let typeLabel;
     if (type === "STOP") typeLabel = t("discovery.typeStop");
     else if (type === "ADDRESS") typeLabel = t("discovery.typeAddress");
     else if (type === "STREET") typeLabel = t("discovery.typeStreet");

@@ -2,7 +2,7 @@
 
 İstanbul toplu taşıma için canlı, harita tabanlı uygulama: **Canlı Otobüs, Metrobüs, Metro, Marmaray, Vapur, İSPARK ve akıllı rota planlayıcı**. Tek sayfa uygulama (Vite), PWA ve **Capacitor Android** hedefli; veriler İBB/İETT, Metro İstanbul, Şehir Hatları, İBB trafik ve Transitous açık veri kaynaklarından **CORS-güvenli bir proxy** üzerinden çekilir, statik `public/data` yedeği ve tarayıcı önbelleğiyle çevrimdışı dayanıklılık sağlanır. Türkçe/İngilizce (i18n), karanlık tema.
 
-- Uygulama sürümü `5.0.0` (`package.json`). Uygulama kimliği `com.berk.istanbululasim`.
+- Uygulama sürümü `2.0.0` (`package.json`). Uygulama kimliği `com.berk.istanbululasim`.
 - Ek meta bilgi: `package.json`.
 
 > Mimari ayrıntılar için bkz. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -67,6 +67,14 @@ npm test
 
 - `npm test -- --live` İETT, Şehir Hatları ve İSPARK kontrollerini canlı servislerle çalıştırır ve internet bağlantısı gerektirir.
 - `npm test -- --require-apk` Gradle'ın `android/app/build/outputs/apk/debug/app-debug.apk` çıktısını zorunlu kılar. Varsayılan test APK'yı varsa doğrular, dosya yoksa ilgili kontrolü atlar.
+
+Ek kalite komutları:
+
+- `npm run lint` ESLint'i çalıştırır (`eslint.config.js`); `npm run format` Prettier ile biçimlendirir (`.prettierrc`).
+- `npm run test:e2e` Playwright uçtan uca testlerini üretim derlemesine karşı çalıştırır (`tests/e2e/*.spec.mjs`). Bütün `/api/*` ve dış servis istekleri sahte yanıtlarla karşılanır; internet gerekmez.
+- `npm run test:visual` 56 ekran görüntüsünü `tests/e2e/__screenshots__/` altındaki temel görüntülerle karşılaştırır. Bilinçli bir tasarım değişikliğinden sonra `npm run test:visual:update` ile yenileyin.
+- `npm run test:a11y` çalışan bir derlemeye karşı axe taraması yapar (`A11Y_URL`).
+- İlk kullanımda tarayıcıyı kurun: `npx playwright install chromium`. Lint, `npm test`, e2e ve görsel regresyon `.github/workflows/ci.yml` ile her pull request'te ve `main` push'unda çalışır.
 
 `node tests/benchmark-and-verify.mjs` ayrı performans ve ek kontrol betiğidir.
 
