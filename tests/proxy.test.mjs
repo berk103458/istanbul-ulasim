@@ -990,7 +990,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
     });
     assert.equal(edge.puts, 0);
     assert.equal(getUpstreamTimeoutMs(KONUM_PAYLOAD.url, "<GetFiloAracKonum_json/>"), 25000);
-    assert.equal(getUpstreamTimeoutMs(KONUM_PAYLOAD.url, KONUM_PAYLOAD.body), 8000);
+    assert.equal(getUpstreamTimeoutMs(KONUM_PAYLOAD.url, KONUM_PAYLOAD.body), 20000);
     assert.equal(getUpstreamTimeoutMs("https://api.ibb.gov.tr/ispark/Park"), 25000);
 
     edge.match = async () => { throw new Error("cache unavailable"); };
@@ -1017,7 +1017,7 @@ test("canlı konum: Cache API olmayan ortamda (Node) istek kopyasız çalışır
   resetProxyState();
 });
 
-test("canlı konum: asılı kalan upstream 8 sn'de kesilir ve genel upstream_timeout kodu döner", async (t) => {
+test("canlı konum: asılı kalan upstream 20 sn'de kesilir ve genel upstream_timeout kodu döner", async (t) => {
   resetProxyState();
   const originalFetch = globalThis.fetch;
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -1030,9 +1030,9 @@ test("canlı konum: asılı kalan upstream 8 sn'de kesilir ve genel upstream_tim
     const pending = onRequest({ request: konumRequest() });
     pending.then(() => { settled = true; }, () => { settled = true; });
     await nextTurn();
-    t.mock.timers.tick(7999);
+    t.mock.timers.tick(19999);
     await nextTurn();
-    assert.equal(settled, false, "should not settle before the 8 s live timeout");
+    assert.equal(settled, false, "should not settle before the 20 s live timeout");
     t.mock.timers.tick(1);
     await nextTurn();
     const response = await pending;
@@ -1060,6 +1060,21 @@ test("devre kesici uç nokta başınadır: canlı konumun açık devresi durak v
     }) });
     assert.equal(response.status, 200);
     assert.equal(calls.length, 1);
+  });
+  resetProxyState();
+});
+
+test("proxy yanıtı isteği karşılayan Cloudflare merkezini X-Proxy-Colo ile bildirir", async () => {
+  resetProxyState();
+  await withStubbedFetch(() => upstream(KONUM_OK), async () => {
+    const request = konumRequest();
+    Object.defineProperty(request, "cf", { value: { colo: "IST" } });
+    const response = await onRequest({ request });
+    assert.equal(response.headers.get("X-Proxy-Colo"), "IST");
+  });
+  await withStubbedFetch(() => upstream(KONUM_OK), async () => {
+    const response = await onRequest({ request: konumRequest() });
+    assert.equal(response.headers.get("X-Proxy-Colo"), null);
   });
   resetProxyState();
 });

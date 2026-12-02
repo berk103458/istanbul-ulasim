@@ -25,9 +25,9 @@ const TKM = "https://tkmservices.ibb.gov.tr/web/api/";
 const TR = "https://api.transitous.org/api/v1/";
 const ISPARK_URL = "https://api.ibb.gov.tr/ispark/Park";
 const GUN = 864e5;
-// Canlı konum birkaç saniyede eskir. Proxy İETT'yi 8 sn bekler (server/proxyCore.js); istemci biraz daha
-// uzun bekler ki proxy'nin eski kopyası ya da yapılandırılmış hata yanıtı istemciye ulaşabilsin.
-export const LIVE_POSITION_TIMEOUT_MS = 12000;
+// Proxy İETT'yi 20 sn bekler (server/proxyCore.js); istemci biraz daha uzun bekler ki proxy'nin
+// eski kopyası ya da yapılandırılmış hata yanıtı istemciye ulaşabilsin.
+export const LIVE_POSITION_TIMEOUT_MS = 25000;
 const mem = new Map();
 
 

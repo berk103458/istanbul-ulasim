@@ -121,11 +121,17 @@ function setup(t, { favoriler = ["34", "500T"] } = {}) {
     if (degisti) {
       if (p.tur === "arac") mc.enterLineFocus({ hat: p.hat, kapino: p.kapino }, { takip: false });
       else mc.exitLineFocus();
+      mc.setLineView(p.tur === "hat");
       mc.haritaTemizle();
     }
     if (p.tur === "yakin") {
       mc.aktifHatlarAyarla(S.favoriler);
       for (const h of S.favoriler) mc.aracCiz(h);
+    } else if (p.tur === "hat") {
+      // busView.renderLine ile aynı: yalnız bu hat etkin, güzergâh ve durakları çizilir.
+      mc.aktifHatlarAyarla([p.hat]);
+      mc.guzergahCiz(p.hat, p.yon);
+      mc.aracCiz(p.hat);
     } else if (p.tur === "arac") {
       mc.enterLineFocus({ hat: p.hat, kapino: p.kapino, yon: S.arac.get(p.hat + "/" + p.kapino)?.yon }, { takip: false });
     }
@@ -385,11 +391,13 @@ describe("Hat odağı — çıkış", () => {
     navigation.aracAc("34", "A-1");
     navigation.git({ tur: "hat", hat: "34" });
     assert.equal(mc.getLineFocus(), null);
-    assert.equal(mc.map.stopClustersVisible, true);
+    // Hat sayfası kendi görünümüdür: araç odağı kapanır ama şehir durakları gizli kalır.
+    assert.equal(mc.isLineView(), true);
+    assert.equal(mc.map.stopClustersVisible, false);
     navigation.geri();
     assert.deepEqual(mc.getLineFocus(), { hat: "34", kapino: "A-1", yon: "G" });
     assert.equal(mc.getTakipArac(), null, "geri dönüş kamerayı kendiliğinden kilitlemez");
-    assert.match(read("src/app/panelView.js"), /p\.tur === "arac"\) mc\.enterLineFocus\([^)]*\{ takip: false \}\);\s*else mc\.exitLineFocus\(\);\s*mc\.haritaTemizle\(\);/);
+    assert.match(read("src/app/panelView.js"), /p\.tur === "arac"\) mc\.enterLineFocus\([^)]*\{ takip: false \}\);\s*else mc\.exitLineFocus\(\);[\s\S]{0,160}mc\.haritaTemizle\(\);/);
   });
 });
 
@@ -590,5 +598,45 @@ describe("Hat odağı — TransitMap boş tıklama işareti", () => {
     click();
     assert.equal(seen.length, 2);
     assert.notEqual(seen[1], true, "durak isabeti boş tıklama değildir");
+  });
+});
+
+describe("Hat sayfası — yalnız o hattın güzergâhı ve durakları", () => {
+  test("hat sayfasında diğer duraklar ve katmanlar gizlenir; ana ekrana dönünce hepsi geri gelir", (t) => {
+    const { S, mc, navigation, drawn, stopDots, hiddenLayers } = setup(t);
+    assert.equal(mc.map.stopClustersVisible, true, "ana ekranda tüm duraklar görünür");
+    const events = [];
+    mc.map.on("lineviewchange", (e) => events.push(e.active));
+
+    navigation.git({ tur: "hat", hat: "500T" });
+    assert.equal(mc.isLineView(), true);
+    assert.deepEqual(events, [true]);
+    assert.equal(mc.map.stopClustersVisible, false, "şehir durak kümeleri gizli");
+    for (const layer of hiddenLayers()) assert.equal(mc.map.hasLayer(layer), false, "keşif/filo/İSPARK/dolum/Wi-Fi gizli");
+    assert.equal(mc.map.hasLayer(mc.durakKatmani), true, "hattın durakları her zoom'da görünür");
+    assert.equal(stopDots().length, 2, "yalnız 500T'nin durakları");
+    assert.deepEqual([...S.aktifHatlar], ["500T"]);
+    assert.deepEqual(drawn(), ["500T/T-1"], "başka hattın araçları çizilmez");
+
+    navigation.geri();
+    assert.equal(mc.isLineView(), false);
+    assert.deepEqual(events, [true, false]);
+    assert.equal(mc.map.stopClustersVisible, true, "ana ekranda tüm duraklar geri gelir");
+    for (const layer of hiddenLayers()) assert.equal(mc.map.hasLayer(layer), true);
+  });
+
+  test("hat sayfasından araca geçip geri dönünce hat görünümü sürer", (t) => {
+    const { mc, navigation } = setup(t);
+    navigation.git({ tur: "hat", hat: "34" });
+    navigation.aracAc("34", "A-1");
+    assert.equal(mc.map.stopClustersVisible, false);
+    navigation.geri();
+    assert.equal(mc.isLineView(), true);
+    assert.equal(mc.map.stopClustersVisible, false, "hat sayfasına dönülünce kümeler hâlâ gizli");
+  });
+
+  test("pilot katmanlar hat sayfasında da gizlenir (bootstrap bağı)", () => {
+    assert.match(read("src/app/bootstrap.js"), /lineviewchange[\s\S]{0,80}pilotLayers\.setSuppressed/);
+    assert.match(read("src/app/panelView.js"), /setLineView\?\.\(p\.tur === "hat"\)/);
   });
 });

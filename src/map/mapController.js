@@ -286,6 +286,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   let lineFocus = null;
   // Çevrimdışı raylı sistem ekranı açıkken (raysem) keşif katmanları da gizlenir.
   let railMode = false;
+  // Hat sayfası açıkken (ör. 13AB) haritada yalnız o hattın güzergâhı, durakları ve araçları kalır.
+  let lineView = false;
   let railFocusPoint = null;
   let discoveryHidden = false;
 
@@ -327,10 +329,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     btn.textContent = active ? t("bus.following") : t("bus.followMap");
   }
 
-  // Durak kümeleri ve keşif katmanlarının görünürlüğünün TEK sahibi: hat odağı veya
-  // raylı sistem modu açıkken gizlenir, ikisi de kapanınca geri gelir.
+  // Durak kümeleri ve keşif katmanlarının görünürlüğünün TEK sahibi: hat odağı, hat sayfası
+  // veya raylı sistem modu açıkken gizlenir, hepsi kapanınca geri gelir.
   function syncDiscoveryVisibility() {
-    const next = trackingFocusActive || railMode;
+    const next = trackingFocusActive || railMode || lineView;
     if (next === discoveryHidden) return;
     discoveryHidden = next;
     map.setStopClustersVisible?.(!next);
@@ -355,6 +357,20 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     trackingFocusActive = next;
     syncDiscoveryVisibility();
     zoomAyarla();
+  }
+
+  /**
+   * Hat sayfası görünümü: şehir durak kümeleri, keşif, filo, İSPARK, dolum, Wi-Fi ve
+   * ("lineviewchange" olayıyla) pilot katmanlar gizlenir; hattın durakları her zoom'da görünür.
+   * Hat sayfasından çıkınca (ana ekran, başka sekme) hepsi geri gelir.
+   */
+  function setLineView(active) {
+    const next = Boolean(active);
+    if (next === lineView) return;
+    lineView = next;
+    syncDiscoveryVisibility();
+    zoomAyarla();
+    map.fire?.("lineviewchange", { active: next });
   }
 
   /**
@@ -398,12 +414,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   function zoomAyarla() {
     const z = map.getZoom();
-    if (trackingFocusActive || z >= MAP_ZOOM.STOP_POINT_MIN) {
+    const odak = trackingFocusActive || lineView;
+    if (odak || z >= MAP_ZOOM.STOP_POINT_MIN) {
       if (!map.hasLayer(durakKatmani)) durakKatmani.addTo(map);
     } else if (map.hasLayer(durakKatmani)) {
       map.removeLayer(durakKatmani);
     }
-    map.getContainer()?.classList?.toggle?.("uzak", !trackingFocusActive && z < MAP_ZOOM.STOP_POINT_MIN);
+    map.getContainer()?.classList?.toggle?.("uzak", !odak && z < MAP_ZOOM.STOP_POINT_MIN);
   }
   map.on("zoomend", zoomAyarla);
 
@@ -1876,6 +1893,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     getLineFocus,
     setRailMode,
     isRailMode: () => railMode,
+    setLineView,
+    isLineView: () => lineView,
     /** Seçili raylı istasyon; bottom sheet bu noktayı görünür tutar (getFocus). */
     setRailFocusPoint: (point) => {
       railFocusPoint = railMode && point ? point : null;

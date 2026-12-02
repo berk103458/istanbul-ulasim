@@ -78,7 +78,9 @@ function isLinePosition(url, body = "") {
 }
 
 export const UPSTREAM_TIMEOUT_MS = 25000;
-export const LIVE_UPSTREAM_TIMEOUT_MS = 8000;
+// İETT canlı konum servisi yoğunken 10 sn'yi aşabiliyor; 8 sn'lik sınır isteklerin çoğunu
+// "zaman aşımı"na çeviriyordu. Önbellekte kopya varsa yine STALE-FAILOVER döner.
+export const LIVE_UPSTREAM_TIMEOUT_MS = 20000;
 
 // Line positions are worthless after a few seconds, so a hanging upstream is cut early and the
 // stale copy (or a structured error) reaches the client before its own 12 s timeout.
@@ -281,10 +283,11 @@ export const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, SOAPAction",
 };
 
-function proxyResponse({ status, headers, text }) {
+function proxyResponse({ status, headers, text }, colo = null) {
   return new Response([204, 205, 304].includes(status) ? null : text, {
     status,
-    headers: { ...CORS_HEADERS, ...headers },
+    // X-Proxy-Colo: isteği karşılayan Cloudflare veri merkezi (İBB'ye erişim sorunlarının tanısı için).
+    headers: { ...CORS_HEADERS, ...headers, ...(colo ? { "X-Proxy-Colo": colo } : {}) },
   });
 }
 
@@ -310,5 +313,5 @@ export async function handleProxyHttpRequest(request, options) {
     return proxyResponse(proxyError(405, "Method not allowed"));
   }
 
-  return proxyResponse(await handleProxyRequest(payload, options));
+  return proxyResponse(await handleProxyRequest(payload, options), request.cf?.colo || null);
 }
