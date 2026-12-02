@@ -64,7 +64,8 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
   function aracAc(hat, kapino) {
     if (panelKonum() === "tam") panelAyarla("normal");
     const yeni = { tur: "arac", hat, kapino };
-    mc.setTakipArac(hat + "/" + kapino);
+    // Tek odak yolu: araç işareti, hat listesindeki araç ve aracOdakla buradan geçer.
+    mc.enterLineFocus({ hat, kapino, yon: S.arac?.get(hat + "/" + kapino)?.yon });
     if (sayfa().tur === "arac") {
       store.set({ yigin: [...S.yigin.slice(0, -1), yeni] });
       ciz(true);
@@ -73,5 +74,17 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     }
   }
 
-  return { sayfa, syncNav, selectTab, git, geri, aracAc, hasHistory: () => S.yigin.length > 0 };
+  /**
+   * Hat odağından çıkış (şerit kapat, boş harita dokunuşu, Escape): araç sayfasındaysa
+   * geri() ile önceki panele dönülür; ciz(true) odağı kapatıp katmanları geri yükler.
+   */
+  function odakKapat() {
+    if (sayfa().tur === "arac") {
+      geri();
+      return true;
+    }
+    return mc.exitLineFocus();
+  }
+
+  return { sayfa, syncNav, selectTab, git, geri, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0 };
 }

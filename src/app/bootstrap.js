@@ -18,6 +18,7 @@ import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
 import { createHomeSearch } from "./homeSearch.js";
 import { createLiveUpdates } from "./liveUpdates.js";
 import { createNavigation } from "./navigation.js";
+import { createLineFocusUi } from "./lineFocus.js";
 import { ensureToastContainer } from "./notifications.js";
 import { baslikHTML, createPanelView, onYukle } from "./panelView.js";
 import { bindPlatformEvents } from "./platformEvents.js";
@@ -51,6 +52,7 @@ export async function bootstrap() {
     git: (s) => navigation.git(s),
     geri: (fromPop) => navigation.geri(fromPop),
     aracAc: (hat, kapino) => navigation.aracAc(hat, kapino),
+    odakKapat: () => navigation.odakKapat(),
     openStopBoard: async (stop) => (await views.modal.get()).openStopBoard(stop),
     openFavoriteFolders: async (options) => (await views.modal.get()).openFavoriteFolders(options),
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
@@ -127,6 +129,7 @@ export async function bootstrap() {
   settings.bind();
   bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch });
   bottomSheet.bind();
+  createLineFocusUi(S, mc, { odakKapat: navigation.odakKapat }).bind();
   bindPlatformEvents({
     getModalInstance: views.modal.peek,
     hasHistory: navigation.hasHistory,
@@ -160,6 +163,9 @@ export async function bootstrap() {
     container: document.querySelector("#pilotLayersControl"),
     statusContainer: document.querySelector("#pilotLayersStatus"),
   });
+  // Hat odağı açıkken pilot katmanlar (minibüs, taksi…) da gizlenir; çıkışta geri gelir.
+  pilotLayers.setSuppressed(Boolean(mc.getLineFocus()));
+  mc.map.on("linefocuschange", ({ active }) => pilotLayers.setSuppressed(active));
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);

@@ -939,6 +939,8 @@ export function createPilotLayersController(options = {}) {
   let destroyed = false;
 
   let rootGroup = null;
+  // Hat odağı açıkken pilot katmanlar haritadan ayrılır (seçimler ve veri korunur).
+  let suppressed = false;
   const subGroups = new Map();
 
   let hostEl = null;
@@ -969,8 +971,7 @@ export function createPilotLayersController(options = {}) {
     if (!map || !graphics || typeof graphics.layerGroup !== "function") return null;
     if (!rootGroup) {
       rootGroup = graphics.layerGroup();
-      if (typeof rootGroup.addTo === "function") rootGroup.addTo(map);
-      else if (typeof map.addLayer === "function") map.addLayer(rootGroup);
+      if (!suppressed) attachRootGroup();
     }
     for (const id of PILOT_LAYER_IDS) {
       if (!subGroups.has(id)) {
@@ -981,6 +982,26 @@ export function createPilotLayersController(options = {}) {
       }
     }
     return rootGroup;
+  }
+
+  function attachRootGroup() {
+    if (!rootGroup || !map) return;
+    if (typeof rootGroup.addTo === "function") rootGroup.addTo(map);
+    else if (typeof map.addLayer === "function") map.addLayer(rootGroup);
+  }
+
+  /** Pilot çizimlerini geçici olarak gizler/geri getirir; etkin katman seçimi değişmez. */
+  function setSuppressed(next) {
+    const value = Boolean(next);
+    if (value === suppressed) return suppressed;
+    suppressed = value;
+    if (!rootGroup || !map) return suppressed;
+    if (suppressed) {
+      if (typeof map.removeLayer === "function") map.removeLayer(rootGroup);
+    } else {
+      attachRootGroup();
+    }
+    return suppressed;
   }
 
   function clearLayerOnMap(layerId) {
@@ -1584,6 +1605,8 @@ export function createPilotLayersController(options = {}) {
     refreshLanguage,
     restore,
     getState: getSnapshot,
+    setSuppressed,
+    isSuppressed: () => suppressed,
     assertGeometryOnly,
     get layerGroup() {
       return ensureLayerGroups();

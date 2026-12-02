@@ -273,13 +273,17 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     };
   }
 
-  test("izlemede durak kümeleri ve diğer katmanlar gizlenir; çıkışta geri gelir ve zoom 13 kuralı hemen çalışır", (t) => {
+  test("hat odağında durak kümeleri ve diğer katmanlar gizlenir; çıkışta geri gelir ve zoom 13 kuralı hemen çalışır", (t) => {
     const { mc, layoutProps } = setupMapHarness(t);
     assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "visible");
     assert.equal(mc.map.hasLayer(mc.kesifKatmani), true);
     assert.equal(mc.map.hasLayer(mc.durakKatmani), false, "zoom 11'de durakKatmani gizli");
 
+    // Yeni sözleşme: katman izolasyonu kamera takibine değil hat odağına bağlıdır.
     mc.setTakipArac("34/A-101");
+    assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "visible", "setTakipArac tek başına katman gizlemez");
+    mc.enterLineFocus({ hat: "34", kapino: "A-101", yon: "G" });
+    assert.equal(mc.getTakipArac(), "34/A-101");
     assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "none");
     assert.equal(layoutProps.get(STOPS_COUNT_LAYER_ID), "none");
     assert.equal(layoutProps.get(STOPS_POINT_LAYER_ID), "none");
@@ -288,7 +292,8 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     assert.equal(mc.map.hasLayer(mc.isparkKatmani), false);
     assert.equal(mc.map.hasLayer(mc.durakKatmani), true, "izlemede hattın durakları görünür");
 
-    mc.setTakipArac(null);
+    mc.exitLineFocus();
+    assert.equal(mc.getTakipArac(), null);
     assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "visible");
     assert.equal(layoutProps.get(STOPS_COUNT_LAYER_ID), "visible");
     assert.equal(layoutProps.get(STOPS_POINT_LAYER_ID), "visible");
@@ -296,12 +301,13 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     assert.equal(mc.map.hasLayer(mc.durakKatmani), false, "X-08: zoom 11'de çıkışta zoomAyarla hemen çalışır");
   });
 
-  test("dragstart izlemeyi kapatınca düğme ve panel senkron güncellenir (X-04, C-07)", (t) => {
-    const { mc, followBtn, events, getPanelRefreshes } = setupMapHarness(t);
+  test("dragstart kamera takibini kapatır, düğme ve panel senkron güncellenir; hat odağı açık kalır (X-04, C-07)", (t) => {
+    const { mc, layoutProps, followBtn, events, getPanelRefreshes } = setupMapHarness(t);
     let eventCount = 0;
     mc.map.on("trackingchange", () => { eventCount++; });
 
-    mc.setTakipArac("34/A-101");
+    mc.enterLineFocus({ hat: "34", kapino: "A-101", yon: "G" });
+    assert.equal(mc.getTakipArac(), "34/A-101");
     assert.equal(followBtn.getAttribute("aria-pressed"), "true");
 
     for (const fn of events.get("dragstart") || []) fn({});
@@ -309,6 +315,14 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     assert.equal(followBtn.getAttribute("aria-pressed"), "false");
     assert.equal(getPanelRefreshes(), 1);
     assert.equal(eventCount, 2);
+
+    // Yeni sözleşme: sürükleme yalnız kamerayı bırakır; hat izolasyonu bozulmaz.
+    assert.deepEqual(mc.getLineFocus(), { hat: "34", kapino: "A-101", yon: "G" });
+    assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "none");
+    assert.equal(layoutProps.get(STOPS_POINT_LAYER_ID), "none");
+    assert.equal(mc.map.hasLayer(mc.kesifKatmani), false);
+    assert.equal(mc.map.hasLayer(mc.filoKatmani), false);
+    assert.equal(mc.map.hasLayer(mc.durakKatmani), true);
   });
 
   test("tek eksik konum turunda araç ve izleme düşmez, son görülme durumunda korunur (X-05)", (t) => {

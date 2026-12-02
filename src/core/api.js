@@ -18,6 +18,9 @@ const TKM = "https://tkmservices.ibb.gov.tr/web/api/";
 const TR = "https://api.transitous.org/api/v1/";
 const ISPARK_URL = "https://api.ibb.gov.tr/ispark/Park";
 const GUN = 864e5;
+// Canlı konum birkaç saniyede eskir. Proxy İETT'yi 8 sn bekler (server/proxyCore.js); istemci biraz daha
+// uzun bekler ki proxy'nin eski kopyası ya da yapılandırılmış hata yanıtı istemciye ulaşabilsin.
+export const LIVE_POSITION_TIMEOUT_MS = 12000;
 const mem = new Map();
 
 
@@ -27,9 +30,25 @@ async function http(url, { strict = false, ...opt } = {}) {
     const err = new Error(`Sunucu hatası (${r && r.status})`);
     err.status = r?.status ?? 0;
     err.retryAfter = r?.retryAfter ?? null;
+    err.code = httpErrorCode(r);
     throw err;
   }
   return r.text;
+}
+
+// Proxy hata gövdesi genel bir kod taşır ({ "error": "upstream_timeout" } gibi); ham hata metni taşımaz.
+function httpErrorCode(r) {
+  if (!r) return "network";
+  if (r.status === 503) return "service_unavailable";
+  if (r.status === 502 || r.status === 504) {
+    try {
+      if (JSON.parse(r.text)?.error === "upstream_timeout") return "timeout";
+    } catch {
+      // Gövde JSON değilse durum koduna göre sınıflandırılır.
+    }
+    return r.status === 504 ? "timeout" : "upstream";
+  }
+  return "http";
 }
 
 function extractTagText(xml, tag) {
@@ -38,7 +57,7 @@ function extractTagText(xml, tag) {
   return m ? m[1] : "";
 }
 
-async function soap(path, method, params = {}, strict = false) {
+async function soap(path, method, params = {}, strict = false, timeoutMs) {
   const inner = Object.entries(params)
     .map(([k, v]) => `<${k}>${String(v).replace(/[<>&]/g, "")}</${k}>`)
     .join("");
@@ -53,6 +72,7 @@ async function soap(path, method, params = {}, strict = false) {
     },
     body,
     strict,
+    ...(timeoutMs ? { timeoutMs } : {}),
   });
 
   if (typeof DOMParser !== "undefined") {
@@ -129,7 +149,7 @@ const iett = {
   },
 
   konum: async (kod) => {
-    const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod }, true);
+    const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod }, true, LIVE_POSITION_TIMEOUT_MS);
     return JSON.parse(res.text || "[]")
       .map((b) => ({
         kapino: b.kapino,

@@ -251,3 +251,177 @@ test("Bridge.saveFile still rejects invalid args on iOS and Android", async () =
     restoreGlobals(snap);
   }
 });
+
+// ---- Bridge.http: yapılandırılmış ağ hataları, yerel proxy yedeği, proxy mandalı ----
+
+const PAGES_PROXY = "https://istanbul-ulasim.pages.dev/api/proxy";
+const IETT_URL = "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx";
+
+function stubFetch(t, impl) {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    return impl(String(url), options, calls);
+  };
+  t.after(() => { globalThis.fetch = original; });
+  return calls;
+}
+
+function useGlobals(t, capacitor) {
+  const snap = snapshotGlobals();
+  t.after(() => {
+    restoreGlobals(snap);
+    Bridge.setProxyUrl("");
+  });
+  Bridge.setProxyUrl("");
+  if (capacitor) setCapacitor(capacitor.platform, capacitor.plugins);
+  else globalThis.window = {};
+}
+
+function setOnline(t, online) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: online } });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete globalThis.navigator;
+  });
+}
+
+const okResponse = (text = "proxied") => new Response(text, { status: 200, headers: { "X-Proxy-Cache": "MISS" } });
+
+test("Bridge.http Capacitor: CapacitorHttp hatasında özel proxy olmadan pages.dev proxy yedeğine düşer", async (t) => {
+  useGlobals(t, {
+    platform: "android",
+    plugins: { CapacitorHttp: { request: async () => { throw new Error("Unable to resolve host"); } } },
+  });
+  assert.equal(Bridge.getProxyUrl(), "", "no custom proxy is configured");
+  const calls = stubFetch(t, () => okResponse());
+
+  const res = await Bridge.http({ url: IETT_URL, method: "POST", headers: { SOAPAction: "x" }, body: "<soap/>" });
+  assert.equal(res.status, 200);
+  assert.equal(res.text, "proxied");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, PAGES_PROXY);
+  assert.equal(calls[0].options.method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    url: IETT_URL, method: "POST", headers: { SOAPAction: "x" }, body: "<soap/>",
+  });
+});
+
+test("Bridge.http Capacitor: CapacitorHttp eklentisi yoksa göreli yol yerine pages.dev proxy kullanılır", async (t) => {
+  useGlobals(t, { platform: "ios", plugins: {} });
+  const calls = stubFetch(t, () => okResponse());
+  const res = await Bridge.http({ url: IETT_URL });
+  assert.equal(res.status, 200);
+  assert.deepEqual(calls.map((call) => call.url), [PAGES_PROXY]);
+});
+
+test("Bridge.http Capacitor: özel proxy ayarlıysa yedek olarak o kullanılır", async (t) => {
+  useGlobals(t, {
+    platform: "android",
+    plugins: { CapacitorHttp: { request: async () => { throw new Error("timeout"); } } },
+  });
+  Bridge.setProxyUrl("https://proxy.example.test/");
+  const calls = stubFetch(t, () => okResponse());
+  await Bridge.http({ url: IETT_URL });
+  assert.deepEqual(calls.map((call) => call.url), ["https://proxy.example.test/api/proxy"]);
+});
+
+test("Bridge.http Capacitor: yedek proxy de düşerse yapılandırılmış ağ hatası fırlatır", async (t) => {
+  useGlobals(t, {
+    platform: "android",
+    plugins: { CapacitorHttp: { request: async () => { throw new Error("native failure"); } } },
+  });
+  stubFetch(t, () => { throw new TypeError("Failed to fetch"); });
+  await assert.rejects(Bridge.http({ url: IETT_URL }), (err) => {
+    assert.equal(err.status, 0);
+    assert.equal(err.code, "network");
+    return true;
+  });
+});
+
+test("Bridge.http: süre dolunca status 0 ve code \"timeout\" taşıyan hata fırlatır", async (t) => {
+  useGlobals(t);
+  stubFetch(t, (url, options) => new Promise((resolve, reject) => {
+    options.signal.addEventListener("abort", () => {
+      reject(new DOMException("The operation was aborted.", "AbortError"));
+    }, { once: true });
+  }));
+  await assert.rejects(Bridge.http({ url: IETT_URL, timeoutMs: 5 }), (err) => {
+    assert.equal(err.status, 0);
+    assert.equal(err.code, "timeout");
+    assert.equal(err.retryAfter, null);
+    return true;
+  });
+});
+
+test("Bridge.http: çevrimdışı, iptal ve genel ağ hataları ayrı kodlarla ayrışır", async (t) => {
+  useGlobals(t);
+  let failure = new TypeError("Failed to fetch");
+  stubFetch(t, () => { throw failure; });
+  const codeOf = async () => {
+    try {
+      await Bridge.http({ url: IETT_URL });
+    } catch (err) {
+      assert.equal(err.status, 0);
+      return err.code;
+    }
+    return null;
+  };
+
+  setOnline(t, true);
+  assert.equal(await codeOf(), "network");
+  failure = new DOMException("The user aborted a request.", "AbortError");
+  assert.equal(await codeOf(), "abort");
+  failure = new TypeError("Failed to fetch");
+  setOnline(t, false);
+  assert.equal(await codeOf(), "offline");
+});
+
+test("Bridge.http: HTTP yanıtı status ve Retry-After değerini taşır", async (t) => {
+  useGlobals(t);
+  stubFetch(t, () => new Response('{"error":"circuit_open"}', { status: 503, headers: { "Retry-After": "20" } }));
+  const res = await Bridge.http({ url: IETT_URL });
+  assert.equal(res.status, 503);
+  assert.equal(res.retryAfter, "20");
+});
+
+test("Bridge.http: proxy 404'ü kalıcı mandal değildir; birkaç istekten sonra proxy yeniden denenir", async (t) => {
+  useGlobals(t);
+  let status = 404;
+  const calls = stubFetch(t, () => (status === 200 ? okResponse() : new Response("not found", { status })));
+  const noProxy = (err) => {
+    assert.equal(err.noProxy, true);
+    assert.equal(err.code, "no_proxy");
+    return true;
+  };
+
+  await assert.rejects(Bridge.http({ url: IETT_URL }), noProxy);
+  assert.equal(calls.length, 1);
+
+  // The next two requests are answered locally, without hitting the missing proxy again.
+  await assert.rejects(Bridge.http({ url: IETT_URL }), noProxy);
+  await assert.rejects(Bridge.http({ url: IETT_URL }), noProxy);
+  assert.equal(calls.length, 1);
+
+  // After that the proxy is probed again; once it answers, requests flow normally.
+  status = 200;
+  const res = await Bridge.http({ url: IETT_URL });
+  assert.equal(res.status, 200);
+  assert.equal(calls.length, 2);
+  await Bridge.http({ url: IETT_URL });
+  assert.equal(calls.length, 3);
+});
+
+test("Bridge.http: proxy mandalı süre dolunca da açılır", async (t) => {
+  useGlobals(t);
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const calls = stubFetch(t, () => new Response("not found", { status: 404 }));
+  await assert.rejects(Bridge.http({ url: IETT_URL }));
+  await assert.rejects(Bridge.http({ url: IETT_URL }));
+  assert.equal(calls.length, 1);
+  t.mock.timers.tick(30_000);
+  await assert.rejects(Bridge.http({ url: IETT_URL }));
+  assert.equal(calls.length, 2, "30 s later the proxy is asked again");
+});
