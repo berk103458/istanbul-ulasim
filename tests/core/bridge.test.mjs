@@ -428,3 +428,33 @@ test("Bridge.http: proxy mandalı süre dolunca da açılır", async (t) => {
   await assert.rejects(Bridge.http({ url: IETT_URL }));
   assert.equal(calls.length, 2, "30 s later the proxy is asked again");
 });
+
+test("Bridge.http proxy sırası: tek sunucu yuvaların hepsini tutamaz; sırada kapanan sunucuya istek gitmez", async (t) => {
+  const origWin = globalThis.window;
+  globalThis.window = {};
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; });
+  const pending = [];
+  const sent = [];
+  globalThis.fetch = (url, opt) => {
+    const target = JSON.parse(opt.body).url;
+    sent.push(target);
+    return new Promise((resolve) => pending.push({ target, resolve }));
+  };
+  const reply = (status, text) => ({ status, headers: new Headers(), text: async () => text });
+  const ibb = (i) => Bridge.http({ url: `https://api.ibb.gov.tr/iett/x${i}.asmx`, method: "POST", body: `<q${i}/>` });
+  const ibbCalls = [0, 1, 2, 3, 4].map(ibb).map((p) => p.catch((e) => e));
+  const ferry = Bridge.http({ url: "https://sehirhatlari.istanbul/tr/seferler" });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sent.filter((u) => u.includes("api.ibb")).length, 3, "aynı sunucuya en çok 3 eşzamanlı istek");
+  assert.ok(sent.some((u) => u.includes("sehirhatlari")), "başka sunucu sırada beklemez");
+
+  // İlk İBB isteği 522 ile döner → sunucu kapalı; sıradaki İBB istekleri gönderilmeden düşer.
+  pending.find((p) => p.target.includes("x0")).resolve(reply(522, "error code: 522"));
+  pending.find((p) => p.target.includes("sehirhatlari")).resolve(reply(200, "ok"));
+  assert.equal((await ferry).status, 200);
+  for (const p of pending.filter((q) => q.target.includes("api.ibb") && !q.target.includes("x0"))) p.resolve(reply(522, "error code: 522"));
+  const results = await Promise.all(ibbCalls);
+  assert.equal(sent.filter((u) => u.includes("api.ibb")).length, 3, "kapandıktan sonra sıradakiler gönderilmedi");
+  assert.ok(results.slice(3).every((r) => r?.hostDown), "sıradakiler beklemeden 'servis yanıt vermiyor' hatası aldı");
+});
