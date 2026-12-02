@@ -2,7 +2,7 @@
 
 İstanbul toplu taşıma için canlı, harita tabanlı uygulama: **Canlı Otobüs, Metrobüs, Metro, Marmaray, Vapur, İSPARK ve akıllı rota planlayıcı**. Tek sayfa uygulama (Vite), PWA ve **Capacitor Android** hedefli; veriler İBB/İETT, Metro İstanbul, Şehir Hatları, İBB trafik ve Transitous açık veri kaynaklarından **CORS-güvenli bir proxy** üzerinden çekilir, statik `public/data` yedeği ve tarayıcı önbelleğiyle çevrimdışı dayanıklılık sağlanır. Türkçe/İngilizce (i18n), karanlık tema.
 
-- Uygulama sürümü `5.0.0` (`package.json`). Uygulama kimliği `com.berk.istanbululasim`.
+- Uygulama sürümü `2.0.0` (`package.json`). Uygulama kimliği `com.berk.istanbululasim`.
 - Ek meta bilgi: `package.json`.
 
 > Mimari ayrıntılar için bkz. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

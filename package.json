@@ -1,6 +1,6 @@
 {
   "name": "istanbul-ulasim",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "appBuild": 6,
   "private": true,
   "type": "module",
