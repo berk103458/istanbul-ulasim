@@ -37,8 +37,15 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     (await modal.get()).openSettings();
   });
 
+  document.addEventListener("click", (e) => {
+    // Yakınımda'daki "Konumumu kullan" (izin reddi uyarısı): harita konum düğmesiyle aynı akış.
+    if (!e.target.closest?.("[data-konum-iste]")) return;
+    store.set({ konumReddedildi: false });
+    document.querySelector("#konumBtn")?.click();
+  });
+
   document.querySelector("#konumBtn")?.addEventListener("click", async () => {
-    store.set({ konumHata: null, semt: null, kesifBolge: null, haritaAlanDegisti: false });
+    store.set({ konumHata: null, konumReddedildi: false, semt: null, kesifBolge: null, haritaAlanDegisti: false });
     homeSearch?.clearSearch?.();
     homeSearch?.syncAreaSearchButton?.();
     try {

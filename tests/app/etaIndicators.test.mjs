@@ -291,7 +291,9 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
     assert.match(freshHtml, /Yüksek güven/);
     assert.match(freshHtml, /GPS .*15 sn önce/);
     assert.match(freshHtml, /data-live-eta="18K\/C-101"/);
-    assert.match(freshHtml, /role="button" tabindex="0" data-odakla="18K\/C-101"/);
+    // Faz 5: araç satırı gerçek <button> (eski div role=button yerine)
+    assert.match(freshHtml, /<button class="kart satir tik eta-satir[^"]*" type="button" data-odakla="18K\/C-101"/);
+    assert.doesNotMatch(freshHtml, /role="button"/);
 
     // 2) Eski GPS sinyali (6 dk)
     const staleBus = { kapino: "C-202", lat: 41.0, lon: 29.011, hiz: 20, zaman: FIXED_MS - 360_000 };
@@ -354,7 +356,8 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
     });
     assert.match(schedRow, /Tarife/);
     assert.match(schedRow, /class="sure tarife"/);
-    assert.match(schedRow, /role="button" tabindex="0" data-modal-hat="14BK"/);
+    // Faz 5: durak panosu satırı gerçek <button>
+    assert.match(schedRow, /<button type="button" class="kart satir tik eta-satir[^"]*" data-modal-hat="14BK"/);
     assert.match(schedRow, /class="rozet" style="--line-color:[^"]+;--line-ink:/);
     assert.doesNotMatch(schedRow, /class="canli"/);
     assert.doesNotMatch(schedRow, /geliyor/);

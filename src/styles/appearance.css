@@ -486,6 +486,18 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
 }
 .stop-announcements .duyuru { margin: 0; }
 
+/* Durak panosu alt bilgisi ve tarife yedeği (Faz 5) */
+.durak-guncelleme { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); }
+.stop-schedule-fallback { padding: var(--sp-3) 0; }
+
+/* Uzun duyuru: 3 satır, "devamı" ile tamamı (Faz 5) */
+.duyuru-uzun > summary { list-style: none; cursor: pointer; }
+.duyuru-uzun > summary::-webkit-details-marker { display: none; }
+.duyuru-ozet { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.duyuru-uzun[open] .duyuru-ozet { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+.duyuru-devami { display: inline-block; margin-top: var(--sp-1); color: var(--vurgu); font-size: var(--fs-sm); font-weight: 650; }
+.duyuru-uzun[open] .duyuru-devami { display: none; }
+
 .nearby-stops .liste, .modal-stop .liste { gap: 0; }
 
 .nearby-stops .kart, .modal-stop .eta-satir {

@@ -3,6 +3,28 @@
    ========================================================================== */
 
 @layer components {
+/* Faz 5: tıklanabilir satırlar gerçek <button>/<summary>. Tarayıcı varsayılanlarını
+   sıfırla; iç öğeler <span> olduğu için blok yerleşim varsayılanı (sıfır özgüllük:
+   display belirten her sınıf kuralı bunu ezer). */
+:where(button.kart, summary.kart) {
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  appearance: none;
+}
+:where(button.kart, summary.kart) :where(.kart-sol, .kart-sag, .bas, .alt, .stop-dir, .klasor-etiketler, .stop-next-label) {
+  display: block;
+}
+
+/* Yakınımda: aynı adlı durak grubu (<details>) */
+.durak-grup > summary { list-style: none; }
+.durak-grup > summary::-webkit-details-marker { display: none; }
+.durak-grup-ok { display: inline-flex; transition: transform var(--dur-fast) var(--ease-standard); }
+.durak-grup[open] .durak-grup-ok { transform: rotate(90deg); }
+.nearby-mode-coklu { display: inline-flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1px; }
+.durak-grup-secenekler { margin: var(--sp-1) 0 var(--sp-2) var(--sp-6); }
 /* ---------------- Interactive Press Feedback ---------------- */
 .tik {
   cursor: pointer;
