@@ -169,10 +169,11 @@ export async function bootstrap() {
   });
   // Hat odağı veya çevrimdışı raylı sistem ekranı açıkken pilot katmanlar (minibüs, taksi…)
   // da gizlenir; çıkışta geri gelir.
-  const pilotGizli = () => Boolean(mc.getLineFocus()) || mc.isRailMode();
+  const pilotGizli = () => Boolean(mc.getLineFocus()) || mc.isRailMode() || Boolean(mc.isLineView?.());
   pilotLayers.setSuppressed(pilotGizli());
   mc.map.on("linefocuschange", () => pilotLayers.setSuppressed(pilotGizli()));
   mc.map.on("railmodechange", () => pilotLayers.setSuppressed(pilotGizli()));
+  mc.map.on("lineviewchange", () => pilotLayers.setSuppressed(pilotGizli()));
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);

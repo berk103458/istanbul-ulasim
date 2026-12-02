@@ -102,6 +102,8 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       // (geri, popstate, donanım geri tuşu ve sekme değişimi buradan geçer.)
       if (p.tur === "arac") mc.enterLineFocus({ hat: p.hat, kapino: p.kapino }, { takip: false });
       else mc.exitLineFocus();
+      // Hat sayfasında haritada yalnız o hattın güzergâhı, durakları ve araçları kalır.
+      mc.setLineView?.(p.tur === "hat");
       mc.haritaTemizle();
       const ic = document.querySelector("#icerik");
       if (ic) ic.scrollTop = 0;
