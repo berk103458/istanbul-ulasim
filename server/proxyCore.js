@@ -105,6 +105,15 @@ function staleFailover(hit) {
  * `edgeCache` is a Cloudflare Cache API cache (`caches.default`); it defaults to the global one and
  * is skipped where none exists (Node, tests). `waitUntil` lets the edge write outlive the response.
  */
+/** Circuit-breaker key: provider plus the upstream path (e.g. "iett:/iett/FiloDurum/SeferGerceklesme.asmx"). */
+export function breakerKey(provider, url) {
+  try {
+    return `${provider}:${new URL(url).pathname}`;
+  } catch {
+    return provider;
+  }
+}
+
 export async function handleProxyRequest(
   { url, method = "GET", headers = {}, body = null },
   { edgeCache, waitUntil } = {},
@@ -123,6 +132,9 @@ export async function handleProxyRequest(
   }
 
   const provider = gateway.detectProvider(url);
+  // One breaker per upstream service (provider + path): a slow live-position endpoint must not
+  // block stop lists, timetables or announcements of the same provider.
+  const breaker = breakerKey(provider, url);
   const cacheKey = `${upperMethod}:${url}:${body ? String(body) : ""}`;
   const ttlSec = getCacheTtlSeconds(url, body);
   const staleSec = getStaleTtlSeconds(url, body);
@@ -151,9 +163,9 @@ export async function handleProxyRequest(
     };
   }
 
-  if (gateway.isCircuitOpen(provider)) {
+  if (gateway.isCircuitOpen(breaker)) {
     if (hit) return staleFailover(hit);
-    const retryAfter = gateway.getRetryAfterSec(provider);
+    const retryAfter = gateway.getRetryAfterSec(breaker);
     return {
       status: 503,
       headers: {
@@ -182,7 +194,7 @@ export async function handleProxyRequest(
       timedOut = true;
       controller.abort();
     }, getUpstreamTimeoutMs(url, body));
-    const isProbe = gateway.markProbeStart(provider);
+    const isProbe = gateway.markProbeStart(breaker);
     try {
       let target = url;
       let options = {
@@ -221,7 +233,7 @@ export async function handleProxyRequest(
       const ms = performance.now() - t0;
 
       if (res.status >= 200 && res.status < 400) {
-        gateway.recordSuccess(provider, ms);
+        gateway.recordSuccess(breaker, ms);
         if (ttlSec > 0) {
           const value = { status: res.status, contentType, text };
           sharedCache.set(cacheKey, value, ttlSec, staleSec);
@@ -232,7 +244,7 @@ export async function handleProxyRequest(
           }
         }
       } else {
-        gateway.recordFailure(provider, ms);
+        gateway.recordFailure(breaker, ms);
         if (res.status >= 500 && hit) return staleFailover(hit);
       }
 
@@ -242,7 +254,7 @@ export async function handleProxyRequest(
         "X-Proxy-Cache": "MISS",
       };
       if (res.status === 503) {
-        responseHeaders["Retry-After"] = res.headers.get("retry-after") || String(gateway.getRetryAfterSec(provider));
+        responseHeaders["Retry-After"] = res.headers.get("retry-after") || String(gateway.getRetryAfterSec(breaker));
       }
 
       return {
@@ -251,13 +263,13 @@ export async function handleProxyRequest(
         text,
       };
     } catch (err) {
-      gateway.recordFailure(provider, performance.now() - t0);
+      gateway.recordFailure(breaker, performance.now() - t0);
       if (hit) return staleFailover(hit);
       // A generic code only: the raw error text can carry internal host names or stack details.
       const aborted = timedOut || err?.name === "AbortError" || err?.name === "TimeoutError";
       return proxyError(502, aborted ? "upstream_timeout" : "upstream_unreachable");
     } finally {
-      if (isProbe) gateway.markProbeEnd(provider);
+      if (isProbe) gateway.markProbeEnd(breaker);
       clearTimeout(timer);
     }
   });

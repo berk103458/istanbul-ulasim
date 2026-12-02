@@ -290,7 +290,36 @@ async function metroGet(p, strict = false) {
   return j.Data;
 }
 
+/**
+ * Metro İstanbul API'si erişilemezse (ör. Cloudflare'den 522, zaman aşımı) uygulama içindeki
+ * doğrulanmış statik envanter (public/data/metro-ag.json, API ile aynı biçim) kullanılır.
+ * Yedek KV'ye yazılmaz: servis dönünce canlı veri yeniden alınır.
+ */
+async function metroStatic(key) {
+  const data = await fetchStaticJson("metro-ag.json");
+  const list = Array.isArray(data?.[key]) ? data[key] : [];
+  if (!list.length) throw new Error(t("route.metroUnavailable"));
+  return list;
+}
+
+async function withMetroFallback(key, live) {
+  try {
+    return await live();
+  } catch (err) {
+    try {
+      return await metroStatic(key);
+    } catch {
+      throw err;
+    }
+  }
+}
+
 const metro = {
+  hatlar: () => withMetroFallback("hatlar", () => metroLive.hatlar()),
+  istasyonlar: () => withMetroFallback("istasyonlar", () => metroLive.istasyonlar()),
+};
+
+const metroLive = {
   hatlar: () =>
     cached("metro.hatlar", GUN, async () =>
       (await metroGet("GetLines"))
@@ -370,6 +399,8 @@ const metro = {
     }
   },
 };
+// Diğer Metro uçları (yönler, sefer saatleri…) canlıdır; yalnız hat ve istasyon listesinin yedeği var.
+for (const [key, fn] of Object.entries(metroLive)) if (!(key in metro)) metro[key] = fn;
 
 const marmaray = {
   hatBilgi() {
