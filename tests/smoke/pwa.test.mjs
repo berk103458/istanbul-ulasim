@@ -26,6 +26,32 @@ function attribute(tag, name) {
   return match?.[1] ?? match?.[2] ?? match?.[3];
 }
 
+function builtHtml() {
+  return readDist("index.html").replace(/<!--[\s\S]*?-->/g, "");
+}
+
+// Dist-relative path of the module entry script.
+function entryScript(html) {
+  const tag = html.match(/<script\b[^>]*type=["']module["'][^>]*>/i)?.[0];
+  const src = tag && attribute(tag, "src");
+  assert.ok(hasText(src), "dist/index.html must load a module entry script");
+  return new URL(src, appUrl).pathname.slice(1);
+}
+
+function preloadedModules(html) {
+  return (html.match(/<link\b[^>]*>/gi) || [])
+    .filter((tag) => attribute(tag, "rel") === "modulepreload")
+    .map((tag) => new URL(attribute(tag, "href"), appUrl).pathname.slice(1));
+}
+
+function readSwBuild() {
+  const source = readDist("sw.js");
+  assert.doesNotMatch(source, /__SW_BUILD__/, "the build placeholder must be replaced");
+  const match = source.match(/^const BUILD = (\{.*\});$/m);
+  assert.ok(match, "dist/sw.js must contain the injected build info");
+  return JSON.parse(match[1]);
+}
+
 test("dist contains the app shell, icons, _headers, and offline JSON data", () => {
   for (const path of ["index.html", "manifest.webmanifest", "sw.js", "_headers"]) {
     assertDistFile(path);
@@ -147,5 +173,59 @@ test("the built index links the manifest and loads the service worker registrati
     const source = scriptUrl ? readDist(`.${scriptUrl.pathname}`) : inlineSource;
     if (registration.test(source)) return;
   }
+  // The application chunk is modulepreloaded by index.html and imported by the entry script
+  // after the first paint.
+  const entry = readDist(entryScript(html));
+  for (const path of preloadedModules(html)) {
+    const file = path.split("/").pop();
+    if (entry.includes(file) && registration.test(readDist(path))) return;
+  }
   assert.fail("dist/index.html must load a script that registers sw.js");
+});
+
+test("the entry script is a small loader; MapLibre and the app are separate preloaded chunks", () => {
+  const html = builtHtml();
+  const entryPath = entryScript(html);
+  assert.ok(statSync(new URL(entryPath, dist)).size < 10_000, "the entry script must stay under 10 kB");
+
+  const preloaded = preloadedModules(html);
+  assert.ok(preloaded.some((path) => /\/maplibre-[\w-]+\.js$/.test(path)), "the MapLibre chunk must be modulepreloaded");
+  assert.ok(preloaded.some((path) => /\/bootstrap-[\w-]+\.js$/.test(path)), "the application chunk must be modulepreloaded");
+  for (const path of preloaded) assertDistFile(path);
+
+  for (const name of readdirSync(new URL("assets/", dist))) {
+    if (!name.endsWith(".js")) continue;
+    const source = readDist(`assets/${name}`);
+    assert.doesNotMatch(source, /devDependencies|capacitor:sync:before/, `${name} must not inline package.json`);
+    if (name.startsWith("maplibre-")) continue;
+    assert.ok(source.length <= 500_000, `${name} must stay under the 500 kB chunk limit`);
+  }
+});
+
+test("the built service worker carries the package version, a build hash and the current asset list", () => {
+  const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  const build = readSwBuild();
+  assert.equal(build.appVersion, version);
+  assert.ok(build.version.startsWith(`${version}-`), "the cache version must start with the package version");
+  assert.match(build.version.slice(version.length + 1), /^[0-9a-f]{8}$/, "the cache version must end with a build hash");
+
+  const shipped = readdirSync(new URL("assets/", dist)).map((name) => `assets/${name}`).sort();
+  assert.deepEqual(build.assets, shipped, "BUILD.assets must list exactly the files in dist/assets");
+});
+
+test("the service worker precaches everything an offline start and the offline views need", () => {
+  const build = readSwBuild();
+  const html = builtHtml();
+  for (const file of build.precache) {
+    assert.ok(build.assets.includes(file), `${file} must be a current asset`);
+  }
+  const required = [entryScript(html), ...preloadedModules(html)];
+  for (const pattern of [/\/railView-/, /\/offlineRailScreen-/, /\/stopModal-/, /\/index-[\w-]+\.css$/]) {
+    const file = build.assets.find((name) => pattern.test(name));
+    assert.ok(file, `an asset matching ${pattern} must exist`);
+    required.push(file);
+  }
+  for (const file of required) {
+    assert.ok(build.precache.includes(file), `${file} must be precached`);
+  }
 });
