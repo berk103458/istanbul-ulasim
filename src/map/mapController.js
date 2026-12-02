@@ -268,6 +268,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   const aracKatmani = mapGraphics.layerGroup().addTo(map);
   const durakKatmani = mapGraphics.layerGroup();
   const hedefKatmani = mapGraphics.layerGroup().addTo(map);
+  // Rota detayında adımdaki durak adına dokununca gösterilen tek işaretçi.
+  const rotaDurakKatmani = mapGraphics.layerGroup().addTo(map);
 
   const hedefGor = new Set();
   const hedefAdlar = [];
@@ -407,6 +409,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   function haritaTemizle() {
     katman.clearLayers();
+    rotaDurakKatmani.clearLayers();
     kesifKatmani.clearLayers();
     durakKatmani.clearLayers();
     hedefKatmani.clearLayers();
@@ -606,6 +609,31 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
     el.appendChild(wrap);
     return el;
+  }
+
+  /**
+   * Rota adımındaki durağı haritada gösterir: önceki işaretçi kalkar, harita durağa gider ve
+   * ad + hat bilgili açılır pencere açılır. Rota çizgisi ve bacak vurgusu yerinde kalır.
+   */
+  function rotaDurakGoster(d, { hat = "", renk } = {}) {
+    if (!d || !Number.isFinite(d.lat) || !Number.isFinite(d.lon)) return;
+    rotaDurakKatmani.clearLayers();
+    const ll = [d.lat, d.lon];
+    mapGraphics.circleMarker(ll, {
+      radius: 9,
+      color: tok().pinStroke,
+      weight: 3,
+      fillColor: renk || tok().highlight,
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(rotaDurakKatmani);
+    map.setView(ll, Math.max(map.getZoom(), 16));
+    const el = document.createElement("div");
+    el.className = "stop-map-popup";
+    el.innerHTML =
+      `<div class="stop-map-popup-title">${esc(bas(d.ad || ""))}</div>` +
+      (hat ? `<div class="stop-map-popup-meta">${esc(hat)}</div>` : "");
+    map.openPopup(ll, el);
   }
 
   function durakIsaretle(hat, d, renk) {
@@ -1802,6 +1830,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     durakPopup,
     stopMapPopup,
     durakIsaretle,
+    rotaDurakGoster,
     guzergahCiz,
     hatHazirla,
     konumIsle,

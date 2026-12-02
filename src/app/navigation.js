@@ -86,5 +86,5 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     return mc.exitLineFocus();
   }
 
-  return { sayfa, syncNav, selectTab, git, geri, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0 };
+  return { sayfa, syncNav, selectTab, git, geri, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0, panelKonum, panelAyarla };
 }

@@ -55,6 +55,7 @@ export function createAppStore() {
     dolum: false,
     wifi: false,
     kartTipi: "tam",
+    ucretOzetiGizli: false,
     filoRadar: false,
     theme: "system",
     appearance: { theme: "a", onboarded: false },
@@ -87,7 +88,7 @@ export function createAppStore() {
 export async function restorePreferences(store) {
   const [
     favorites, durak, sonYerler, savedPlaces,
-    theme, appearance, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang,
+    theme, appearance, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang, ucretOzetiGizli,
   ] = await Promise.all([
     KV.getFavorites(),
     KV.get("durak"),
@@ -103,6 +104,7 @@ export async function restorePreferences(store) {
     KV.get("wifi"),
     KV.get("kartTipi"),
     KV.get("lang"),
+    KV.get("ucretOzetiGizli"),
   ]);
 
   if (lang === "tr" || lang === "en") setLang(lang);
@@ -122,6 +124,9 @@ export async function restorePreferences(store) {
   if (typeof dolum === "boolean") patch.dolum = dolum;
   if (typeof wifi === "boolean") patch.wifi = wifi;
   if (["tam", "ogrenci", "ogrenci30", "sosyal"].includes(kartTipi)) patch.kartTipi = kartTipi;
+  // "yok": kullanıcı kart tipi seçimini kaldırdı (ücret tam tarifeyle, çipler basılı değil).
+  else if (kartTipi === "yok") patch.kartTipi = null;
+  if (typeof ucretOzetiGizli === "boolean") patch.ucretOzetiGizli = ucretOzetiGizli;
   store.set(patch);
 
   return { trafik: Boolean(trafik), ispark: Boolean(ispark) };
