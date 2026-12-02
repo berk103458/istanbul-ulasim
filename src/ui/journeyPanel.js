@@ -11,7 +11,8 @@ import { Bridge } from "../core/bridge.js";
 import { Core } from "../core/geo.js";
 import { getLang as defaultGetLang, hasKey, t } from "../i18n/index.js";
 import { iconSvg } from "./icons.js";
-import { esc as escHtml } from "./html.js";
+import { esc as escHtml, raw } from "./html.js";
+import { button, chip, lineBadge, skeleton, statusPill } from "./components/index.js";
 
 export const VALID_ALERT_STOPS = Object.freeze([1, 2]);
 
@@ -471,11 +472,9 @@ export function createJourneyPanelModel({
     const legIndex = Number.isInteger(p.legIndex) ? p.legIndex : 0;
     const meta = Array.isArray(legMeta) ? legMeta[legIndex] || null : null;
     const totalLegs = Array.isArray(legMeta) && legMeta.length > 0 ? legMeta.length : null;
-    const legModeLabel = meta
-      ? meta.line && meta.mode !== "vapur"
-        ? `${modeLabel(meta.mode, code)} ${meta.line}`
-        : modeLabel(meta.mode, code)
-      : modeLabel(p.legKind, code);
+    const legLine = meta && meta.line && meta.mode !== "vapur" ? meta.line : "";
+    const legModeText = meta ? modeLabel(meta.mode, code) : modeLabel(p.legKind, code);
+    const legModeLabel = legLine ? `${legModeText} ${legLine}` : legModeText;
     const legCounter = totalLegs
       ? getJourneyMessage("legProgress", { current: legIndex + 1, total: totalLegs }, code)
       : getJourneyMessage("legCurrent", { current: legIndex + 1 }, code);
@@ -517,6 +516,9 @@ export function createJourneyPanelModel({
 
     progressView = {
       legTitle: `${legCounter} · ${legModeLabel}`,
+      legTitleBase: `${legCounter} · ${legModeText}`,
+      legLine,
+      legColor: meta?.color || null,
       legKind: p.legKind === "walk" ? "walk" : "transit",
       source: p.source || "unavailable",
       sourceBadge,
@@ -628,6 +630,14 @@ export function createJourneyPanelModel({
   };
 }
 
+/** Panel durum tonu → ortak statusPill türü ("muted" için nötr .durum-rozet.soluk elle yazılır). */
+const TONE_PILL = Object.freeze({ good: "canli", estimated: "eski", warn: "uyari", error: "hata", info: "bilgi" });
+
+function tonePill(tone, text) {
+  if (TONE_PILL[tone]) return statusPill({ kind: TONE_PILL[tone], text });
+  return `<span class="durum-rozet soluk">${escHtml(text)}</span>`;
+}
+
 /**
  * Pure HTML renderer for the journey panel.
  * @param {ReturnType<typeof createJourneyPanelModel>} model
@@ -637,28 +647,37 @@ export function renderJourneyPanelHTML(model) {
   const code = model.lang;
   const msg = (key, vars) => getJourneyMessage(key, vars, code);
 
-  const badges = [`<span class="jp-badge jp-badge--${escHtml(model.statusTone)}" data-jp-status-badge>${escHtml(model.statusLabel)}</span>`];
+  // statusPill veri kancası taşımadığı için kancalar boşluksuz bir sarmalayıcıda durur (textContent aynı kalır).
+  const badges = [`<span class="jp-badge-slot" data-jp-status-badge>${tonePill(model.statusTone, model.statusLabel)}</span>`];
   if (model.progressView) {
     badges.push(
-      `<span class="jp-badge jp-badge--${escHtml(model.progressView.sourceTone)}" data-jp-source-badge>${escHtml(model.progressView.sourceBadge)}</span>`
+      `<span class="jp-badge-slot" data-jp-source-badge>${tonePill(model.progressView.sourceTone, model.progressView.sourceBadge)}</span>`
     );
   }
 
   let bodyHTML = "";
 
   if (!model.hydrated) {
-    bodyHTML += `<div class="jp-notice" role="status" aria-live="polite">${escHtml(msg("loadingState"))}</div>`;
+    bodyHTML += `<div class="jp-loading" role="status" aria-live="polite"><span class="jp-hint">${escHtml(msg("loadingState"))}</span>${skeleton({ cards: 0, rows: 2 })}</div>`;
   } else {
     if (!model.isUnsupported && !model.isActive) {
-      const disabledAttr = model.canConfigure ? "" : " disabled";
+      const segment = (value) =>
+        chip({
+          label: msg(`alertStops${value}`),
+          active: model.alertStops === value,
+          className: "jp-segment-btn",
+          attrs: { "data-jp-alert-stops": String(value), disabled: model.canConfigure ? null : true },
+        });
       bodyHTML += `
         <div class="jp-threshold">
-          <div class="jp-threshold-label">${escHtml(msg("alertStopsLabel"))}</div>
-          <div class="jp-threshold-group" role="group" aria-label="${escHtml(msg("alertStopsGroupAria"))}" data-jp-threshold-group>
-            <button type="button" class="jp-chip ${model.alertStops === 1 ? "jp-chip--active" : ""}" data-jp-alert-stops="1" aria-pressed="${model.alertStops === 1 ? "true" : "false"}"${disabledAttr}>${escHtml(msg("alertStops1"))}</button>
-            <button type="button" class="jp-chip ${model.alertStops === 2 ? "jp-chip--active" : ""}" data-jp-alert-stops="2" aria-pressed="${model.alertStops === 2 ? "true" : "false"}"${disabledAttr}>${escHtml(msg("alertStops2"))}</button>
+          <div class="jp-threshold-row">
+            <span class="jp-threshold-label" id="jp-alert-stops-label">${escHtml(msg("alertStopsLabel"))}</span>
+            <div class="jp-segment" role="group" aria-labelledby="jp-alert-stops-label" data-jp-threshold-group>${segment(1)}${segment(2)}</div>
           </div>
-          <div class="jp-hint">${escHtml(msg("alertStopsHint"))}</div>
+          <details class="jp-help" data-jp-alert-help>
+            <summary>${escHtml(msg("alertStopsHelp"))}</summary>
+            <p class="jp-hint">${escHtml(msg("alertStopsHint"))}</p>
+          </details>
         </div>`;
     }
 
@@ -676,10 +695,13 @@ export function renderJourneyPanelHTML(model) {
     if (model.progressView) {
       const pv = model.progressView;
       const estClass = pv.source === "estimated" ? " jp-progress--estimated" : "";
+      const legTitleHTML = pv.legLine
+        ? `${escHtml(pv.legTitleBase)} ${lineBadge({ code: pv.legLine, color: pv.legColor })}`
+        : escHtml(pv.legTitle);
       bodyHTML += `
         <div class="jp-progress${estClass}" data-jp-progress data-source="${escHtml(pv.source)}" data-gps-status="${escHtml(pv.gpsStatus)}">
           <div class="jp-progress-top">
-            <span class="jp-leg-title" data-jp-leg-title>${escHtml(pv.legTitle)}</span>
+            <span class="jp-leg-title" data-jp-leg-title>${legTitleHTML}</span>
             ${pv.gpsAgeLabel ? `<span class="jp-gps-age" data-jp-gps-age>${escHtml(pv.gpsAgeLabel)}</span>` : ""}
           </div>
           <div class="jp-metrics">
@@ -701,6 +723,8 @@ export function renderJourneyPanelHTML(model) {
         </div>`;
     }
 
+    // Bildirim kutuları elle yazılı kalır: data-jp-notice / data-reason kancaları ve role'e göre
+    // değişen aria-live, errorState()/emptyState() ile taşınamıyor.
     if (model.notice) {
       const liveAttr = model.notice.role === "alert" ? "assertive" : "polite";
       const noticeIcon =
@@ -720,14 +744,31 @@ export function renderJourneyPanelHTML(model) {
     }
 
     if (!model.isUnsupported) {
+      const actionLabel = (icon, text) => raw(`${iconSvg(icon, 16)} <span>${escHtml(text)}</span>`);
       bodyHTML += `<div class="jp-actions">`;
       if (!model.isActive) {
-        const startText = model.isStarting ? msg("startingBtn") : msg("startBtn");
-        bodyHTML += `<button type="button" class="jp-btn jp-btn--primary" data-jp-action="start" aria-busy="${model.isStarting ? "true" : "false"}"${model.canStart ? "" : " disabled"}>${iconSvg("konum", 16)} <span>${escHtml(startText)}</span></button>`;
+        bodyHTML += button({
+          label: actionLabel("konum", model.isStarting ? msg("startingBtn") : msg("startBtn")),
+          variant: "birincil",
+          className: "jp-btn",
+          attrs: {
+            "data-jp-action": "start",
+            "aria-busy": model.isStarting ? "true" : "false",
+            disabled: model.canStart ? null : true,
+          },
+        });
       }
       if (model.showCancel) {
-        const cancelText = model.isCancelling ? msg("cancellingBtn") : msg("cancelBtn");
-        bodyHTML += `<button type="button" class="jp-btn jp-btn--danger" data-jp-action="cancel" aria-busy="${model.isCancelling ? "true" : "false"}"${model.canCancel ? "" : " disabled"}>${iconSvg("close", 16)} <span>${escHtml(cancelText)}</span></button>`;
+        bodyHTML += button({
+          label: actionLabel("close", model.isCancelling ? msg("cancellingBtn") : msg("cancelBtn")),
+          variant: "tehlike",
+          className: "jp-btn",
+          attrs: {
+            "data-jp-action": "cancel",
+            "aria-busy": model.isCancelling ? "true" : "false",
+            disabled: model.canCancel ? null : true,
+          },
+        });
       }
       bodyHTML += `</div>`;
     }
@@ -876,7 +917,13 @@ export function createJourneyPanel(options = {}) {
     const model = buildModel();
     if (container) {
       const focusDesc = captureFocusDescriptor();
+      // Yeniden çizim <details> yardımını kapatmasın: açık durumu taşı.
+      const helpOpen = container.querySelector?.("[data-jp-alert-help]")?.open === true;
       container.innerHTML = renderJourneyPanelHTML(model);
+      if (helpOpen) {
+        const help = container.querySelector?.("[data-jp-alert-help]");
+        if (help) help.open = true;
+      }
       restoreFocus(focusDesc);
     }
     if (onStateChange) {

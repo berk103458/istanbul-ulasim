@@ -771,6 +771,9 @@ describe("createJourneyPanel — GPS/estimated progress, no alarm duplication, a
       });
 
       assert.equal(env.container.querySelector("[data-jp-source-badge]").textContent, "Canlı GPS");
+      const legTitle = env.container.querySelector("[data-jp-leg-title]");
+      assert.match(legTitle.textContent, /· Metro M2$/);
+      assert.equal(legTitle.querySelector(".rozet")?.textContent, "M2");
       assert.equal(env.container.querySelector("[data-jp-remaining-stops]").textContent, "2 durak");
       assert.equal(env.container.querySelector("[data-jp-remaining-distance]").textContent, "1.3 km");
       assert.equal(env.container.querySelector("[data-jp-next-stop]").textContent, "Durak C");
@@ -1229,6 +1232,52 @@ describe("createJourneyPanel — TR/EN i18n, keyboard access & standalone styles
     } finally {
       setLang(prevLang);
     }
+  });
+
+  test("alight alarm is one labelled segmented control built from shared components", async () => {
+    const env = createFakeEnv();
+    const bridge = createMockBridge();
+    const panel = createJourneyPanel({
+      route: createSampleRoute(),
+      bridge,
+      document: env.fakeDocument,
+      window: env.fakeWindow,
+      lang: "tr",
+    });
+    await panel.mount(env.container);
+
+    const group = env.container.querySelector("[data-jp-threshold-group]");
+    assert.equal(group.getAttribute("role"), "group");
+    const labelId = group.getAttribute("aria-labelledby");
+    assert.ok(labelId);
+    const label = env.container.querySelectorAll("span").find((el) => el.id === labelId);
+    assert.equal(label?.textContent, "İniş alarmı");
+
+    const segments = group.querySelectorAll("[data-jp-alert-stops]");
+    assert.deepEqual(segments.map((el) => el.tagName), ["BUTTON", "BUTTON"]);
+    assert.deepEqual(segments.map((el) => el.getAttribute("aria-pressed")), ["true", "false"]);
+    assert.ok(segments.every((el) => el.getAttribute("type") === "button" && el.classList.contains("cip")));
+
+    segments[1].click();
+    const after = env.container.querySelectorAll("[data-jp-alert-stops]");
+    assert.deepEqual(after.map((el) => el.getAttribute("aria-pressed")), ["false", "true"]);
+    assert.equal(panel.getState().alertStops, 2);
+
+    // İpucu ikincil bir <details> içinde; açıkken yeniden çizim onu kapatmaz.
+    const help = env.container.querySelector("[data-jp-alert-help]");
+    assert.equal(help.tagName, "DETAILS");
+    assert.ok(help.textContent.includes("300 m"));
+    help.open = true;
+    panel.render();
+    assert.equal(env.container.querySelector("[data-jp-alert-help]").open, true);
+
+    // Ortak bileşen sınıfları: durum rozeti ve eylem düğmeleri.
+    assert.ok(env.container.querySelector("[data-jp-status-badge]").children[0].classList.contains("durum-rozet"));
+    const startBtn = env.container.querySelector('[data-jp-action="start"]');
+    assert.ok(startBtn.classList.contains("btn") && startBtn.classList.contains("birincil"));
+    assert.equal(startBtn.getAttribute("aria-busy"), "false");
+
+    panel.destroy();
   });
 
   test("supports keyboard navigation (ArrowRight/Left, Enter/Space) and preserves focus across GPS updates", async () => {
