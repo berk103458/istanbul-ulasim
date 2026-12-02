@@ -5,6 +5,7 @@
  */
 import { API } from "./api.js";
 import { Core } from "./geo.js";
+import { perfSpan } from "./perfMarks.js";
 import { KV } from "./storage.js";
 import { t } from "../i18n/index.js";
 import {
@@ -73,8 +74,12 @@ function titleCaseTr(value) {
     .trim();
 }
 
+// localeCompare(…, options) builds a new collator on every call; with ~13k stops × their lines
+// that was the single biggest start-up cost (seconds on a slow phone). One shared collator.
+const LINE_CODE_COLLATOR = new Intl.Collator("tr", { numeric: true, sensitivity: "base" });
+
 function compareLineCodes(a, b) {
-  return String(a).localeCompare(String(b), "tr", { numeric: true, sensitivity: "base" });
+  return LINE_CODE_COLLATOR.compare(String(a), String(b));
 }
 
 function gridKey(lat, lon) {
@@ -121,7 +126,8 @@ async function fetchLocalDataJson(relPath) {
   try {
     const res = await fetch(`./data/${relPath}`);
     if (!res?.ok) return null;
-    return await res.json();
+    const text = await res.text();
+    return perfSpan(`data:parse:${relPath}`, () => JSON.parse(text));
   } catch {
     return null;
   }
@@ -164,8 +170,16 @@ export function buildIettStopCatalog(rawAg) {
     }
   }
 
+  // Rank every line code once, then order each stop's lines by rank (integer compare).
+  const lineRank = new Map();
+  for (const h of rawAg.hatlar || []) {
+    const hatKod = String(h?.kod || "").trim();
+    if (hatKod) lineRank.set(hatKod, 0);
+  }
+  [...lineRank.keys()].sort(compareLineCodes).forEach((code, i) => lineRank.set(code, i));
+  const byRank = (a, b) => lineRank.get(a) - lineRank.get(b);
   for (const [kod, set] of stopLinesIndex) {
-    stopLinesIndex.set(kod, [...set].sort(compareLineCodes));
+    stopLinesIndex.set(kod, [...set].sort(byRank));
   }
 
   // Use precomputed static directions when present; fall back to lightweight calculation for fixtures
@@ -289,7 +303,7 @@ export async function loadIettStopCatalog(state = null) {
         }
       }
       if (raw?.duraklar) {
-        iettCache = buildIettStopCatalog(raw);
+        iettCache = perfSpan("data:build:iett-catalog", () => buildIettStopCatalog(raw));
         if (state && !state.stopLinesIndex && iettCache.stopLinesIndex.size) {
           state.stopLinesIndex = iettCache.stopLinesIndex;
         }
