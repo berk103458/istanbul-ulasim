@@ -248,12 +248,41 @@ export function hostHealth(reset = false) {
   return Object.fromEntries([...hostDown].map(([h, v]) => [h, { since: v.since, probeEvery: v.probeEvery }]));
 }
 
-function proxyRequest(base, { url, method, headers, body }, timeoutMs) {
-  return fetchWithTimeout(base ? `${base}/api/proxy` : "./api/proxy", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url, method, headers, body }),
-  }, timeoutMs);
+/**
+ * Aynı anda en fazla PROXY_CONCURRENCY proxy isteği: HTTP/1.1 bağlantılarda tarayıcı aynı
+ * sunucuya en fazla 6 bağlantı açar. Yavaş dış servisi bekleyen istekler hepsini işgal edince
+ * uygulama kodunun (ör. durak detayı parçası) yüklenmesi bile 20 sn sıraya giriyordu.
+ * Zaman aşımı sırada beklemeyi değil, isteğin kendisini kapsar.
+ */
+export const PROXY_CONCURRENCY = 4;
+let proxyActive = 0;
+const proxyQueue = [];
+
+function proxySlot() {
+  if (proxyActive < PROXY_CONCURRENCY) {
+    proxyActive++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => proxyQueue.push(resolve));
+}
+
+function releaseProxySlot() {
+  const next = proxyQueue.shift();
+  if (next) next();
+  else proxyActive--;
+}
+
+async function proxyRequest(base, { url, method, headers, body }, timeoutMs) {
+  await proxySlot();
+  try {
+    return await fetchWithTimeout(base ? `${base}/api/proxy` : "./api/proxy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, method, headers, body }),
+    }, timeoutMs);
+  } finally {
+    releaseProxySlot();
+  }
 }
 
 export const Bridge = {

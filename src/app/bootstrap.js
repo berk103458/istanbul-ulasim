@@ -177,4 +177,20 @@ export async function bootstrap() {
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
+  warmUpViews(views);
+}
+
+/**
+ * İlk ekrandan sonra, tarayıcı boşta kalınca sık açılan ekranların kodunu önceden yükler: durağa,
+ * rotaya ya da hatta dokununca parça indirilmeyi beklemesin (yavaş ağda saniyeler sürüyordu).
+ * Görünüm nesneleri kurulmaz; yalnız modüller önbelleğe alınır.
+ */
+function warmUpViews(views) {
+  if (typeof window === "undefined") return;
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1));
+  setTimeout(() => idle(() => {
+    for (const name of ["modal", "busView", "routeView", "railView"]) {
+      void views[name]?.preload?.();
+    }
+  }, { timeout: 4000 }), 3000);
 }
