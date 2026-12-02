@@ -5,6 +5,7 @@ import { mapGraphics } from "../map/transitMap.js";
 import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
+import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { Plan } from "../core/router.js";
 import { findMarmarayStationIndex, marmarayStationList } from "../core/marmaray.js";
 import {
@@ -101,9 +102,12 @@ export function createRailView(S, mc, callbacks) {
   bindKeyboardActivators();
 
   async function renderList() {
+    // Hizmet durumu (canlı) listeyi en fazla bütçe kadar bekletir; geç gelirse liste yeniden çizilir.
     const [hatlar, durum, mrIst] = await Promise.all([
       API.metro.hatlar(),
-      API.metro.durum(),
+      withinBudget(API.metro.durum(), FIRST_PAINT_BUDGET_MS, [], () => {
+        if (callbacks.sayfa()?.tur === "rayli") callbacks.panelYenile?.();
+      }),
       getMarmarayStations(),
     ]);
 

@@ -4,6 +4,7 @@
  * Zero hardcoded district/neighborhood coordinates or bounding boxes.
  */
 import { API } from "./api.js";
+import { FIRST_PAINT_BUDGET_MS, withinBudget } from "./budget.js";
 import { Core } from "./geo.js";
 import { perfSpan } from "./perfMarks.js";
 import { KV } from "./storage.js";
@@ -295,12 +296,11 @@ export async function loadIettStopCatalog(state = null) {
 
   iettPromise = (async () => {
     try {
-      let raw = await KV.get("iett.ag.v2", 7 * DAY_MS).catch(() => null);
+      // Ortak yükleyici (api.js loadIettAg): tek indirme/ayrıştırma. Eski sürümlerin KV kopyası
+      // yalnız dosya alınamazsa okunur.
+      let raw = await API.loadIettAg?.().catch(() => null);
       if (!raw?.duraklar || !raw?.yonler) {
-        raw = await fetchLocalDataJson("iett-ag.json");
-        if (raw?.duraklar && raw?.hatlar?.length > 100) {
-          KV.set("iett.ag.v2", raw).catch(() => {});
-        }
+        raw = await KV.get("iett.ag.v2", 7 * DAY_MS).catch(() => null);
       }
       if (raw?.duraklar) {
         iettCache = perfSpan("data:build:iett-catalog", () => buildIettStopCatalog(raw));
@@ -474,7 +474,7 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
       : typeof API.marmaray?.istasyonlar === "function"
       ? API.marmaray.istasyonlar().catch(() => [])
       : Promise.resolve(API.marmaray?.istasyonlar || []),
-    options.iskeleler !== undefined ? Promise.resolve(options.iskeleler) : API.iskeleler().catch(() => []),
+    options.iskeleler !== undefined ? Promise.resolve(options.iskeleler) : withinBudget(API.iskeleler().catch(() => []), FIRST_PAINT_BUDGET_MS, []),
     options.denizPiers !== undefined ? Promise.resolve(options.denizPiers) : loadDenizPierFallback(),
   ]);
 
@@ -579,11 +579,22 @@ export async function loadAllIstanbulStops(state = null, options = {}) {
 /**
  * Build a single compact GeoJSON FeatureCollection for MapLibre's clustered stop source.
  */
-export function buildStopsGeoJson(stops) {
+export function buildStopsGeoJson(stops, { slim = false } = {}) {
   const features = [];
   for (let i = 0; i < (stops || []).length; i++) {
     const s = stops[i];
     if (!Core.gecerliKonum(s)) continue;
+    if (slim) {
+      // Haritaya giden kopya yalnız katmanların okuduğu alanları taşır (tür, ad, yön açısı) ve
+      // seçim için kodu; tam durak bilgisi ana iş parçacığında kalır (özellik kimliği = dizi
+      // sırası + 1). ~20 bin noktalı verinin worker'a kopyalanması böylece belirgin kısalır.
+      const properties = { tur: s.tur || "otobus", ad: s.ad || "" };
+      if (s.kod) properties.kod = String(s.kod);
+      if (s.stopId) properties.stopId = String(s.stopId);
+      if (Number.isFinite(s.yonAci)) properties.yonAci = Math.round(((s.yonAci % 360) + 360) % 360) % 360;
+      features.push({ type: "Feature", id: i + 1, geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties });
+      continue;
+    }
     features.push({
       type: "Feature",
       id: i + 1,
@@ -675,7 +686,8 @@ export async function collectAreaStops(center, options = {}) {
     options.trStops !== undefined
       ? Promise.resolve(options.trStops)
       : includeTransitous && API.transitous?.yakinDuraklar
-      ? API.transitous.yakinDuraklar(center.lat, center.lon, Math.min(1200, Math.max(650, radiusM))).catch(() => [])
+      // Dış servisler yakın durak listesini en fazla bütçe kadar bekletir; sonuç önbelleğe girer.
+      ? withinBudget(API.transitous.yakinDuraklar(center.lat, center.lon, Math.min(1200, Math.max(650, radiusM))).catch(() => []), FIRST_PAINT_BUDGET_MS, [])
       : Promise.resolve([]),
     options.metroIst !== undefined ? Promise.resolve(options.metroIst) : API.metro.istasyonlar().catch(() => []),
     options.metroHat !== undefined ? Promise.resolve(options.metroHat) : API.metro.hatlar().catch(() => []),
@@ -684,7 +696,7 @@ export async function collectAreaStops(center, options = {}) {
       : typeof API.marmaray?.istasyonlar === "function"
       ? API.marmaray.istasyonlar().catch(() => [])
       : Promise.resolve(API.marmaray?.istasyonlar || []),
-    options.iskeleler !== undefined ? Promise.resolve(options.iskeleler) : API.iskeleler().catch(() => []),
+    options.iskeleler !== undefined ? Promise.resolve(options.iskeleler) : withinBudget(API.iskeleler().catch(() => []), FIRST_PAINT_BUDGET_MS, []),
     options.denizPiers !== undefined ? Promise.resolve(options.denizPiers) : loadDenizPierFallback(),
   ]);
 

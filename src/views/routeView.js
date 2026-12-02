@@ -138,7 +138,8 @@ export function createRouteView(S, mc, callbacks) {
   // Form modülü erişilebilirlik tercihinin "change" dinleyicisini burada, eski sırasıyla kaydeder.
   const lateRotaBul = (sessiz) => rotaBul(sessiz);
   const routeFare = createRouteFare(S);
-  const form = createRouteForm({ S, mc, callbacks, rotaBul: lateRotaBul });
+  const lateAgHazirla = () => agHazirla();
+  const form = createRouteForm({ S, mc, callbacks, rotaBul: lateRotaBul, agHazirla: lateAgHazirla });
   const { yerAramaYap, yerSec, secimBaslat, secimBitir, setRoutePlace, formHTML, accessibilityPreferenceHTML } = form;
   const network = createRouteNetwork({ S, callbacks, rotaBul: lateRotaBul });
   const { AG, agHazirla } = network;

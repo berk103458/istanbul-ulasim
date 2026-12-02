@@ -178,3 +178,18 @@ describe("Faz 10 — İstanbul geneli uzak durak keşfi (Avrupa, Anadolu, Adalar
     assert.equal(matched[0].hat, "130E");
   });
 });
+
+test("sade GeoJSON yalnız katmanların okuduğu alanları taşır; kimlik dizi sırasıdır", () => {
+  const stops = [
+    { tur: "otobus", ad: "Köyiçi", kod: "214431", lat: 41.03, lon: 29.17, yonAci: 186, yonHedef: "Siteler", hat: "", alt: "x" },
+    { tur: "metro", ad: "Taksim", id: 20, hatId: 2, lat: 41.04, lon: 28.98 },
+    { tur: "otobus", ad: "Bozuk", lat: NaN, lon: 29 },
+  ];
+  const fc = buildStopsGeoJson(stops, { slim: true });
+  assert.equal(fc.features.length, 2);
+  assert.deepEqual(fc.features[0].properties, { tur: "otobus", ad: "Köyiçi", kod: "214431", yonAci: 186 });
+  assert.deepEqual(fc.features[1].properties, { tur: "metro", ad: "Taksim" });
+  assert.equal(fc.features[1].id, 2, "kimlik - 1 = durak dizisindeki sıra");
+  const full = buildStopsGeoJson(stops);
+  assert.ok(JSON.stringify(fc).length < JSON.stringify(full).length / 1.5, "worker'a giden veri belirgin küçük");
+});

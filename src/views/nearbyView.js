@@ -4,6 +4,7 @@
 import { mapGraphics } from "../map/transitMap.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
+import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { createCurrentStopTracker } from "../core/currentStop.js";
 import { collectAreaStops, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
@@ -419,10 +420,15 @@ export function createNearbyView(S, mc, callbacks) {
             return corridorCache;
           });
 
+    // İlk çizim yavaş ağ verisini (İBB/TKM 20 sn'ye kadar sürebilir) en fazla bütçe kadar bekler;
+    // geç gelen veri paneli bir kez yeniden çizer.
+    const geciken = () => {
+      if (no === callbacks.getCizimNo() && callbacks.sayfa().tur === "yakin") callbacks.ciz(false);
+    };
     const [duyurular, corridorRes, hatalarRaw] = await Promise.all([
-      duyuruPromise,
-      corridorPromise,
-      isRemote
+      withinBudget(duyuruPromise, FIRST_PAINT_BUDGET_MS, [], geciken),
+      withinBudget(corridorPromise, FIRST_PAINT_BUDGET_MS, corridorCache.data ? corridorCache : { data: [], incidents: [] }, geciken),
+      withinBudget(isRemote
         ? Promise.resolve([])
         : Promise.all(
             favs.map(async (h) => {
@@ -447,7 +453,7 @@ export function createNearbyView(S, mc, callbacks) {
                 return `${h}: ${hataMesaji(e)}`;
               }
             })
-          ),
+          ), FIRST_PAINT_BUDGET_MS, [], geciken),
     ]);
 
     if (no !== callbacks.getCizimNo()) return null;
