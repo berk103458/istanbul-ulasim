@@ -57,6 +57,32 @@ export function bacakRozet(b) {
   return `<span class="rozet" style="${accessibleBadgeStyle(b.renk || "#0a56e0")}">${iconSvg(ikon, 13)} ${esc(etiket)}</span>`;
 }
 
+/**
+ * Rota adımındaki bir durağın konumu: "from" / "to" bacağın uçları, "ara" k. ara durak.
+ * Ara durak koordinatı bacağın `araKonum` dizisinden (Transitous) ya da durak dizisiyle
+ * birebir örtüşen `yol`dan (yerel ağ) gelir; bilinmiyorsa null (ad düz metin kalır).
+ */
+export function bacakDurakKonumu(b, kind, k = 0) {
+  const ok = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon);
+  if (kind === "from" || kind === "to") return ok(b?.[kind]) ? { ad: b[kind].ad, lat: b[kind].lat, lon: b[kind].lon } : null;
+  const ara = b?.araDuraklar || [];
+  if (kind !== "ara" || !(k >= 0 && k < ara.length)) return null;
+  if (Array.isArray(b.araKonum)) {
+    const konum = b.araKonum[k];
+    return ok(konum) ? { ad: ara[k], lat: konum.lat, lon: konum.lon } : null;
+  }
+  const yol = b.yol || [];
+  const nokta = yol.length === ara.length + 2 ? yol[k + 1] : null;
+  return nokta && Number.isFinite(nokta[0]) && Number.isFinite(nokta[1]) ? { ad: ara[k], lat: nokta[0], lon: nokta[1] } : null;
+}
+
+/** Durak adı: konumu biliniyorsa haritada gösteren düğme, değilse düz metin. */
+export function durakAdiHTML(b, i, kind, k, ad, { strong = false } = {}) {
+  const metin = esc(ad);
+  if (!bacakDurakKonumu(b, kind, k)) return strong ? `<b class="u-ink">${metin}</b>` : `<span>${metin}</span>`;
+  return `<button type="button" class="durak-link${strong ? " u-ink" : ""}" data-rota-durak="${i}:${kind}:${k}" aria-label="${esc(t("route.showStopOnMap", { ad }))}">${metin}</button>`;
+}
+
 /** Bacak zincirinin düz metni (kart düğmesinin erişilebilir adı için). */
 export function zincirMetni(r) {
   return r.bacaklar

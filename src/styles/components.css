@@ -383,6 +383,23 @@
   outline-offset: 2px;
 }
 .rozet-tikla:active { opacity: 0.7; }
+/* Rota adımındaki durak adı: haritada gösteren düğme (metin gibi görünür). */
+.durak-link {
+  margin: 0;
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.durak-link:focus-visible {
+  outline: 2.5px solid var(--odak);
+  outline-offset: 2px;
+}
 .rota-kart-ac {
   position: relative;
   flex: none;

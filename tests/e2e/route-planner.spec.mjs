@@ -159,6 +159,11 @@ for (const lang of ["en", "tr"]) {
     expect(await page.locator(".route-accessibility-summary a").count()).toBeGreaterThanOrEqual(3);
     // On the route detail the visible banner heading is the page's only h1.
     await expect(page.locator("h1").filter({ visible: true })).toHaveCount(1);
+    // A stop name in a step shows that stop on the map with a popup.
+    const stopLink = page.locator(".route-legs [data-rota-durak]").first();
+    const stopName = (await stopLink.textContent()).trim();
+    await stopLink.click();
+    await expect(page.locator(".stop-map-popup-title")).toHaveText(stopName);
     await back.click();
 
     if (lang === "tr") await check.uncheck();

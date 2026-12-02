@@ -29,3 +29,27 @@ test("yürüme, vapur, raylı ve Metrobüs rozetleri tıklanamaz kalır", () => 
 test("hat kodu kaçışlanır", () => {
   assert.doesNotMatch(bacakRozet({ tur: "otobus", hat: '"><img src=x>' }), /<img/);
 });
+
+// Madde 2: adımdaki durak adı haritada gösterilir.
+import { bacakDurakKonumu, durakAdiHTML } from "../../src/views/route/shared.js";
+
+test("bacak uçları ve ara duraklar konumla çözülür; konumsuz ad düz metindir", () => {
+  const b = {
+    from: { ad: "A", lat: 41, lon: 29 },
+    to: { ad: "Kelkit Sokak", lat: 41.02, lon: 29.02 },
+    araDuraklar: ["B", "C"],
+    yol: [[41, 29], [41.005, 29.005], [41.01, 29.01], [41.02, 29.02]],
+  };
+  assert.deepEqual(bacakDurakKonumu(b, "to"), { ad: "Kelkit Sokak", lat: 41.02, lon: 29.02 });
+  assert.deepEqual(bacakDurakKonumu(b, "ara", 1), { ad: "C", lat: 41.01, lon: 29.01 });
+  assert.equal(bacakDurakKonumu(b, "ara", 2), null);
+  assert.match(durakAdiHTML(b, 3, "to", 0, "Kelkit Sokak", { strong: true }),
+    /^<button type="button" class="durak-link u-ink" data-rota-durak="3:to:0" aria-label="Kelkit Sokak durağını haritada göster">Kelkit Sokak<\/button>$/);
+  // Yol dizisi durak dizisiyle örtüşmüyorsa (ör. çizgi ara noktaları) ara durak tahmin edilmez.
+  const kayik = { ...b, yol: [[41, 29], [41.02, 29.02]] };
+  assert.equal(bacakDurakKonumu(kayik, "ara", 0), null);
+  assert.equal(durakAdiHTML(kayik, 0, "ara", 0, "B"), "<span>B</span>");
+  // Transitous: ara durak konumları ayrı dizide gelir.
+  assert.deepEqual(bacakDurakKonumu({ ...kayik, araKonum: [{ lat: 40.99, lon: 28.9 }, {}] }, "ara", 0), { ad: "B", lat: 40.99, lon: 28.9 });
+  assert.equal(bacakDurakKonumu({ ...kayik, araKonum: [{ lat: 40.99, lon: 28.9 }, {}] }, "ara", 1), null);
+});
