@@ -4,38 +4,57 @@ import { parseIettGpsTimestamp } from "../engines/etaEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { formatGpsAge, FRESH_GPS_SEC, STALE_GPS_SEC } from "../ui/etaIndicators.js";
 
-const CANLI_SN = 5;
+// Delay before the next live poll: 5 s normally, then 10 → 20 → 60 s while every request of a
+// poll keeps failing. One successful poll returns to 5 s.
+export const LIVE_POLL_DELAYS_SN = [5, 10, 20, 60];
 
-export function createLiveUpdates(S, mc, { sayfa, ciz, refreshWidgetExpiry }) {
+const defaultTimers = {
+  setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+  clearTimeout: (id) => globalThis.clearTimeout(id),
+  setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
+};
+
+export function createLiveUpdates(S, mc, {
+  sayfa, ciz, refreshWidgetExpiry, timers = defaultTimers, doc = globalThis.document,
+}) {
   let panelZamanlayici = null;
+  let pollTimer = null;
+  let pollRunning = false;
+  let pollFailures = 0;
+  let started = false;
   const checkingLines = new Set();
+  const isHidden = () => Boolean(doc?.hidden);
 
   function refreshLiveAges() {
-    const ic = document.querySelector("#icerik");
-    if (!ic) return;
+    const elements = doc.querySelectorAll?.("#icerik [data-live-age]");
+    if (!elements?.length) return;
 
     const now = Date.now();
     let becameStale = false;
-    ic.querySelectorAll("[data-live-age]").forEach((el) => {
+    elements.forEach((el) => {
       const ms = Number(el.dataset.liveAge);
       if (!Number.isFinite(ms) || ms <= 0) return;
       const age = Math.round((now - ms) / 1000);
-      el.textContent = formatGpsAge(age);
+      const text = formatGpsAge(age);
+      // Most labels change once per minute; skip the write (and the layout work) otherwise.
+      if (el.textContent !== text) el.textContent = text;
+      if (age <= FRESH_GPS_SEC) return;
       const badge = el.closest(".gps-yas");
       if (age > STALE_GPS_SEC && badge?.matches(".taze, .orta")) becameStale = true;
-      else if (age > FRESH_GPS_SEC) badge?.classList.replace("taze", "orta");
+      else if (badge?.classList.contains("taze")) badge.classList.replace("taze", "orta");
     });
     if (becameStale) panelYenile();
   }
 
   async function checkLineWatches(hat, watches, liveUpdate) {
-    if (checkingLines.has(hat)) return;
+    if (checkingLines.has(hat)) return null;
     checkingLines.add(hat);
+    const active = S.aktifHatlar.has(hat);
     try {
       if (S.aktifHatlar.has(hat)) await liveUpdate;
       // The regular map poll only fetches lines visible on the map.
       const vehicles = S.aktifHatlar.has(hat) ? undefined : await API.iett.konum(hat);
-      if (document.hidden) return;
+      if (isHidden()) return null;
       const now = Date.now();
       for (const watch of watches) {
         const stops = S.hatVeri[hat]?.duraklar?.[watch.yon];
@@ -48,15 +67,20 @@ export function createLiveUpdates(S, mc, { sayfa, ciz, refreshWidgetExpiry }) {
         }));
         NotificationEngine.checkEtas(watch, etas);
       }
+      // Active lines are fetched by the map poll, which reports its own result.
+      return active ? null : true;
     } catch {
       // A failed refresh leaves the watch active for the next poll.
+      return active ? null : false;
     } finally {
       checkingLines.delete(hat);
     }
   }
 
-  function refreshLiveVehicles() {
-    if (document.hidden) return;
+  // Resolves to true when a request succeeded, false when every request failed and null when
+  // nothing was requested.
+  async function refreshLiveVehicles() {
+    if (isHidden()) return null;
     void refreshWidgetExpiry?.();
     const liveUpdate = mc.canliTur();
     const watchesByLine = new Map();
@@ -65,36 +89,88 @@ export function createLiveUpdates(S, mc, { sayfa, ciz, refreshWidgetExpiry }) {
       if (!watchesByLine.has(watch.hat)) watchesByLine.set(watch.hat, []);
       watchesByLine.get(watch.hat).push(watch);
     }
-    return Promise.allSettled([
+    const [, ...watchResults] = await Promise.allSettled([
       liveUpdate,
       ...Array.from(watchesByLine, ([hat, watches]) => checkLineWatches(hat, watches, liveUpdate)),
     ]);
+    // canliTur() swallows request errors and records them per line in S.canliHata.
+    const results = [
+      ...Array.from(S.aktifHatlar, (hat) => !S.canliHata?.[hat]),
+      ...watchResults.map((result) => (result.status === "fulfilled" ? result.value : false)),
+    ].filter((result) => result !== null);
+    if (!results.length) return null;
+    return results.some(Boolean);
+  }
+
+  function nextPollDelayMs() {
+    const index = Math.min(pollFailures, LIVE_POLL_DELAYS_SN.length - 1);
+    return LIVE_POLL_DELAYS_SN[index] * 1000;
+  }
+
+  function schedulePoll() {
+    timers.clearTimeout(pollTimer);
+    pollTimer = null;
+    // Polling pauses while the page is hidden; becoming visible polls immediately.
+    if (!started || isHidden()) return;
+    pollTimer = timers.setTimeout(pollNow, nextPollDelayMs());
+  }
+
+  async function pollNow() {
+    timers.clearTimeout(pollTimer);
+    pollTimer = null;
+    if (pollRunning) return;
+    pollRunning = true;
+    try {
+      const succeeded = await refreshLiveVehicles();
+      if (succeeded === false) pollFailures++;
+      else pollFailures = 0;
+    } catch {
+      pollFailures++;
+    } finally {
+      pollRunning = false;
+      schedulePoll();
+    }
+  }
+
+  function onVisibilityChange() {
+    if (isHidden()) {
+      timers.clearTimeout(pollTimer);
+      pollTimer = null;
+      return;
+    }
+    refreshEverySecond();
+    void pollNow();
+  }
+
+  function refreshEverySecond() {
+    if (isHidden()) return;
+    // oluHesap() only moves live vehicle markers; tahminiCiz() returns early without a source.
+    if (S.arac?.size) mc.oluHesap();
+    mc.tahminiCiz();
+    refreshLiveAges();
   }
 
   function panelYenile() {
-    clearTimeout(panelZamanlayici);
-    panelZamanlayici = setTimeout(() => ciz(false), 120);
+    timers.clearTimeout(panelZamanlayici);
+    panelZamanlayici = timers.setTimeout(() => ciz(false), 120);
   }
 
   function startTimers() {
-    setInterval(refreshLiveVehicles, CANLI_SN * 1000);
-    setInterval(() => {
-      if (!document.hidden) {
-        mc.oluHesap();
-        mc.tahminiCiz();
-        refreshLiveAges();
-      }
-    }, 1000);
-    setInterval(() => {
-      if (!document.hidden) {
+    if (started) return;
+    started = true;
+    schedulePoll();
+    doc?.addEventListener?.("visibilitychange", onVisibilityChange);
+    timers.setInterval(refreshEverySecond, 1000);
+    timers.setInterval(() => {
+      if (!isHidden()) {
         if (S.trafik) mc.trafikYukle(true);
         if (S.ispark) mc.isparkYukle(true);
         if (S.filoRadar) mc.filoRadarYukle(true);
       }
     }, 120e3);
-    setInterval(() => {
+    timers.setInterval(() => {
       const p = sayfa();
-      if (!document.hidden && (p.tur === "ist" || p.tur === "yakin")) ciz(false);
+      if (!isHidden() && (p.tur === "ist" || p.tur === "yakin")) ciz(false);
     }, 60e3);
   }
 
@@ -116,5 +192,5 @@ export function createLiveUpdates(S, mc, { sayfa, ciz, refreshWidgetExpiry }) {
     }
   }
 
-  return { panelYenile, startTimers, connectStream };
+  return { panelYenile, startTimers, connectStream, refreshLiveVehicles, pollNow };
 }

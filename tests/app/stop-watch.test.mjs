@@ -42,9 +42,8 @@ function setup(t, { active = false, permission = "granted" } = {}) {
     delete globalThis.document;
     delete globalThis.Notification;
   });
-  // The timer callbacks are invoked explicitly and do not hold the test process open.
-  let poll;
-  t.mock.method(globalThis, "setInterval", (fn, ms) => { if (ms === 5000) poll = fn; });
+  // Polls are invoked explicitly; the scheduled timers must not hold the test process open.
+  t.mock.method(globalThis, "setInterval", () => {});
   t.mock.method(globalThis, "setTimeout", () => {});
 
   const state = {
@@ -68,7 +67,9 @@ function setup(t, { active = false, permission = "granted" } = {}) {
   const predict = t.mock.method(map, "yaklasanOtobusler");
   let page = { tur: active ? "hat" : "ayar" };
   ensureToastContainer();
-  createLiveUpdates(state, map, { sayfa: () => page, ciz() {} }).startTimers();
+  const liveUpdates = createLiveUpdates(state, map, { sayfa: () => page, ciz() {} });
+  liveUpdates.startTimers();
+  const poll = liveUpdates.refreshLiveVehicles;
   return {
     poll, vehicle, network, predict, shown, notices,
     get permissionRequests() { return permissionRequests; },
