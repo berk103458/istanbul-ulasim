@@ -61,7 +61,7 @@ export function createStopDetail({
     renderBox(`
       <div class="modal-baslik">
         <div class="u-min-w-0 u-grow">
-          <h3 id="modalBaslik">${baslikAd}</h3>
+          <h2 id="modalBaslik">${baslikAd}</h2>
           <div id="modalDurakYon" class="stop-detail-dir"${initialDirLabel ? "" : " hidden"}>${initialDirLabel ? `<span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(initialDirLabel)}</span>` : ""}</div>
           <div class="alt">${esc(subtitle)}${mesafeYazi}</div>
         </div>

@@ -50,7 +50,7 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
     const box = show(`
       <div class="modal-baslik places-heading">
         ${back ? `<button type="button" class="btn ikon places-back" aria-label="${label("account.back")}">←</button>` : ""}
-        <h3 id="modalBaslik" tabindex="-1">${esc(title)}</h3>
+        <h2 id="modalBaslik" tabindex="-1">${esc(title)}</h2>
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${label("common.close")}">${iconSvg("close", 18)}</button>
       </div>
       <div class="places-body">${content}<p class="places-feedback" role="status"></p></div>`);

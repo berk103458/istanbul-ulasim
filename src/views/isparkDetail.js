@@ -19,7 +19,7 @@ export function createIsparkDetail({ S, callbacks, renderBox, close }) {
     renderBox(`
       <div class="modal-baslik">
         <div>
-          <h3 id="modalBaslik">${iconSvg("ispark", 18)} ${esc(bas(park.ad))}</h3>
+          <h2 id="modalBaslik">${iconSvg("ispark", 18)} ${esc(bas(park.ad))}</h2>
           <div class="alt">${esc(park.ilce || "İstanbul")}${park.tip ? ` · ${esc(park.tip)}` : ""}${mesafeYazi}</div>
         </div>
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>

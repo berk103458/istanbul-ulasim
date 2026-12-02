@@ -30,7 +30,6 @@
   <link rel="icon" type="image/png" href="./icons/favicon.png">
 </head>
 <body data-page="yakin">
-  <h1 id="sayfaBaslik" class="sr-only">İstanbul Ulaşım</h1>
   <header id="homeHeader" class="home-header">
     <div class="home-wordmark">
       <span id="homeBrand">İstanbul Ulaşım</span>
@@ -56,6 +55,7 @@
   <div id="routeMapSummary"></div>
 
   <main id="panel" aria-label="Ulaşım paneli">
+    <h1 id="sayfaBaslik" class="sr-only">İstanbul Ulaşım</h1>
     <button type="button" id="tutamak" title="Panel yüksekliğini değiştir" aria-label="Panel yüksekliğini değiştir"><span></span></button>
     <div id="altSekmeler" class="alt-sekmeler" role="group" aria-label="Hatlar" hidden>
       <button type="button" data-sekme="otobus"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2"/><path d="M21 17v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2"/><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><path d="M8 4v-1a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v1"/></svg><span>Otobüs</span></button>
@@ -97,6 +97,7 @@
 
   <div id="harita" role="region" aria-label="İstanbul ulaşım haritası"></div>
 
+  <section id="haritaAraclar" aria-label="Harita araçları">
   <div class="harita-ust-sol">
     <div id="pilotLayersControl"></div>
     <div id="pilotLayersStatus"></div>
@@ -125,6 +126,7 @@
   </div>
 
   <button type="button" id="haritaAlanAraBtn" class="harita-alan-ara" hidden>Bu alanda ara</button>
+  </section>
 
   <div id="secimBandi" role="status" aria-live="polite"><span id="secimBandiYazi">Haritada bir noktaya dokunun</span> <button type="button" class="btn kucuk" id="secimIptal">Vazgeç</button></div>
 
