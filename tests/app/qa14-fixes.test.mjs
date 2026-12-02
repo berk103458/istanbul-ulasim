@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 
 import { searchAddresses, isIstanbulProvince } from "../../src/core/addressSearch.js";
-import { Bridge } from "../../src/core/bridge.js";
+import { Bridge, ibbDirectState } from "../../src/core/bridge.js";
 import { searchAreasAndStops } from "../../src/core/stopDiscovery.js";
 import { getLang, setLang, t } from "../../src/i18n/index.js";
 import {
@@ -369,21 +369,49 @@ describe("QA 1.4 — SSE Pages fallback, Metro proxy, Discovery dedup & i18n (C-
     assert.equal(created, 0, "text/html SPA fallback'te EventSource açılmamalı");
   });
 
-  test("C-08: Metro Istanbul API web ortamında doğrudan CORS yerine ./api/proxy üzerinden gider", async (t) => {
+  test("C-08: İBB doğrudan CORS'u reddederse web ./api/proxy'ye düşer ve bu oturumda doğrudan denemez", async (t) => {
     const origWin = globalThis.window;
     globalThis.window = {};
-    t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; });
+    t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; ibbDirectState("unknown"); });
+    ibbDirectState("unknown");
 
     const seen = [];
     stubFetch(t, async (url, opt) => {
       seen.push({ url: String(url), method: opt?.method });
+      // Tarayıcıda CORS reddi TypeError olarak gelir.
+      if (String(url).startsWith("https://api.ibb.gov.tr/")) throw new TypeError("Failed to fetch");
       return { status: 200, headers: new Headers(), async text() { return '{"Success":true,"Data":[]}'; } };
     });
 
-    await Bridge.http({ url: "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetLines" });
-    assert.equal(seen.length, 1);
-    assert.equal(seen[0].url, "./api/proxy");
-    assert.equal(seen[0].method, "POST");
+    const url = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetLines";
+    const res = await Bridge.http({ url });
+    assert.equal(res.status, 200);
+    assert.deepEqual(seen.map((x) => x.url), [url, "./api/proxy"]);
+    assert.equal(seen[1].method, "POST");
+    assert.equal(ibbDirectState(), "blocked");
+
+    await Bridge.http({ url });
+    assert.deepEqual(seen.slice(2).map((x) => x.url), ["./api/proxy"], "reddedilince bir daha doğrudan denenmez");
+  });
+
+  test("İBB doğrudan erişime izin verirse (Türk IP, CORS açık) proxy kullanılmaz", async (t) => {
+    const origWin = globalThis.window;
+    globalThis.window = {};
+    t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; ibbDirectState("unknown"); });
+    ibbDirectState("unknown");
+    const seen = [];
+    stubFetch(t, async (url) => {
+      seen.push(String(url));
+      return { status: 200, headers: new Headers(), async text() { return "<ok/>"; } };
+    });
+    const url = "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx";
+    const res = await Bridge.http({ url, method: "POST", headers: { "Content-Type": "text/xml" }, body: "<x/>" });
+    assert.equal(res.text, "<ok/>");
+    assert.deepEqual(seen, [url]);
+    assert.equal(ibbDirectState(), "ok");
+    // İBB dışı adresler doğrudan denenmez.
+    await Bridge.http({ url: "https://sehirhatlari.istanbul/tr/seferler" });
+    assert.equal(seen.at(-1), "./api/proxy");
   });
 
   test("C-11 & C-14: harita aramasında yinelenen bölge satırları birleşir ve EN'de yer türü çevrilir", () => {

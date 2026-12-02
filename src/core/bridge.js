@@ -128,6 +128,45 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_HTTP_TIME
   }
 }
 
+/**
+ * İBB (api.ibb.gov.tr) yurt dışı Cloudflare merkezlerinden gelen bağlantıları kabul etmiyor;
+ * Türkiye'deki kullanıcılar ise çoğu zaman Amsterdam gibi bir merkezden karşılanıyor. Bu yüzden
+ * tarayıcı önce İBB'ye kullanıcının kendi bağlantısından doğrudan dener. İBB CORS izni vermezse
+ * istek hemen düşer; bu oturumda bir daha denenmez ve proxy kullanılır.
+ *   "unknown" → doğrudan dene · "ok" → doğrudan çalışıyor · "blocked" → yalnız proxy
+ */
+let ibbDirect = "unknown";
+
+function isIbbHost(url) {
+  try {
+    return new URL(url).hostname === "api.ibb.gov.tr";
+  } catch {
+    return false;
+  }
+}
+
+/** Testler için: doğrudan İBB denemesinin durumunu sıfırlar ya da okur. */
+export function ibbDirectState(next) {
+  if (next !== undefined) ibbDirect = next;
+  return ibbDirect;
+}
+
+async function tryIbbDirect({ url, method, headers, body }, timeoutMs) {
+  if (ibbDirect === "blocked") return null;
+  try {
+    const res = await fetchWithTimeout(url, { method, headers, body: body != null ? body : undefined, mode: "cors" }, timeoutMs);
+    if (res.status >= 200 && res.status < 500) {
+      ibbDirect = "ok";
+      return res;
+    }
+    return null;
+  } catch (err) {
+    // CORS reddi ya da bağlantı kurulamadı: çevrimdışı değilsek bu oturumda doğrudan yol kapalı.
+    if (err?.code === "network") ibbDirect = "blocked";
+    return null;
+  }
+}
+
 function proxyRequest(base, { url, method, headers, body }, timeoutMs) {
   return fetchWithTimeout(base ? `${base}/api/proxy` : "./api/proxy", {
     method: "POST",
@@ -198,6 +237,12 @@ export const Bridge = {
     // CapacitorHttp eklentisi eksikse de varsayılan proxy kullanılır.
     const proxyBase = customProxyBase || (rt === "capacitor" ? DEFAULT_PROXY_BASE : "");
     if (!customProxyBase && isProxyMissing()) throw noProxyError();
+
+    // Web: İBB'ye önce kullanıcının kendi bağlantısından doğrudan (özel proxy ayarlanmamışsa).
+    if (!forceProxy && !customProxyBase && rt === "web" && isIbbHost(url)) {
+      const direct = await tryIbbDirect({ url, method, headers, body }, timeoutMs);
+      if (direct) return direct;
+    }
 
     const res = await proxyRequest(proxyBase, { url, method, headers, body }, timeoutMs);
     if ((res.status === 404 || res.status === 405) && !customProxyBase) {
