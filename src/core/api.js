@@ -8,6 +8,13 @@ import { isIstanbulProvince } from "./addressSearch.js";
 import { getLang, t } from "../i18n/index.js";
 import { MARMARAY_STATIONS, marmarayStationList } from "./marmaray.js";
 
+/** "14BK-1" / "18K-1" ya da D0 dışı güzergâh kodu ("14BK_G_D1") → varyant güzergâh. */
+export function isVariantRoute(hat, hatKodu, guzergahKodu) {
+  if (/-\d+$/.test(String(hatKodu || hat || "").trim())) return true;
+  const parca = String(guzergahKodu || "").split("_")[2];
+  return Boolean(parca) && /^D\d+$/i.test(parca) && parca.toUpperCase() !== "D0";
+}
+
 // Geriye dönük uyumluluk: liste artık core/marmaray.js içinde tutulur.
 export { MARMARAY_STATIONS };
 
@@ -148,6 +155,11 @@ const iett = {
     return (await iett.hatlar()).find((h) => h.kod === kod) || null;
   },
 
+  /**
+   * Varyant güzergâh: "14BK-1" gibi tire-rakamlı hat kodu ya da güzergâh kodunun son parçası
+   * "D0" dışında (ör. "14BK_G_D1"). Varyantın İETT'de ayrı durak dizisi yok; ETA ana hattın
+   * durak dizisiyle hesaplanır, bu yüzden uzaklık "güzergâh dışı" sayılmamalıdır.
+   */
   konum: async (kod) => {
     const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod }, true, LIVE_POSITION_TIMEOUT_MS);
     return JSON.parse(res.text || "[]")
@@ -156,6 +168,9 @@ const iett = {
         lat: +b.enlem,
         lon: +b.boylam,
         yon: (b.guzergahkodu || "").split("_")[1] || "",
+        hatKodu: b.hatkodu || null,
+        guzergahKodu: b.guzergahkodu || null,
+        varyant: isVariantRoute(kod, b.hatkodu, b.guzergahkodu),
         yonAdi: b.yon,
         zaman: b.son_konum_zamani,
         yakinDurak: b.yakinDurakKodu,
