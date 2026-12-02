@@ -578,8 +578,11 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
     const lineHtml = await lineView.renderLine({ hat: "18K", yon: "G", gun: "I" }, false, 1);
     assert.match(lineHtml, /Eski Sinyal/);
     assert.match(lineHtml, /arac-cip eski/);
-    assert.match(lineHtml, /role="button" tabindex="0" data-arac="A-202"/);
-    assert.match(lineHtml, /data-durak="3" role="button" tabindex="0"/);
+    // Durak ve araç satırları gerçek düğmedir; iç içe etkileşimli öğe yoktur.
+    assert.match(lineHtml, /<button type="button" class="durak-btn tik" data-arac="A-202">/);
+    assert.match(lineHtml, /<li class="durak-satir aktif">\s*<button type="button" class="durak-btn tik" data-durak="3" aria-current="true">/);
+    assert.doesNotMatch(lineHtml, /role="button"|tabindex=/);
+    assert.doesNotMatch(lineHtml, /<button[^>]*data-durak[^>]*>(?:(?!<\/button>)[\s\S])*<button/);
     assert.match(lineHtml, /durum-rozet tarife">Tarife</);
     assert.doesNotMatch(lineHtml, /class="canli"/);
   });
