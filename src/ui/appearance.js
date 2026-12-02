@@ -22,16 +22,18 @@ export function showAppearanceWelcome(dialog, appearance) {
   dialog.innerHTML = `
     <form>
       <div class="welcome-heading">
-        <p>${t("app.title")}</p>
+        <p class="welcome-brand">${t("app.title")}</p>
         <h1 id="appearanceWelcomeTitle">${t("appearance.welcome")}</h1>
-        <p>${t("appearance.hint")}</p>
+        <p id="appearanceWelcomeHint">${t("appearance.hint")}</p>
       </div>
-      <fieldset class="appearance-options">
+      <fieldset class="appearance-options" aria-describedby="appearanceWelcomeHint">
         <legend class="sr-only">${t("appearance.title")}</legend>
         ${appearanceOptions("welcome-theme", null)}
       </fieldset>
-      <button class="btn birincil" type="submit">${t("appearance.continue")}</button>
-      <button class="btn welcome-skip" type="button">${t("appearance.skip")}</button>
+      <div class="welcome-actions">
+        <button class="btn birincil" type="submit">${t("appearance.continue")}</button>
+        <button class="btn hayalet welcome-skip" type="button">${t("appearance.skip")}</button>
+      </div>
     </form>`;
 
   function finish(theme) {

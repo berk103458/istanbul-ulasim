@@ -610,3 +610,19 @@ describe("Viewport yakınlaştırma/kaydırma ve etkileşimli bağlama (mountRai
     assert.equal(remainingListeners, 0, "destroy tüm olay dinleyicilerini kaldırmalı");
   });
 });
+
+describe("Şema renkleri tasarım değişkenlerine bağlanır (Faz 7)", () => {
+  test("SVG öğeleri rail-map-* sınıfları taşır ve stil dosyası bunları --rail-map-* ile ezer", () => {
+    const svg = renderRailSchematicSVG(railSchematic, { lang: "tr", selectedNodeId: railSchematic.nodes[0].id });
+    for (const cls of ["rail-map-bg", "rail-map-dot", "rail-map-ring", "rail-map-label", "rail-map-muted"]) {
+      assert.match(svg, new RegExp(`class="[^"]*${cls}`), `${cls} sınıfı eksik`);
+    }
+    const css = fs.readFileSync(path.resolve(__dirname, "../../src/styles/offlineRailScreen.css"), "utf8");
+    const tokens = fs.readFileSync(path.resolve(__dirname, "../../src/styles/tokens.css"), "utf8");
+    assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, "şema stilinde sabit hex renk olmamalı");
+    for (const name of ["bg", "ink", "muted", "frame", "node", "link", "water", "water-line"]) {
+      assert.match(tokens, new RegExp(`--rail-map-${name}:`));
+      assert.match(css, new RegExp(`var\\(--rail-map-${name}\\)`));
+    }
+  });
+});

@@ -3,10 +3,20 @@ import { FERRY_CANCELLATIONS_URL, loadDisruptions } from "../engines/disruptionE
 import { getNightService, NIGHT_SERVICE_LINES } from "../engines/nightService.js";
 import { getLang, t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
+import { button, chip, emptyState, lineBadge, statusPill } from "../ui/components/index.js";
 import { iconSvg } from "../ui/icons.js";
 
 const SOURCES = ["iett", "metro", "tkm"];
+const FILTERS = ["all", ...SOURCES];
 const NO_RESULTS = { items: [], sources: {} };
+// Önem sırası: iptal/kesinti önce, genel duyuru sonda.
+const KIND_ORDER = ["cancellation", "interruption", "reroute", "delay", "traffic", "advisory"];
+const KIND_PILL = { cancellation: "hata", interruption: "hata", reroute: "uyari", delay: "uyari", traffic: "uyari" };
+const kindRank = (kind) => {
+  const i = KIND_ORDER.indexOf(kind);
+  return i < 0 ? KIND_ORDER.length : i;
+};
+const severityOf = (kind) => (KIND_PILL[kind] === "hata" ? "high" : KIND_PILL[kind] === "uyari" ? "medium" : "low");
 
 function text(key, vars) {
   return esc(t(`disruption.${key}`, vars));
@@ -17,15 +27,29 @@ function officialLink(id, url, label) {
 }
 
 function renderNotice({ lineCode, title, message, kind }) {
-  const heading = [lineCode, title === message || title === lineCode ? null : title].filter(Boolean).join(" · ");
-  return `<li class="disruption-card">
-    <p class="disruption-kind">${text(`kind.${kind}`)}</p>
+  const heading = title === message || title === lineCode ? "" : title;
+  return `<li class="disruption-card" data-disruption-kind="${esc(kind)}" data-severity="${severityOf(kind)}">
+    <p class="disruption-meta">
+      ${lineCode ? lineBadge({ code: lineCode }) : ""}
+      ${statusPill({ kind: KIND_PILL[kind] || "bilgi", text: t(`disruption.kind.${kind}`) })}
+    </p>
     ${heading ? `<h4>${esc(heading)}</h4>` : ""}
     <p>${esc(message)}</p>
   </li>`;
 }
 
-function renderResults(result) {
+function renderFilters(items, filter) {
+  if (!items.length) return "";
+  const count = (id) => (id === "all" ? items.length : items.filter((item) => item.source === id).length);
+  return `<div class="cip-satir disruption-filters" role="group" aria-label="${text("filterAria")}">${FILTERS.map((id) =>
+    chip({
+      label: `${t(`disruption.filter.${id}`)} (${count(id)})`,
+      active: filter === id,
+      attrs: { "data-disruption-filter": id },
+    })).join("")}</div>`;
+}
+
+function renderResults(result, filter) {
   if (!result) return `<p data-disruption-status>${text("loading")}</p>`;
   const { items, sources } = result;
   const failed = SOURCES.filter((source) => sources[source] !== "ok");
@@ -35,15 +59,28 @@ function renderResults(result) {
     : failed.length
       ? [text("partial", { sources: names }), items.length ? "" : text("availableEmpty")].join(" ").trim()
       : items.length ? text("count", { count: items.length }) : text("empty");
-  return `<p class="disruption-status${failed.length ? " disruption-warning" : ""}" data-disruption-status>${status}</p>
-    ${SOURCES.map((source) => {
-      const notices = items.filter((item) => item.source === source);
-      if (!notices.length) return "";
-      return `<div class="disruption-source" data-disruption-source="${source}">
+  const shown = SOURCES.filter((source) => filter === "all" || filter === source);
+  const groups = shown.map((source) => {
+    const notices = items
+      .filter((item) => item.source === source)
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => kindRank(a.item.kind) - kindRank(b.item.kind) || a.index - b.index)
+      .map(({ item }) => item);
+    if (!notices.length) return "";
+    return `<div class="disruption-source" data-disruption-source="${source}">
         <h3>${text(`source.${source}`)}</h3>
         <ul class="disruption-list">${notices.map(renderNotice).join("")}</ul>
       </div>`;
-    }).join("")}`;
+  }).join("");
+  const noMatch = items.length && !groups
+    ? emptyState({
+        message: t("disruption.filterEmpty"),
+        actions: [button({ label: t("disruption.showAll"), size: "kucuk", attrs: { "data-disruption-filter": "all" } })],
+      })
+    : "";
+  return `<p class="disruption-status${failed.length ? " disruption-warning" : ""}" data-disruption-status>${status}</p>
+    ${renderFilters(items, filter)}
+    ${groups}${noMatch}`;
 }
 
 function renderNightService(at) {
@@ -112,6 +149,11 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
 } = {}) {
   let result;
   let pending;
+  let filter = "all";
+
+  function setFilter(next) {
+    filter = FILTERS.includes(next) ? next : "all";
+  }
 
   function refresh() {
     if (pending) return pending;
@@ -129,16 +171,16 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
   function render(_page, pageChanged) {
     if (pageChanged || !result) refresh();
     const label = text("refresh");
-    const button = `<button type="button" class="btn" data-kesinti-yenile aria-controls="disruptionResults" aria-disabled="${Boolean(pending)}" aria-label="${label}" title="${label}">${iconSvg("refresh", 18)}</button>`;
+    const refreshButton = `<button type="button" class="btn ikon" data-kesinti-yenile aria-controls="disruptionResults" aria-disabled="${Boolean(pending)}" aria-label="${label}" title="${label}">${iconSvg("refresh", 18)}</button>`;
     return `<section class="disruption-panel" aria-label="${text("title")}" tabindex="-1">
-      ${baslikHTML(text("title"), false, button)}
+      ${baslikHTML(text("title"), false, refreshButton)}
       <div id="disruptionResults" aria-busy="${Boolean(pending)}">
-        ${renderResults(result)}
+        ${renderResults(result, filter)}
       </div>
       ${officialLink("ferry-cancellations", FERRY_CANCELLATIONS_URL, text("ferryCancellations"))}
       ${renderNightService(now())}
     </section>`;
   }
 
-  return { render, refresh };
+  return { render, refresh, setFilter, getFilter: () => filter };
 }

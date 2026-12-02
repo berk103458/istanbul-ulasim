@@ -787,15 +787,19 @@ body[data-page="rdetay"]:not(.genis, .tam) #panel { top: var(--route-sheet-top);
 
 #appearanceWelcome::backdrop { background: var(--backdrop); }
 #appearanceWelcome form { padding: var(--gutter); }
-.welcome-heading { position: relative; margin-bottom: 18px; }
-.welcome-heading h1 { font: var(--heading-weight) var(--fs-display)/1.05 var(--heading-font); letter-spacing: -.04em; margin: 8px 0; }
+.welcome-heading { position: relative; margin-bottom: var(--sp-5); }
+.welcome-heading h1 { font: var(--heading-weight) var(--fs-display)/1.05 var(--heading-font); letter-spacing: -.04em; margin: var(--sp-2) 0; }
 .welcome-heading h1:focus { outline: none; }
-.welcome-heading p { margin: 0; color: var(--soluk); }
-#appearanceWelcome .btn { width: 100%; margin-top: 4px; }
+.welcome-heading p { margin: 0; color: var(--soluk); line-height: 1.45; }
+.welcome-heading .welcome-brand { font-size: var(--fs-sm); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.welcome-actions { display: grid; gap: var(--sp-2); }
+#appearanceWelcome .btn { width: 100%; min-height: 48px; margin: 0; }
 #appearanceWelcome .welcome-skip { border-color: transparent; background: transparent; color: var(--vurgu); }
+#appearanceWelcome .appearance-option { padding: var(--sp-2); }
+#appearanceWelcome .appearance-name { font-size: var(--fs-md); }
 
 [data-theme="b"] .welcome-heading {
-  margin: calc(-1 * var(--gutter)) calc(-1 * var(--gutter)) 18px;
+  margin: calc(-1 * var(--gutter)) calc(-1 * var(--gutter)) var(--sp-5);
   padding: var(--gutter) 82px var(--gutter) var(--gutter);
   border-bottom: 3px solid var(--pier-rule);
   background: var(--status-bg);
@@ -1516,4 +1520,57 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 [data-theme="b"] .modal-stop .modal-baslik::after { display: none; }
 
 [data-theme="b"] .modal-stop .modal-baslik { padding-right: 0; }
+
+/* ---------------- Faz 7: Vapur iskele kartları ---------------- */
+.iskele-kart { border-left: 4px solid var(--mod-vapur); }
+.iskele-tarife { display: grid; gap: var(--sp-2); }
+[data-theme="b"] .iskele-kart { border-left-color: var(--pier-rule); }
+[data-theme="b"] .iskele-tarife table.tarife th {
+  border-bottom: 2px solid var(--pier-rule);
+  background: var(--status-bg);
+  color: var(--status-ink);
+}
+
+/* ---------------- Faz 7: Ayarlar bölümleri ---------------- */
+.ayar-grup > .baslik-satir { margin-top: 0; }
+.ayar-grup > .baslik-satir h3 { font-size: var(--fs-lg); }
+.ayar-grup + .ayar-grup { padding-top: var(--sp-5); border-top: 1px solid var(--cizgi); }
+.ayar-etiket {
+  margin: var(--sp-4) 0 var(--sp-2);
+  color: var(--soluk);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.ayar-grup .settings-appearance { margin-bottom: 0; }
+.ayar-grup .settings-appearance legend {
+  padding-bottom: var(--sp-2);
+  color: var(--soluk);
+  font: 600 var(--fs-sm)/1.3 var(--font);
+}
+.ayar-kisayol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.ayar-kisayol .btn { margin: 0; justify-content: center; }
+.ayar-grup .ayar-satir { margin-bottom: 0; }
+
+/* ---------------- Faz 7: Hesap formu ve silme onayı ---------------- */
+.places-form > label + .giris { margin-top: calc(-1 * var(--sp-2)); }
+.places-form > .giris + .account-rule { margin-top: calc(-1 * var(--sp-2)); }
+.account-rule::before { content: "ⓘ "; }
+.account-data { display: grid; gap: var(--sp-2); }
+.account-data h4, .account-dialog h4 { margin: 0; font: var(--heading-weight) var(--fs-lg)/1.25 var(--heading-font); }
+.account-data .btn { margin: 0; }
+.account-dialog {
+  width: min(calc(100vw - 2 * var(--sp-4)), 400px);
+  padding: var(--sp-5);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--radius-lg);
+  background: var(--kart);
+  color: var(--yazi);
+  box-shadow: var(--golge);
+}
+.account-dialog[open] { display: grid; gap: var(--sp-3); }
+.account-dialog::backdrop { background: var(--backdrop); }
+.account-dialog p { margin: 0; line-height: 1.5; }
+.account-dialog .btn { margin: 0; }
+[data-theme="b"] .account-dialog { border-top: 3px solid var(--pier-rule); }
+/* faz7-end */
 }

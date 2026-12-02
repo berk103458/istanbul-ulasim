@@ -1,6 +1,6 @@
 import { Core } from "./geo.js";
 import { Zaman } from "./time.js";
-import { MARMARAY_STATIONS } from "./api.js";
+import { MARMARAY_STATIONS } from "./marmaray.js";
 import { FareEngine } from "./fareEngine.js";
 import { stationAccessibility, vehicleAccessibility } from "./accessibilityData.js";
 
