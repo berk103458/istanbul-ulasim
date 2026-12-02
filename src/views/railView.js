@@ -14,11 +14,32 @@ import {
 } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
-import { esc } from "../ui/html.js";
-import { emptyState, errorState } from "../ui/components/index.js";
+import { esc, raw } from "../ui/html.js";
+import { emptyState, errorState, lineBadge, listRow, sectionHeader, statusPill } from "../ui/components/index.js";
 import { metre, saat, hataMesaji } from "../ui/format.js";
-import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
+import { bindKeyboardActivators } from "./a11y.js";
 
+
+const chevron = () => raw(iconSvg("chevronRight", 16));
+const countNote = (text) => raw(`<span class="soluk">${esc(text)}</span>`);
+const marmarayBadge = (size = 13) => `<span class="rozet marmaray">${iconSvg("marmaray", size)} MR</span>`;
+
+/** İstasyon listesi satırı: li içinde gerçek düğme. */
+function stationItemHTML(s, yakinId, ben) {
+  const near = s.id === yakinId;
+  return `<li class="durak-satir${near ? " aktif" : ""}"><button type="button" class="durak-btn tik" data-ist="${esc(s.id)}"${near ? ` aria-current="true"` : ""}><span>${esc(s.ad)}</span>${
+    near ? `<span class="sure yakin">${metre(Core.mesafe(ben, s))}</span>` : ""
+  }</button></li>`;
+}
+
+/** Aktarma satırı (başka hattın istasyonu). */
+function transferRowHTML(x, color) {
+  return listRow({
+    title: raw(`${lineBadge({ code: x.hat, color: color || "#333333" })} ${esc(x.ad)}`),
+    trailing: chevron(),
+    attrs: { "data-ist": x.id },
+  });
+}
 
 const RAIL_GROUPS = [
   { key: "Metro", i18n: "rail.groupMetro", icon: "metro" },
@@ -104,23 +125,19 @@ export function createRailView(S, mc, callbacks) {
         .join("");
     }
 
+    let toplam = 0;
+
     // Marmaray Section
     const mrMatch = !q || "marmaray gebze halkalı".includes(q) || mrIst.some((s) => s.ad.toLocaleLowerCase("tr").includes(q));
     if (mrMatch) {
-      html += `<div class="baslik-satir"><h2>Marmaray</h2><span class="soluk">${esc(t("rail.stationsCount", { n: mrIst.length }))}</span></div>`;
-      html += `
-        <div class="liste">
-          <div class="kart satir tik" role="button" tabindex="0" data-rhat="MR">
-            <div class="kart-sol">
-              <div class="bas">
-                <span class="rozet marmaray">${iconSvg("marmaray", 13)} MR</span>
-                <span>Gebze – Halkalı (Marmaray)</span>
-              </div>
-              <div class="alt">${esc(t("rail.marmarayMeta"))}</div>
-            </div>
-            <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-          </div>
-        </div>`;
+      html += sectionHeader({ title: t("rail.groupMarmaray"), trailing: countNote(t("rail.stationsCount", { n: mrIst.length })) });
+      html += `<div class="liste">${listRow({
+        title: raw(`${marmarayBadge()} <span>${esc(t("rail.marmarayRoute"))}</span>`),
+        meta: t("rail.marmarayMeta"),
+        trailing: chevron(),
+        attrs: { "data-rhat": "MR" },
+      })}</div>`;
+      toplam += 1;
     }
 
     // Metro, Tramvay, Füniküler, Teleferik
@@ -131,27 +148,26 @@ export function createRailView(S, mc, callbacks) {
         return h.ad.toLocaleLowerCase("tr").includes(q) || h.uzun.toLocaleLowerCase("tr").includes(q);
       });
       if (!l.length) continue;
+      toplam += l.length;
 
-      html += `<div class="baslik-satir"><h2>${esc(t(g.i18n))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: l.length }))}</span></div>`;
+      html += sectionHeader({ title: t(g.i18n), trailing: countNote(t("nearby.linesCount", { n: l.length })) });
       html += `<div class="liste">${l
-        .map(
-          (h) => `
-          <div class="kart satir tik" role="button" tabindex="0" data-rhat="${esc(h.id)}">
-            <div class="kart-sol">
-              <div class="bas">
-                <span class="rozet" style="${accessibleBadgeStyle(h.renk)}">${iconSvg(g.icon, 13)} ${esc(h.ad)}</span>
-                <span>${esc(h.uzun.replace(/\s*(Metro|Tramvay|Füniküler|Teleferik)?\s*Hattı$/i, ""))}</span>
-              </div>
-              <div class="alt">
-                ${h.ilk && h.son ? esc(t("rail.firstLast", { first: h.ilk, last: h.son })) : ""}
-                ${durum.some((d) => d.hatId === h.id) ? ` · ⚠️ ${esc(t("rail.hasAlert"))}` : ""}
-              </div>
-            </div>
-            <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-          </div>`
-        )
+        .map((h) => {
+          const hours = h.ilk && h.son ? esc(t("rail.firstLast", { first: h.ilk, last: h.son })) : "";
+          const alert = durum.some((d) => d.hatId === h.id) ? `${statusPill({ kind: "uyari", text: t("rail.hasAlert") })}` : "";
+          return listRow({
+            title: raw(
+              `${lineBadge({ code: h.ad, color: h.renk, icon: raw(iconSvg(g.icon, 13)) })} <span>${esc(h.uzun.replace(/\s*(Metro|Tramvay|Füniküler|Teleferik)?\s*Hattı$/i, ""))}</span>`
+            ),
+            meta: hours || alert ? raw([hours, alert].filter(Boolean).join(" ")) : "",
+            trailing: chevron(),
+            attrs: { "data-rhat": h.id },
+          });
+        })
         .join("")}</div>`;
     }
+
+    if (!toplam) html += `${emptyState({ message: t("rail.noMatch") })}`;
 
     return html;
   }
@@ -207,7 +223,7 @@ export function createRailView(S, mc, callbacks) {
     if (S.ben && ist.length) yakinId = ist[Core.enYakinIndex(ist, S.ben).index].id;
 
     let html = callbacks.baslikHTML(
-      `<span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${esc(hat.ad)}</span> <span class="u-text-md">${esc(hat.uzun)}</span>`,
+      `${lineBadge({ code: hat.ad, color: hat.renk })} <span class="u-text-md">${esc(hat.uzun)}</span>`,
       true
     );
     html += durum
@@ -216,21 +232,14 @@ export function createRailView(S, mc, callbacks) {
     html += `<div class="u-mb-8 alt">${esc(t("rail.firstLast", { first: hat.ilk || "–", last: hat.son || "–" }))}${
       p.trenSayisi != null ? ` · ${esc(t("rail.estTrainsOnMap", { n: p.trenSayisi }))}` : ""
     }</div>`;
-    html += `<div class="baslik-satir"><h2>${esc(t("rail.stationsHeading", { n: ist.length }))}</h2><span class="soluk">${esc(t("rail.tapForTimes"))}</span></div>`;
-    html += `<div class="kart"><ol class="duraklar">${ist
-      .map(
-        (s) =>
-          `<li data-ist="${esc(s.id)}" role="button" tabindex="0" class="tik ${s.id === yakinId ? "aktif" : ""}"><span>${esc(s.ad)}</span>${
-            s.id === yakinId ? `<span class="sure yakin">${metre(Core.mesafe(S.ben, s))}</span>` : ""
-          }</li>`
-      )
-      .join("")}</ol></div>`;
+    html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }), trailing: countNote(t("rail.tapForTimes")) });
+    html += `<div class="kart"><ol class="duraklar">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
     return html;
   }
 
   async function renderMarmarayLine(p, ilk) {
     if (ilk) {
-      callbacks.onYukle("MR · Marmaray", true);
+      callbacks.onYukle(`MR · ${esc(t("rail.groupMarmaray"))}`, true);
       mc.aktifHatlarAyarla([]);
     }
     const ist = await getMarmarayStations();
@@ -262,19 +271,12 @@ export function createRailView(S, mc, callbacks) {
     if (S.ben && ist.length) yakinId = ist[Core.enYakinIndex(ist, S.ben).index].id;
 
     let html = callbacks.baslikHTML(
-      `<span class="rozet marmaray">${iconSvg("marmaray", 14)} MR</span> <span class="u-text-md">Marmaray (Gebze – Halkalı)</span>`,
+      `${marmarayBadge(14)} <span class="u-text-md">${esc(t("rail.marmarayLineTitle"))}</span>`,
       true
     );
     html += `<div class="u-mb-8 alt">${esc(t("rail.marmarayLineMeta", { n: p.trenSayisi ?? 0 }))}</div>`;
-    html += `<div class="baslik-satir"><h2>${esc(t("rail.stationsHeading", { n: ist.length }))}</h2><span class="soluk">${esc(t("rail.tapForTimes"))}</span></div>`;
-    html += `<div class="kart"><ol class="duraklar">${ist
-      .map(
-        (s) =>
-          `<li data-ist="${esc(s.id)}" role="button" tabindex="0" class="tik ${s.id === yakinId ? "aktif" : ""}"><span>${esc(s.ad)}</span>${
-            s.id === yakinId ? `<span class="sure yakin">${metre(Core.mesafe(S.ben, s))}</span>` : ""
-          }</li>`
-      )
-      .join("")}</ol></div>`;
+    html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }), trailing: countNote(t("rail.tapForTimes")) });
+    html += `<div class="kart"><ol class="duraklar">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
     return html;
   }
 
@@ -311,13 +313,13 @@ export function createRailView(S, mc, callbacks) {
     if (no !== callbacks.getCizimNo()) return null;
 
     const aktarma = tum.filter((x) => x.hatId !== s.hatId && Core.mesafe(x, s) < 250);
-    let html = callbacks.baslikHTML(`<span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${esc(hat.ad)}</span> ${esc(s.ad)}`, true);
+    let html = callbacks.baslikHTML(`${lineBadge({ code: hat.ad, color: hat.renk })} ${esc(s.ad)}`, true);
     if (S.ben) html += `<div class="u-mb-8 alt">${esc(t("rail.distanceFromYou", { m: metre(Core.mesafe(S.ben, s)) }))}</div>`;
 
     for (const { y, t: tt, e } of ss) {
       html += `<div class="baslik-satir"><h2>→ ${esc(tt?.hedef || y.ad.split("->").pop())}</h2></div><div class="u-mb-10 kart">`;
       if (e) {
-        html += `<div class="duyuru hata"><span class="duyuru-ikon">${iconSvg("alert", 16)}</span><span>${esc(hataMesaji(e))}</span></div>`;
+        html += `<div class="duyuru hata" role="alert"><span class="duyuru-ikon">${iconSvg("alert", 16)}</span><span>${esc(hataMesaji(e))}</span></div>`;
       } else if (!tt.saatler.length) {
         html += `<div class="alt">${esc(t("rail.noUpcoming"))}</div>`;
       } else {
@@ -330,11 +332,8 @@ export function createRailView(S, mc, callbacks) {
     }
 
     if (aktarma.length) {
-      html += `<div class="baslik-satir"><h2>${esc(t("rail.transfers"))}</h2></div><div class="liste">${aktarma
-        .map((x) => {
-          const h = hatlar.find((q) => q.id === x.hatId);
-          return `<div class="kart satir tik" role="button" tabindex="0" data-ist="${esc(x.id)}"><div class="kart-sol"><div class="bas"><span class="rozet" style="${accessibleBadgeStyle(h?.renk || "#333333")}">${esc(x.hat)}</span> ${esc(x.ad)}</div></div><div class="kart-sag">${iconSvg("chevronRight", 16)}</div></div>`;
-        })
+      html += `${sectionHeader({ title: t("rail.transfers") })}<div class="liste">${aktarma
+        .map((x) => transferRowHTML(x, hatlar.find((q) => q.id === x.hatId)?.renk))
         .join("")}</div>`;
     }
 
@@ -368,7 +367,7 @@ export function createRailView(S, mc, callbacks) {
     const hatMap = new Map((metroHat || []).map((h) => [h.id, h]));
     const aktarma = (metroIst || []).filter((x) => Core.mesafe(x, s) < 350);
 
-    let html = callbacks.baslikHTML(`<span class="rozet marmaray">${iconSvg("marmaray", 14)} MR</span> ${esc(s.ad)}`, true);
+    let html = callbacks.baslikHTML(`${marmarayBadge(14)} ${esc(s.ad)}`, true);
     if (S.ben) html += `<div class="u-mb-8 alt">${esc(t("rail.distanceFromYou", { m: metre(Core.mesafe(S.ben, s)) }))}</div>`;
 
     const yonKutu = (baslik, liste) => {
@@ -388,11 +387,8 @@ export function createRailView(S, mc, callbacks) {
     html += yonKutu(t("rail.dirTo", { dest: "Gebze" }), gebze);
 
     if (aktarma.length) {
-      html += `<div class="baslik-satir"><h2>${esc(t("rail.transfers"))}</h2></div><div class="liste">${aktarma
-        .map((x) => {
-          const h = hatMap.get(x.hatId);
-          return `<div class="kart satir tik" role="button" tabindex="0" data-ist="${esc(x.id)}"><div class="kart-sol"><div class="bas"><span class="rozet" style="${accessibleBadgeStyle(h?.renk || "#333333")}">${esc(x.hat)}</span> ${esc(x.ad)}</div></div><div class="kart-sag">${iconSvg("chevronRight", 16)}</div></div>`;
-        })
+      html += `${sectionHeader({ title: t("rail.transfers") })}<div class="liste">${aktarma
+        .map((x) => transferRowHTML(x, hatMap.get(x.hatId)?.renk))
         .join("")}</div>`;
     }
 

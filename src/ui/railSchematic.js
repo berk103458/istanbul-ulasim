@@ -740,9 +740,9 @@ function renderFallbackSvg(lang, reason) {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" role="img" class="rail-schematic-svg rail-schematic-fallback" aria-label="${escHtml(title)}">` +
     `<title>${escHtml(title)}</title><desc>${escHtml(desc)}</desc>` +
-    `<rect width="640" height="240" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>` +
-    `<text x="320" y="108" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="16" font-weight="700" fill="#0f172a">${escHtml(title)}</text>` +
-    `<text x="320" y="138" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="13" fill="#475569">${escHtml(desc)}</text>` +
+    `<rect class="rail-map-bg rail-map-frame" width="640" height="240" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>` +
+    `<text x="320" y="108" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="16" font-weight="700" class="rail-map-ink" fill="#0f172a">${escHtml(title)}</text>` +
+    `<text x="320" y="138" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="13" class="rail-map-muted" fill="#475569">${escHtml(desc)}</text>` +
     `</svg>`
   );
 }
@@ -800,7 +800,7 @@ export function renderRailSchematicSVG(schematicData, options = {}) {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${escHtml(viewBox)}" role="img" class="rail-schematic-svg" aria-label="${escHtml(ariaLabel)}" data-schema-version="${escHtml(schematicData.schemaVersion ?? SCHEMA_VERSION)}">`
   );
   parts.push(`<title>${escHtml(title)}</title><desc>${escHtml(desc)}</desc>`);
-  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="#f8fafc" data-layer="backdrop"/>`);
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" class="rail-map-bg" fill="#f8fafc" data-layer="backdrop"/>`);
 
   // Waterways (decorative spatial context: Marmara, Bosphorus, Golden Horn)
   if (showWaterways && Array.isArray(schematicData.waterways) && schematicData.waterways.length > 0) {
@@ -808,10 +808,10 @@ export function renderRailSchematicSVG(schematicData, options = {}) {
     for (const w of schematicData.waterways) {
       if (!w?.d) continue;
       if (w.type === "polygon") {
-        parts.push(`<path d="${escHtml(w.d)}" fill="#dbeafe" opacity="0.65"/>`);
+        parts.push(`<path class="rail-map-water" d="${escHtml(w.d)}" fill="#dbeafe" opacity="0.65"/>`);
       } else {
         parts.push(
-          `<path d="${escHtml(w.d)}" fill="none" stroke="#bfdbfe" stroke-width="${Number(w.width) || 18}" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>`
+          `<path class="rail-map-water-line" d="${escHtml(w.d)}" fill="none" stroke="#bfdbfe" stroke-width="${Number(w.width) || 18}" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>`
         );
       }
     }
@@ -829,10 +829,10 @@ export function renderRailSchematicSVG(schematicData, options = {}) {
       const bVis = b.lines.some((c) => visibleLineCodes.has(c));
       if (!aVis || !bVis) continue;
       parts.push(
-        `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#334155" stroke-width="5.5" stroke-linecap="round" opacity="0.45" data-interchange="${escHtml(xf.id)}"><title>${escHtml(xf.label || "")}</title></line>`
+        `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="rail-map-link" stroke="#334155" stroke-width="5.5" stroke-linecap="round" opacity="0.45" data-interchange="${escHtml(xf.id)}"><title>${escHtml(xf.label || "")}</title></line>`
       );
       parts.push(
-        `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>`
+        `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="rail-map-link-dash" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>`
       );
     }
     parts.push(`</g>`);
@@ -882,17 +882,17 @@ export function renderRailSchematicSVG(schematicData, options = {}) {
     // Generous transparent hit target for touch accuracy
     parts.push(`<circle cx="${node.x}" cy="${node.y}" r="14" fill="transparent"/>`);
     if (isSelected) {
-      parts.push(`<circle cx="${node.x}" cy="${node.y}" r="11" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="3 2"/>`);
+      parts.push(`<circle cx="${node.x}" cy="${node.y}" r="11" class="rail-map-ring" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-dasharray="3 2"/>`);
     }
     if (node.isInterchange || node.isMajorHub) {
       parts.push(
-        `<circle cx="${node.x}" cy="${node.y}" r="${node.isMajorHub ? 6.5 : 5.2}" fill="#ffffff" stroke="#0f172a" stroke-width="${node.isMajorHub ? 2.4 : 1.9}"/>`
+        `<circle cx="${node.x}" cy="${node.y}" r="${node.isMajorHub ? 6.5 : 5.2}" class="rail-map-dot rail-map-ring" fill="#ffffff" stroke="#0f172a" stroke-width="${node.isMajorHub ? 2.4 : 1.9}"/>`
       );
       if (node.isMajorHub) {
         parts.push(`<circle cx="${node.x}" cy="${node.y}" r="2.4" fill="${escHtml(primaryColor)}"/>`);
       }
     } else {
-      parts.push(`<circle cx="${node.x}" cy="${node.y}" r="3.4" fill="#ffffff" stroke="${escHtml(primaryColor)}" stroke-width="1.8"/>`);
+      parts.push(`<circle cx="${node.x}" cy="${node.y}" r="3.4" class="rail-map-dot" fill="#ffffff" stroke="${escHtml(primaryColor)}" stroke-width="1.8"/>`);
     }
     parts.push(`</g>`);
   }
@@ -920,7 +920,7 @@ export function renderRailSchematicSVG(schematicData, options = {}) {
       const fontWeight = node.isMajorHub || isSelected ? "700" : "500";
       const dy = node.y < 120 ? 15 : -9;
       parts.push(
-        `<text x="${node.x}" y="${node.y + dy}" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" fill="#0f172a" stroke="#f8fafc" stroke-width="3" paint-order="stroke" opacity="${opacity}">${escHtml(node.name)}</text>`
+        `<text x="${node.x}" y="${node.y + dy}" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="${fontSize}" font-weight="${fontWeight}" class="rail-map-label" fill="#0f172a" stroke="#f8fafc" stroke-width="3" paint-order="stroke" opacity="${opacity}">${escHtml(node.name)}</text>`
       );
     }
     parts.push(`</g>`);
@@ -931,8 +931,8 @@ export function renderRailSchematicSVG(schematicData, options = {}) {
     const note = msg(lang, "notToScale");
     parts.push(
       `<g data-layer="meta-badge" aria-hidden="true">` +
-      `<rect x="16" y="${height - 34}" width="215" height="22" rx="6" fill="#ffffff" fill-opacity="0.9" stroke="#cbd5e1" stroke-width="1"/>` +
-      `<text x="26" y="${height - 19}" font-family="system-ui,-apple-system,sans-serif" font-size="11" fill="#475569">${escHtml(note)}</text>` +
+      `<rect x="16" y="${height - 34}" width="215" height="22" rx="6" class="rail-map-dot rail-map-frame" fill="#ffffff" fill-opacity="0.9" stroke="#cbd5e1" stroke-width="1"/>` +
+      `<text x="26" y="${height - 19}" font-family="system-ui,-apple-system,sans-serif" font-size="11" class="rail-map-muted" fill="#475569">${escHtml(note)}</text>` +
       `</g>`
     );
   }

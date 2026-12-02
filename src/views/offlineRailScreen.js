@@ -106,8 +106,8 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
   root.className = "offline-rail-screen";
   root.innerHTML = `
     <h2 data-rail-title></h2>
-    <p role="status" data-rail-status></p>
-    <button type="button" data-rail-retry hidden></button>
+    <p class="alt" role="status" data-rail-status></p>
+    <button type="button" class="btn" data-rail-retry hidden></button>
     <div data-rail-content hidden>
       <div class="offline-rail-controls">
         <label><span data-rail-line-label></span><select data-rail-line></select></label>
