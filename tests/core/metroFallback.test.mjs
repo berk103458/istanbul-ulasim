@@ -1,5 +1,5 @@
-// Metro İstanbul API'si erişilemezken (Cloudflare 522 / zaman aşımı) hat ve istasyon listesi
-// yerel metro-ag.json'dan gelir; rota planlayıcının temel ağı da bu sayede kurulur.
+// Metro hat ve istasyon listesi yerel metro-ag.json'dan hemen gelir (canlı servis 522/zaman aşımı
+// verse de); canlı liste arka planda alınıp önbelleğe yazılır.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -29,7 +29,9 @@ test("Metro API düşükken hat ve istasyonlar yerel envanterden gelir", async (
   assert.ok(hatlar.some((h) => h.ad === "M2"));
   assert.equal(istasyonlar.length, metroAg.istasyonlar.length);
   assert.ok(istasyonlar.every((s) => Number.isFinite(s.lat) && Number.isFinite(s.lon)));
-  assert.ok(calls.some((u) => u.includes("proxy")), "önce canlı servis denenir");
+  // Yerel envanter beklemeden döner; canlı liste arka planda istenir (önbelleği tazelemek için).
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(calls.some((u) => u.includes("proxy")), "canlı servis arka planda denenir");
   // Diğer Metro uçları canlı kalır ve tanımlıdır.
   assert.equal(typeof API.metro.yonler, "function");
 });

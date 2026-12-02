@@ -477,12 +477,14 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   }
 
   function setIstanbulStops(stops, onSelect) {
-    const fc = buildStopsGeoJson(stops);
+    const fc = buildStopsGeoJson(stops, { slim: true });
     istanbulStopsLoaded = fc.features.length > 0;
     if (istanbulStopsLoaded) kesifKatmani.clearLayers();
     // Zoom eşikleri MAP_ZOOM sabitlerinden gelir (src/map/mapTokens.js).
     map.setStopClusterData?.(fc, {
       clusterRadius: 48,
+      // Tıklanan noktanın tam bilgisi: özellik kimliği - 1 bu dizideki sıradır.
+      stops,
       onStopClick: (stop) => {
         map.openPopup([stop.lat, stop.lon], stopMapPopup(stop, onSelect));
       },

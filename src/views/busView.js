@@ -12,6 +12,7 @@ import { TrafficEngine } from "../engines/trafficEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { esc, raw } from "../ui/html.js";
 import { stopWatchLabel } from "../app/notifications.js";
+import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { emptyState, button, chip, lineBadge, sectionHeader, statusPill } from "../ui/components/index.js";
 import { liveErrorBanner, liveErrorMessage, liveErrorPill } from "../ui/liveStatus.js";
 import { bas, metre, saat, renkKod, metrobusMu } from "../ui/format.js";
@@ -199,27 +200,38 @@ export function createBusView(S, mc, callbacks) {
       callbacks.onYukle(esc(hat), true);
       mc.aktifHatlarAyarla([hat]);
     }
+    // Hat sayfası durak listesini hemen gösterir; canlı konum, duyurular ve sefer saatleri en fazla
+    // bütçe kadar beklenir, geç gelen veri sayfayı bir kez yeniden çizer.
+    const geciken = () => {
+      const p2 = callbacks.sayfa();
+      if (no === callbacks.getCizimNo() && p2.tur === "hat" && p2.hat === hat) callbacks.panelYenile?.();
+    };
     const [v, hatDuyurular] = await Promise.all([
       mc.hatHazirla(hat),
-      API.iett.hatDuyurulari ? API.iett.hatDuyurulari(hat).catch(() => []) : Promise.resolve([]),
+      API.iett.hatDuyurulari
+        ? withinBudget(API.iett.hatDuyurulari(hat).catch(() => []), FIRST_PAINT_BUDGET_MS, [], geciken)
+        : Promise.resolve([]),
     ]);
     if (!v.otobusler || ilk) {
-      try {
-        const l = await API.iett.konum(hat);
-        mc.temizleCanliHata?.(hat);
-        mc.konumIsle(hat, l);
-      } catch (err) {
-        mc.kaydetCanliHata?.(hat, err);
-        if (!v.otobusler) v.otobusler = [];
-      }
+      const konum = API.iett.konum(hat).then(
+        (l) => {
+          mc.temizleCanliHata?.(hat);
+          mc.konumIsle(hat, l);
+        },
+        (err) => {
+          mc.kaydetCanliHata?.(hat, err);
+          if (!v.otobusler) v.otobusler = [];
+        },
+      );
+      await withinBudget(konum, FIRST_PAINT_BUDGET_MS, undefined, geciken);
     }
     if (no !== callbacks.getCizimNo()) return null;
     if (!v.seferler) {
-      try {
-        v.seferler = await API.iett.seferler(hat);
-      } catch {
-        v.seferler = {};
-      }
+      v.seferlerYukleniyor ||= API.iett.seferler(hat).then(
+        (seferler) => { v.seferler = seferler; },
+        () => { v.seferler = {}; },
+      ).finally(() => { v.seferlerYukleniyor = null; });
+      await withinBudget(v.seferlerYukleniyor, FIRST_PAINT_BUDGET_MS, undefined, geciken);
     }
 
     const yonler = Object.keys(v.duraklar).sort();
@@ -355,7 +367,7 @@ export function createBusView(S, mc, callbacks) {
         })
         .join("")}</div>`;
     } else {
-      html += `<div class="alt">${esc(t("bus.noSchedule"))}</div>`;
+      html += `<div class="alt">${esc(t(v.seferler ? "bus.noSchedule" : "bus.scheduleLoading"))}</div>`;
     }
     html += `</div>`;
 

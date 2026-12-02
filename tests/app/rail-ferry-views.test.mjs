@@ -5,6 +5,7 @@ import { MARMARAY_STATIONS } from "../../src/core/marmaray.js";
 import { getLang, setLang } from "../../src/i18n/index.js";
 import { createFerryView } from "../../src/views/ferryView.js";
 import { createRailView } from "../../src/views/railView.js";
+import { freezeTime } from "../fixtures/helpers.mjs";
 
 const callbacks = {
   onYukle() {},
@@ -66,6 +67,8 @@ test("raylı liste: gruplar i18n, satırlar gerçek düğme, Marmaray tek kaynak
 });
 
 test("Marmaray hattı ve istasyonu: li içinde düğme, sıra kimliğiyle açılır", async (t) => {
+  // Kalkışlar saate bağlıdır: Marmaray gece kapalıyken yön satırları çıkmaz. Gündüz saatine sabitle.
+  freezeTime(t);
   const lang = getLang();
   t.after(() => setLang(lang));
   setLang("tr");

@@ -947,7 +947,8 @@ export class TransitMap extends Evented {
         ) {
           const props = stopFeature.properties || {};
           const rawAci = Number(props.yonAci);
-          const stop = {
+          const full = this.stopClusterOptions.stops?.[Number(stopFeature.id) - 1];
+          const stop = full ? { ...full, lat: coords[1], lon: coords[0] } : {
             tur: props.tur || "otobus",
             ad: props.ad || "",
             kod: props.kod || "",

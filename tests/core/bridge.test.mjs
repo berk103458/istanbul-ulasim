@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 
-const { Bridge } = await import("../../src/core/bridge.js");
+const { Bridge, hostHealth } = await import("../../src/core/bridge.js");
+
+// Sunucu sağlık durumu modül düzeyindedir: bir testin işaretlediği kapalı sunucu ötekine sızmasın.
+beforeEach(() => hostHealth(true));
 
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0";
 

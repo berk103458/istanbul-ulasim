@@ -17,7 +17,7 @@ import { TUR_IKON, yerAdi } from "./shared.js";
 
 const ACCESSIBILITY_INPUT = "route-accessibility-preference";
 
-export function createRouteForm({ S, mc, callbacks, rotaBul }) {
+export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null }) {
   let yerAramaNo = 0;
   let yerAramaZaman = null;
   let secimAlani = null;
@@ -37,6 +37,12 @@ export function createRouteForm({ S, mc, callbacks, rotaBul }) {
       return callbacks.ciz();
     }
     yerAramaZaman = setTimeout(async () => {
+      // Yerel öneriler rota ağından gelir: ağ henüz kuruluyorsa (ilk açılış, yavaş ağ) önce o
+      // beklenir; aksi halde arama boş döner ve ağ hazır olunca da yenilenmezdi.
+      if (agHazirla && !S.ag && !S.agReady) {
+        await Promise.resolve().then(agHazirla).catch(() => {});
+        if (no !== yerAramaNo) return;
+      }
       let yerel = S.ag ? Plan.yerAra(S.ag, q, 8) : [];
       if (typeof RouteEngine?.searchPlaces === "function") {
         try {
