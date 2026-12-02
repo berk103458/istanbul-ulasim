@@ -28,6 +28,8 @@ function setup(t, { active = false, permission = "granted" } = {}) {
     createElement: () => ({
       dataset: {},
       appendChild: (el) => { if (el.textContent) shown.push(el.textContent); },
+      replaceChildren() {},
+      remove() {},
       setAttribute() {},
       classList: { add() {}, remove() {} },
     }),

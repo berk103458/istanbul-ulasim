@@ -48,7 +48,7 @@ test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri od
   const heading = screen.locator("h2");
   const line = screen.locator("[data-rail-line]");
   const station = screen.locator("[data-rail-station]");
-  const schematic = screen.locator(".rail-schematic-svg");
+  const schematic = page.locator('[data-rail-offline="on"]');
 
   await page.locator('#sekmeler [data-sekme="hatlar"]').press("Enter");
   await page.locator('#altSekmeler [data-sekme="rayli"]').press("Enter");
@@ -67,6 +67,11 @@ test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri od
   const selectedStation = await station.inputValue();
   expect(selectedStation).toBeTruthy();
   await expect(screen.locator(".rail-guide-card")).toBeVisible();
+  // Lines and stations are drawn on the main map (no white SVG box in the panel); the selection
+  // drives the map.
+  await expect(screen.locator("svg")).toHaveCount(0);
+  await expect(schematic).toHaveAttribute("data-rail-map-station", selectedStation);
+  await expect(schematic).toHaveAttribute("data-rail-map-line", await line.inputValue());
 
   // Language switch offline keeps the selection (the settings dialog chunk is precached).
   for (const [lang, title] of [["en", "Offline rail network"], ["tr", "Çevrimdışı raylı sistem"]]) {
@@ -80,6 +85,8 @@ test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri od
   // Back returns focus to the entry button; reopening mounts a fresh screen.
   await page.locator("#icerik [data-geri]").press("Enter");
   await expect(screen).toHaveCount(0);
+  // Leaving the screen removes the rail layers from the main map.
+  await expect(schematic).toHaveCount(0);
   await expect(entry).toBeFocused();
   await entry.press("Space");
   await expect(schematic).toBeVisible();

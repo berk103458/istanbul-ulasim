@@ -127,11 +127,15 @@ test("rota kartı: asıl eylem gerçek düğme, kart data-rota kancasını taş�
 
   assert.match(card, /^<div class="kart tik rota-kart-oneri" data-rota="0">/);
   assert.doesNotMatch(html, /role="button"|tabindex=/);
-  const button = /<button type="button" class="u-justify-between bas kart-dugme" data-kart-ac="0" aria-describedby="rotaOzet0">([\s\S]*?)<\/button>/.exec(card);
-  assert.ok(button, "kartın başlığı gerçek <button>");
-  assert.match(button[1], /<span class="zincir">[\s\S]*500T[\s\S]*<span class="sure yakin">40 dk<\/span>/);
+  // Kartın asıl eylemi gerçek <button>; erişilebilir adı bacak zincirini ve süreyi okur.
+  const button = /<button type="button" class="kart-dugme rota-kart-ac" data-kart-ac="0" aria-label="([^"]*)" aria-describedby="rotaOzet0">([\s\S]*?)<\/button>/.exec(card);
+  assert.ok(button, "kartın asıl eylemi gerçek <button>");
+  assert.match(button[1], /500T/);
+  assert.match(button[2], /<span class="sure yakin">40 dk<\/span>/);
+  // Hat rozeti düğmesi kart düğmesinin kardeşidir (iç içe değil) ve hat sayfasını açar.
+  assert.match(card, /<span class="zincir">[\s\S]*<button type="button" class="rozet-tikla" data-hat="500T"/);
   // Düğme içinde yalnız ifade (phrasing) içeriği ve başka denetim yok.
-  assert.doesNotMatch(button[1], /<div\b/);
+  assert.doesNotMatch(button[2], /<div\b|<button\b/);
   assertNoNestedControls(html, "rota sonuçlarında iç içe denetim olmamalı");
   // data-kart-ac olay kancası değil (yeniden çizimde odak geri yüklenir): tıklama karta düşer.
   assert.doesNotMatch(fs.readFileSync(new URL("../../src/app/viewEvents.js", import.meta.url), "utf8"), /data-kart-ac/);
@@ -164,16 +168,12 @@ test("modal başlıkları h2: sayfa h1 → modal h2 sırası atlamaz", () => {
   }
 });
 
-test("görünümlerde role=\"button\" yalnız SVG şema düğümünde kalır", () => {
-  for (const file of ["src/views/nearbyView.js", "src/views/busView.js", "src/views/route/results.js"]) {
+test("görünümlerde role=\"button\" kalmaz; raylı şema ana haritada çizilir", () => {
+  for (const file of ["src/views/nearbyView.js", "src/views/busView.js", "src/views/route/results.js", "src/ui/railSchematic.js"]) {
     assert.doesNotMatch(read(file), /role="button"/, file);
   }
-  const rail = read("src/ui/railSchematic.js");
-  assert.equal(rail.match(/role="button" tabindex=/g)?.length, 1);
-  assert.match(rail, /data-schematic-node="[^"]+"[^`]*role="button" tabindex="0" aria-label=/);
-  // Çevrimdışı ekran düğümleri Tab sırasından çıkarır ama odaklanabilir bırakır.
-  assert.match(read("src/views/offlineRailScreen.js"), /node\.setAttribute\("tabindex", "-1"\)/);
-  assert.doesNotMatch(read("src/views/offlineRailScreen.js"), /removeAttribute\("tabindex"\)/);
+  // Çevrimdışı raylı ekranında istasyon seçimi yerel <select> ile klavyeden yapılır.
+  assert.match(read("src/views/offlineRailScreen.js"), /<select data-rail-station>/);
   // SVG öğesinde .click() yoktur: genel klavye etkinleştirici onu atlar.
   assert.match(read("src/views/a11y.js"), /if \(typeof btn\.click !== "function"\) return;/);
 });

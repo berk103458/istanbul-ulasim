@@ -1,3 +1,4 @@
+import { perfMark } from "../core/perfMarks.js";
 import { getLang, t } from "../i18n/index.js";
 import { announcedLiveRegions, muteRepeatedLiveRegions } from "../ui/liveRegions.js";
 import { syncPageTitle } from "../ui/pageTitle.js";
@@ -75,6 +76,10 @@ function railSchematicEntry() {
   return `<button type="button" class="btn" data-ray-sema>${esc(t("rail.offlineSchematic"))}</button>`;
 }
 
+// Containers whose data-* key identifies a list item; an inner button's focus is restored by
+// finding the same container after a redraw.
+const KEYED_HOSTS = "[data-yakin-durak],[data-rota],[data-hat],[data-durak],[data-ist],[data-rhat],[data-vhat],[data-kayitli]";
+
 export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
   const { nearbyView, routeView, busView, railView, offlineRailView, ferryView, disruptionView } = views;
   let cizimNo = 0;
@@ -144,12 +149,12 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         }
 
         onYukle(esc(t("rail.title")), true);
-        const { mountOfflineRailScreen } = await offlineRailView.get();
+        const { mountOfflineRailScreen, createRailOfflineLayer } = await offlineRailView.get();
         if (no !== cizimNo) return;
         const host = document.createElement("div");
         ic.innerHTML = baslikHTML(esc(t("rail.title")), true);
         ic.append(host);
-        offlineRail = mountOfflineRailScreen(host, { lang: getLang() });
+        offlineRail = mountOfflineRailScreen(host, { lang: getLang(), mapLayer: createRailOfflineLayer(mc) });
         syncPageTitle(p);
         const heading = host.querySelector("h2");
         heading.tabIndex = -1;
@@ -163,15 +168,26 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       const aktif = document.activeElement;
       const id = aktif && aktif.id;
       const pos = aktif && aktif.selectionStart;
-      const focusAttrs = !sayfaDegisti && !id && ic.contains(aktif)
-        ? [...aktif.attributes].filter(({ name }) => name.startsWith("data-"))
-        : [];
+      // Focus restore key: the focused element's own data-* attributes, or (for an inner
+      // button such as a card's main action) its nearest ancestor's plus its position there.
+      const dataAttrs = (el) => [...el.attributes].filter(({ name }) => name.startsWith("data-"));
+      const focusHost = !sayfaDegisti && !id && ic.contains(aktif)
+        ? (dataAttrs(aktif).length ? aktif : aktif.closest(KEYED_HOSTS))
+        : null;
+      const focusAttrs = focusHost && ic.contains(focusHost) ? dataAttrs(focusHost) : [];
+      const focusInner = focusHost && focusHost !== aktif
+        ? [...focusHost.querySelectorAll("button, a[href], [tabindex]")].indexOf(aktif)
+        : -1;
+      const scrollTop = sayfaDegisti ? 0 : ic.scrollTop;
 
       // Aynı sayfanın yenilenmesinde değişmeyen durum/hata kutuları yeniden duyurulmasın.
       const announced = sayfaDegisti ? null : announcedLiveRegions(ic);
       ic.innerHTML = pwaInstall.renderBanner() + html;
       muteRepeatedLiveRegions(ic, announced);
+      // Same-page redraw (live refresh, toggles): keep the reader's place.
+      if (!sayfaDegisti && scrollTop && ic.scrollTop !== scrollTop) ic.scrollTop = scrollTop;
       syncPageTitle(p);
+      if (p.tur === "yakin" && ic.querySelector(".nearby-stops .liste")) perfMark("app:nearby-first-list");
       if (p.tur === "rdetay") {
         const summary = ic.querySelector(".route-result-summary");
         document.querySelector("#routeMapSummary").replaceChildren(...(summary ? [summary.cloneNode(true)] : []));
@@ -202,9 +218,12 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       } else if (focusAttrs.length) {
         const [first] = focusAttrs;
         const replacement = [...ic.querySelectorAll(`[${first.name}]`)].find((el) =>
-          el.tabIndex >= 0 && focusAttrs.every(({ name, value }) => el.getAttribute(name) === value)
+          (focusInner >= 0 || el.tabIndex >= 0) && focusAttrs.every(({ name, value }) => el.getAttribute(name) === value)
         );
-        replacement?.focus({ preventScroll: true });
+        const inner = replacement && focusInner >= 0
+          ? replacement.querySelectorAll("button, a[href], [tabindex]")[focusInner]
+          : null;
+        (inner || (replacement?.tabIndex >= 0 ? replacement : null))?.focus({ preventScroll: true });
       }
     } catch (e) {
       if (no !== cizimNo) return;

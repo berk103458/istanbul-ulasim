@@ -211,6 +211,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     appearance = { theme, colorMode };
     tokCache = null;
     updateBaseLayer();
+    map.fire?.("appearancechange", { theme, colorMode });
   }
 
   function mountStopMap(container, stop) {
@@ -267,6 +268,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   const aracKatmani = mapGraphics.layerGroup().addTo(map);
   const durakKatmani = mapGraphics.layerGroup();
   const hedefKatmani = mapGraphics.layerGroup().addTo(map);
+  // Rota detayında adımdaki durak adına dokununca gösterilen tek işaretçi.
+  const rotaDurakKatmani = mapGraphics.layerGroup().addTo(map);
 
   const hedefGor = new Set();
   const hedefAdlar = [];
@@ -281,6 +284,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   let takipArac = null;
   let trackingFocusActive = false;
   let lineFocus = null;
+  // Çevrimdışı raylı sistem ekranı açıkken (raysem) keşif katmanları da gizlenir.
+  let railMode = false;
+  let railFocusPoint = null;
+  let discoveryHidden = false;
 
   function kaydetCanliHata(hat, err) {
     if (!hat) return false;
@@ -320,10 +327,12 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     btn.textContent = active ? t("bus.following") : t("bus.followMap");
   }
 
-  function applyTrackingVisibility(active) {
-    const next = Boolean(active);
-    if (next === trackingFocusActive) return;
-    trackingFocusActive = next;
+  // Durak kümeleri ve keşif katmanlarının görünürlüğünün TEK sahibi: hat odağı veya
+  // raylı sistem modu açıkken gizlenir, ikisi de kapanınca geri gelir.
+  function syncDiscoveryVisibility() {
+    const next = trackingFocusActive || railMode;
+    if (next === discoveryHidden) return;
+    discoveryHidden = next;
     map.setStopClustersVisible?.(!next);
     if (next) {
       for (const layer of hiddenInTracking) {
@@ -338,7 +347,28 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       if (S.wifi) wifiCiz();
       if (S.filoRadar) filoRadarCiz();
     }
+  }
+
+  function applyTrackingVisibility(active) {
+    const next = Boolean(active);
+    if (next === trackingFocusActive) return;
+    trackingFocusActive = next;
+    syncDiscoveryVisibility();
     zoomAyarla();
+  }
+
+  /**
+   * Çevrimdışı raylı sistem modu: raylı katmanların sahibi (railOfflineLayer) açıp kapatır.
+   * "railmodechange" olayıyla pilot katmanlar da gizlenir. Kapanınca odak noktası silinir.
+   */
+  function setRailMode(active) {
+    const next = Boolean(active);
+    if (!next) railFocusPoint = null;
+    if (next === railMode) return;
+    railMode = next;
+    syncDiscoveryVisibility();
+    map.setOfflineNoticeHidden?.(next);
+    map.fire?.("railmodechange", { active: next });
   }
 
   // Sürükleme yalnız kamera takibini bırakır; hat odağı (izolasyon) açık kalır.
@@ -379,6 +409,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   function haritaTemizle() {
     katman.clearLayers();
+    rotaDurakKatmani.clearLayers();
     kesifKatmani.clearLayers();
     durakKatmani.clearLayers();
     hedefKatmani.clearLayers();
@@ -578,6 +609,31 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
     el.appendChild(wrap);
     return el;
+  }
+
+  /**
+   * Rota adımındaki durağı haritada gösterir: önceki işaretçi kalkar, harita durağa gider ve
+   * ad + hat bilgili açılır pencere açılır. Rota çizgisi ve bacak vurgusu yerinde kalır.
+   */
+  function rotaDurakGoster(d, { hat = "", renk } = {}) {
+    if (!d || !Number.isFinite(d.lat) || !Number.isFinite(d.lon)) return;
+    rotaDurakKatmani.clearLayers();
+    const ll = [d.lat, d.lon];
+    mapGraphics.circleMarker(ll, {
+      radius: 9,
+      color: tok().pinStroke,
+      weight: 3,
+      fillColor: renk || tok().highlight,
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(rotaDurakKatmani);
+    map.setView(ll, Math.max(map.getZoom(), 16));
+    const el = document.createElement("div");
+    el.className = "stop-map-popup";
+    el.innerHTML =
+      `<div class="stop-map-popup-title">${esc(bas(d.ad || ""))}</div>` +
+      (hat ? `<div class="stop-map-popup-meta">${esc(hat)}</div>` : "");
+    map.openPopup(ll, el);
   }
 
   function durakIsaretle(hat, d, renk) {
@@ -1774,6 +1830,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     durakPopup,
     stopMapPopup,
     durakIsaretle,
+    rotaDurakGoster,
     guzergahCiz,
     hatHazirla,
     konumIsle,
@@ -1817,6 +1874,14 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     exitLineFocus,
     refreshLineFocus,
     getLineFocus,
+    setRailMode,
+    isRailMode: () => railMode,
+    /** Seçili raylı istasyon; bottom sheet bu noktayı görünür tutar (getFocus). */
+    setRailFocusPoint: (point) => {
+      railFocusPoint = railMode && point ? point : null;
+    },
+    getRailFocusPoint: () => railFocusPoint,
+    getMapTokens: () => tok(),
     aracOdakla,
   };
 }

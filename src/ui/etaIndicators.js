@@ -111,8 +111,8 @@ export function describeEtaTrust(eta, opts = {}) {
   const rawDurum = VALID_DURUM.has(eta?.durumKod) ? eta.durumKod : null;
   const rawGuven = VALID_GUVEN.has(eta?.guven) ? eta.guven : null;
 
-  // Missing ETA value completely
-  if (!eta || rawDakika == null) {
+  // Missing ETA value completely (or a variant-route bus whose minutes are not trustworthy)
+  if (!eta || rawDakika == null || eta.dakikaGuvenilmez) {
     return {
       mode: "missing",
       isLive: false,
@@ -130,7 +130,7 @@ export function describeEtaTrust(eta, opts = {}) {
       rowClass: "eta-eksik",
       cardClass: "eksik-kart",
       canSurgicalUpdate: false,
-      notice: t("eta.dataMissing"),
+      notice: eta?.dakikaGuvenilmez ? t("eta.variantNotice") : t("eta.dataMissing"),
     };
   }
 

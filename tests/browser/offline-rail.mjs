@@ -79,7 +79,7 @@ try {
   const heading = screen.locator("h2");
   const line = screen.locator("[data-rail-line]");
   const station = screen.locator("[data-rail-station]");
-  const schematic = screen.locator(".rail-schematic-svg");
+  const schematic = page.locator('[data-rail-offline="on"]');
   const railTab = page.locator('#sekmeler [data-sekme="rayli"]');
   const disruptionTab = page.locator('#sekmeler [data-sekme="kesinti"]');
   const sea = page.locator('[data-pilot-toggle="deniz"]');

@@ -13,8 +13,10 @@ export function formatTL(value) {
   return Number.isFinite(value) ? Number(value).toFixed(2) : null;
 }
 
+/** Kart tipi seçilmemişse (null) ücret tam tarifeyle hesaplanır, çipler basılı görünmez. */
 export function summarizeRouteFare(route, options = {}) {
-  const card = FARE_CARD_TYPES.includes(options.kartTipi) ? options.kartTipi : "tam";
+  const selectedCard = FARE_CARD_TYPES.includes(options.kartTipi) ? options.kartTipi : null;
+  const card = selectedCard || "tam";
   const raw =
     typeof Plan.ucretHesapla === "function"
       ? Plan.ucretHesapla(route, { ...options, kartTipi: card })
@@ -23,6 +25,7 @@ export function summarizeRouteFare(route, options = {}) {
   if (!raw || typeof raw !== "object") {
     return {
       card,
+      selectedCard,
       isComplete: false,
       hasVerifiedLegs: false,
       verifiedSelectedTL: null,
@@ -77,6 +80,7 @@ export function summarizeRouteFare(route, options = {}) {
 
   return {
     card,
+    selectedCard,
     isComplete,
     hasVerifiedLegs,
     verifiedSelectedTL,
@@ -100,8 +104,9 @@ export function summarizeRouteFare(route, options = {}) {
   };
 }
 
+/** Kart tipi çipleri. Etkin çipe yeniden basmak seçimi kaldırır (activeCard null: hiçbiri basılı değil). */
 export function renderCardTypeSelectorHTML(activeCard) {
-  const card = FARE_CARD_TYPES.includes(activeCard) ? activeCard : "tam";
+  const card = FARE_CARD_TYPES.includes(activeCard) ? activeCard : null;
   return `
     <div class="ucret-kart-bar" id="ucretKartSecici" role="group" aria-label="${esc(t("route.fareCardAria"))}">
       ${FARE_CARD_TYPES.map(
@@ -220,8 +225,9 @@ export function renderFareDetailCardHTML(summary) {
       <div class="ucret-detay-baslik">
         <div class="bas">${iconSvg("card", 16)} <span>${esc(t("route.fareBreakdownTitle"))}</span></div>
         ${tariffBadge}
+        <button type="button" class="btn kucuk" data-ucret-gizle aria-controls="rotaUcretKart">${esc(t("route.fareHide"))}</button>
       </div>
-      ${renderCardTypeSelectorHTML(summary.card)}
+      ${renderCardTypeSelectorHTML(summary.selectedCard)}
       ${renderFareSummaryInlineHTML(summary)}
       ${maviKartHTML}
       ${legRows}
@@ -229,12 +235,27 @@ export function renderFareDetailCardHTML(summary) {
     </div>`;
 }
 
+/** Ücret özeti gizliyken detayda kalan tek satır: özeti geri açan düğme. */
+export function renderFareHiddenHTML() {
+  return `
+    <div class="kart ucret-detay-kart ucret-gizli" id="rotaUcretKart">
+      <button type="button" class="btn kucuk" data-ucret-goster>${iconSvg("card", 14)} ${esc(t("route.fareShow"))}</button>
+    </div>`;
+}
+
+/**
+ * Ücret özeti gizliyken sonuç kartlarında kalan tek tutar (rota fiyatsız kalmasın diye):
+ * doğrulanmış toplam varsa o, yoksa hiçbir şey.
+ */
+export function renderFareTotalBadgeHTML(summary) {
+  const tl = summary.isComplete ? formatTL(summary.verifiedSelectedTL) : null;
+  return tl ? `<div class="ucret-ozet-satir"><span class="ucret-tutar">${esc(t("route.fareTotal", { tl }))}</span></div>` : "";
+}
+
 /** Uygulama durumundaki (S.kartTipi) kart tipine göre rota ücret özetini üreten yardımcıyı döndürür. */
 export function createRouteFare(S) {
   function routeFare(r) {
-    const kartTipi = FARE_CARD_TYPES.includes(S.kartTipi) ? S.kartTipi : "tam";
-    const summary = summarizeRouteFare(r, { kartTipi });
-    return summary;
+    return summarizeRouteFare(r, { kartTipi: S.kartTipi });
   }
 
   return routeFare;

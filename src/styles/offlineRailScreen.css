@@ -79,42 +79,6 @@
   gap: 0.5rem;
 }
 
-.offline-rail-screen .rail-schematic-stage {
-  margin-block-start: 0.5rem;
-  overflow: hidden;
-  border: 1px solid var(--rail-map-frame);
-  border-radius: var(--radius-sm);
-  background: var(--rail-map-bg);
-}
-
-/* Şema renkleri: SVG sunum özniteliklerini tasarım değişkenleriyle ez. */
-.rail-schematic-svg .rail-map-bg { fill: var(--rail-map-bg); }
-.rail-schematic-svg .rail-map-frame { stroke: var(--rail-map-frame); }
-.rail-schematic-svg .rail-map-ink { fill: var(--rail-map-ink); }
-.rail-schematic-svg .rail-map-muted { fill: var(--rail-map-muted); }
-.rail-schematic-svg .rail-map-water { fill: var(--rail-map-water); }
-.rail-schematic-svg .rail-map-water-line { stroke: var(--rail-map-water-line); }
-.rail-schematic-svg .rail-map-link { stroke: var(--rail-map-link); }
-.rail-schematic-svg .rail-map-link-dash { stroke: var(--rail-map-node); }
-.rail-schematic-svg .rail-map-dot { fill: var(--rail-map-node); }
-.rail-schematic-svg .rail-map-ring { stroke: var(--rail-map-ink); }
-.rail-schematic-svg .rail-map-label { fill: var(--rail-map-ink); stroke: var(--rail-map-bg); }
-.rail-schematic-svg .rail-node:focus-visible { outline: 2px solid var(--odak); outline-offset: 2px; }
-
-.offline-rail-screen .rail-schematic-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.offline-rail-screen .rail-node {
-  cursor: pointer;
-}
-
-.offline-rail-screen .rail-schematic-svg [data-layer="labels"] {
-  pointer-events: none;
-}
-
 .offline-rail-screen .rail-guide-card {
   display: grid;
   gap: 0.625rem;
