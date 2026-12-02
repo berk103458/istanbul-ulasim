@@ -13,19 +13,14 @@ import { createJourneyPanel } from "../ui/journeyPanel.js";
 import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc } from "../ui/html.js";
-import { emptyState, statusPill } from "../ui/components/index.js";
-import { metre, saat } from "../ui/format.js";
-import { bindKeyboardActivators, safeColor } from "./a11y.js";
-import {
-  createRouteFare,
-  renderCardTypeSelectorHTML,
-  renderFareSummaryInlineHTML,
-} from "./route/fare.js";
+import { bindKeyboardActivators } from "./a11y.js";
+import { createRouteFare } from "./route/fare.js";
 import { createRouteDetail } from "./route/detail.js";
 import { createRouteNetwork } from "./route/network.js";
 import { createRouteRefiner } from "./route/refine.js";
+import { createRouteResults } from "./route/results.js";
 import { createRouteSearch } from "./route/search.js";
-import { TUR_IKON, accessibilityHTML, yerAdi, zincirHTML } from "./route/shared.js";
+import { TUR_IKON, yerAdi } from "./route/shared.js";
 
 export {
   FARE_CARD_TYPES,
@@ -159,6 +154,7 @@ export function createRouteView(S, mc, callbacks) {
     S, mc, callbacks, network, refiner,
     isAccessibilityPreferred: () => accessibilityPreference,
   });
+  const { resultsHTML } = createRouteResults({ S, mc, routeFare });
   const { renderDetail, shareRoute } = createRouteDetail({ S, mc, callbacks, routeFare });
 
   function yerAramaYap() {
@@ -249,94 +245,6 @@ export function createRouteView(S, mc, callbacks) {
     document.activeElement?.blur?.();
     callbacks.ciz(true);
     if (R.nereden && R.nereye) rotaBul();
-  }
-
-  function filtreleSirala(sonuclar, filtre) {
-    const gecerli = (sonuclar || []).filter((r) => !r.gecersiz);
-    const gecersiz = (sonuclar || []).filter((r) => r.gecersiz);
-    const kopya = gecerli.slice();
-    const ti = mc.getTrafikIndeks?.()?.TI ?? 45;
-    const trafficFactor = 1 + Math.max(0, (ti - 40) / 100);
-
-    if (filtre === "cheapest") {
-      kopya.sort((a, b) => {
-        const fa = routeFare(a);
-        const fb = routeFare(b);
-        if (fa.sortTL !== fb.sortTL) return fa.sortTL - fb.sortTL;
-        if (fa.rankingFloorTL !== fb.rankingFloorTL) return fa.rankingFloorTL - fb.rankingFloorTL;
-        return a.sure - b.sure;
-      });
-      return kopya.concat(gecersiz);
-    }
-
-    if (typeof Plan.puanla === "function" && filtre !== "onerilen") {
-      kopya.sort((a, b) => Plan.puanla(a, filtre, trafficFactor) - Plan.puanla(b, filtre, trafficFactor));
-      return kopya.concat(gecersiz);
-    }
-
-    const waitMin = (r) => (r.bacaklar || []).reduce((s, b) => s + (b.bekleme || 0), 0);
-    const roadShare = (r) =>
-      (r.bacaklar || []).filter((b) => b.tur === "otobus").reduce((s, b) => s + (b.varis - b.kalkis), 0);
-
-    if (filtre === "fastest" || filtre === "hizli") kopya.sort((a, b) => a.sure - b.sure);
-    else if (filtre === "fewest_transfers" || filtre === "az_aktarma") kopya.sort((a, b) => a.aktarma - b.aktarma || a.sure - b.sure);
-    else if (filtre === "least_walking" || filtre === "az_yuru") kopya.sort((a, b) => a.yurumeM - b.yurumeM || a.sure - b.sure);
-    else if (filtre === "least_waiting") kopya.sort((a, b) => waitMin(a) - waitMin(b) || a.sure - b.sure);
-    else if (filtre === "traffic_resilient") kopya.sort((a, b) => roadShare(a) - roadShare(b) || a.sure - b.sure);
-    return kopya.concat(gecersiz);
-  }
-  /** Bacakların süresiyle orantılı, hat/tür renkli şerit (yürüme kesik çizgili). */
-  function bacakSeridiHTML(r) {
-    const toplam = r.bacaklar.reduce((s, b) => s + Math.max(0, b.varis - b.kalkis), 0);
-    if (!toplam) return "";
-    const parcalar = r.bacaklar
-      .map((b) => {
-        const pay = Math.max(3, Math.round(((b.varis - b.kalkis) / toplam) * 100));
-        return b.tur === "yuru"
-          ? `<span class="rota-serit-yuru" style="--w:${pay}"></span>`
-          : `<span style="--w:${pay};--bg:${esc(safeColor(b.renk))}"></span>`;
-      })
-      .join("");
-    return `<div class="rota-serit" aria-hidden="true">${parcalar}</div>`;
-  }
-
-  function rotaKart(r, i) {
-    if (r.gecersiz) {
-      return `
-        <div class="u-o-55 kart">
-          <div class="bas"><span class="sure tarife">${esc(t("route.noService"))}</span>${zincirHTML(r)}</div>
-          <div class="alt">${esc(r.gecersiz)}</div>
-        </div>`;
-    }
-    const ilkBinis = r.bacaklar.find((b) => b.tur !== "yuru");
-    const ilkYuru = r.bacaklar[0]?.tur === "yuru" ? r.bacaklar[0].varis - r.bacaklar[0].kalkis : 0;
-    const cikis = ilkBinis ? ilkBinis.kalkis - ilkYuru : r.kalkis;
-    const gece = ilkBinis && cikis - r.kalkis > 40;
-    const yolculuk = r.varis - (gece ? cikis : r.kalkis);
-    const ilkB = r.bacaklar.find((x) => x.tur !== "yuru");
-    const fare = routeFare(r);
-    const minUnit = esc(t("unit.minShort"));
-    const canli = r.canli
-      ? `<div class="alt">${ilkB?.kaynak === "canlı" ? `<span class="canli">${esc(t("common.live"))}</span>` : iconSvg("clock", 13)} ${esc(r.canli)}</div>`
-      : "";
-
-    const enIyi = i === 0;
-    return `
-      <div class="kart tik${enIyi ? " rota-kart-oneri" : ""}" role="button" tabindex="0" data-rota="${i}">
-        ${enIyi ? `<div class="rota-oneri-etiket">${statusPill({ kind: "bilgi", text: t("route.recommended") })}</div>` : ""}
-        <div class="u-justify-between bas">
-          <div class="u-grow u-min-w-0">${zincirHTML(r)}</div>
-          <span class="sure ${i === 0 && !gece ? "yakin" : ""}">${gece ? saat(cikis) : `${Math.round(r.sure)} ${minUnit}`}</span>
-        </div>
-        <div class="alt">
-          ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
-          <b class="u-ink">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma })) : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`}
-        </div>
-        ${bacakSeridiHTML(r)}
-        ${renderFareSummaryInlineHTML(fare)}
-        ${accessibilityHTML(r, true)}
-        ${canli}
-      </div>`;
   }
 
   async function render(p, ilk) {
@@ -436,55 +344,7 @@ export function createRouteView(S, mc, callbacks) {
     }
 
     if (R.nereden && R.nereye && !R.aktif) {
-      html += `<button type="button" class="u-w-full u-mb-10 btn birincil" data-rotabul>${iconSvg("rota", 18)} ${esc(t("route.findBtn"))}</button>`;
-      if (R.durum) html += `<div class="u-mb-8 alt">${esc(R.durum)}</div>`;
-      if (R.sonuclar) {
-        const filtre = R.filtre || "onerilen";
-        const criteriaKeys = [
-          "onerilen",
-          "fastest",
-          "fewest_transfers",
-          "least_walking",
-          "least_waiting",
-          "cheapest",
-          "traffic_resilient",
-        ];
-        html += `
-          <div class="cip-satir" role="group" aria-label="${esc(t("route.sortAria"))}">
-            ${criteriaKeys
-              .map(
-                (k) =>
-                  `<button type="button" class="cip ${filtre === k ? "aktif" : ""}" data-rfiltre="${k}" aria-pressed="${filtre === k ? "true" : "false"}">${esc(t(`route.criteria.${k}`))}</button>`
-              )
-              .join("")}
-          </div>`;
-
-        html += renderCardTypeSelectorHTML(S.kartTipi || "tam");
-
-        const sirali = filtreleSirala(R.sonuclar, filtre);
-        R.gosterilenSonuclar = sirali;
-
-        const gecerliler = sirali.filter((x) => !x.gecersiz);
-        if (gecerliler.length > 1) {
-          const minDk = Math.round(Math.min(...gecerliler.map((x) => x.sure)));
-          const minTr = Math.min(...gecerliler.map((x) => x.aktarma || 0));
-          const verifiedFares = gecerliler
-            .map((x) => routeFare(x))
-            .filter((f) => f.isComplete && Number.isFinite(f.verifiedSelectedTL));
-          if (verifiedFares.length) {
-            const minTl = Math.min(...verifiedFares.map((f) => f.verifiedSelectedTL)).toFixed(2);
-            html += `<div class="karsilastirma-serit">${esc(t("route.compareStrip", { min: minDk, tr: minTr, tl: minTl }))}</div>`;
-          } else {
-            html += `<div class="karsilastirma-serit">${esc(t("route.compareStripIncomplete", { min: minDk, tr: minTr }))}</div>`;
-          }
-        }
-
-        if (!sirali.length) {
-          html += `${emptyState({ message: t("route.noResults") })}`;
-        } else {
-          html += `<div class="liste">${sirali.map((r, i) => rotaKart(r, i)).join("")}</div>`;
-        }
-      }
+      html += resultsHTML();
     } else if (!R.aktif) {
       html += `<div class="alt">${esc(t("route.emptyHint"))}</div>`;
     }
