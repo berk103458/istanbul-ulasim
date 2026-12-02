@@ -88,6 +88,8 @@ const BASE_STRINGS = {
     "disruption.night.ferrySeason": "Şehir Hatları sezon duyurusu",
     "disruption.night.seasonUnknown": "Bu hizmet günü için doğrulanmış gece tarifesi yok.",
     "map.regionLabel": "İstanbul ulaşım haritası",
+    "map.toolsLabel": "Harita araçları",
+    "map.controlsLabel": "Harita kontrolleri",
     "map.isparkTitle": "İSPARK Otoparklar",
     "map.layersTitle": "Harita ve Görünüm",
     "map.locationTitle": "Konumum",
@@ -137,8 +139,6 @@ const BASE_STRINGS = {
     "nearby.atStopHeading": "Şu an {ad} durağındasın",
     "nearby.atStopHeadingDir": "Şu an {ad} durağındasın · {dir}",
     "nearby.atStopBadge": "Bulunduğun durak · {m}",
-    "nearby.atStopAria": "Şu an {ad} durağındasın — durak detayını aç",
-    "nearby.atStopAriaDir": "Şu an {ad} durağındasın · {dir} — durak detayını aç",
     "nearby.tapStopDetail": "Durak detayını aç",
     "nearby.nearestStopSummary": "En yakın durak: {ad} · {m}",
     "nearby.nearestStopSummaryDir": "En yakın durak: {ad} · {dir} · {m}",
@@ -766,6 +766,8 @@ const BASE_STRINGS = {
     "disruption.night.ferrySeason": "Şehir Hatları seasonal timetable announcement",
     "disruption.night.seasonUnknown": "No verified night timetable for this service day.",
     "map.regionLabel": "Istanbul transit map",
+    "map.toolsLabel": "Map tools",
+    "map.controlsLabel": "Map controls",
     "map.isparkTitle": "İSPARK Parking",
     "map.layersTitle": "Map & Appearance",
     "map.locationTitle": "My Location",
@@ -815,8 +817,6 @@ const BASE_STRINGS = {
     "nearby.atStopHeading": "You're at {ad} stop",
     "nearby.atStopHeadingDir": "You're at {ad} stop · {dir}",
     "nearby.atStopBadge": "Current stop · {m}",
-    "nearby.atStopAria": "You're at {ad} stop — open stop details",
-    "nearby.atStopAriaDir": "You're at {ad} stop · {dir} — open stop details",
     "nearby.tapStopDetail": "Open stop details",
     "nearby.nearestStopSummary": "Nearest stop: {ad} · {m}",
     "nearby.nearestStopSummaryDir": "Nearest stop: {ad} · {dir} · {m}",
@@ -1412,6 +1412,8 @@ function syncDomLang() {
 
   setLabel("#sekmeler", "nav.mainMenu", false);
   setLabel("#harita", "map.regionLabel", false);
+  setLabel("#haritaAraclar", "map.toolsLabel", false);
+  setLabel(".harita-ust-sag", "map.controlsLabel", false);
   setLabel("#panel", "panel.regionLabel", false);
   // Tutamak etiketi panelin durumunu söyler (src/app/bottomSheet.js aynı anahtarları kullanır).
   const sheet = document.body?.dataset?.sheet;

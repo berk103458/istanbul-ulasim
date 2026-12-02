@@ -242,7 +242,8 @@ try {
       lang === "en" ? /Scheduled 12:10/ : /Tarife 12:10/,
     );
     assert.equal(await page.locator("[data-rota] .canli").count(), 0);
-    await page.locator("[data-rota]").filter({ hasText: "T1" }).first().focus();
+    // Kartın klavye hedefi içindeki gerçek düğmedir (Faz 9).
+    await page.locator("[data-rota]").filter({ hasText: "T1" }).first().locator("button.kart-dugme").focus();
     await page.keyboard.press("Enter");
     const back = page.locator("[data-geri]:visible");
     await back.waitFor();

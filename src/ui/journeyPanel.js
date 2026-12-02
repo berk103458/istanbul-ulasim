@@ -11,6 +11,7 @@ import { Bridge } from "../core/bridge.js";
 import { Core } from "../core/geo.js";
 import { getLang as defaultGetLang, hasKey, t } from "../i18n/index.js";
 import { iconSvg } from "./icons.js";
+import { announcedLiveRegions, muteRepeatedLiveRegions } from "./liveRegions.js";
 import { esc as escHtml, raw } from "./html.js";
 import { button, chip, lineBadge, skeleton, statusPill } from "./components/index.js";
 
@@ -924,7 +925,10 @@ export function createJourneyPanel(options = {}) {
       const focusDesc = captureFocusDescriptor();
       // Yeniden çizim <details> yardımını kapatmasın: açık durumu taşı.
       const helpOpen = container.querySelector?.("[data-jp-alert-help]")?.open === true;
+      // Her konum güncellemesinde baştan çizilir: aynı bildirim/alarm tekrar okunmasın.
+      const announced = announcedLiveRegions(container);
       container.innerHTML = renderJourneyPanelHTML(model);
+      muteRepeatedLiveRegions(container, announced);
       if (helpOpen) {
         const help = container.querySelector?.("[data-jp-alert-help]");
         if (help) help.open = true;

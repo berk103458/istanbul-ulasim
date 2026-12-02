@@ -169,7 +169,9 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
 
   function updateMapTabStops() {
     // The native picker exposes every visible station without hundreds of map tab stops.
-    for (const node of mapHost.querySelectorAll("[data-schematic-node]")) node.removeAttribute("tabindex");
+    // tabindex="-1" keeps each role="button" node focusable (screen reader cursor, pointer),
+    // so Enter/Space still activate it, without adding it to the Tab order.
+    for (const node of mapHost.querySelectorAll("[data-schematic-node]")) node.setAttribute("tabindex", "-1");
   }
 
   function renderMap() {

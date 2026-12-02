@@ -575,13 +575,12 @@ export function createNearbyView(S, mc, callbacks) {
       const headingText = csDir
         ? t("nearby.atStopHeadingDir", { ad: cs.ad, dir: csDir })
         : t("nearby.atStopHeading", { ad: cs.ad });
-      const headingAria = csDir
-        ? t("nearby.atStopAriaDir", { ad: cs.ad, dir: csDir })
-        : t("nearby.atStopAria", { ad: cs.ad });
+      // Erişilebilir ad görünür metindir (rozet + başlık + "Durak detayını aç"); ayrı bir
+      // aria-label görünür metni içermediği için sesli komutla eşleşmiyordu.
       yakinHeaderHTML = `
         <div class="baslik-satir nearby-stops-head is-current-stop">
           <h2 class="current-stop-h2">
-            <button type="button" class="current-stop-heading tik" data-bulundugum-durak aria-label="${esc(headingAria)}">
+            <button type="button" class="current-stop-heading tik" data-bulundugum-durak>
               <span class="current-stop-eyebrow"><span class="canli-nokta" aria-hidden="true"></span> ${esc(t("nearby.atStopBadge", { m: metre(currentState.distanceM) }))}</span>
               <span class="current-stop-title">${esc(headingText)}</span>
               <span class="current-stop-hint">${esc(t("nearby.tapStopDetail"))} ${iconSvg("chevronRight", 15)}</span>
@@ -664,13 +663,13 @@ export function createNearbyView(S, mc, callbacks) {
 
         if (!v?.duraklar || !Object.keys(v.duraklar).length) {
           favHTML += `
-            <div class="kart satir tik" role="button" tabindex="0" data-hat="${esc(hat)}">
-              <div class="kart-sol">
-                <div class="bas"><span class="rozet" style="${accessibleBadgeStyle(renkKod(hat))}">${esc(hat)}</span>${duyuruBadge}<span class="alt">${esc(t("nearby.lineFetchErr"))}</span></div>
+            <button type="button" class="kart satir tik" data-hat="${esc(hat)}">
+              <span class="kart-sol">
+                <span class="bas"><span class="rozet" style="${accessibleBadgeStyle(renkKod(hat))}">${esc(hat)}</span>${duyuruBadge}<span class="alt">${esc(t("nearby.lineFetchErr"))}</span></span>
                 ${lineFolderTags}
-              </div>
-              <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-            </div>`;
+              </span>
+              <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
+            </button>`;
           continue;
         }
 
@@ -701,14 +700,14 @@ export function createNearbyView(S, mc, callbacks) {
 
           favHTML += `
             <div class="kart">
-              <div class="u-justify-between bas tik" role="button" tabindex="0" data-hat="${esc(hat)}">
+              <button type="button" class="u-justify-between bas tik kart-dugme" data-hat="${esc(hat)}">
                 <span class="u-flex u-items-center u-gap-8 u-min-w-0">
                   <span class="rozet" style="${accessibleBadgeStyle(v.renk)}">${esc(hat)}</span>
                   <span class="u-overflow-hidden u-ellipsis u-nowrap">→ ${esc(bas(liste[liste.length - 1].ad))}</span>
                   ${duyuruBadge}
                 </span>
                 ${iconSvg("chevronRight", 16)}
-              </div>
+              </button>
               ${lineFolderTags}
               ${govde}
             </div>`;

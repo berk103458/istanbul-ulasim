@@ -65,6 +65,8 @@ export function showAppearanceWelcome(dialog, appearance) {
 export function renderHomeHeader(state, page, defaultHub) {
   if (typeof document === "undefined") return;
   if (document.body?.dataset) document.body.dataset.page = page;
+  // #homePlace gizli söz markasıdır (kabuk katmanında display: none) ve yalnız sayfa başlığının
+  // metin kaynağıdır; görünür "durak detayı" düğmesi Yakınımda başlığındaki gerçek <button>.
   const place = document.querySelector("#homePlace");
   if (place) {
     const remoteArea = state.kesifBolge || state.semt;
@@ -72,31 +74,16 @@ export function renderHomeHeader(state, page, defaultHub) {
     if (remoteArea?.ad) {
       place.textContent = remoteArea.ad;
       place.classList?.remove?.("is-current-stop");
-      place.removeAttribute?.("role");
-      place.removeAttribute?.("tabindex");
-      place.removeAttribute?.("data-bulundugum-durak");
-      place.removeAttribute?.("aria-label");
     } else if (currentStop?.ad) {
       const stopDir = formatStopDirection(currentStop);
       const headingText = stopDir
         ? t("nearby.atStopHeadingDir", { ad: currentStop.ad, dir: stopDir })
         : t("nearby.atStopHeading", { ad: currentStop.ad });
-      const headingAria = stopDir
-        ? t("nearby.atStopAriaDir", { ad: currentStop.ad, dir: stopDir })
-        : t("nearby.atStopAria", { ad: currentStop.ad });
       place.textContent = headingText;
       place.classList?.add?.("is-current-stop");
-      place.setAttribute?.("role", "button");
-      place.setAttribute?.("tabindex", "0");
-      place.setAttribute?.("data-bulundugum-durak", "");
-      place.setAttribute?.("aria-label", headingAria);
     } else {
       place.textContent = state.ben ? t("nearby.title") : defaultHub.ad;
       place.classList?.remove?.("is-current-stop");
-      place.removeAttribute?.("role");
-      place.removeAttribute?.("tabindex");
-      place.removeAttribute?.("data-bulundugum-durak");
-      place.removeAttribute?.("aria-label");
     }
   }
   const brand = document.querySelector("#homeBrand");

@@ -13,7 +13,8 @@
     "icons": "node scripts/generate-icons.mjs",
     "capacitor:sync:before": "node scripts/sync-ios-version.mjs",
     "pretest": "npm run build",
-    "test": "node tests/verify-all.mjs"
+    "test": "node tests/verify-all.mjs",
+    "test:a11y": "node tests/browser/a11y.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",
@@ -23,6 +24,7 @@
     "maplibre-gl": "^6.20.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/android": "^8.6.3",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/ios": "^8.6.3",

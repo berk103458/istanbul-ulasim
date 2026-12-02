@@ -18,6 +18,7 @@ import {
   tPilot,
 } from "./pilotLayersI18n.js";
 import { esc as escHtml } from "../ui/html.js";
+import { setHTMLQuietly } from "../ui/liveRegions.js";
 import { safeColor } from "../views/a11y.js";
 import { MODE_TOKENS, PILOT_LAYER_MIN_ZOOM, tokenColor } from "./mapTokens.js";
 
@@ -685,13 +686,13 @@ export function renderPilotStopPopupHTML(stop, summary, lang = null) {
 
 function renderLayerStatusChipsHTML(layerId, summary, lang) {
   if (summary.loading) {
-    return `<div class="pilot-row-status" role="status"><span class="pilot-chip">${escHtml(tPilot("pilot.status.loading", {}, lang))}</span></div>`;
+    return `<div class="pilot-row-status"><span class="pilot-chip">${escHtml(tPilot("pilot.status.loading", {}, lang))}</span></div>`;
   }
   if (!summary.enabled && !summary.isError) {
     return "";
   }
   if (summary.isError) {
-    return `<div class="pilot-row-status" role="status"><span class="pilot-chip pilot-chip--err">${escHtml(summary.errorMessage)}</span></div>`;
+    return `<div class="pilot-row-status"><span class="pilot-chip pilot-chip--err">${escHtml(summary.errorMessage)}</span></div>`;
   }
 
   const chips = [];
@@ -717,7 +718,7 @@ function renderLayerStatusChipsHTML(layerId, summary, lang) {
     chips.push(`<span class="pilot-chip">${escHtml(tPilot("pilot.status.truncatedHint", {}, lang))}</span>`);
   }
 
-  return `<div class="pilot-row-status" role="status">${chips.join("")}</div>`;
+  return `<div class="pilot-row-status">${chips.join("")}</div>`;
 }
 
 /**
@@ -888,7 +889,8 @@ export function renderPilotStatusPillHTML(snapshot, langOverride = null) {
   if (visRoutes > 0) parts.push(tPilot("pilot.count.routesShort", { visRoutes }, lang));
   if (visStops > 0) parts.push(tPilot("pilot.count.stopsShort", { visStops }, lang));
 
-  return `<div class="pilot-status-pill" role="status" aria-live="polite">${escHtml(tPilot("pilot.pill.active", { layers: layerNames, summary: parts.join(" · ") }, lang))}</div>`;
+  // Sayılar harita her kaydığında değişir: görsel bilgi, canlı bölge değil.
+  return `<div class="pilot-status-pill">${escHtml(tPilot("pilot.pill.active", { layers: layerNames, summary: parts.join(" · ") }, lang))}</div>`;
 }
 
 /**
@@ -1061,7 +1063,8 @@ export function createPilotLayersController(options = {}) {
         }
       }
 
-      hostEl.innerHTML = renderPilotSelectorHTML(snapshot, { mode, lang: snapshot.lang });
+      // Harita her kaydığında baştan çizilir; değişmeyen duyuru yeniden okunmasın.
+      setHTMLQuietly(hostEl, renderPilotSelectorHTML(snapshot, { mode, lang: snapshot.lang }));
 
       if (focusedKey && typeof hostEl.querySelector === "function") {
         const restoreEl = hostEl.querySelector(`[data-pilot-action-key="${focusedKey}"]`);
@@ -1072,7 +1075,7 @@ export function createPilotLayersController(options = {}) {
     }
 
     if (statusEl) {
-      statusEl.innerHTML = renderPilotStatusPillHTML(snapshot, snapshot.lang);
+      setHTMLQuietly(statusEl, renderPilotStatusPillHTML(snapshot, snapshot.lang));
     }
   }
 
