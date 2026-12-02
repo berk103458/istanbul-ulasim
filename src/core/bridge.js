@@ -87,11 +87,10 @@ try {
   }
 } catch {}
 
+// Tarayıcıdan doğrudan (CORS ile) çağrılabilen servisler. TKM artık bu kökene CORS izni
+// vermediği için proxy üzerinden gider (proxy izin listesinde).
 function isDirectCorsHost(url) {
-  return (
-    url.includes("tkmservices.ibb.gov.tr") ||
-    url.includes("api.transitous.org")
-  );
+  return url.includes("api.transitous.org");
 }
 
 // iOS native: FileExport eklentisi yokken içeriği sistem paylaşım sayfasıyla paylaş.

@@ -13,7 +13,7 @@ import {
 } from "../../src/map/transitMap.js";
 import { createMapController, hataMesaji } from "../../src/map/mapController.js";
 import { ApiGateway } from "../../server/apiGateway.js";
-import { getStaleTtlSeconds, handleProxyRequest } from "../../server/proxyCore.js";
+import { getStaleTtlSeconds, handleProxyRequest, breakerKey } from "../../server/proxyCore.js";
 import { sharedCache } from "../../server/cacheLayer.js";
 import { gateway } from "../../server/apiGateway.js";
 import { onRequest as streamOnRequest } from "../../functions/api/stream.js";
@@ -142,7 +142,9 @@ describe("QA 1.4 — Devre kesici, Proxy 503 Retry-After ve Stale-TTL (C-01, X-0
     assert.equal(getStaleTtlSeconds("https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json"), 120);
     gateway.breakers.clear();
     sharedCache.mem.clear();
-    for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+    // Devre kesici uç nokta başınadır (sağlayıcı + yol).
+    const key = breakerKey("iett", "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx");
+    for (let i = 0; i < 4; i++) gateway.recordFailure(key, 10);
 
     const res = await handleProxyRequest({
       url: "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx",

@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { onRequest } from "../functions/api/proxy.js";
-import { getUpstreamTimeoutMs } from "../server/proxyCore.js";
+import { breakerKey, getUpstreamTimeoutMs } from "../server/proxyCore.js";
 import { sharedCache } from "../server/cacheLayer.js";
 import { gateway } from "../server/apiGateway.js";
 import worker from "../worker.js";
+const KONUM_BREAKER = breakerKey("iett", "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx");
 
 const PROXY_URL = "https://example.test/api/proxy";
 const ALLOWED_URL = "https://api.ibb.gov.tr/__proxy_test__/upstream";
@@ -862,7 +863,7 @@ test("canlı konum: bellekteki stale kopya upstream 500 ve abort'ta STALE-FAILOV
 
 test("canlı konum: stale kopya yokken devre açıksa 503 + Retry-After döner, upstream çağrılmaz", async () => {
   resetProxyState();
-  for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+  for (let i = 0; i < 4; i++) gateway.recordFailure(KONUM_BREAKER, 10);
   await withStubbedFetch(() => upstream(KONUM_OK), async (calls) => {
     const response = await onRequest({ request: konumRequest() });
     assert.equal(response.status, 503);
@@ -882,7 +883,7 @@ test("canlı konum: devre açıkken bellekteki stale kopya STALE-FAILOVER olarak
     await (await onRequest({ request: konumRequest() })).text();
   });
   expireMemoryCache();
-  for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+  for (let i = 0; i < 4; i++) gateway.recordFailure(KONUM_BREAKER, 10);
   await withStubbedFetch(() => upstream("unused"), async (calls) => {
     const response = await onRequest({ request: konumRequest() });
     assert.equal(response.status, 200);
@@ -947,7 +948,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
     const edge = installEdgeCache(t);
     await seedEdge(edge);
     edge.age(30);
-    for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+    for (let i = 0; i < 4; i++) gateway.recordFailure(KONUM_BREAKER, 10);
     await withStubbedFetch(() => upstream("unused"), async (calls) => {
       const response = await onRequest({ request: konumRequest() });
       assert.equal(response.status, 200);
@@ -1042,4 +1043,23 @@ test("canlı konum: asılı kalan upstream 8 sn'de kesilir ve genel upstream_tim
     t.mock.timers.reset();
     resetProxyState();
   }
+});
+
+test("devre kesici uç nokta başınadır: canlı konumun açık devresi durak verisini engellemez", async () => {
+  resetProxyState();
+  for (let i = 0; i < 4; i++) gateway.recordFailure(KONUM_BREAKER, 10);
+  assert.equal(gateway.isCircuitOpen(KONUM_BREAKER), true);
+  const durak = breakerKey("iett", "https://api.ibb.gov.tr/iett/ibb/ibb.asmx");
+  assert.notEqual(durak, KONUM_BREAKER);
+  assert.equal(gateway.isCircuitOpen(durak), false);
+  await withStubbedFetch(() => upstream("<ok/>"), async (calls) => {
+    const response = await onRequest({ request: new Request("https://istanbul-ulasim.pages.dev/api/proxy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://api.ibb.gov.tr/iett/ibb/ibb.asmx", method: "POST", headers: { "Content-Type": "text/xml" }, body: "<DurakDetay_GYY/>" }),
+    }) });
+    assert.equal(response.status, 200);
+    assert.equal(calls.length, 1);
+  });
+  resetProxyState();
 });
