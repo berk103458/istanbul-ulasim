@@ -127,11 +127,15 @@ test("rota kartı: asıl eylem gerçek düğme, kart data-rota kancasını taş�
 
   assert.match(card, /^<div class="kart tik rota-kart-oneri" data-rota="0">/);
   assert.doesNotMatch(html, /role="button"|tabindex=/);
-  const button = /<button type="button" class="u-justify-between bas kart-dugme" data-kart-ac="0" aria-describedby="rotaOzet0">([\s\S]*?)<\/button>/.exec(card);
-  assert.ok(button, "kartın başlığı gerçek <button>");
-  assert.match(button[1], /<span class="zincir">[\s\S]*500T[\s\S]*<span class="sure yakin">40 dk<\/span>/);
+  // Kartın asıl eylemi gerçek <button>; erişilebilir adı bacak zincirini ve süreyi okur.
+  const button = /<button type="button" class="kart-dugme rota-kart-ac" data-kart-ac="0" aria-label="([^"]*)" aria-describedby="rotaOzet0">([\s\S]*?)<\/button>/.exec(card);
+  assert.ok(button, "kartın asıl eylemi gerçek <button>");
+  assert.match(button[1], /500T/);
+  assert.match(button[2], /<span class="sure yakin">40 dk<\/span>/);
+  // Hat rozeti düğmesi kart düğmesinin kardeşidir (iç içe değil) ve hat sayfasını açar.
+  assert.match(card, /<span class="zincir">[\s\S]*<button type="button" class="rozet-tikla" data-hat="500T"/);
   // Düğme içinde yalnız ifade (phrasing) içeriği ve başka denetim yok.
-  assert.doesNotMatch(button[1], /<div\b/);
+  assert.doesNotMatch(button[2], /<div\b|<button\b/);
   assertNoNestedControls(html, "rota sonuçlarında iç içe denetim olmamalı");
   // data-kart-ac olay kancası değil (yeniden çizimde odak geri yüklenir): tıklama karta düşer.
   assert.doesNotMatch(fs.readFileSync(new URL("../../src/app/viewEvents.js", import.meta.url), "utf8"), /data-kart-ac/);

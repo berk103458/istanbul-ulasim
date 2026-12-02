@@ -12,7 +12,7 @@ import { statusPill } from "../../ui/components/index.js";
 import { bas, metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
 import { renderFareDetailCardHTML } from "./fare.js";
-import { accessibilityHTML, bacakRozet, yerAdi, zincirHTML } from "./shared.js";
+import { accessibilityHTML, bacakRozet, hatSayfasiVar, yerAdi, zincirHTML } from "./shared.js";
 
 export function createRouteDetail({ S, mc, callbacks, routeFare }) {
   async function renderDetail(p, ilk) {
@@ -22,7 +22,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       return callbacks.ciz(true);
     }
     const otobusHatlari = [
-      ...new Set(r.bacaklar.filter((b) => (b.tur === "otobus" || b.iett) && b.hat && b.hat !== "Metrobüs").map((b) => b.hat)),
+      ...new Set(r.bacaklar.filter(hatSayfasiVar).map((b) => b.hat)),
     ];
 
     if (ilk) {

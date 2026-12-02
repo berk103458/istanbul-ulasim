@@ -352,6 +352,42 @@
   font-weight: 700;
 }
 
+/* Rota: hat sayfası olan rozetlerde her hat ayrı düğme ("18D / 18K"). Görsel boyut rozetle
+   aynı kalır; dokunma alanı ::after ile 44px yüksekliğe genişler. */
+.rozet-grup { gap: var(--sp-1); }
+.rozet-tikla {
+  position: relative;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  appearance: none;
+}
+.rozet-tikla::after,
+.rota-kart-ac::after {
+  content: "";
+  position: absolute;
+  inset-block: calc((44px - 100%) / -2);
+  inset-inline: -4px;
+}
+.rozet-tikla:focus-visible {
+  outline: 2.5px solid var(--odak);
+  outline-offset: 2px;
+}
+.rozet-tikla:active { opacity: 0.7; }
+.rota-kart-ac {
+  position: relative;
+  flex: none;
+}
+
 /* ---------------- ETA & Live Pills ---------------- */
 .sure {
   display: inline-flex;
