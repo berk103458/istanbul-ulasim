@@ -1136,6 +1136,14 @@ body:has(#panel.suruk) .harita-konum {
   pointer-events: none;
 }
 
+/* Panel tam açıkken (telefon) harita görünmez: sağ/sol üst harita kontrolleri panel
+   başlığının üstüne binmesin (Faz 7 görsel kontrolünde görüldü). Masaüstünde
+   aşağıdaki >= 900 px kuralı yine görünür yapar. */
+body.genis :is(.harita-ust-sag, .harita-ust-sol) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .harita-ust-sol,
 body[data-page] .harita-ust-sol,
 [data-theme] body[data-page] .harita-ust-sol {
@@ -1490,7 +1498,7 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
     transform: none;
   }
 
-  body.genis .harita-konum { opacity: 1; pointer-events: auto; }
+  body.genis :is(.harita-konum, .harita-ust-sag, .harita-ust-sol) { opacity: 1; pointer-events: auto; }
 
   .harita-alan-ara,
   body[data-page="yakin"].tam .harita-alan-ara {
