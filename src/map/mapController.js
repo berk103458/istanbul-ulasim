@@ -425,6 +425,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   map.on("zoomend", zoomAyarla);
 
   function haritaTemizle() {
+    // Sayfa değişti: önceki sayfanın açık balonu (ör. rota adımındaki durak) haritada kalmasın.
+    map.closePopup?.();
     katman.clearLayers();
     rotaDurakKatmani.clearLayers();
     kesifKatmani.clearLayers();
