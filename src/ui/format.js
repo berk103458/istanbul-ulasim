@@ -33,6 +33,8 @@ export const metrobusMu = (h) => Boolean(h && /METROBÜS/i.test(h.tarife || ""))
 
 export const hataMesaji = (e) => {
   const m = String((e && e.message) || e);
+  if (e?.code === "timeout") return t("bus.liveTimeoutError");
+  if (e?.code === "offline") return t("bus.liveOfflineError");
   if (e?.status === 503 || /\b503\b|circuit open/i.test(m)) {
     return t("bus.liveServiceUnavailable");
   }

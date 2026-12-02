@@ -8,6 +8,7 @@ import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
+import { classifyLiveError, runLimited } from "../core/liveError.js";
 import { Plan } from "../core/router.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
@@ -20,6 +21,10 @@ import { DataProvider } from "../engines/dataProvider.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { EtaEngine, parseIettGpsTimestamp, STALE_GPS_SEC } from "../engines/etaEngine.js";
 import { TrackingEngine } from "../engines/trackingEngine.js";
+
+// Canlı yoklamada aynı anda en çok bu kadar hat istenir; Retry-After beklemesi en çok bu kadar sürer.
+const CANLI_ESZAMANLI_ISTEK = 4;
+const CANLI_BEKLEME_UST_SN = 60;
 
 /** Güzergâh çizgisi kalınlığı ve zemin renkli kılıfın eklediği pay (px). */
 const ROUTE_LINE_WEIGHT = 4;
@@ -276,19 +281,19 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     if (!hat) return false;
     const count = (canliHataSayac.get(hat) || 0) + 1;
     canliHataSayac.set(hat, count);
-    const m = String(err?.message || err || "");
-    const is503 = err?.status === 503 || /\b503\b|circuit open/i.test(m);
-    const kind = is503 ? "service_unavailable" : "network";
+    // kind: "timeout" | "offline" | "service_unavailable" | "network"; retryAfter saniyedir (yoksa null).
+    const { kind, status, retryAfterSec } = classifyLiveError(err);
     S.canliHata ||= {};
     const prev = S.canliHata[hat];
-    S.canliHata[hat] = {
-      kind,
-      status: err?.status || (is503 ? 503 : 0),
-      count,
-      at: Date.now(),
-      retryAfter: err?.retryAfter ?? null,
-    };
+    S.canliHata[hat] = { kind, status, count, at: Date.now(), retryAfter: retryAfterSec };
     return !prev || prev.kind !== kind;
+  }
+
+  // Sunucu Retry-After verdiyse (devre kesici açık, 503) süre dolmadan o hat yeniden istenmez.
+  function canliBekliyor(hat, now = Date.now()) {
+    const hata = S.canliHata?.[hat];
+    if (!hata || hata.retryAfter == null) return false;
+    return now < hata.at + Math.min(hata.retryAfter, CANLI_BEKLEME_UST_SN) * 1000;
   }
 
   function temizleCanliHata(hat) {
@@ -874,21 +879,29 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     canliCalisiyor = true;
     let degisti = false;
     try {
-      await Promise.all(
-        [...S.aktifHatlar].map(async (hat) => {
-          try {
-            await hatHazirla(hat);
-            const l = await API.iett.konum(hat);
-            if (temizleCanliHata(hat)) degisti = true;
-            if (S.aktifHatlar.has(hat) && konumIsle(hat, l)) {
-              degisti = true;
-              aracCiz(hat);
-            }
-          } catch (err) {
-            if (kaydetCanliHata(hat, err)) degisti = true;
+      // Hatlar küçük bir havuzla sırayla istenir: çok favori hat varken onlarca SOAP isteği aynı anda gitmez.
+      // Hata olan hattın son başarılı konumları silinmez; yalnız S.canliHata işaretlenir.
+      await runLimited(S.aktifHatlar, CANLI_ESZAMANLI_ISTEK, async (hat) => {
+        if (canliBekliyor(hat)) return;
+        let l;
+        try {
+          await hatHazirla(hat);
+          l = await API.iett.konum(hat);
+        } catch (err) {
+          if (kaydetCanliHata(hat, err)) degisti = true;
+          return;
+        }
+        if (temizleCanliHata(hat)) degisti = true;
+        try {
+          if (S.aktifHatlar.has(hat) && konumIsle(hat, l)) {
+            degisti = true;
+            aracCiz(hat);
           }
-        })
-      );
+        } catch (err) {
+          // Çizim hatası canlı konum hatası değildir; kullanıcıya "konum alınamıyor" denmez.
+          console.error("[canliTur] çizim hatası", hat, err);
+        }
+      });
     } finally {
       canliCalisiyor = false;
     }
