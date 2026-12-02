@@ -560,6 +560,14 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
 
 .modal-stop .modal-baslik :is(h2, h3) svg, .modal-settings .modal-baslik :is(h2, h3) svg { display: none; }
 .modal-stop .modal-baslik .alt { margin-top: 5px; }
+/* Uzun durak adı en çok iki satır; tamamı title ve ekran okuyucuda kalır. */
+.modal-stop .modal-baslik-metin :is(h2, h3) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 .modal-stop .stop-next-label { font-size: var(--fs-xs); font-weight: 700; color: var(--soluk); }
 .modal-stop .stop-next-time { display: none; }
 .departures-title { font-size: var(--fs-xl); margin: 13px 0 0; }
@@ -1544,7 +1552,7 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 
 [data-theme="b"] .modal-stop .modal-baslik::after { display: none; }
 
-[data-theme="b"] .modal-stop .modal-baslik { padding-right: 0; }
+[data-theme="b"] .modal-stop .modal-baslik { padding-right: var(--gutter); }
 
 /* ---------------- Faz 7: Vapur iskele kartları ---------------- */
 .iskele-kart { border-left: 4px solid var(--mod-vapur); }

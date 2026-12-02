@@ -269,8 +269,9 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
     if (d.bildirHat) {
-      toggleStopWatch(d);
-      return ciz(false);
+      // Yalnız düğme güncellenir; tam panel çizimi kaydırmayı ve odağı sıfırlıyordu.
+      toggleStopWatch(d, el);
+      return;
     }
     if (d.semt) {
       const hub = HIZLI_SEMTLER.find((s) => s.ad === d.semt);

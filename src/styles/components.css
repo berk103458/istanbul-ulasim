@@ -983,6 +983,19 @@ table.tarife tr.siradaki td {
   border-bottom: 1px solid var(--cizgi);
 }
 
+/* Başlık metni esner ve kısalır; sağdaki yıldız/kapat grubu hiç daralmaz. */
+.modal-baslik-metin {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.modal-baslik-aksiyon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
 .modal-baslik h2,
 .modal-baslik h3 {
   margin: 0;
@@ -1026,12 +1039,18 @@ table.tarife tr.siradaki td {
   pointer-events: none;
 }
 
+/* Durak detayı gibi bir modal açıkken bildirim başlığın üstüne binmesin: alta, menünün üstüne iner. */
+body:has(#altModal:not([hidden])) .toast-kutu {
+  top: auto;
+  bottom: calc(var(--sekme) + var(--safe-bottom) + var(--sp-3));
+}
+
 .toast-kutu > .toast-oge {
   pointer-events: auto;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   padding: 11px 14px;
   border-radius: var(--r-orta);
   background: var(--kart);
@@ -1040,6 +1059,15 @@ table.tarife tr.siradaki td {
   box-shadow: var(--golge-yuksek);
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+
+.toast-kutu > .toast-oge > span {
+  font-weight: 500;
+  color: var(--soluk);
+}
+
+.toast-kutu > .toast-oge:is([data-type="alert"], [data-type="warning"]) {
+  border-inline-start: 4px solid var(--uyari);
 }
 
 .olay-pin {
