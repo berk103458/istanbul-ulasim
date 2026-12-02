@@ -18,21 +18,25 @@ export const NotificationEngine = (() => {
     const box = document.querySelector("#toastKutu");
     if (!box) return;
 
-    box.dataset.type = type;
-    box.innerHTML = "";
+    // Kutu yalnız konumlandırır; görünen kart (arka plan, çerçeve) .toast-oge öğesidir.
+    // Önceden metin doğrudan saydam kutuya yazılıyordu: harita ve durak başlığının üstünde
+    // okunmaz biçimde duruyordu.
+    const item = document.createElement("div");
+    item.className = "toast-oge";
+    item.dataset.type = type;
     const strong = document.createElement("strong");
     strong.textContent = title;
-    box.appendChild(strong);
+    item.appendChild(strong);
     if (message) {
       const span = document.createElement("span");
-      span.textContent = " — " + message;
-      box.appendChild(span);
+      span.textContent = message;
+      item.appendChild(span);
     }
-    box.classList.add("acik", "show");
+    box.replaceChildren(item);
 
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
-      box.classList.remove("acik", "show");
+      if (item.isConnected) item.remove();
     }, 5500);
   }
 

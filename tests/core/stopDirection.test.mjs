@@ -14,6 +14,8 @@ import {
   inferMarmarayStationDirection,
   inferMinibusDirection,
   inferRailStationDirection,
+  isStreetLikeTarget,
+  sanitizeDirection,
 } from "../../src/core/stopDirection.js";
 import { buildIettStopCatalog, buildStopsGeoJson } from "../../src/core/stopDiscovery.js";
 import { getLang, setLang } from "../../src/i18n/index.js";
@@ -82,8 +84,13 @@ describe("Faz 13 — Durak yön çıkarımı ve statik kapsam", () => {
     assert.equal(precomputedCount, totalStops, "her İETT durağı için ön hesaplı yön olmalı");
     assert.equal(iettAg.yonMeta?.coveragePct, 100);
 
+    // Madde 8: sokak/cadde adı olup güzergâh açısı da olmayan etiket gösterilmez (pusulaya
+    // çevrilemez). Bu yalnız istisnai duraklarda olur.
+    const dropped = Object.values(iettAg.yonler).filter((tuple) => decodeCompactDirection(tuple) === null);
+    assert.ok(dropped.every(([label, aci]) => isStreetLikeTarget(label) && aci < 0), JSON.stringify(dropped));
+    assert.ok(dropped.length <= totalStops * 0.001);
     const catalog = buildIettStopCatalog(iettAg);
-    assert.equal(catalog.stopDirectionsIndex.size, totalStops);
+    assert.equal(catalog.stopDirectionsIndex.size, totalStops - dropped.length);
   });
 
   test("Köyiçi (Çekmeköy) iki yönü (214431 ve 214432) ayırt edilir ve zıt açılara sahiptir", (t) => {
@@ -248,5 +255,58 @@ describe("Faz 13 — Durak yön çıkarımı ve statik kapsam", () => {
       yonAci: 186,
       yonKaynak: "nextMajor",
     });
+  });
+});
+
+// Ekran geri bildirimi Madde 8: yön etiketi komşu durak ya da sokak/cadde adı olmaz.
+
+describe("Madde 8 — tanınmayan yön etiketleri", () => {
+  test("sokak/cadde adları tanınır; semt, aktarma ve terminus adları tanınmaz", () => {
+    for (const s of ["Kelkit Sokak", "55. Sokak", "Anadolu Caddesi", "Atatürk Bulvarı", "Fesleğen Sk.", "Bağdat Cd."]) {
+      assert.equal(isStreetLikeTarget(s), true, s);
+    }
+    for (const s of ["Kadıköy", "Üsküdar", "Avcılar Metrobüs", "Sokullu", "Caddebostan", "İ.Ü. Cerrahpaşa Avc. Kamp"]) {
+      assert.equal(isStreetLikeTarget(s), false, s);
+    }
+  });
+
+  test("hazır veride sonraki durak ve sokak adları pusula yönüne çevrilir", (t) => {
+    const prevLang = getLang();
+    t.after(() => setLang(prevLang));
+    setLang("tr");
+    const next = decodeCompactDirection(["Kelkit Sokak", 10, "n"]);
+    assert.equal(next.yonTip, "compass");
+    assert.equal(next.yonHedef, "N");
+    assert.equal(formatStopDirection(next), "Kuzey yönü");
+    assert.equal(decodeCompactDirection(["Anadolu Caddesi", 180, "t"]).yonHedef, "S");
+    assert.equal(decodeCompactDirection(["Marmara Caddesi", -1, "m"]), null);
+    assert.equal(decodeCompactDirection(["Kadıköy", 90, "t"]).yonHedef, "Kadıköy");
+    assert.equal(sanitizeDirection({ yonHedef: "Kelkit Sokak", yonTip: "target", yonKaynak: "iett", yonAci: 0 }).yonHedef, "Kelkit Sokak");
+
+    // Gerçek veri: hiçbir durak etiketi sokak/cadde adı ya da sonraki durak değildir.
+    const bad = Object.values(iettAg.yonler).map(decodeCompactDirection)
+      .filter((d) => d && d.yonKaynak !== "iett" && (d.yonKaynak === "nextStop" || isStreetLikeTarget(d.yonHedef)));
+    assert.deepEqual(bad, []);
+  });
+
+  test("aynı adlı yakın iki durak sonraki durak adıyla değil pusula ya da terminusla ayrılır", () => {
+    const ag = {
+      duraklar: {
+        "1": [41.0300, 29.1700, "ÇARŞI"],
+        "2": [41.0301, 29.1703, "ÇARŞI"],
+        "3": [41.0400, 29.1700, "KELKİT SOKAK"],
+        "4": [41.0200, 29.1700, "ERGUVAN SOKAK"],
+      },
+      hatlar: [{ kod: "X1", mb: false, yon: { G: ["1", "3"], D: ["2", "4"] } }],
+    };
+    const res = computeIettStopDirections(ag);
+    const a = res.byCode.get("1");
+    const b = res.byCode.get("2");
+    for (const d of [a, b]) {
+      assert.ok(d, "etiket var");
+      assert.notEqual(d.yonKaynak, "nextStop");
+      assert.equal(isStreetLikeTarget(d.yonHedef), false, d.yonHedef);
+    }
+    assert.notEqual(a.yonHedef, b.yonHedef);
   });
 });

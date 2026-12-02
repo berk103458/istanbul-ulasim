@@ -122,6 +122,66 @@
   gap: var(--sp-2);
 }
 
+.disruption-time {
+  font-size: var(--fs-xs);
+  color: var(--soluk);
+}
+
+.disruption-mute {
+  justify-self: start;
+}
+
+.disruption-group summary {
+  display: grid;
+  gap: var(--sp-1);
+  cursor: pointer;
+  list-style: none;
+}
+
+.disruption-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.disruption-summary-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.disruption-count {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--soluk);
+}
+
+.disruption-group-list {
+  margin-top: var(--sp-2);
+}
+
+.disruption-group-item {
+  display: grid;
+  gap: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--cizgi);
+}
+
+.disruption-past {
+  opacity: 0.65;
+}
+
+.disruption-past-list > summary,
+.disruption-muted {
+  font-size: var(--fs-sm);
+  color: var(--soluk);
+}
+
+.disruption-past-list > summary {
+  min-block-size: var(--tap);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
 .disruption-card[data-severity] {
   border-left-width: 4px;
 }
@@ -1036,6 +1096,19 @@ table.tarife tr.siradaki td {
   border-bottom: 1px solid var(--cizgi);
 }
 
+/* Başlık metni esner ve kısalır; sağdaki yıldız/kapat grubu hiç daralmaz. */
+.modal-baslik-metin {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.modal-baslik-aksiyon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
 .modal-baslik h2,
 .modal-baslik h3 {
   margin: 0;
@@ -1079,12 +1152,18 @@ table.tarife tr.siradaki td {
   pointer-events: none;
 }
 
+/* Durak detayı gibi bir modal açıkken bildirim başlığın üstüne binmesin: alta, menünün üstüne iner. */
+body:has(#altModal:not([hidden])) .toast-kutu {
+  top: auto;
+  bottom: calc(var(--sekme) + var(--safe-bottom) + var(--sp-3));
+}
+
 .toast-kutu > .toast-oge {
   pointer-events: auto;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   padding: 11px 14px;
   border-radius: var(--r-orta);
   background: var(--kart);
@@ -1093,6 +1172,15 @@ table.tarife tr.siradaki td {
   box-shadow: var(--golge-yuksek);
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+
+.toast-kutu > .toast-oge > span {
+  font-weight: 500;
+  color: var(--soluk);
+}
+
+.toast-kutu > .toast-oge:is([data-type="alert"], [data-type="warning"]) {
+  border-inline-start: 4px solid var(--uyari);
 }
 
 .olay-pin {

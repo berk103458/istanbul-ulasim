@@ -88,6 +88,14 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
 
+    const muteLine = e.target.closest("button[data-duyuru-sessiz], button[data-duyuru-sessiz-temizle]");
+    if (muteLine && sayfa().tur === "kesinti") {
+      const view = disruptionView.peek();
+      if ("duyuruSessiz" in muteLine.dataset) view?.toggleMute(muteLine.dataset.duyuruSessiz);
+      else view?.unmuteAll();
+      return ciz(false);
+    }
+
     const disruptionFilter = e.target.closest("button[data-disruption-filter]");
     if (disruptionFilter) {
       if (sayfa().tur !== "kesinti") return;
@@ -300,8 +308,9 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
     if (d.bildirHat) {
-      toggleStopWatch(d);
-      return ciz(false);
+      // Yalnız düğme güncellenir; tam panel çizimi kaydırmayı ve odağı sıfırlıyordu.
+      toggleStopWatch(d, el);
+      return;
     }
     if (d.semt) {
       const hub = HIZLI_SEMTLER.find((s) => s.ad === d.semt);

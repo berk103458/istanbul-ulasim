@@ -1,4 +1,6 @@
 import { hizmetGunu } from "../core/time.js";
+import { formatFirstSeen, groupNotices, updateFirstSeen } from "../core/disruptionFormat.js";
+import { KV } from "../core/storage.js";
 import { FERRY_CANCELLATIONS_URL, loadDisruptions } from "../engines/disruptionEngine.js";
 import { getNightService, NIGHT_SERVICE_LINES } from "../engines/nightService.js";
 import { getLang, t } from "../i18n/index.js";
@@ -26,15 +28,60 @@ function officialLink(id, url, label) {
   return `<a class="disruption-link" data-disruption-link="${id}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 }
 
-function renderNotice({ lineCode, title, message, kind }) {
+/** Kayıt saati ve cihazda ilk görülme zamanı (API tarih vermez; tarih uydurulmaz). */
+function timeHTML({ time, firstSeen }) {
+  const parts = [
+    time && t("disruption.recordedAt", { time }),
+    formatFirstSeen(firstSeen) && t("disruption.firstSeen", { at: formatFirstSeen(firstSeen) }),
+  ].filter(Boolean);
+  return parts.length ? `<span class="disruption-time">${esc(parts.join(" · "))}</span>` : "";
+}
+
+function noticeBody({ lineCode, title, message, kind, past, ...rest }, { meta = true } = {}) {
   const heading = title === message || title === lineCode ? "" : title;
-  return `<li class="disruption-card" data-disruption-kind="${esc(kind)}" data-severity="${severityOf(kind)}">
-    <p class="disruption-meta">
+  return `${meta ? `<p class="disruption-meta">
       ${lineCode ? lineBadge({ code: lineCode }) : ""}
       ${statusPill({ kind: KIND_PILL[kind] || "bilgi", text: t(`disruption.kind.${kind}`) })}
-    </p>
-    ${heading ? `<h4>${esc(heading)}</h4>` : ""}
+      ${past ? statusPill({ kind: "eski", text: t("disruption.pastTrip") }) : ""}
+    </p>` : ""}
+    ${heading && meta ? `<h4>${esc(heading)}</h4>` : ""}
     <p>${esc(message)}</p>
+    ${timeHTML(rest)}`;
+}
+
+function muteButton(lineCode) {
+  if (!lineCode) return "";
+  const label = t("disruption.mute", { line: lineCode });
+  return `<button type="button" class="btn kucuk disruption-mute" data-duyuru-sessiz="${esc(lineCode)}" aria-label="${esc(label)}">${esc(t("disruption.muteShort"))}</button>`;
+}
+
+function renderNotice(item) {
+  return `<li class="disruption-card${item.past ? " disruption-past" : ""}" data-disruption-kind="${esc(item.kind)}" data-severity="${severityOf(item.kind)}">
+    ${noticeBody(item)}
+    ${muteButton(item.lineCode)}
+  </li>`;
+}
+
+/** Aynı hat + tür duyuruları tek kartta; ayrıntı katlanır. */
+function renderGroup(group) {
+  if (group.items.length === 1) return renderNotice(group.items[0]);
+  const [head] = group.items;
+  const active = group.items.filter((i) => !i.past).length;
+  return `<li class="disruption-card disruption-group${group.past ? " disruption-past" : ""}" data-disruption-kind="${esc(group.kind)}" data-severity="${severityOf(group.kind)}">
+    <details>
+      <summary>
+        <span class="disruption-meta">
+          ${group.lineCode ? lineBadge({ code: group.lineCode }) : ""}
+          ${statusPill({ kind: KIND_PILL[group.kind] || "bilgi", text: t(`disruption.kind.${group.kind}`) })}
+          <span class="disruption-count">${esc(t("disruption.groupCount", { count: group.items.length, active }))}</span>
+        </span>
+        <span class="disruption-summary-text">${esc(head.message)}</span>
+        ${timeHTML(head)}
+      </summary>
+      <ul class="disruption-list disruption-group-list">${group.items.map((item) =>
+        `<li class="disruption-group-item${item.past ? " disruption-past" : ""}">${noticeBody(item, { meta: item.past })}</li>`).join("")}</ul>
+    </details>
+    ${muteButton(group.lineCode)}
   </li>`;
 }
 
@@ -49,7 +96,7 @@ function renderFilters(items, filter) {
     })).join("")}</div>`;
 }
 
-function renderResults(result, filter) {
+function renderResults(result, filter, { now = new Date(), firstSeen = {}, muted = new Set() } = {}) {
   if (!result) return `<p data-disruption-status>${text("loading")}</p>`;
   const { items, sources } = result;
   const failed = SOURCES.filter((source) => sources[source] !== "ok");
@@ -60,18 +107,27 @@ function renderResults(result, filter) {
       ? [text("partial", { sources: names }), items.length ? "" : text("availableEmpty")].join(" ").trim()
       : items.length ? text("count", { count: items.length }) : text("empty");
   const shown = SOURCES.filter((source) => filter === "all" || filter === source);
+  let hidden = 0;
   const groups = shown.map((source) => {
-    const notices = items
-      .filter((item) => item.source === source)
-      .map((item, index) => ({ item, index }))
-      .sort((a, b) => kindRank(a.item.kind) - kindRank(b.item.kind) || a.index - b.index)
-      .map(({ item }) => item);
-    if (!notices.length) return "";
+    const all = groupNotices(items.filter((item) => item.source === source), { now, firstSeen, kindRank });
+    const visible = all.filter((g) => !(g.lineCode && muted.has(g.lineCode)));
+    hidden += all.length - visible.length;
+    if (!visible.length) return "";
+    const active = visible.filter((g) => !g.past);
+    const past = visible.filter((g) => g.past);
     return `<div class="disruption-source" data-disruption-source="${source}">
         <h3>${text(`source.${source}`)}</h3>
-        <ul class="disruption-list">${notices.map(renderNotice).join("")}</ul>
+        ${active.length ? `<ul class="disruption-list">${active.map(renderGroup).join("")}</ul>` : ""}
+        ${past.length ? `<details class="disruption-past-list">
+          <summary>${text("pastGroup", { count: past.length })}</summary>
+          <ul class="disruption-list">${past.map(renderGroup).join("")}</ul>
+        </details>` : ""}
       </div>`;
   }).join("");
+  const mutedRow = muted.size
+    ? `<p class="disruption-muted" data-disruption-muted>${text("mutedCount", { count: hidden, lines: [...muted].join(", ") })}
+        <button type="button" class="btn kucuk" data-duyuru-sessiz-temizle>${text("unmuteAll")}</button></p>`
+    : "";
   const noMatch = items.length && !groups
     ? emptyState({
         message: t("disruption.filterEmpty"),
@@ -80,6 +136,7 @@ function renderResults(result, filter) {
     : "";
   return `<p class="disruption-status${failed.length ? " disruption-warning" : ""}" data-disruption-status>${status}</p>
     ${renderFilters(items, filter)}
+    ${mutedRow}
     ${groups}${noMatch}`;
 }
 
@@ -143,13 +200,51 @@ export function updateAlertsBadge(count, doc = typeof document !== "undefined" ?
   }
 }
 
+const FIRST_SEEN_KEY = "duyuruIlkGorulme";
+const MUTED_KEY = "duyuruSessiz";
+
 export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
   load = loadDisruptions,
   now = () => new Date(),
+  storage = KV,
 } = {}) {
   let result;
   let pending;
   let filter = "all";
+  let firstSeen = {};
+  let muted = new Set();
+  let mutedLoaded = false;
+
+  async function readStore(key) {
+    try {
+      return await storage?.get?.(key);
+    } catch {
+      return null;
+    }
+  }
+
+  async function remember(items) {
+    if (!mutedLoaded) {
+      const list = await readStore(MUTED_KEY);
+      if (Array.isArray(list)) muted = new Set(list.filter((x) => typeof x === "string"));
+      mutedLoaded = true;
+    }
+    firstSeen = updateFirstSeen(await readStore(FIRST_SEEN_KEY), items, now().getTime());
+    try { await storage?.set?.(FIRST_SEEN_KEY, firstSeen); } catch { /* özel mod */ }
+  }
+
+  function setMuted(next) {
+    muted = next;
+    try { void storage?.set?.(MUTED_KEY, [...muted]); } catch { /* özel mod */ }
+  }
+
+  function toggleMute(lineCode) {
+    if (!lineCode) return;
+    const next = new Set(muted);
+    if (next.has(lineCode)) next.delete(lineCode);
+    else next.add(lineCode);
+    setMuted(next);
+  }
 
   function setFilter(next) {
     filter = FILTERS.includes(next) ? next : "all";
@@ -159,7 +254,11 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
     if (pending) return pending;
     result = null;
     pending = Promise.resolve().then(load).then(
-      (data) => { result = data; updateAlertsBadge(data?.items?.length ?? 0); },
+      async (data) => {
+        await remember(data?.items ?? []);
+        result = data;
+        updateAlertsBadge(data?.items?.length ?? 0);
+      },
       () => { result = NO_RESULTS; },
     ).finally(() => {
       pending = null;
@@ -175,12 +274,15 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
     return `<section class="disruption-panel" aria-label="${text("title")}" tabindex="-1">
       ${baslikHTML(text("title"), false, refreshButton)}
       <div id="disruptionResults" aria-busy="${Boolean(pending)}">
-        ${renderResults(result, filter)}
+        ${renderResults(result, filter, { now: now(), firstSeen, muted })}
       </div>
       ${officialLink("ferry-cancellations", FERRY_CANCELLATIONS_URL, text("ferryCancellations"))}
       ${renderNightService(now())}
     </section>`;
   }
 
-  return { render, refresh, setFilter, getFilter: () => filter };
+  return {
+    render, refresh, setFilter, getFilter: () => filter,
+    toggleMute, unmuteAll: () => setMuted(new Set()), isMuted: (line) => muted.has(line),
+  };
 }

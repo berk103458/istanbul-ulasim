@@ -11,6 +11,7 @@ import { EtaEngine } from "../engines/etaEngine.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { esc, raw } from "../ui/html.js";
+import { stopWatchLabel } from "../app/notifications.js";
 import { emptyState, button, chip, lineBadge, sectionHeader, statusPill } from "../ui/components/index.js";
 import { liveErrorBanner, liveErrorMessage, liveErrorPill } from "../ui/liveStatus.js";
 import { bas, metre, saat, renkKod, metrobusMu } from "../ui/format.js";
@@ -317,7 +318,7 @@ export function createBusView(S, mc, callbacks) {
         <div class="u-mb-10 kart">
           <div class="u-flex u-items-center u-justify-between u-gap-8 u-wrap">
             <div class="alt">${esc(h.secili ? t("nearby.myStop") : t("nearby.nearestStop"))}: <b class="u-ink">${esc(bas(h.d.ad))}</b>${h.metre != null ? " · " + metre(h.metre) : ""}</div>
-            <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(hat)}" data-bildir-durak="${esc(h.d.kod)}" data-bildir-ad="${esc(bas(h.d.ad))}" data-bildir-yon="${esc(p.yon)}" aria-pressed="${watched ? "true" : "false"}">🔔 ${esc(watched ? t("eta.notifying") : t("eta.notify3m"))}</button>
+            <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(hat)}" data-bildir-durak="${esc(h.d.kod)}" data-bildir-ad="${esc(bas(h.d.ad))}" data-bildir-yon="${esc(p.yon)}" aria-pressed="${watched ? "true" : "false"}">${esc(stopWatchLabel(watched))}</button>
           </div>
           <div class="u-mt-6 liste">${gel.length ? gel.map((x) => otobusSatiriHTML(hat, x)).join("") : emptyApproachingHTML}</div>
         </div>`;
@@ -577,7 +578,7 @@ export function createBusView(S, mc, callbacks) {
       kart += `<div class="kart eta-detay-kart ${cardVariant}">
         <div class="u-flex u-items-center u-justify-between u-gap-8 u-wrap">
           <div class="alt">${esc(hd.secili ? t("nearby.myStop") : t("nearby.nearestStop"))} (${esc(bas(hd.d.ad))})</div>
-          <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(p.hat)}" data-bildir-durak="${esc(hd.d.kod)}" data-bildir-ad="${esc(bas(hd.d.ad))}" data-bildir-yon="${esc(a.yon)}" aria-pressed="${watched ? "true" : "false"}">🔔 ${esc(watched ? t("eta.notifying") : t("eta.notify3m"))}</button>
+          <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(p.hat)}" data-bildir-durak="${esc(hd.d.kod)}" data-bildir-ad="${esc(bas(hd.d.ad))}" data-bildir-yon="${esc(a.yon)}" aria-pressed="${watched ? "true" : "false"}">${esc(stopWatchLabel(watched))}</button>
         </div>
         ${
           tEta && etaTrust
