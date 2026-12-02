@@ -12,6 +12,7 @@ import { TrafficEngine } from "../engines/trafficEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { esc, raw } from "../ui/html.js";
 import { emptyState, button, chip, lineBadge, sectionHeader, statusPill } from "../ui/components/index.js";
+import { liveErrorBanner, liveErrorMessage, liveErrorPill } from "../ui/liveStatus.js";
 import { bas, metre, saat, renkKod, metrobusMu } from "../ui/format.js";
 import {
   describeEtaTrust,
@@ -248,19 +249,16 @@ export function createBusView(S, mc, callbacks) {
     );
 
     const liveErr = S.canliHata?.[hat] || null;
-    const liveErrText = liveErr
-      ? liveErr.kind === "service_unavailable"
-        ? t("bus.liveServiceUnavailable")
-        : t("bus.liveNetworkError")
-      : "";
+    // Hata sırasında son başarılı konumlar ekranda kalır; "canlı" yerine "eski veri" + saat gösterilir.
+    const liveState = { hasData: Boolean((v.otobusler || []).length), lastOkMs: v.zaman ?? null };
     const lineFresh = summarizeVehiclesFreshness(v.otobusler);
     const lineAgeHTML = renderGpsAgeHTML({
       sonGuncellemeSn: lineFresh.freshestSec,
       gpsTier: lineFresh.state === "stale" ? "stale" : lineFresh.freshestSec <= FRESH_GPS_SEC ? "fresh" : "aging",
     }, { liveMs: lineFresh.freshestMs });
     const lineStatusHTML =
-      liveErr && !(v.otobusler || []).length
-        ? `${statusPill({ kind: "hata", text: t(liveErr.kind === "service_unavailable" ? "bus.serviceUnavailableBadge" : "bus.networkErrorBadge") })}`
+      liveErr
+        ? `${liveErrorPill(liveErr, liveState)}`
         : lineFresh.state === "live"
         ? `<span class="canli">${esc(t("common.live"))}</span> ${lineAgeHTML}`
         : lineFresh.state === "stale"
@@ -279,9 +277,7 @@ export function createBusView(S, mc, callbacks) {
       .map(esc)
       .join(" · ")} ${lineStatusHTML}</div>`;
 
-    if (liveErr) {
-      html += `<div class="duyuru hata" role="status" data-live-error="${esc(liveErr.kind)}"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(liveErrText)}</span></div>`;
-    }
+    html += `${liveErrorBanner(liveErr, liveState)}`;
 
     // Announcements banner
     for (const d of hatDuyurular || []) {
@@ -316,7 +312,7 @@ export function createBusView(S, mc, callbacks) {
       const emptyApproachingHTML =
         liveErr && sonraki
           ? `<div class="alt">${statusPill({ kind: "tarife", text: t("eta.sourceSchedule") })} ${esc(t("bus.scheduleEstimate", { time: sonraki }))}</div>`
-          : `<div class="alt">${esc(liveErr ? liveErrText : t("nearby.noApproaching"))}</div>`;
+          : `<div class="alt">${esc(liveErr ? liveErrorMessage(liveErr.kind) : t("nearby.noApproaching"))}</div>`;
       html += `
         <div class="u-mb-10 kart">
           <div class="u-flex u-items-center u-justify-between u-gap-8 u-wrap">
@@ -468,9 +464,7 @@ export function createBusView(S, mc, callbacks) {
     );
 
     const liveErr = S.canliHata?.[p.hat] || null;
-    const liveErrBanner = liveErr
-      ? `<div class="duyuru hata" role="status" data-live-error="${esc(liveErr.kind)}"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(t(liveErr.kind === "service_unavailable" ? "bus.liveServiceUnavailable" : "bus.liveNetworkError"))}</span></div>`
-      : "";
+    const liveErrBanner = `${liveErrorBanner(liveErr, { hasData: Boolean(a), lastOkMs: v.zaman ?? null })}`;
 
     if (!a) {
       return baslik + liveErrBanner + `${emptyState({ message: t("bus.vehicleMissing") })}`;

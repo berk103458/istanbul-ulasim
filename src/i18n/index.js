@@ -130,6 +130,7 @@ const BASE_STRINGS = {
     "common.updateReload": "Yenile",
     "common.updateDismiss": "Güncelleme bildirimini kapat",
     "common.networkError": "Bağlantı kurulamadı. İnternetinizi kontrol edin.",
+    "common.timeoutError": "Sunucu zamanında yanıt vermedi. Lütfen tekrar deneyin.",
 
     // Nearby View
     "nearby.title": "Yakınımda",
@@ -317,9 +318,15 @@ const BASE_STRINGS = {
     "bus.nextStops": "Sıradaki Duraklar",
     "bus.remaining": "{n} kaldı",
     "bus.liveServiceUnavailable": "Canlı konum servisi şu an yanıt vermiyor. Tarife bazlı sefer saatleri gösteriliyor.",
-    "bus.liveNetworkError": "Canlı konum alınamıyor. İnternet bağlantınızı kontrol edin.",
+    "bus.liveNetworkError": "Canlı konum şu an alınamıyor. Otomatik olarak yeniden denenecek.",
+    "bus.liveTimeoutError": "Canlı konum servisi zamanında yanıt vermedi. Otomatik olarak yeniden denenecek.",
+    "bus.liveOfflineError": "Cihazınız çevrimdışı görünüyor. İnternet bağlantınızı kontrol edin.",
     "bus.serviceUnavailableBadge": "Servis kapalı",
-    "bus.networkErrorBadge": "Bağlantı yok",
+    "bus.networkErrorBadge": "Konum alınamadı",
+    "bus.timeoutBadge": "Zaman aşımı",
+    "bus.offlineBadge": "Çevrimdışı",
+    "bus.staleData": "Eski veri",
+    "bus.staleDataSince": "Eski veri · son güncelleme {time}",
     "bus.lastSeenNotice": "Son bilinen konum gösteriliyor; yeni sinyal bekleniyor.",
     "bus.scheduleEstimate": "Tarifeye göre sıradaki kalkış: {time}",
 
@@ -812,6 +819,7 @@ const BASE_STRINGS = {
     "common.updateReload": "Reload",
     "common.updateDismiss": "Dismiss update notice",
     "common.networkError": "Connection failed. Please check your internet.",
+    "common.timeoutError": "The server did not respond in time. Please try again.",
 
     // Nearby View
     "nearby.title": "Nearby",
@@ -999,9 +1007,15 @@ const BASE_STRINGS = {
     "bus.nextStops": "Upcoming Stops",
     "bus.remaining": "{n} left",
     "bus.liveServiceUnavailable": "Live tracking service is temporarily unavailable. Scheduled departures are shown.",
-    "bus.liveNetworkError": "Could not fetch live vehicle locations. Check your connection.",
+    "bus.liveNetworkError": "Live vehicle locations are unavailable right now. Retrying automatically.",
+    "bus.liveTimeoutError": "The live tracking service did not respond in time. Retrying automatically.",
+    "bus.liveOfflineError": "Your device appears to be offline. Check your internet connection.",
     "bus.serviceUnavailableBadge": "Service unavailable",
-    "bus.networkErrorBadge": "Offline",
+    "bus.networkErrorBadge": "No live data",
+    "bus.timeoutBadge": "Timed out",
+    "bus.offlineBadge": "Offline",
+    "bus.staleData": "Stale data",
+    "bus.staleDataSince": "Stale data · last updated {time}",
     "bus.lastSeenNotice": "Showing last known position; waiting for next signal.",
     "bus.scheduleEstimate": "Next scheduled departure: {time}",
 
