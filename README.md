@@ -148,8 +148,12 @@ cd android
 │   │   ├── busView.js            # otobüs hat/araç (lazy)
 │   │   ├── railView.js           # metro/Marmaray/tramvay (lazy)
 │   │   ├── ferryView.js          # vapur (lazy)
-│   │   ├── routeView.js          # rota planlayıcı UI (lazy)
-│   │   └── stopModal.js          # durak panosu + İSPARK + ayarlar modalı (lazy)
+│   │   ├── disruptionView.js     # kesinti sekmesi (lazy)
+│   │   ├── routeView.js          # rota planlayıcı girişi (lazy); modüller route/ altında
+│   │   ├── route/                # form, results, detail, search, refine, network, fare, shared
+│   │   ├── stopModal.js          # modal kabuğu (lazy)
+│   │   ├── stopDetail/           # durak panosu: otobüs, raylı, vapur, minibüs, satırlar, duyurular
+│   │   └── settingsPanel.js …    # ayarlar, hesap, favori klasörleri, İSPARK detayı
 │   ├── map/
 │   │   └── mapController.js      # Leaflet kontrolcüsü: canlı araçlar, trafik, İSPARK, filo radarı, tahmini iz
 │   ├── workers/
@@ -159,8 +163,11 @@ cd android
 │   ├── i18n/
 │   │   └── index.js              # tr/en sözlükleri, t()
 │   ├── ui/
+│   │   ├── components/           # ortak bileşenler (docs/DESIGN_SYSTEM.md)
+│   │   ├── html.js               # esc, html``, raw — tek kaçış kaynağı
+│   │   ├── format.js             # metre, saat, bas, renkKod, hataMesaji
 │   │   └── icons.js              # SVG ikonlar
-│   └── styles/                   # tokens/layout/components/map CSS
+│   └── styles/                   # index.css (katman sırası), tokens, layout, components, map, appearance, utilities
 │
 ├── public/                       # olduğu gibi kopyalanan statik varlıklar
 │   ├── data/                     # statik fallback verileri (aşağıya bkz.)

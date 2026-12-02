@@ -117,14 +117,16 @@ src/
 │   ├── busView.js           `otobus`/`hat`/`arac`
 │   ├── railView.js          `rayli`/`rhat`/`ist`
 │   ├── ferryView.js         `vapur`/`vhat`
-│   ├── routeView.js         `rota`/`rdetay`
-│   └── stopModal.js         durak panosu + İSPARK + ayarlar
+│   ├── disruptionView.js    `kesinti`
+│   ├── routeView.js         `rota`/`rdetay` girişi; route/ (form, results, detail, search, refine, network, fare, shared)
+│   ├── stopModal.js         modal kabuğu; stopDetail/ (durak panosu), settingsPanel.js, accountPanel.js, favoriteFolders.js, isparkDetail.js
+│   └── a11y.js              rozet kontrastı (badgeColors), safeColor, klavye etkinleştirme
 ├── map/mapController.js     Leaflet; createMapController; canlı araçlar; trafik; İSPARK; filo; tahmini iz; esc/hataMesaji
 ├── workers/router.worker.js Web Worker; Plan; INIT_GRAPH; mergeRoutes; rota mesajları
 ├── services/googleMapsService.js  Opsiyonel Google (sunucu proxy üzerinden)
 ├── i18n/index.js            tr/en; initLang/setLang/t
-├── ui/icons.js              SVG iconSvg
-└── styles/                  tokens.css, layout.css, components.css, map.css
+├── ui/                      icons.js, html.js (esc/html/raw), format.js, components/ (bkz. docs/DESIGN_SYSTEM.md)
+└── styles/                  index.css (cascade layer sırası), tokens.css, layout.css, components.css, map.css, appearance.css, utilities.css
 
 public/
 ├── data/                    iett-hatlar.json, iett-ag.json, iett-duyurular.json, iett-sefer-populer.json, vapur.json, ispark.json, dolum-noktalari.json, ibb-wifi.json, tarife.json
