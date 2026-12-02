@@ -6,8 +6,8 @@ export const JOURNEY_STRINGS = Object.freeze({
   tr: Object.freeze({
     "journey.regionLabel": "Canlı yolculuk takibi",
     "journey.title": "Canlı Yolculuk",
-    "journey.alertStopsLabel": "İniş alarmı eşiği",
-    "journey.alertStopsGroupAria": "İniş alarmı durağı seçimi",
+    "journey.alertStopsLabel": "İniş alarmı",
+    "journey.alertStopsHelp": "Alarm nasıl çalışır?",
     "journey.alertStops1": "1 durak önce",
     "journey.alertStops2": "2 durak önce",
     "journey.alertStopsHint": "İniş durağına seçilen durak sayısı veya 300 m kaldığında Android servisi alarm üretir.",
@@ -91,8 +91,8 @@ export const JOURNEY_STRINGS = Object.freeze({
   en: Object.freeze({
     "journey.regionLabel": "Live journey tracking",
     "journey.title": "Live Journey",
-    "journey.alertStopsLabel": "Alight alarm lead time",
-    "journey.alertStopsGroupAria": "Alight alarm threshold",
+    "journey.alertStopsLabel": "Alight alarm",
+    "journey.alertStopsHelp": "How does the alarm work?",
     "journey.alertStops1": "1 stop before",
     "journey.alertStops2": "2 stops before",
     "journey.alertStopsHint": "The Android service alerts at the selected stop count or within 300 m of your stop.",

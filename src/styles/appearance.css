@@ -486,6 +486,13 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
 }
 .stop-announcements .duyuru { margin: 0; }
 
+/* Rota sonuç kartı: bacak şeridi ve önerilen seçenek (Faz 6) */
+.rota-serit { display: flex; gap: 2px; height: 6px; margin-top: var(--sp-2); border-radius: 999px; overflow: hidden; }
+.rota-serit > span { flex: var(--w, 1) 1 0; background: var(--bg, var(--vurgu)); }
+.rota-serit > .rota-serit-yuru { background: repeating-linear-gradient(90deg, var(--cizgi) 0 4px, transparent 4px 7px); }
+.rota-kart-oneri { border-color: color-mix(in srgb, var(--vurgu) 45%, var(--cizgi)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--vurgu) 25%, transparent); }
+.rota-oneri-etiket { margin-bottom: var(--sp-1); }
+
 /* Durak panosu alt bilgisi ve tarife yedeği (Faz 5) */
 .durak-guncelleme { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); }
 .stop-schedule-fallback { padding: var(--sp-3) 0; }

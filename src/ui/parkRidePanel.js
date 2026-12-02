@@ -13,9 +13,9 @@
 import { buildParkRideCandidates, PARK_RIDE_MAX_AGE_MS } from "../core/parkRide.js";
 import pilotData from "../data/parkRidePilot.json" with { type: "json" };
 import { getLang, t } from "../i18n/index.js";
-import { accessibleBadgeStyle } from "../views/a11y.js";
 import { iconSvg } from "./icons.js";
-import { esc as escHtml } from "./html.js";
+import { esc as escHtml, html, raw } from "./html.js";
+import { button, chip, emptyState, errorState, lineBadge, skeleton, statusPill } from "./components/index.js";
 
 const ISTANBUL_OFFSET_MS = 3 * 60 * 60_000;
 const M7_LINE_COLOR = "#ef3e96";
@@ -489,7 +489,7 @@ export function renderParkRideCardHTML(item, { lang, idPrefix = "pr" } = {}) {
       ? tParkRide("pr.stepFreeNo", null, activeLang)
       : tParkRide("pr.stepFreeUnverified", null, activeLang);
 
-  const stationBtnClass = isAvailable || item.selected ? "btn kucuk birincil" : "btn kucuk";
+  const icon = (name, size) => raw(iconSvg(name, size));
   const stationBtnLabel = item.selected
     ? tParkRide("pr.selectStationSelected", { line: lineCode }, activeLang)
     : tParkRide("pr.selectStation", { line: lineCode }, activeLang);
@@ -506,7 +506,7 @@ export function renderParkRideCardHTML(item, { lang, idPrefix = "pr" } = {}) {
       <div class="pr-card-head">
         <div class="pr-card-title-wrap">
           <div class="pr-card-station-row">
-            <span class="rozet pr-line-badge" style="${accessibleBadgeStyle(M7_LINE_COLOR)}">${iconSvg("metro", 13)} ${escHtml(lineCode)}</span>
+            ${lineBadge({ code: lineCode, color: M7_LINE_COLOR, icon: icon("metro", 13), className: "pr-line-badge" })}
             <span class="pr-station-name">${escHtml(tParkRide("pr.stationPairing", { line: lineCode, station: stationName }, activeLang))}</span>
           </div>
           <h4 class="pr-park-name">${iconSvg("ispark", 15)} <span>${escHtml(item.name)}</span></h4>
@@ -553,25 +553,31 @@ export function renderParkRideCardHTML(item, { lang, idPrefix = "pr" } = {}) {
       </div>
 
       <div class="pr-actions">
-        <button
-          type="button"
-          class="${stationBtnClass}"
-          data-pr-select-station="${escHtml(item.parkId)}"
-          aria-pressed="${item.selected ? "true" : "false"}"
-          ${isClosed ? 'data-pr-closed-warning="true"' : ""}
-        >${iconSvg("rota", 14)} ${escHtml(stationBtnLabel)}</button>
-        <button
-          type="button"
-          class="btn kucuk"
-          data-pr-focus-park="${escHtml(item.parkId)}"
-        >${iconSvg("ispark", 14)} ${escHtml(tParkRide("pr.selectPark", null, activeLang))}</button>
-        <button
-          type="button"
-          class="btn hayalet kucuk pr-detail-toggle"
-          data-pr-toggle-details="${escHtml(item.parkId)}"
-          aria-expanded="${item.expanded ? "true" : "false"}"
-          aria-controls="${escHtml(detailsId)}"
-        >${escHtml(tParkRide(item.expanded ? "pr.detailsHide" : "pr.detailsShow", null, activeLang))}</button>
+${button({
+          label: html`${icon("rota", 14)} ${stationBtnLabel}`,
+          size: "kucuk",
+          variant: isAvailable || item.selected ? "birincil" : undefined,
+          attrs: {
+            "data-pr-select-station": item.parkId,
+            "aria-pressed": item.selected ? "true" : "false",
+            "data-pr-closed-warning": isClosed ? "true" : null,
+          },
+        })}
+        ${button({
+          label: html`${icon("ispark", 14)} ${tParkRide("pr.selectPark", null, activeLang)}`,
+          size: "kucuk",
+          attrs: { "data-pr-focus-park": item.parkId },
+        })}
+        ${button({
+          label: tParkRide(item.expanded ? "pr.detailsHide" : "pr.detailsShow", null, activeLang),
+          size: "kucuk",
+          className: "hayalet pr-detail-toggle",
+          attrs: {
+            "data-pr-toggle-details": item.parkId,
+            "aria-expanded": item.expanded ? "true" : "false",
+            "aria-controls": detailsId,
+          },
+        })}
       </div>
 
       <div id="${escHtml(detailsId)}" class="pr-details" data-pr-details="${escHtml(item.parkId)}"${item.expanded ? "" : " hidden"}>
@@ -598,30 +604,43 @@ export function renderParkRidePanelHTML(input = {}, opts = {}) {
   const liveMessage = opts.liveMessage || "";
   const titleId = `${idPrefix}-panel-title`;
 
+  const refreshButton = () =>
+    button({
+      label: html`${raw(iconSvg("refresh", 14))} ${tParkRide("pr.refresh", null, lang)}`,
+      size: "kucuk",
+      attrs: { "data-pr-refresh": true, "aria-label": tParkRide("pr.refreshAria", null, lang) },
+    });
+  const emptyMessage = (titleKey, bodyKey) =>
+    html`<p class="pr-empty-title">${tParkRide(titleKey, null, lang)}</p><p class="pr-empty-body">${tParkRide(bodyKey, null, lang)}</p>`;
+
+  // Akış tümüyle başarısızsa (liste de boşsa) "veri yok" yerine ortak hata durumu gösterilir;
+  // kartlar görünürken hata ve kısmi kaynak uyarısı satır içi bildirim olarak kalır.
+  const errorText = model.error ? tParkRide("pr.feedError", { msg: model.error }, lang) : "";
+  const errorAsState = Boolean(model.error) && !model.loading && model.totalCount === 0;
+
   let noticeHtml = "";
-  if (model.error) {
-    noticeHtml = `<div class="pr-notice hata" role="alert">${iconSvg("alert", 15)} <span>${escHtml(tParkRide("pr.feedError", { msg: model.error }, lang))}</span></div>`;
-  } else if (model.feedErrors.length > 0) {
+  if (model.error && !errorAsState) {
+    noticeHtml = `<div class="pr-notice hata" role="alert">${iconSvg("alert", 15)} <span>${escHtml(errorText)}</span></div>`;
+  } else if (!model.error && model.feedErrors.length > 0) {
     const failed = model.feedErrors.map((e) => e.source).join(", ");
     noticeHtml = `<div class="pr-notice uyari" role="status">${iconSvg("alert", 15)} <span>${escHtml(tParkRide("pr.feedPartialWarn", { failed }, lang))}</span></div>`;
   }
 
+  // emptyState()/skeleton() kanca ve role taşımadığı için data-pr-empty / role="status" sarmalayıcıda durur.
   let bodyHtml = "";
   if (model.loading) {
-    bodyHtml = `<div class="pr-empty pr-loading" role="status">${escHtml(tParkRide("pr.loading", null, lang))}</div>`;
+    bodyHtml = `<div class="pr-loading" role="status"><span class="pr-loading-text">${escHtml(tParkRide("pr.loading", null, lang))}</span>${skeleton({ cards: 2 })}</div>`;
+  } else if (errorAsState) {
+    bodyHtml = `<div class="pr-state" data-pr-error>${errorState({ message: errorText, actions: showRefresh ? [refreshButton()] : null })}</div>`;
   } else if (model.isFilteredEmpty) {
-    bodyHtml = `
-      <div class="pr-empty" role="status" data-pr-empty="filtered">
-        <p class="pr-empty-title">${escHtml(tParkRide("pr.emptyFilteredTitle", null, lang))}</p>
-        <p class="pr-empty-body">${escHtml(tParkRide("pr.emptyFilteredBody", null, lang))}</p>
-        <button type="button" class="btn kucuk" data-pr-reset-filter>${escHtml(tParkRide("pr.showAll", null, lang))}</button>
-      </div>`;
+    bodyHtml = `<div class="pr-state" role="status" data-pr-empty="filtered">${emptyState({
+      message: emptyMessage("pr.emptyFilteredTitle", "pr.emptyFilteredBody"),
+      actions: [button({ label: tParkRide("pr.showAll", null, lang), size: "kucuk", attrs: { "data-pr-reset-filter": true } })],
+    })}</div>`;
   } else if (model.isEmpty) {
-    bodyHtml = `
-      <div class="pr-empty" role="status" data-pr-empty="none">
-        <p class="pr-empty-title">${escHtml(tParkRide("pr.emptyNoneTitle", null, lang))}</p>
-        <p class="pr-empty-body">${escHtml(tParkRide("pr.emptyNoneBody", null, lang))}</p>
-      </div>`;
+    bodyHtml = `<div class="pr-state" role="status" data-pr-empty="none">${emptyState({
+      message: emptyMessage("pr.emptyNoneTitle", "pr.emptyNoneBody"),
+    })}</div>`;
   } else {
     bodyHtml = `
       <div class="pr-list" role="list" aria-label="${escHtml(tParkRide("pr.listAria", null, lang))}">
@@ -629,35 +648,24 @@ export function renderParkRidePanelHTML(input = {}, opts = {}) {
       </div>`;
   }
 
+  const filterChip = (value, labelKey, n) =>
+    chip({ label: tParkRide(labelKey, { n }, lang), active: model.filter === value, attrs: { "data-pr-filter": value } });
+
   return `
     <section class="pr-panel kart" data-park-ride-panel data-pr-lang="${escHtml(lang)}" aria-labelledby="${escHtml(titleId)}">
       <div class="pr-header">
         <div class="pr-header-main">
           <h3 id="${escHtml(titleId)}" class="pr-title">${iconSvg("ispark", 17)} <span>${escHtml(tParkRide("pr.title", null, lang))}</span></h3>
-          <span class="durum-rozet bilgi pr-pilot-badge">${escHtml(tParkRide("pr.pilotBadge", { n: model.totalCount }, lang))}</span>
+          ${statusPill({ kind: "bilgi", text: tParkRide("pr.pilotBadge", { n: model.totalCount }, lang) })}
         </div>
-        ${
-          showRefresh
-            ? `<button type="button" class="btn kucuk" data-pr-refresh aria-label="${escHtml(tParkRide("pr.refreshAria", null, lang))}">${iconSvg("refresh", 14)} ${escHtml(tParkRide("pr.refresh", null, lang))}</button>`
-            : ""
-        }
+        ${showRefresh ? refreshButton() : ""}
       </div>
 
       <p class="pr-scope-note">${escHtml(tParkRide("pr.scopeNote", null, lang))}</p>
 
       <div class="cip-satir pr-filter-bar" role="group" aria-label="${escHtml(tParkRide("pr.filterAria", null, lang))}">
-        <button
-          type="button"
-          class="cip ${model.filter === "all" ? "aktif" : ""}"
-          data-pr-filter="all"
-          aria-pressed="${model.filter === "all" ? "true" : "false"}"
-        >${escHtml(tParkRide("pr.filterAll", { n: model.totalCount }, lang))}</button>
-        <button
-          type="button"
-          class="cip ${model.filter === "available" ? "aktif" : ""}"
-          data-pr-filter="available"
-          aria-pressed="${model.filter === "available" ? "true" : "false"}"
-        >${escHtml(tParkRide("pr.filterAvailable", { n: model.availableCount }, lang))}</button>
+        ${filterChip("all", "pr.filterAll", model.totalCount)}
+        ${filterChip("available", "pr.filterAvailable", model.availableCount)}
       </div>
 
       ${noticeHtml}

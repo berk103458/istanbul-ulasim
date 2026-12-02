@@ -33,7 +33,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -54,95 +54,73 @@
   flex-wrap: wrap;
 }
 
-.jp-badge {
+.jp-badge-slot {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.jp-badge--info {
-  background: var(--vurgu-yumusak);
-  color: var(--vurgu);
-}
-
-.jp-badge--good {
-  background: var(--iyi-yumusak);
-  color: var(--iyi);
-}
-
-.jp-badge--warn {
-  background: var(--uyari-yumusak);
-  color: var(--uyari);
-}
-
-.jp-badge--estimated {
-  background: var(--uyari-yumusak);
-  color: var(--uyari);
-  border: 1px dashed color-mix(in srgb, var(--uyari) 55%, transparent);
-}
-
-.jp-badge--error {
-  background: var(--hata-yumusak);
-  color: var(--hata);
-}
-
-.jp-badge--muted {
-  background: var(--kart-2);
-  color: var(--soluk);
 }
 
 .jp-threshold {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-1);
+}
+
+.jp-threshold-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
 }
 
 .jp-threshold-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--soluk);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--yazi);
 }
 
-.jp-threshold-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.jp-chip {
+/* Bölmeli denetim: iki ortak .cip düğmesi tek bir hap içinde. */
+.jp-segment {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: var(--tap, 44px);
-  padding: 6px 12px;
+  gap: 2px;
+  padding: 2px;
   border-radius: 999px;
   border: 1px solid var(--cizgi);
   background: var(--kart-2);
-  color: var(--yazi);
-  font-family: inherit;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.jp-chip.jp-chip--active,
-.jp-chip[aria-pressed="true"] {
+.jp-segment-btn {
+  justify-content: center;
+  min-height: var(--tap, 44px);
+  padding: 6px var(--sp-3);
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--fs-xs);
+}
+
+.jp-segment-btn[aria-pressed="true"] {
   background: var(--vurgu);
-  border-color: var(--vurgu);
   color: var(--vurgu-yazi);
 }
 
-.jp-chip:disabled {
+.jp-segment-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.jp-help {
+  font-size: var(--fs-xs);
+  color: var(--soluk);
+}
+
+/* display değiştirilmez: yerel açılır ok (disclosure marker) görünür kalmalı. */
+.jp-help > summary {
+  padding: var(--sp-1) 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jp-help > .jp-hint {
+  margin: var(--sp-1) 0 0;
 }
 
 .jp-hint {
@@ -151,11 +129,17 @@
   color: var(--soluk);
 }
 
+.jp-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
 .jp-progress {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--sp-2);
+  padding: 10px var(--sp-3);
   border-radius: var(--radius-sm, 12px);
   background: var(--kart-2);
   border: 1px solid var(--cizgi);
@@ -171,7 +155,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -191,14 +175,14 @@
 .jp-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .jp-metric {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
+  padding: var(--sp-2) 10px;
   border-radius: 10px;
   background: var(--kart);
   border: 1px solid var(--cizgi);
@@ -229,7 +213,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
@@ -246,7 +230,7 @@
 .jp-notice {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 9px 11px;
   border-radius: var(--radius-sm, 12px);
   font-size: var(--fs-xs);
@@ -291,48 +275,19 @@
 .jp-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
+/* Görünüm ortak .btn / .btn.birincil / .btn.tehlike sınıflarından gelir; burada yalnız yerleşim. */
 .jp-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
   flex: 1 1 160px;
-  min-height: var(--tap, 44px);
-  padding: 10px 14px;
-  border-radius: var(--radius-sm, 12px);
-  border: 1px solid var(--cizgi);
-  background: var(--kart-2);
-  color: var(--yazi);
-  font-family: inherit;
-  font-size: var(--fs-sm);
   font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-}
-
-.jp-btn--primary {
-  background: var(--vurgu);
-  border-color: var(--vurgu);
-  color: var(--vurgu-yazi);
-}
-
-.jp-btn--danger {
-  background: var(--hata-yumusak);
-  border-color: color-mix(in srgb, var(--hata) 45%, transparent);
-  color: var(--hata);
-}
-
-.jp-btn:disabled {
-  opacity: 0.52;
-  cursor: not-allowed;
 }
 
 .jp-btn:focus-visible,
-.jp-chip:focus-visible {
+.jp-segment-btn:focus-visible,
+.jp-help > summary:focus-visible {
   outline: 2.5px solid var(--odak);
   outline-offset: 2px;
   box-shadow: 0 0 0 4px var(--odak-halka);
@@ -340,7 +295,7 @@
 
 @media (max-width: 480px) {
   .jp-panel {
-    padding: 12px;
+    padding: var(--sp-3);
   }
 
   .jp-actions {
@@ -359,7 +314,7 @@
 @layer utilities {
 @media (prefers-reduced-motion: reduce) {
   .jp-btn,
-  .jp-chip {
+  .jp-segment-btn {
     transition: none;
   }
 }
