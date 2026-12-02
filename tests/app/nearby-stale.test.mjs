@@ -134,8 +134,11 @@ test("Yakınımda: konum hatasında otobüs listesi boş diziyle doldurulmaz ve 
   assert.match(statusOf(html), /class="durum-rozet hata">Servis kapalı</);
   assert.doesNotMatch(html, /durum-rozet eski/);
 
-  // The next render asks again instead of treating the empty list as loaded.
+  // Background re-renders leave the retry to the live poll (which honours Retry-After and backoff)...
   await ctx.view.render({}, false, 1);
+  assert.deepEqual(ctx.konumCalls, ["500T"]);
+  // ...while a user-initiated refresh asks again instead of treating the failure as "loaded".
+  await ctx.view.render({}, true, 1);
   assert.deepEqual(ctx.konumCalls, ["500T", "500T"]);
 });
 

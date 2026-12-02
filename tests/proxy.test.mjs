@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { onRequest } from "../functions/api/proxy.js";
+import { getUpstreamTimeoutMs } from "../server/proxyCore.js";
 import { sharedCache } from "../server/cacheLayer.js";
 import { gateway } from "../server/apiGateway.js";
 import worker from "../worker.js";
@@ -850,6 +851,7 @@ test("canlı konum: bellekteki stale kopya upstream 500 ve abort'ta STALE-FAILOV
         assert.equal(calls.length, 1, "the stale copy is only used after upstream was tried");
         assert.equal(response.status, 200);
         assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");
+        assert.equal(response.headers.get("X-Proxy-Cache-Layer"), "memory");
         assert.equal(await response.text(), KONUM_OK, "the previous body is served, not an empty 5xx");
         assertCors(response);
       });
@@ -915,6 +917,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
       const response = await onRequest({ request: konumRequest() });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("X-Proxy-Cache"), "HIT");
+      assert.equal(response.headers.get("X-Proxy-Cache-Layer"), "edge");
       assert.equal(await response.text(), KONUM_OK);
       assert.equal(calls.length, 0);
     });
@@ -933,6 +936,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
         assert.equal(calls.length, 1);
         assert.equal(response.status, 200);
         assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");
+        assert.equal(response.headers.get("X-Proxy-Cache-Layer"), "edge");
         assert.equal(response.headers.get("Content-Type"), "text/xml");
         assert.equal(await response.text(), KONUM_OK);
       });
@@ -975,13 +979,18 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
     });
   });
 
-  await t.test("only live positions are copied to the edge; a broken edge cache never fails the request", async (t) => {
+  await t.test("only line positions are copied to the edge; a broken edge cache never fails the request", async (t) => {
     const edge = installEdgeCache(t);
     resetProxyState();
     await withStubbedFetch(() => upstream("[]", { headers: { "Content-Type": "application/json" } }), async () => {
       await (await onRequest({ request: jsonPost({ url: "https://api.ibb.gov.tr/ispark/Park", method: "GET" }) })).text();
+      // The whole-fleet call keeps the default handling: no edge copy and the 25 s upstream timeout.
+      await (await onRequest({ request: jsonPost({ ...KONUM_PAYLOAD, body: "<GetFiloAracKonum_json/>" }) })).text();
     });
     assert.equal(edge.puts, 0);
+    assert.equal(getUpstreamTimeoutMs(KONUM_PAYLOAD.url, "<GetFiloAracKonum_json/>"), 25000);
+    assert.equal(getUpstreamTimeoutMs(KONUM_PAYLOAD.url, KONUM_PAYLOAD.body), 8000);
+    assert.equal(getUpstreamTimeoutMs("https://api.ibb.gov.tr/ispark/Park"), 25000);
 
     edge.match = async () => { throw new Error("cache unavailable"); };
     edge.put = async () => { throw new Error("cache unavailable"); };

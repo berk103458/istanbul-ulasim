@@ -71,19 +71,32 @@ export function getStaleTtlSeconds(url, body = "") {
   return isLivePosition(url, body) ? 120 : 300;
 }
 
+// The per-line live position call (GetHatOtoKonum), polled every few seconds by every open client.
+// The whole-fleet call (GetFiloAracKonum) is much larger and rarer and keeps the default handling.
+function isLinePosition(url, body = "") {
+  return String(url).toLowerCase().includes("gethatotokonum") || String(body || "").includes("GetHatOtoKonum");
+}
+
 export const UPSTREAM_TIMEOUT_MS = 25000;
 export const LIVE_UPSTREAM_TIMEOUT_MS = 8000;
 
-// Live positions are worthless after a few seconds, so a hanging upstream is cut early and the
+// Line positions are worthless after a few seconds, so a hanging upstream is cut early and the
 // stale copy (or a structured error) reaches the client before its own 12 s timeout.
 export function getUpstreamTimeoutMs(url, body = "") {
-  return isLivePosition(url, body) ? LIVE_UPSTREAM_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS;
+  return isLinePosition(url, body) ? LIVE_UPSTREAM_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS;
 }
+
+// X-Proxy-Cache-Layer tells which copy answered: "memory" (this isolate) or "edge" (Cache API).
+const cacheLayer = (hit) => (hit.layer === "edge" ? "edge" : "memory");
 
 function staleFailover(hit) {
   return {
     status: hit.value.status,
-    headers: { "Content-Type": hit.value.contentType, "X-Proxy-Cache": "STALE-FAILOVER" },
+    headers: {
+      "Content-Type": hit.value.contentType,
+      "X-Proxy-Cache": "STALE-FAILOVER",
+      "X-Proxy-Cache-Layer": cacheLayer(hit),
+    },
     text: hit.value.text,
   };
 }
@@ -114,15 +127,15 @@ export async function handleProxyRequest(
   const ttlSec = getCacheTtlSeconds(url, body);
   const staleSec = getStaleTtlSeconds(url, body);
 
-  // The edge copy is only kept for live positions: it is the one request polled every few seconds,
+  // The edge copy is only kept for line positions: it is the one request polled every few seconds,
   // where a cold isolate without a stale copy turns each upstream hiccup into a user-visible error.
-  const edge = ttlSec > 0 && isLivePosition(url, body) ? resolveEdgeCache(edgeCache) : null;
+  const edge = ttlSec > 0 && isLinePosition(url, body) ? resolveEdgeCache(edgeCache) : null;
 
   let hit = ttlSec > 0 ? await sharedCache.getWithRedisFallback(cacheKey, { allowStale: true }) : null;
   if (edge && (!hit || hit.stale)) {
     // This isolate has nothing fresh; another isolate in the same data centre may have.
     const edgeHit = await readEdgeCopy(edge, cacheKey);
-    if (edgeHit && (!hit || !edgeHit.stale)) hit = edgeHit;
+    if (edgeHit && (!hit || !edgeHit.stale)) hit = { ...edgeHit, layer: "edge" };
   }
   if (hit && !hit.stale) {
     gateway.recordRequestLatency(0.1, false);
@@ -132,6 +145,7 @@ export async function handleProxyRequest(
         "Content-Type": hit.value.contentType,
         "Cache-Control": `public, max-age=${ttlSec}, s-maxage=${ttlSec}`,
         "X-Proxy-Cache": "HIT",
+        "X-Proxy-Cache-Layer": cacheLayer(hit),
       },
       text: hit.value.text,
     };

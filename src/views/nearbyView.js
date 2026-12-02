@@ -428,7 +428,9 @@ export function createNearbyView(S, mc, callbacks) {
             favs.map(async (h) => {
               try {
                 await mc.hatHazirla(h);
-                if (!S.hatVeri[h].otobusler) {
+                // Hatası kayıtlı hat burada yeniden istenmez: canlı yoklama (canliTur) onu Retry-After ve
+                // geri çekilmeyle zaten dener. Kullanıcı yenilerse (ilk) bir kez daha denenir.
+                if (!S.hatVeri[h].otobusler && (ilk || !S.canliHata?.[h])) {
                   try {
                     const l = await API.iett.konum(h);
                     mc.temizleCanliHata?.(h);

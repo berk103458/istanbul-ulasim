@@ -130,6 +130,7 @@ const BASE_STRINGS = {
     "common.updateReload": "Yenile",
     "common.updateDismiss": "Güncelleme bildirimini kapat",
     "common.networkError": "Bağlantı kurulamadı. İnternetinizi kontrol edin.",
+    "common.timeoutError": "Sunucu zamanında yanıt vermedi. Lütfen tekrar deneyin.",
 
     // Nearby View
     "nearby.title": "Yakınımda",
@@ -814,6 +815,7 @@ const BASE_STRINGS = {
     "common.updateReload": "Reload",
     "common.updateDismiss": "Dismiss update notice",
     "common.networkError": "Connection failed. Please check your internet.",
+    "common.timeoutError": "The server did not respond in time. Please try again.",
 
     // Nearby View
     "nearby.title": "Nearby",

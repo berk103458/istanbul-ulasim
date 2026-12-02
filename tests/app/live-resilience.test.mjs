@@ -355,8 +355,13 @@ test("hata metinleri TR ve EN'de türe göre ayrıdır; zaman aşımı interneti
     }
     assert.match(liveErrorMessage("offline"), /[iİ]nternet/, `${lang}: only the offline text mentions the internet`);
     assert.equal(liveErrorMessage("unknown-kind"), liveErrorMessage("network"));
-    assert.equal(hataMesaji({ status: 0, code: "timeout", message: "x" }), liveErrorMessage("timeout"));
-    assert.equal(hataMesaji({ status: 0, code: "offline", message: "x" }), liveErrorMessage("offline"));
+    // The general formatter (used by non-live screens too) stays neutral about what timed out.
+    const generalTimeout = hataMesaji({ status: 0, code: "timeout", message: "x" });
+    assert.ok(generalTimeout && !generalTimeout.startsWith("common."));
+    assert.doesNotMatch(generalTimeout, blamesConnection);
+    assert.doesNotMatch(generalTimeout, /canlı|live/i);
+    assert.match(hataMesaji({ status: 0, code: "offline", message: "x" }), /[iİ]nternet/);
+    assert.match(hataMesaji({ status: 0, code: "network", message: "x" }), /[iİ]nternet/);
   }
 });
 
