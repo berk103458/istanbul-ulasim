@@ -8,21 +8,21 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-3);
 }
 
 .pr-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
 .pr-header-main {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -59,8 +59,8 @@
 .pr-notice {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) 10px;
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
   line-height: 1.4;
@@ -87,7 +87,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
+  padding: var(--sp-3);
   border-radius: var(--radius-sm);
   border: 1px solid var(--cizgi);
   background: var(--kart-2);
@@ -115,14 +115,14 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
 }
 
 .pr-card-title-wrap {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -166,14 +166,14 @@
 .pr-status-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
 .pr-status-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
+  gap: var(--sp-1);
+  padding: var(--sp-2) 10px;
   border-radius: var(--radius-sm);
   background: var(--kart);
   border: 1px solid var(--cizgi);
@@ -205,7 +205,7 @@
 .pr-measured-at {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   font-size: var(--fs-xs);
   color: var(--soluk);
   font-variant-numeric: tabular-nums;
@@ -214,8 +214,8 @@
 .pr-transfer-box {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
+  gap: var(--sp-1);
+  padding: var(--sp-2) 10px;
   border-radius: var(--radius-sm);
   background: var(--kart);
   border: 1px solid var(--cizgi);
@@ -227,7 +227,7 @@
 .pr-transfer-path {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .pr-transfer-label {
@@ -256,7 +256,7 @@
 }
 
 .pr-details {
-  padding: 8px 10px;
+  padding: var(--sp-2) 10px;
   border-radius: var(--radius-sm);
   background: var(--kart);
   border: 1px solid var(--cizgi);
@@ -281,22 +281,43 @@
   color: var(--soluk);
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .pr-details-sources-label {
   font-weight: 700;
 }
 
-.pr-empty {
-  padding: 14px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--cizgi);
-  background: var(--kart-2);
+/* Boş/hata kutusu ortak .bos'tan (emptyState/errorState) gelir; burada yalnız iç yerleşim. */
+.pr-state .bos {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  padding: 14px var(--sp-3);
+  border-radius: var(--radius-sm);
+}
+
+.pr-state .bos > div:first-child {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+}
+
+.pr-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.pr-loading .skeleton-kart {
+  margin-bottom: 0;
+  border-radius: var(--radius-sm);
+}
+
+.pr-loading-text {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--soluk);
 }
 
 .pr-empty-title {
@@ -317,7 +338,7 @@
   font-size: var(--fs-xs);
   line-height: 1.4;
   color: var(--soluk);
-  padding-top: 8px;
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--cizgi);
 }
 

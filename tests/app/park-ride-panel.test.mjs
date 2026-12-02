@@ -576,6 +576,39 @@ describe("Boş sonuç, yükleme ve hata durumları", () => {
     assert.match(errHtml, /role="alert"/);
     assert.match(errHtml, /Ağ zaman aşımı/);
   });
+
+  test("durumlar ve eylemler ortak bileşenlerle üretilir, kancalar korunur", () => {
+    // Boş durum: ortak .bos kutusu, role="status" ve data-pr-empty sarmalayıcıda.
+    const emptyHtml = renderParkRidePanelHTML({ candidates: [], nowMs: NOW_MS, lang: "tr" });
+    assert.match(emptyHtml, /role="status" data-pr-empty="none"><div class="bos">/);
+
+    // Yükleniyor: metin + ortak iskelet.
+    const loadingHtml = renderParkRidePanelHTML({ loading: true, nowMs: NOW_MS, lang: "tr" });
+    assert.match(loadingHtml, /class="pr-loading" role="status">[\s\S]*class="skeleton skeleton-kart"/);
+
+    // Akış hatası "veri yok"tan ayrı: errorState (role=alert) + yeniden dene; boş durum gösterilmez.
+    const errHtml = renderParkRidePanelHTML(
+      { error: "Ağ zaman aşımı", candidates: [], nowMs: NOW_MS, lang: "tr" },
+      { showRefresh: true }
+    );
+    assert.match(errHtml, /class="bos bos-hata" role="alert"/);
+    assert.match(errHtml, /class="bos-eylemler"><button type="button" class="btn kucuk" data-pr-refresh/);
+    assert.doesNotMatch(errHtml, /data-pr-empty/);
+
+    // Kartlar: lineBadge, button ve chip çıktıları.
+    const html = renderParkRidePanelHTML({
+      parkRows: [listRow(GIYIMKENT), listRow(YENIMAHALLE)],
+      detailRows: [detailRow(GIYIMKENT), detailRow(YENIMAHALLE)],
+      listFetchedAtMs: NOW_MS,
+      nowMs: NOW_MS,
+      lang: "tr",
+    });
+    assert.match(html, /class="rozet pr-line-badge" style="--line-color:[^"]+;--line-ink:[^"]+">/);
+    assert.match(html, /<button type="button" class="cip aktif" aria-pressed="true" data-pr-filter="all">/);
+    assert.match(html, /<button type="button" class="btn kucuk hayalet pr-detail-toggle" data-pr-toggle-details="3401" aria-expanded="false" aria-controls="pr-details-3401">/);
+    assert.match(html, /class="btn kucuk( birincil)?" data-pr-select-station="3401" aria-pressed="false"/);
+    assert.match(html, /class="durum-rozet bilgi">M7 Pilot/);
+  });
 });
 
 // ---------------------------------------------------------------------------
