@@ -37,7 +37,7 @@ export function renderLineFocusStrip(S, focus) {
 /** Escape'i başka bir katman (diyalog, alt sayfa, seçim bandı, metin alanı) sahipleniyor mu? */
 export function escapeOwnedElsewhere(event, doc = document) {
   if (event.defaultPrevented) return true;
-  if (doc.querySelector?.('#altModal:not([hidden]), dialog[open], [aria-modal="true"], #secimBandi.acik')) return true;
+  if (doc.querySelector?.("#altModal:not([hidden]), dialog[open], #secimBandi.acik")) return true;
   const target = event.target;
   if (target && typeof target.closest === "function") {
     if (target.closest('input, textarea, select, [contenteditable="true"], [aria-expanded="true"], [data-pr-details]')) return true;
@@ -67,7 +67,14 @@ export function createLineFocusUi(S, mc, { odakKapat }) {
   function bind() {
     mc.map.on("linefocuschange", render);
     el()?.addEventListener("click", (e) => {
-      if (e.target.closest?.("[data-odak-kapat]")) odakKapat();
+      if (!e.target.closest?.("[data-odak-kapat]")) return;
+      odakKapat();
+      // Düğme DOM'dan kalkar: klavye odağı gövdeye düşmesin, sayfa başlığına (h1) geçsin.
+      const heading = document.querySelector("#sayfaBaslik");
+      if (heading && typeof heading.focus === "function") {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
     });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !mc.getLineFocus() || escapeOwnedElsewhere(e)) return;

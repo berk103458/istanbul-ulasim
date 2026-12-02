@@ -24,6 +24,8 @@ import { TrackingEngine } from "../engines/trackingEngine.js";
 /** Güzergâh çizgisi kalınlığı ve zemin renkli kılıfın eklediği pay (px). */
 const ROUTE_LINE_WEIGHT = 4;
 const ROUTE_CASING_EXTRA = 3.5;
+/** Boş harita dokunuşunun hat odağını kapatmadan önce çift dokunuş için beklediği süre (ms). */
+export const EMPTY_TAP_EXIT_DELAY_MS = 280;
 
 // Trafik yoğunluk ölçeği: tokens.css'te karşılığı yok (bilinçli olarak sabit).
 const TRAFIK_RENK = { 0: "#9ca3af", 1: "#16a34a", 2: "#84cc16", 3: "#f59e0b", 4: "#dc2626", 5: "#7f1d1d" };
@@ -343,8 +345,20 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   });
 
   // Boş haritaya dokunma (araç/durak isabeti yok, kapanan balon yok) odaktan çıkarır.
+  // Çift dokunuş yakınlaştırmadır: ilk dokunuş kısa süre bekletilir, ikincisi çıkışı iptal eder.
+  let bosTikZamanlayici = null;
+  function bosTikIptal() {
+    if (bosTikZamanlayici == null) return false;
+    clearTimeout(bosTikZamanlayici);
+    bosTikZamanlayici = null;
+    return true;
+  }
   map.on("click", (event) => {
-    if (lineFocus && event?.empty) callbacks?.odakKapat?.();
+    if (bosTikIptal() || !lineFocus || !event?.empty) return;
+    bosTikZamanlayici = setTimeout(() => {
+      bosTikZamanlayici = null;
+      if (lineFocus) callbacks?.odakKapat?.();
+    }, EMPTY_TAP_EXIT_DELAY_MS);
   });
 
   function zoomAyarla() {
@@ -1699,6 +1713,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
     const { oncekiAktif } = lineFocus;
     lineFocus = null;
+    bosTikIptal();
     setTakipArac(null);
     map.closePopup?.();
     katman.clearLayers();

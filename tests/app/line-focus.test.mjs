@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createLineFocusUi, escapeOwnedElsewhere, lineFocusLabel, renderLineFocusStrip } from "../../src/app/lineFocus.js";
 import { createNavigation } from "../../src/app/navigation.js";
 import { I18N_SOURCES, getLang, setLang, t as tr } from "../../src/i18n/index.js";
-import { createMapController } from "../../src/map/mapController.js";
+import { EMPTY_TAP_EXIT_DELAY_MS, createMapController } from "../../src/map/mapController.js";
 import { createPilotLayersController } from "../../src/map/pilotLayersController.js";
 import { STOPS_CLUSTER_LAYER_ID } from "../../src/map/transitMap.js";
 
@@ -67,6 +67,7 @@ function fakeElement() {
  */
 function setup(t, { favoriler = ["34", "500T"] } = {}) {
   const strip = fakeElement();
+  const heading = { focused: false, focus() { this.focused = true; } };
   const docListeners = new Map();
   const open = { selector: null };
   stubGlobals(t, {
@@ -76,7 +77,8 @@ function setup(t, { favoriler = ["34", "500T"] } = {}) {
       documentElement: { dataset: { theme: "a", colorMode: "light" } },
       getElementById: fakeElement,
       createElement: fakeElement,
-      querySelector: (sel) => (sel === "#hatOdakSerit" ? strip : open.selector && sel.includes(open.selector) ? {} : null),
+      querySelector: (sel) => (sel === "#hatOdakSerit" ? strip : sel === "#sayfaBaslik" ? heading
+        : open.selector && sel.includes(open.selector) ? {} : null),
       querySelectorAll: () => [],
       addEventListener(type, fn) { docListeners.set(type, fn); },
     },
@@ -148,7 +150,7 @@ function setup(t, { favoriler = ["34", "500T"] } = {}) {
     docListeners.get("keydown")?.(event);
     return event;
   };
-  return { S, mc, navigation, counters, strip, open, drawn, routeLines, stopDots, hiddenLayers, fireKey };
+  return { S, mc, navigation, counters, strip, heading, open, drawn, routeLines, stopDots, hiddenLayers, fireKey };
 }
 
 describe("Hat odağı — giriş", () => {
@@ -300,19 +302,43 @@ describe("Hat odağı — çıkış", () => {
   });
 
   test("haritada boş yere dokunma odaktan çıkarır; araç/durak isabeti ya da balon kapatma çıkarmaz", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const h = setup(t);
     h.navigation.aracAc("34", "A-1");
+    const settle = () => t.mock.timers.tick(EMPTY_TAP_EXIT_DELAY_MS + 1);
 
     h.mc.map.fire("click", { latlng: { lat: 41, lng: 29 } });
+    settle();
     assert.ok(h.mc.getLineFocus(), "isabetli tıklama (empty yok) odağı kapatmaz");
     h.mc.map.fire("click", { latlng: { lat: 41, lng: 29 }, empty: false });
+    settle();
     assert.ok(h.mc.getLineFocus(), "balon kapatan tıklama odağı kapatmaz");
 
+    // Çift dokunuş (yakınlaştırma) çıkış değildir.
     h.mc.map.fire("click", { latlng: { lat: 41, lng: 29 }, empty: true });
+    h.mc.map.fire("click", { latlng: { lat: 41, lng: 29 }, empty: true });
+    settle();
+    assert.ok(h.mc.getLineFocus(), "çift dokunuş odağı kapatmaz");
+
+    h.mc.map.fire("click", { latlng: { lat: 41, lng: 29 }, empty: true });
+    assert.ok(h.mc.getLineFocus(), "tek dokunuş kısa bekleme sonunda çıkarır");
+    settle();
     assertRestored(h);
 
     h.mc.map.fire("click", { latlng: { lat: 41, lng: 29 }, empty: true });
+    settle();
     assert.deepEqual(h.navigation.sayfa(), { tur: "yakin" }, "odak yokken boş tıklama gezinmeyi etkilemez");
+  });
+
+  test("bekleyen boş dokunuş, odak başka yoldan kapanınca yeni odağı kapatmaz", (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const h = setup(t);
+    h.navigation.aracAc("34", "A-1");
+    h.mc.map.fire("click", { latlng: { lat: 41, lng: 29 }, empty: true });
+    h.navigation.geri();
+    h.navigation.aracAc("34", "A-2");
+    t.mock.timers.tick(EMPTY_TAP_EXIT_DELAY_MS + 1);
+    assert.deepEqual(h.mc.getLineFocus(), { hat: "34", kapino: "A-2", yon: "G" });
   });
 
   test("Escape odaktan çıkarır; başka diyalog/sayfa/metin alanı açıkken çıkarmaz", (t) => {
@@ -350,6 +376,8 @@ describe("Hat odağı — çıkış", () => {
     h.navigation.aracAc("34", "A-1");
     h.strip.listeners.get("click")({ target: { closest: (sel) => (sel === "[data-odak-kapat]" ? {} : null) } });
     assertRestored(h);
+    assert.equal(h.heading.focused, true, "klavye odağı sayfa başlığına geçer");
+    assert.equal(h.heading.tabIndex, -1);
   });
 
   test("başka sayfaya geçiş (ör. hat sayfası) odağı kapatır; araç sayfasına dönünce yeniden açılır", (t) => {

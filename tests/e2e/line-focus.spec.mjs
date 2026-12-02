@@ -67,6 +67,23 @@ test("otobüse basınca hat odağı açılır; sürükleme kapatmaz, Escape ve b
   await page.keyboard.press("Enter");
   await expect(strip).toBeHidden();
   await expect(markers).toHaveCount(4);
+  await expect(page.locator("#sayfaBaslik")).toBeFocused();
+
+  // Durak panosundaki araç satırı (aracOdakla) da aynı odağı açar; pano kapandıktan sonra Escape çalışır.
+  await page.locator("details.durak-grup").first().locator("summary").click();
+  await page.locator("details.durak-grup").first().locator("[data-yakin-durak]").filter({ hasText: "Siteler yönü" }).first().click();
+  const modal = page.locator("#altModal");
+  await expect(modal.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape"); // pano açıkken Escape panonundur
+  await expect(modal).toBeHidden();
+  await page.locator("details.durak-grup").first().locator("[data-yakin-durak]").filter({ hasText: "Siteler yönü" }).first().click();
+  await modal.locator('[data-modal-arac="C-1907"]').first().click();
+  await expect(modal).toBeHidden();
+  await expect(strip).toBeVisible();
+  await expect(strip).toContainText("9ÇN · Gidiş");
+  await page.keyboard.press("Escape");
+  await expect(strip).toBeHidden();
+  await expect(markers).toHaveCount(4);
 
   // Haritadaki araç işaretinden gir; haritada boş bir yere dokunmak odaktan çıkarır.
   await markers.filter({ hasText: "9ÇN" }).first().click();
