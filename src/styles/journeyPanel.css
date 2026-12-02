@@ -112,10 +112,9 @@
   color: var(--soluk);
 }
 
+/* display değiştirilmez: yerel açılır ok (disclosure marker) görünür kalmalı. */
 .jp-help > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--sp-6);
+  padding: var(--sp-1) 0;
   font-weight: 600;
   cursor: pointer;
 }

@@ -870,6 +870,9 @@ export function createJourneyPanel(options = {}) {
     if (active.hasAttribute?.("data-jp-action")) {
       return { kind: "action", value: active.getAttribute("data-jp-action") };
     }
+    if (active.tagName === "SUMMARY" && active.parentNode?.hasAttribute?.("data-jp-alert-help")) {
+      return { kind: "help" };
+    }
     return null;
   }
 
@@ -887,6 +890,8 @@ export function createJourneyPanel(options = {}) {
     let target = null;
     if (descriptor.kind === "alertStops") {
       target = container.querySelector(`[data-jp-alert-stops="${descriptor.value}"]`);
+    } else if (descriptor.kind === "help") {
+      target = container.querySelector("[data-jp-alert-help] > summary");
     } else if (descriptor.kind === "action") {
       target = container.querySelector(`[data-jp-action="${descriptor.value}"]`);
       if (!target || target.disabled) {

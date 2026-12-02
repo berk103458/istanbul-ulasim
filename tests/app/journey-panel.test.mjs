@@ -11,7 +11,9 @@ import { getLang, setLang } from "../../src/i18n/index.js";
 import {
   convertRouteToJourneyLegs,
   createJourneyPanel,
+  createJourneyPanelModel,
   describeJourneyError,
+  renderJourneyPanelHTML,
 } from "../../src/ui/journeyPanel.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1232,6 +1234,23 @@ describe("createJourneyPanel — TR/EN i18n, keyboard access & standalone styles
     } finally {
       setLang(prevLang);
     }
+  });
+
+  test("leg title renders a line badge even when the leg has no colour, and plain text without a line", () => {
+    const state = (legIndex) => ({
+      status: "active",
+      gpsStatus: "ok",
+      gpsAgeMs: 1000,
+      progress: { legIndex, legKind: "transit", source: "gps", remainingStops: 1, remainingMeters: 100 },
+    });
+    const legMeta = [
+      { kind: "transit", mode: "otobus", line: "500T", color: null, toName: "X", stopNames: [] },
+      { kind: "transit", mode: "vapur", line: "Kadıköy - Karaköy", color: null, toName: "Y", stopNames: [] },
+    ];
+    const bus = renderJourneyPanelHTML(createJourneyPanelModel({ state: state(0), legMeta, lang: "tr" }));
+    assert.match(bus, /data-jp-leg-title>Bacak 1\/2 · Otobüs <span class="rozet" style="--line-color:var\(--vurgu\);--line-ink:var\(--vurgu-yazi\)">500T<\/span><\/span>/);
+    const ferry = renderJourneyPanelHTML(createJourneyPanelModel({ state: state(1), legMeta, lang: "tr" }));
+    assert.match(ferry, /data-jp-leg-title>Bacak 2\/2 · Vapur<\/span>/);
   });
 
   test("alight alarm is one labelled segmented control built from shared components", async () => {
