@@ -89,7 +89,7 @@ function loadServiceWorker({ build = DEFAULT_BUILD, respond } = {}) {
   const state = { skipWaiting: 0, claimed: 0 };
   const self = {
     location: new URL(`${SW_ORIGIN}/sw.js`),
-    addEventListener: (type, handler) => handlers.set(type, handler),
+    addEventListener: (type, handler) => handlers.set(type, [...(handlers.get(type) ?? []), handler]),
     skipWaiting: () => { state.skipWaiting++; },
     clients: { claim: async () => { state.claimed++; } },
   };
@@ -98,11 +98,12 @@ function loadServiceWorker({ build = DEFAULT_BUILD, respond } = {}) {
   async function dispatch(type, init = {}) {
     const waits = [];
     let response;
-    handlers.get(type)({
+    const event = {
       ...init,
       waitUntil: (promise) => { waits.push(promise); },
       respondWith: (promise) => { response = promise; },
-    });
+    };
+    for (const handler of handlers.get(type)) handler(event);
     const result = await response;
     await Promise.all(waits);
     return result;
@@ -111,7 +112,7 @@ function loadServiceWorker({ build = DEFAULT_BUILD, respond } = {}) {
   return {
     caches, fetched, state,
     setOnline(value) { online = value; },
-    message: (data, port) => handlers.get("message")({ data, ports: [port] }),
+    message: (data, port) => handlers.get("message")[0]({ data, ports: [port] }),
     install: () => dispatch("install"),
     activate: () => dispatch("activate"),
     fetch: (url, { mode = "cors" } = {}) => dispatch("fetch", { request: request(url, mode) }),

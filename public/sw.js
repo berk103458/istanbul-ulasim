@@ -247,9 +247,14 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key))
         )
       )
-      .then(() => Promise.allSettled([pruneStaleAssets(), trimTileCache({ expire: true })]))
+      .then(() => pruneStaleAssets().catch(() => {}))
       .then(() => self.clients.claim())
   );
+});
+
+// The tile sweep reads every entry, so it must not hold back clients.claim().
+self.addEventListener("activate", (event) => {
+  event.waitUntil(trimTileCache({ expire: true }).catch(() => {}));
 });
 
 self.addEventListener("message", (event) => {
