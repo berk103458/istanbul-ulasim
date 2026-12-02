@@ -68,6 +68,14 @@ npm test
 - `npm test -- --live` İETT, Şehir Hatları ve İSPARK kontrollerini canlı servislerle çalıştırır ve internet bağlantısı gerektirir.
 - `npm test -- --require-apk` Gradle'ın `android/app/build/outputs/apk/debug/app-debug.apk` çıktısını zorunlu kılar. Varsayılan test APK'yı varsa doğrular, dosya yoksa ilgili kontrolü atlar.
 
+Ek kalite komutları:
+
+- `npm run lint` ESLint'i çalıştırır (`eslint.config.js`); `npm run format` Prettier ile biçimlendirir (`.prettierrc`).
+- `npm run test:e2e` Playwright uçtan uca testlerini üretim derlemesine karşı çalıştırır (`tests/e2e/*.spec.mjs`). Bütün `/api/*` ve dış servis istekleri sahte yanıtlarla karşılanır; internet gerekmez.
+- `npm run test:visual` 56 ekran görüntüsünü `tests/e2e/__screenshots__/` altındaki temel görüntülerle karşılaştırır. Bilinçli bir tasarım değişikliğinden sonra `npm run test:visual:update` ile yenileyin.
+- `npm run test:a11y` çalışan bir derlemeye karşı axe taraması yapar (`A11Y_URL`).
+- İlk kullanımda tarayıcıyı kurun: `npx playwright install chromium`. Lint, `npm test`, e2e ve görsel regresyon `.github/workflows/ci.yml` ile her pull request'te ve `main` push'unda çalışır.
+
 `node tests/benchmark-and-verify.mjs` ayrı performans ve ek kontrol betiğidir.
 
 ### Yardımcı scriptler
