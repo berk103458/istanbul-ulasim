@@ -129,42 +129,123 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_HTTP_TIME
 }
 
 /**
- * İBB (api.ibb.gov.tr) yurt dışı Cloudflare merkezlerinden gelen bağlantıları kabul etmiyor;
- * Türkiye'deki kullanıcılar ise çoğu zaman Amsterdam gibi bir merkezden karşılanıyor. Bu yüzden
- * tarayıcı önce İBB'ye kullanıcının kendi bağlantısından doğrudan dener. İBB CORS izni vermezse
- * istek hemen düşer; bu oturumda bir daha denenmez ve proxy kullanılır.
- *   "unknown" → doğrudan dene · "ok" → doğrudan çalışıyor · "blocked" → yalnız proxy
+ * Sunucu sağlığı (istemci tarafı): proxy bir hedef sunucuya ulaşamadığını bildirirse (Cloudflare
+ * 52x, upstream zaman aşımı, devre açık, bot koruması sayfası) o sunucu "kapalı" sayılır.
+ * Kapalıyken istekler 20 sn beklemeden hemen hata verir ve çağıranlar yerel yedeğe düşer.
+ * Sunucu, arka planda tekrarlanan bir istek (kullanıcının en son ihtiyaç duyduğu istek) ya da
+ * canlı konum isteği başarılı olunca yeniden açılır; kullanıcı hiçbir zaman yoklamayı beklemez.
+ * Durum sayfa yenilemesinde de korunur (localStorage, en çok PERSIST_MS). Canlı konum isteği
+ * kapıya takılmaz ve sunucuyu kapatmaz (yalnız başarılıysa açar).
  */
-let ibbDirect = "unknown";
+const PROBE_EVERY_MS = 30_000;
+const CHALLENGE_PROBE_EVERY_MS = 30 * 60_000;
+const PERSIST_MS = 10 * 60_000;
+const HOST_STATE_KEY = "ulasim.hostDown";
+const hostDown = new Map(); // hostname → { since, probeEvery, probeAt, probing, lastReq }
 
-function isIbbHost(url) {
+function loadHostState() {
   try {
-    return new URL(url).hostname === "api.ibb.gov.tr";
-  } catch {
-    return false;
-  }
-}
-
-/** Testler için: doğrudan İBB denemesinin durumunu sıfırlar ya da okur. */
-export function ibbDirectState(next) {
-  if (next !== undefined) ibbDirect = next;
-  return ibbDirect;
-}
-
-async function tryIbbDirect({ url, method, headers, body }, timeoutMs) {
-  if (ibbDirect === "blocked") return null;
-  try {
-    const res = await fetchWithTimeout(url, { method, headers, body: body != null ? body : undefined, mode: "cors" }, timeoutMs);
-    if (res.status >= 200 && res.status < 500) {
-      ibbDirect = "ok";
-      return res;
+    const saved = JSON.parse(localStorage.getItem(HOST_STATE_KEY) || "{}");
+    const now = Date.now();
+    for (const [host, v] of Object.entries(saved)) {
+      if (v && Number.isFinite(v.since) && now - v.since < PERSIST_MS) {
+        hostDown.set(host, { since: v.since, probeEvery: v.probeEvery || PROBE_EVERY_MS, probeAt: 0, probing: false, lastReq: null });
+      }
     }
-    return null;
-  } catch (err) {
-    // CORS reddi ya da bağlantı kurulamadı: çevrimdışı değilsek bu oturumda doğrudan yol kapalı.
-    if (err?.code === "network") ibbDirect = "blocked";
-    return null;
+  } catch {
+    // private mode / no storage
   }
+}
+function saveHostState() {
+  try {
+    localStorage.setItem(HOST_STATE_KEY, JSON.stringify(Object.fromEntries(
+      [...hostDown].map(([h, v]) => [h, { since: v.since, probeEvery: v.probeEvery }]))));
+  } catch {
+    // private mode / no storage
+  }
+}
+loadHostState();
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+function isLivePositionRequest(body) {
+  return typeof body === "string" && body.includes("GetHatOtoKonum_json");
+}
+
+/** Proxy yanıtı hedef sunucunun erişilemez olduğunu mu söylüyor? "down" | "challenge" | null. */
+function unreachableKind(res) {
+  const status = res?.status;
+  if ([520, 521, 522, 523, 524, 525, 526, 530].includes(status)) return "down";
+  const text = typeof res?.text === "string" ? res.text.slice(0, 600) : "";
+  if (status === 504) return "down";
+  if (status === 502 && /upstream_(timeout|unreachable)/.test(text)) return "down";
+  if (status === 503 && /circuit_open/.test(text)) return "down";
+  // Cloudflare bot koruması (ör. sehirhatlari.istanbul): proxy hiç geçemez, seyrek dene.
+  if (status === 403 && /Just a moment|cf-chl|challenge-platform/i.test(text)) return "challenge";
+  return null;
+}
+
+function markDown(host, kind = "down") {
+  if (!host) return;
+  const now = Date.now();
+  const prev = hostDown.get(host);
+  const probeEvery = kind === "challenge" ? CHALLENGE_PROBE_EVERY_MS : PROBE_EVERY_MS;
+  hostDown.set(host, { since: prev?.since ?? now, probeEvery, probeAt: now, probing: false, lastReq: prev?.lastReq ?? null });
+  saveHostState();
+}
+
+function markUp(host) {
+  if (host && hostDown.delete(host)) saveHostState();
+}
+
+function hostDownError(host) {
+  const e = new Error(`Servis şu an yanıt vermiyor (${host})`);
+  e.status = 503;
+  e.code = "service_unavailable";
+  e.retryAfter = String(Math.ceil(PROBE_EVERY_MS / 1000));
+  e.hostDown = true;
+  return e;
+}
+
+let probeBase = "";
+
+// Yoklama: kullanıcının en son ihtiyaç duyduğu istek arka planda tekrarlanır (kimse beklemez).
+function probeHost(host, st) {
+  const req = st.lastReq;
+  if (!req || st.probing) return;
+  st.probing = true;
+  st.probeAt = Date.now();
+  proxyRequest(probeBase, req, DEFAULT_HTTP_TIMEOUT_MS)
+    .then((res) => {
+      const kind = unreachableKind(res);
+      if (kind) markDown(host, kind);
+      else if (res.status < 500) markUp(host);
+    }, () => {})
+    .finally(() => { st.probing = false; });
+}
+
+/** Kapı: sunucu kapalıysa hemen hata; yoklama sırası geldiyse bu isteği arka planda yoklar. */
+function gateHost(host, req) {
+  const st = hostDown.get(host);
+  if (!st) return;
+  st.lastReq = req;
+  if (Date.now() - st.probeAt >= st.probeEvery) probeHost(host, st);
+  throw hostDownError(host);
+}
+
+/** Testler ve tanı için: sunucu sağlık durumunu okur ya da sıfırlar. */
+export function hostHealth(reset = false) {
+  if (reset) {
+    hostDown.clear();
+    saveHostState();
+  }
+  return Object.fromEntries([...hostDown].map(([h, v]) => [h, { since: v.since, probeEvery: v.probeEvery }]));
 }
 
 function proxyRequest(base, { url, method, headers, body }, timeoutMs) {
@@ -238,13 +319,27 @@ export const Bridge = {
     const proxyBase = customProxyBase || (rt === "capacitor" ? DEFAULT_PROXY_BASE : "");
     if (!customProxyBase && isProxyMissing()) throw noProxyError();
 
-    // Web: İBB'ye önce kullanıcının kendi bağlantısından doğrudan (özel proxy ayarlanmamışsa).
-    if (!forceProxy && !customProxyBase && rt === "web" && isIbbHost(url)) {
-      const direct = await tryIbbDirect({ url, method, headers, body }, timeoutMs);
-      if (direct) return direct;
-    }
+    const host = hostOf(url);
+    const live = isLivePositionRequest(body);
+    const req = { url, method, headers, body };
+    probeBase = proxyBase;
+    if (!live) gateHost(host, req);
 
-    const res = await proxyRequest(proxyBase, { url, method, headers, body }, timeoutMs);
+    let res;
+    try {
+      res = await proxyRequest(proxyBase, req, timeoutMs);
+    } catch (err) {
+      if (!live && err?.code === "timeout") markDown(host);
+      throw err;
+    }
+    const kind = unreachableKind(res);
+    if (kind && !live) {
+      markDown(host, kind);
+      const st = hostDown.get(host);
+      if (st) st.lastReq = req;
+    } else if (!kind && res.status < 500) {
+      markUp(host);
+    }
     if ((res.status === 404 || res.status === 405) && !customProxyBase) {
       // Kalıcı mandal değil: birkaç istek ya da kısa bir süre sonra proxy yeniden denenir.
       proxyMissing = { at: Date.now(), skips: 0 };
