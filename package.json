@@ -1,6 +1,6 @@
 {
   "name": "istanbul-ulasim",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "appBuild": 6,
   "private": true,
   "type": "module",
@@ -14,12 +14,18 @@
     "capacitor:sync:before": "node scripts/sync-ios-version.mjs",
     "pretest": "npm run build",
     "test": "node tests/verify-all.mjs",
-    "test:a11y": "node tests/browser/a11y.mjs"
+    "test:a11y": "node tests/browser/a11y.mjs",
+    "test:e2e": "playwright test --project=e2e",
+    "test:visual": "playwright test --project=visual",
+    "test:visual:update": "playwright test --project=visual --update-snapshots",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
-    "@capacitor/geolocation": "^8.2.5",
+    "@capacitor/geolocation": "^8.2.6",
     "@capacitor/status-bar": "^8.0.4",
     "maplibre-gl": "^6.20.0"
   },
@@ -28,7 +34,13 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/cli": "^8.6.3",
     "@capacitor/ios": "^8.6.3",
-    "sharp": "^0.35.5",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "inter-ui": "^4.1.1",
+    "prettier": "^3.10.1",
+    "sharp": "^0.35.6",
     "vite": "^6.4.6"
   },
   "engines": {

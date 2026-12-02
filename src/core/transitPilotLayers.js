@@ -1273,8 +1273,8 @@ export function validatePilotLayerBundle(bundle, opts = {}) {
       const s = bundle.stops[i];
       let lat;
       let lon;
-      let name = null;
-      let id = null;
+      let name;
+      let id;
       let extra = {};
 
       if (Array.isArray(s)) {

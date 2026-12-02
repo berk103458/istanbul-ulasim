@@ -1,0 +1,202 @@
+// Route planner on the production build with a mocked network (port of
+// tests/browser/route-planner.mjs): accessibility preference, fares, schedule labels, route
+// detail and Park & Ride. English runs with a delayed worker answer, Turkish with the route
+// worker unavailable (main-thread fallback).
+import { expect, test } from "@playwright/test";
+import { json, openApp, trackPageErrors } from "./helpers.mjs";
+
+const start = { ad: "Fixture Origin", lat: 41.01, lon: 28.93 };
+const end = { ad: "Fixture Destination", lat: 41.01, lon: 28.95 };
+const lines = ["T3", "M4", "T1"];
+
+test.use({ geolocation: { latitude: start.lat, longitude: start.lon } });
+
+const handlers = [
+  ({ url, upstream }) => {
+    if (upstream.endsWith("/ispark/Park")) {
+      return json(
+        [3401, 3404].map((parkID, index) => ({ parkID, capacity: 100, emptyCapacity: 12, isOpen: 1 - index, workHours: "24 Saat" })),
+        { "x-proxy-cache": "MISS" },
+      );
+    }
+    if (upstream.includes("/ispark/ParkDetay")) {
+      const parkID = Number(new URL(upstream).searchParams.get("id"));
+      return json([{
+        parkID, capacity: 100, emptyCapacity: 12, workHours: "24 Saat",
+        updateDate: parkID === 3401 ? "27.11.2026 11:55:00" : "27.11.2026 10:30:00",
+      }]);
+    }
+    if (upstream.startsWith("https://api.transitous.org/api/v1/plan?")) {
+      const plan = new URL(upstream);
+      const matchesFixture =
+        plan.searchParams.get("fromPlace") === `${start.lat},${start.lon}` &&
+        plan.searchParams.get("toPlace") === `${end.lat},${end.lon}`;
+      const legs = [{
+        mode: "WALK",
+        from: { ...start, name: start.ad },
+        to: { ...end, name: end.ad },
+        startTime: "2026-11-27T09:00:00Z",
+        endTime: "2026-11-27T09:25:00Z",
+        distance: 1700,
+      }];
+      return json({ itineraries: matchesFixture ? [{ legs }] : [] });
+    }
+    if (upstream.includes("GetLines")) {
+      return json({ Success: true, Data: lines.map((Name, i) => ({ Id: i + 1, Name, Order: i })) });
+    }
+    if (upstream.includes("GetStations")) {
+      return json({
+        Success: true,
+        Data: lines.flatMap((LineName, i) =>
+          [start, end].map((p, j) => ({
+            Id: i * 10 + j + 1, LineId: i + 1, LineName, Order: j + 1, Name: p.ad,
+            DetailInfo: { Latitude: p.lat, Longitude: p.lon },
+          }))),
+      });
+    }
+    if (upstream.includes("GetDirectionById")) {
+      return json({ Success: true, Data: [{ DirectionId: 1, DirectionName: "Fixture Destination" }] });
+    }
+    if (upstream.includes("GetTimeTable")) {
+      return json({ Success: true, Data: [{ LastStation: "Fixture Destination", TimeInfos: { Times: ["12:10"] } }] });
+    }
+    // A bus network without lines and no ferries: only the three rail fixtures can be routed.
+    if (url.pathname.endsWith("/iett-ag.json")) {
+      return json({ hatlar: Array.from({ length: 101 }, () => ({ yon: {} })), duraklar: {} });
+    }
+    if (url.pathname.endsWith("/vapur.json")) return json([]);
+    return undefined;
+  },
+];
+
+for (const lang of ["en", "tr"]) {
+  const scenario = lang === "en" ? "geciken worker yanıtı" : "worker yok, ana iş parçacığında rota";
+  test(`rota planlayıcı (${lang}): erişilebilirlik, ücret, tarife etiketi, Park & Ride — ${scenario}`, async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await page.addInitScript((lang) => {
+      window.searches = [];
+      const NativeWorker = Worker;
+      window.Worker = class extends NativeWorker {
+        constructor(url, options) {
+          if (lang === "tr" && new URL(url, location.href).pathname.includes("/router.worker")) {
+            throw new Error("Simulated route worker unavailable");
+          }
+          super(url, options);
+        }
+        postMessage(message) {
+          if (message.type === "COMPUTE") {
+            window.searches.push(message.payload.opt);
+            if (window.holdNext) {
+              window.holdNext = false;
+              const receive = this.onmessage;
+              this.onmessage = (event) => {
+                if (event.data.id !== message.id) return receive(event);
+                this.onmessage = receive;
+                window.releaseSearch = () => receive(event);
+              };
+            }
+          }
+          return super.postMessage(message);
+        }
+      };
+    }, lang);
+    await openApp(page, { lang, handlers, storage: { savedPlaces: { ev: end } } });
+
+    await page.locator("#sekmeler [data-sekme=rota]").click();
+    const check = page.locator("#route-accessibility-preference");
+    await expect(check).not.toBeChecked();
+    await page.locator("[data-kayitli=ev][data-kayitli-alan=nereye]").click();
+    const card = page.locator("[data-rota]").first();
+    await expect(card).toBeVisible();
+    await expect(page.locator(".route-accessibility-summary")).toHaveCount(0);
+
+    // Step-free preference: toggled with the keyboard, the search is repeated with it.
+    await check.focus();
+    await page.keyboard.press("Space");
+    await expect(check).toBeChecked();
+    if (lang === "en") await page.evaluate(() => (window.holdNext = true));
+    await page.locator("[data-rotabul]").click();
+    if (lang === "en") {
+      // The preference changes while the worker answer is still on its way.
+      await page.waitForFunction(() => window.releaseSearch);
+      await check.focus();
+      await page.keyboard.press("Space");
+      await page.evaluate(() => window.releaseSearch());
+    }
+    await expect(card).toBeVisible();
+    const verified = lang === "en" ? "Published access information available" : "Yayımlanmış erişim bilgisi var";
+    const unknown = lang === "en" ? "Access information incomplete" : "Erişim bilgisi eksik";
+    await expect(card).toContainText("T1");
+    await expect(card).toContainText(verified);
+    await expect(page.locator("#icerik")).toContainText(unknown);
+    const cards = page.locator("[data-rota]");
+    expect((await cards.allTextContents()).join(" ")).not.toMatch(/T3/);
+
+    // "Cheapest" re-orders but keeps the same set of routes; the walk-only option costs nothing.
+    // The "best match" label belongs to the first card, so it is left out of the comparison.
+    const cardTexts = () => cards.evaluateAll((els) => els.map((el) => {
+      const copy = el.cloneNode(true);
+      copy.querySelector(".rota-oneri-etiket")?.remove();
+      return copy.textContent.replace(/\s+/g, " ").trim();
+    }).sort());
+    const before = await cardTexts();
+    const cheapest = page.locator("[data-rfiltre=cheapest]");
+    await cheapest.focus();
+    await page.keyboard.press("Space");
+    await expect(cheapest).toHaveAttribute("aria-pressed", "true");
+    expect(await cardTexts()).toEqual(before);
+    await expect(card.locator(".rota-oneri-etiket")).toHaveCount(1);
+    await expect(card).toContainText(/\b0\.00\s*₺/);
+    expect((await cards.allTextContents()).join(" ")).toMatch(lang === "en" ? /Scheduled 12:10/ : /Tarife 12:10/);
+    await expect(page.locator("[data-rota] .canli")).toHaveCount(0);
+
+    // The card's keyboard target is the real button inside it; the detail has a back button.
+    await cards.filter({ hasText: "T1" }).first().locator("button.kart-dugme").focus();
+    await page.keyboard.press("Enter");
+    const back = page.locator("[data-geri]:visible");
+    await expect(back).toBeVisible();
+    await expect(page.locator(".route-accessibility-summary p").first()).toContainText(verified);
+    expect(await page.locator(".route-accessibility-summary a").count()).toBeGreaterThanOrEqual(3);
+    // On the route detail the visible banner heading is the page's only h1.
+    await expect(page.locator("h1").filter({ visible: true })).toHaveCount(1);
+    await back.click();
+
+    if (lang === "tr") await check.uncheck();
+    await page.locator("[data-rotabul]").click();
+    await expect(card).toBeVisible();
+    await expect(page.locator(".route-accessibility-summary")).toHaveCount(0);
+    await card.locator("button.kart-dugme").focus();
+    await page.keyboard.press("Space");
+    await expect(back).toBeVisible();
+    await expect(page.locator(".route-accessibility-summary")).toHaveCount(0);
+    if (lang === "en") {
+      const requests = await page.evaluate(() => window.searches);
+      expect(requests.slice(-2)).toEqual([{ accessible: true }, {}]);
+    }
+    await back.click();
+
+    // Park & Ride: open/closed facilities, fresh/stale occupancy, filter, pick as origin.
+    await page.locator("[data-route-park-ride-toggle]").focus();
+    await page.keyboard.press("Enter");
+    const openPark = page.locator('[data-pr-park-id="3401"]');
+    const closedPark = page.locator('[data-pr-park-id="3404"]');
+    await expect(openPark.locator("[data-pr-facility-badge=open]")).toBeVisible();
+    await expect(openPark).toContainText(/Giyimkent.Tekstilkent/);
+    await expect(closedPark).toContainText(/Yenimahalle/);
+    await expect(openPark).toContainText("M7");
+    await expect(closedPark).toContainText("M7");
+    await expect(openPark.locator("[data-pr-occupancy-badge=fresh]")).toHaveCount(1);
+    await expect(closedPark.locator("[data-pr-facility-badge=closed]")).toHaveCount(1);
+    await expect(closedPark.locator("[data-pr-occupancy-badge=stale]")).toHaveCount(1);
+    await expect(page.locator("[data-pr-walk-time=unverified]")).toHaveCount(2);
+    await expect(page.locator("[data-pr-step-free=unverified]")).toHaveCount(2);
+    await page.locator("[data-pr-filter=available]").focus();
+    await page.keyboard.press("Space");
+    await expect(closedPark).toHaveCount(0);
+    await page.locator('[data-pr-select-station="3401"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#yer_nereden")).toHaveValue(/Giyimkent/);
+
+    expect(errors).toEqual([]);
+  });
+}

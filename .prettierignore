@@ -1,0 +1,15 @@
+dist/
+android/
+ios/
+design/
+docs/qa/
+public/data/
+public/ios/
+package-lock.json
+playwright-report/
+test-results/
+tests/e2e/__screenshots__/
+tests/fixtures/
+.claude/
+.wrangler/
+*.md

@@ -44,7 +44,7 @@ function normText(value) {
 export function titleCaseDirection(value) {
   return String(value || "")
     .toLocaleLowerCase("tr")
-    .replace(/(^|[\s/(.\-])([^\s/(.\-])/g, (_, a, b) => a + b.toLocaleUpperCase("tr"))
+    .replace(/(^|[\s/(.-])([^\s/(.-])/g, (_, a, b) => a + b.toLocaleUpperCase("tr"))
     .replace(/-(İ|I)\b/g, "-i")
     .trim();
 }

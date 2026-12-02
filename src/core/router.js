@@ -70,7 +70,7 @@ export const Plan = (() => {
   const bas = (s) =>
     String(s || "")
       .toLocaleLowerCase("tr")
-      .replace(/(^|[\s/(.\-])(\S)/g, (m, a, b) => a + b.toLocaleUpperCase("tr"))
+      .replace(/(^|[\s/(.-])(\S)/g, (m, a, b) => a + b.toLocaleUpperCase("tr"))
       .replace(/\s*Hattı$/i, "")
       .trim();
 

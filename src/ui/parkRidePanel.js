@@ -627,7 +627,7 @@ export function renderParkRidePanelHTML(input = {}, opts = {}) {
   }
 
   // emptyState()/skeleton() kanca ve role taşımadığı için data-pr-empty / role="status" sarmalayıcıda durur.
-  let bodyHtml = "";
+  let bodyHtml;
   if (model.loading) {
     bodyHtml = `<div class="pr-loading" role="status"><span class="pr-loading-text">${escHtml(tParkRide("pr.loading", null, lang))}</span>${skeleton({ cards: 2 })}</div>`;
   } else if (errorAsState) {

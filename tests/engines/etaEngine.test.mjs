@@ -393,6 +393,7 @@ describe("EtaEngine.predict — boş/bozuk veri", () => {
   });
 
   test("bozuk veya eksik durak koordinatları → null", () => {
+    // eslint-disable-next-line no-sparse-arrays -- the hole is the case under test
     for (const duraklar of [[STOPS[0], null, STOPS[2]], [STOPS[0], {}, STOPS[2]], [STOPS[0], , STOPS[2]]]) {
       assert.equal(EtaEngine.predict(duraklar, STOPS[0], 2), null);
     }
