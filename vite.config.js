@@ -2,17 +2,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { collectPrecache, createSwBuild, findChunk, injectSwBuild } from "./scripts/sw-build.mjs";
+import { collectPrecache, createSwBuild, injectSwBuild } from "./scripts/sw-build.mjs";
 
 const packageJsonPath = fileURLToPath(new URL("./package.json", import.meta.url));
 const appPackage = JSON.parse(readFileSync(packageJsonPath, "utf8"));
 
-// The application chunk is loaded with import() after the first paint (src/main.js).
-const APP_ENTRY = "src/app/bootstrap.js";
-// Lazy views that must open offline. The settings dialog (stopModal) is needed to switch
-// languages during an offline session.
+// Lazily loaded modules that must work offline: the application itself (imported by
+// src/main.js after the first paint) and the offline rail views. The settings dialog
+// (stopModal) is needed to switch languages during an offline session.
 const OFFLINE_ENTRIES = [
-  APP_ENTRY,
+  "src/app/bootstrap.js",
   "src/views/railView.js",
   "src/views/offlineRailScreen.js",
   "src/views/stopModal.js",
@@ -35,36 +34,6 @@ function appPackageInfo() {
       if (id !== virtualId) return null;
       const { version, appBuild } = appPackage;
       return `export default ${JSON.stringify({ version, appBuild })};`;
-    },
-  };
-}
-
-// Start downloading the deferred application chunk and its static imports (MapLibre) while
-// the shell paints; they are evaluated later by the import() in src/main.js.
-function preloadAppChunks() {
-  return {
-    name: "preload-app-chunks",
-    apply: "build",
-    transformIndexHtml: {
-      order: "post",
-      handler(html, { bundle }) {
-        const root = bundle && findChunk(bundle, APP_ENTRY);
-        if (!root) throw new Error(`No chunk was emitted for ${APP_ENTRY}`);
-        const files = new Set();
-        const visit = (chunk) => {
-          if (!chunk || chunk.isEntry || files.has(chunk.fileName)) return;
-          files.add(chunk.fileName);
-          chunk.imports.forEach((name) => visit(bundle[name]));
-        };
-        visit(root);
-        return [...files]
-          .filter((file) => !html.includes(file))
-          .map((file) => ({
-            tag: "link",
-            attrs: { rel: "modulepreload", crossorigin: true, href: `./${file}` },
-            injectTo: "head",
-          }));
-      },
     },
   };
 }
@@ -94,7 +63,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appPackage.version),
   },
-  plugins: [appPackageInfo(), preloadAppChunks(), serviceWorkerBuildInfo()],
+  plugins: [appPackageInfo(), serviceWorkerBuildInfo()],
   server: {
     port: 5173,
     proxy: {
@@ -111,7 +80,7 @@ export default defineConfig({
     sourcemap: false,
     minify: "esbuild",
     // MapLibre GL is a single ~1.1 MB library chunk (≈305 kB gzip) that cannot be split
-    // further; it is loaded off the critical path. Every other chunk stays under 500 kB.
+    // further; it is loaded after the first paint. Every other chunk stays under 500 kB.
     chunkSizeWarningLimit: 1150,
     rollupOptions: {
       output: {

@@ -38,10 +38,20 @@ function entryScript(html) {
   return new URL(src, appUrl).pathname.slice(1);
 }
 
-function preloadedModules(html) {
-  return (html.match(/<link\b[^>]*>/gi) || [])
-    .filter((tag) => attribute(tag, "rel") === "modulepreload")
-    .map((tag) => new URL(attribute(tag, "href"), appUrl).pathname.slice(1));
+// Dist-relative chunks the entry script loads with import(), with their static imports.
+function deferredAppChunks() {
+  const manifest = JSON.parse(readDist("asset-manifest.json"));
+  const entry = Object.values(manifest).find((item) => item.isEntry);
+  assert.ok(entry, "asset-manifest.json must describe the entry script");
+  const files = new Set();
+  const visit = (key) => {
+    const item = manifest[key];
+    if (!item || item.isEntry || files.has(item.file)) return;
+    files.add(item.file);
+    (item.imports ?? []).forEach(visit);
+  };
+  (entry.dynamicImports ?? []).forEach(visit);
+  return [...files];
 }
 
 function readSwBuild() {
@@ -173,25 +183,26 @@ test("the built index links the manifest and loads the service worker registrati
     const source = scriptUrl ? readDist(`.${scriptUrl.pathname}`) : inlineSource;
     if (registration.test(source)) return;
   }
-  // The application chunk is modulepreloaded by index.html and imported by the entry script
-  // after the first paint.
+  // The entry script imports the application chunk after the first paint.
   const entry = readDist(entryScript(html));
-  for (const path of preloadedModules(html)) {
-    const file = path.split("/").pop();
-    if (entry.includes(file) && registration.test(readDist(path))) return;
+  for (const path of deferredAppChunks()) {
+    if (entry.includes(path.split("/").pop()) && registration.test(readDist(path))) return;
   }
   assert.fail("dist/index.html must load a script that registers sw.js");
 });
 
-test("the entry script is a small loader; MapLibre and the app are separate preloaded chunks", () => {
+test("the entry script is a small loader; MapLibre and the app are separate deferred chunks", () => {
   const html = builtHtml();
   const entryPath = entryScript(html);
   assert.ok(statSync(new URL(entryPath, dist)).size < 10_000, "the entry script must stay under 10 kB");
 
-  const preloaded = preloadedModules(html);
-  assert.ok(preloaded.some((path) => /\/maplibre-[\w-]+\.js$/.test(path)), "the MapLibre chunk must be modulepreloaded");
-  assert.ok(preloaded.some((path) => /\/bootstrap-[\w-]+\.js$/.test(path)), "the application chunk must be modulepreloaded");
-  for (const path of preloaded) assertDistFile(path);
+  const deferred = deferredAppChunks();
+  assert.ok(deferred.some((path) => /\/maplibre-[\w-]+\.js$/.test(path)), "MapLibre must be its own deferred chunk");
+  assert.ok(deferred.some((path) => /\/bootstrap-[\w-]+\.js$/.test(path)), "the application must be a deferred chunk");
+  for (const path of deferred) {
+    assertDistFile(path);
+    assert.ok(!html.includes(path.split("/").pop()), `${path} must not be loaded or preloaded by index.html`);
+  }
 
   for (const name of readdirSync(new URL("assets/", dist))) {
     if (!name.endsWith(".js")) continue;
@@ -219,7 +230,7 @@ test("the service worker precaches everything an offline start and the offline v
   for (const file of build.precache) {
     assert.ok(build.assets.includes(file), `${file} must be a current asset`);
   }
-  const required = [entryScript(html), ...preloadedModules(html)];
+  const required = [entryScript(html), ...deferredAppChunks()];
   for (const pattern of [/\/railView-/, /\/offlineRailScreen-/, /\/stopModal-/, /\/index-[\w-]+\.css$/]) {
     const file = build.assets.find((name) => pattern.test(name));
     assert.ok(file, `an asset matching ${pattern} must exist`);

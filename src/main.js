@@ -11,8 +11,9 @@ import "./map/pilotLayersStyles.css";
 import "./styles/offlineRailScreen.css";
 
 // The static shell in index.html paints without JavaScript. The application (MapLibre, map
-// controller, views) is evaluated only after that first frame; index.html modulepreloads the
-// chunks so the download still starts immediately.
+// controller, views) is downloaded and evaluated only after that first frame. The chunks are
+// deliberately not modulepreloaded: on a slow connection they compete with the stylesheet and
+// delay the first paint more than they speed up the map.
 function afterFirstPaint() {
   return new Promise((resolve) => {
     if (document.hidden || typeof requestAnimationFrame !== "function") {
