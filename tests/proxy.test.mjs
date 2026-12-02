@@ -702,8 +702,10 @@ test("upstream hata davranışı", async (t) => {
       const response = await onRequest({ request: jsonPost({ url: `${ALLOWED_URL}?case=fetch-error`, method: "GET" }) });
       assert.equal(response.status, 502);
       assertCors(response);
-      const body = await response.json();
-      assert.equal(body.error, "network down");
+      // The raw error text is not echoed to the client; only a generic code is.
+      const text = await response.text();
+      assert.doesNotMatch(text, /network down/);
+      assert.equal(JSON.parse(text).error, "upstream_unreachable");
     });
   });
 
@@ -716,7 +718,9 @@ test("upstream hata davranışı", async (t) => {
       const response = await onRequest({ request: jsonPost({ url: `${ALLOWED_URL}?case=body-error`, method: "GET" }) });
       assert.equal(response.status, 502);
       assertCors(response);
-      assert.equal((await response.json()).error, "body read failed");
+      const text = await response.text();
+      assert.doesNotMatch(text, /body read failed/);
+      assert.equal(JSON.parse(text).error, "upstream_unreachable");
     });
   });
 });
@@ -734,7 +738,7 @@ test("upstream timeout davranışı", async (t) => {
       assert.equal(response.status, 502);
       assertCors(response);
       const body = await response.json();
-      assert.ok(typeof body.error === "string");
+      assert.equal(body.error, "upstream_timeout");
     });
   });
 
@@ -773,4 +777,260 @@ test("upstream timeout davranışı", async (t) => {
       t.mock.timers.reset();
     }
   });
+});
+
+// ---- Canlı konum: stale-failover, devre kesici ve Cache API kopyası ----
+
+const KONUM_PAYLOAD = {
+  url: "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx",
+  method: "POST",
+  headers: { "Content-Type": "text/xml; charset=utf-8", SOAPAction: '"http://tempuri.org/GetHatOtoKonum_json"' },
+  body: "<GetHatOtoKonum_json><HatKodu>34</HatKodu></GetHatOtoKonum_json>",
+};
+const KONUM_OK = '<GetHatOtoKonum_jsonResult>[{"kapino":"A-101"}]</GetHatOtoKonum_jsonResult>';
+const konumRequest = () => jsonPost(KONUM_PAYLOAD);
+const abortError = () => new DOMException("The operation was aborted.", "AbortError");
+
+// Ages every in-memory entry past its fresh TTL (but inside the stale window).
+function expireMemoryCache() {
+  for (const entry of sharedCache.mem.values()) entry.expiresAt = Date.now() - 1;
+}
+
+// A stand-in for Cloudflare's `caches.default`: shared by every "isolate" in the test.
+function fakeEdgeCache() {
+  const store = new Map();
+  return {
+    store,
+    puts: 0,
+    async match(request) {
+      const hit = store.get(request.url);
+      return hit ? new Response(hit.body, { status: 200, headers: hit.headers }) : undefined;
+    },
+    async put(request, response) {
+      assert.equal(request.method, "GET", "Cache API keys must be GET requests");
+      this.puts++;
+      store.set(request.url, { body: await response.text(), headers: Object.fromEntries(response.headers) });
+    },
+    // Moves every stored copy `seconds` into the past.
+    age(seconds) {
+      for (const hit of store.values()) {
+        hit.headers["x-stored-at"] = String(Number(hit.headers["x-stored-at"]) - seconds * 1000);
+      }
+    },
+  };
+}
+
+function installEdgeCache(t) {
+  const edge = fakeEdgeCache();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  Object.defineProperty(globalThis, "caches", { configurable: true, writable: true, value: { default: edge } });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "caches", original);
+    else delete globalThis.caches;
+  });
+  return edge;
+}
+
+test("canlı konum: bellekteki stale kopya upstream 500 ve abort'ta STALE-FAILOVER döner", async (t) => {
+  for (const [name, failure] of [
+    ["upstream 500", () => upstream("iett-down", { status: 500 })],
+    ["upstream abort", () => Promise.reject(abortError())],
+  ]) {
+    await t.test(name, async () => {
+      resetProxyState();
+      await withStubbedFetch(() => upstream(KONUM_OK, { headers: { "Content-Type": "text/xml" } }), async () => {
+        const first = await onRequest({ request: konumRequest() });
+        assert.equal(first.headers.get("X-Proxy-Cache"), "MISS");
+        assert.equal(await first.text(), KONUM_OK);
+      });
+      expireMemoryCache();
+
+      await withStubbedFetch(failure, async (calls) => {
+        const response = await onRequest({ request: konumRequest() });
+        assert.equal(calls.length, 1, "the stale copy is only used after upstream was tried");
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");
+        assert.equal(await response.text(), KONUM_OK, "the previous body is served, not an empty 5xx");
+        assertCors(response);
+      });
+    });
+  }
+  resetProxyState();
+});
+
+test("canlı konum: stale kopya yokken devre açıksa 503 + Retry-After döner, upstream çağrılmaz", async () => {
+  resetProxyState();
+  for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+  await withStubbedFetch(() => upstream(KONUM_OK), async (calls) => {
+    const response = await onRequest({ request: konumRequest() });
+    assert.equal(response.status, 503);
+    assert.ok(Number(response.headers.get("Retry-After")) >= 1, "Retry-After tells the client when to retry");
+    assertCors(response);
+    const body = await response.json();
+    assert.equal(body.error, "circuit_open");
+    assert.equal(body.retryAfter, Number(response.headers.get("Retry-After")));
+    assert.equal(calls.length, 0);
+  });
+  resetProxyState();
+});
+
+test("canlı konum: devre açıkken bellekteki stale kopya STALE-FAILOVER olarak döner", async () => {
+  resetProxyState();
+  await withStubbedFetch(() => upstream(KONUM_OK), async () => {
+    await (await onRequest({ request: konumRequest() })).text();
+  });
+  expireMemoryCache();
+  for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+  await withStubbedFetch(() => upstream("unused"), async (calls) => {
+    const response = await onRequest({ request: konumRequest() });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");
+    assert.equal(await response.text(), KONUM_OK);
+    assert.equal(calls.length, 0);
+  });
+  resetProxyState();
+});
+
+test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILOVER sağlar", async (t) => {
+  // resetProxyState() empties the LRU and the breakers: exactly what a freshly started isolate has.
+  async function seedEdge(edge) {
+    resetProxyState();
+    await withStubbedFetch(() => upstream(KONUM_OK, { headers: { "Content-Type": "text/xml" } }), async () => {
+      const pending = [];
+      const response = await onRequest({ request: konumRequest(), waitUntil: (promise) => pending.push(promise) });
+      assert.equal(response.headers.get("X-Proxy-Cache"), "MISS");
+      await response.text();
+      assert.equal(pending.length, 1, "the edge write is handed to waitUntil");
+      await Promise.all(pending);
+    });
+    assert.equal(edge.puts, 1);
+    assert.equal(edge.store.size, 1);
+    resetProxyState();
+  }
+
+  await t.test("fresh edge copy answers a cold isolate without calling upstream", async (t) => {
+    const edge = installEdgeCache(t);
+    await seedEdge(edge);
+    await withStubbedFetch(() => upstream("unused"), async (calls) => {
+      const response = await onRequest({ request: konumRequest() });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("X-Proxy-Cache"), "HIT");
+      assert.equal(await response.text(), KONUM_OK);
+      assert.equal(calls.length, 0);
+    });
+  });
+
+  for (const [name, failure] of [
+    ["upstream 500", () => upstream("iett-down", { status: 500 })],
+    ["upstream abort", () => Promise.reject(abortError())],
+  ]) {
+    await t.test(`stale edge copy + ${name} in a cold isolate → STALE-FAILOVER`, async (t) => {
+      const edge = installEdgeCache(t);
+      await seedEdge(edge);
+      edge.age(30);
+      await withStubbedFetch(failure, async (calls) => {
+        const response = await onRequest({ request: konumRequest() });
+        assert.equal(calls.length, 1);
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");
+        assert.equal(response.headers.get("Content-Type"), "text/xml");
+        assert.equal(await response.text(), KONUM_OK);
+      });
+    });
+  }
+
+  await t.test("stale edge copy + open circuit → STALE-FAILOVER instead of 503", async (t) => {
+    const edge = installEdgeCache(t);
+    await seedEdge(edge);
+    edge.age(30);
+    for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+    await withStubbedFetch(() => upstream("unused"), async (calls) => {
+      const response = await onRequest({ request: konumRequest() });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");
+      assert.equal(await response.text(), KONUM_OK);
+      assert.equal(calls.length, 0);
+    });
+  });
+
+  await t.test("an edge copy older than the stale window is ignored", async (t) => {
+    const edge = installEdgeCache(t);
+    await seedEdge(edge);
+    edge.age(5 + 120 + 1);
+    await withStubbedFetch(() => upstream("iett-down", { status: 500 }), async () => {
+      const response = await onRequest({ request: konumRequest() });
+      assert.equal(response.status, 500);
+      assert.equal(response.headers.get("X-Proxy-Cache"), "MISS");
+    });
+  });
+
+  await t.test("the worker entry point uses the same edge copy", async (t) => {
+    const edge = installEdgeCache(t);
+    await seedEdge(edge);
+    edge.age(30);
+    await withStubbedFetch(() => Promise.reject(abortError()), async () => {
+      const response = await worker.fetch(konumRequest(), {}, { waitUntil() {} });
+      assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");
+      assert.equal(await response.text(), KONUM_OK);
+    });
+  });
+
+  await t.test("only live positions are copied to the edge; a broken edge cache never fails the request", async (t) => {
+    const edge = installEdgeCache(t);
+    resetProxyState();
+    await withStubbedFetch(() => upstream("[]", { headers: { "Content-Type": "application/json" } }), async () => {
+      await (await onRequest({ request: jsonPost({ url: "https://api.ibb.gov.tr/ispark/Park", method: "GET" }) })).text();
+    });
+    assert.equal(edge.puts, 0);
+
+    edge.match = async () => { throw new Error("cache unavailable"); };
+    edge.put = async () => { throw new Error("cache unavailable"); };
+    resetProxyState();
+    await withStubbedFetch(() => upstream(KONUM_OK), async () => {
+      const response = await onRequest({ request: konumRequest() });
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), KONUM_OK);
+    });
+  });
+
+  resetProxyState();
+});
+
+test("canlı konum: Cache API olmayan ortamda (Node) istek kopyasız çalışır", async () => {
+  assert.equal(globalThis.caches?.default, undefined);
+  resetProxyState();
+  await withStubbedFetch(() => upstream(KONUM_OK), async () => {
+    const response = await onRequest({ request: konumRequest() });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Proxy-Cache"), "MISS");
+  });
+  resetProxyState();
+});
+
+test("canlı konum: asılı kalan upstream 8 sn'de kesilir ve genel upstream_timeout kodu döner", async (t) => {
+  resetProxyState();
+  const originalFetch = globalThis.fetch;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => {
+    options.signal?.addEventListener("abort", () => reject(abortError()), { once: true });
+  });
+  const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
+  try {
+    let settled = false;
+    const pending = onRequest({ request: konumRequest() });
+    pending.then(() => { settled = true; }, () => { settled = true; });
+    await nextTurn();
+    t.mock.timers.tick(7999);
+    await nextTurn();
+    assert.equal(settled, false, "should not settle before the 8 s live timeout");
+    t.mock.timers.tick(1);
+    await nextTurn();
+    const response = await pending;
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).error, "upstream_timeout");
+  } finally {
+    globalThis.fetch = originalFetch;
+    t.mock.timers.reset();
+    resetProxyState();
+  }
 });
