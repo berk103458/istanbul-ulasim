@@ -49,6 +49,8 @@
 /* ---------------- Disruption and Night Transport ---------------- */
 .disruption-panel {
   display: grid;
+  /* Kaydırılabilir çip satırı sütunu genişletmesin. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   overflow-wrap: anywhere;
 }

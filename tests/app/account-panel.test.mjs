@@ -48,5 +48,6 @@ test("hesap paneli sunucu çağrılarını değiştirmeden dialogu kullanır", (
   assert.match(source, /saved\.exportAccount\(\)/);
   assert.match(source, /typeof dialog\?\.showModal !== "function"/, "yerel dialog yoksa eski onay sayfasına düşer");
   const modal = readFileSync(new URL("../../src/views/stopModal.js", import.meta.url), "utf8");
-  assert.match(modal, /closest\?\.\("dialog\[open\]"\)/, "dış modal, iç dialog açıkken Esc/Tab'ı tarayıcıya bırakır");
+  assert.match(modal, /querySelector\?\.\("dialog\[open\]"\)/, "dış modal, iç dialog açıkken Esc/Tab'ı tarayıcıya bırakır");
+  assert.equal((modal.match(/if \(nativeDialogOpen\(el\)\) return;/g) || []).length, 2, "hem klavye hem odak tuzağı iç dialoga saygı duyar");
 });

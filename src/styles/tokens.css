@@ -123,15 +123,8 @@
     --map-pin-shadow: 0 3px 10px #0f172a47;
     --map-feature-shadow: 0 4px 12px #0f172a4d;
     /* Raylı şema (SVG): hat renkleri açık zemin için seçildiğinden şema her modda
-       açık "kâğıt" üzerinde çizilir; yalnız Tema B krem kâğıda geçer. */
-    --rail-map-bg: #f8fafc;
-    --rail-map-ink: #0f172a;
-    --rail-map-muted: #475569;
-    --rail-map-frame: #cbd5e1;
-    --rail-map-node: #ffffff;
-    --rail-map-link: #334155;
-    --rail-map-water: #dbeafe;
-    --rail-map-water-line: #bfdbfe;
+       açık "kâğıt" üzerinde çizilir; yalnız Tema B krem kâğıda geçer.
+       --rail-map-* değerleri tema bloklarında (Tema A / Tema B — açık) tanımlıdır. */
     --offline-rail-surface: var(--rail-map-bg);
   }
 
@@ -177,6 +170,14 @@
 
   /* Tema A — açık */
   :where(:root, [data-theme="a"]) {
+    --rail-map-bg: #f8fafc;
+    --rail-map-ink: #0f172a;
+    --rail-map-muted: #475569;
+    --rail-map-frame: #cbd5e1;
+    --rail-map-node: #ffffff;
+    --rail-map-link: #334155;
+    --rail-map-water: #dbeafe;
+    --rail-map-water-line: #bfdbfe;
     --color-bg: #fcfdfd;
     --color-surface: #fff;
     --color-surface-2: #edf2f6;
