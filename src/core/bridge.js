@@ -1,6 +1,46 @@
 // ---- Birleşik Platform Köprüsü: Capacitor Android / Web Proxy / Node ----
 let customProxyBase = "";
-let proxyMissing = false;
+// Yerel uygulama için varsayılan yedek proxy; hesap API'sinin CORS köken listesindeki adresle aynıdır.
+export const DEFAULT_PROXY_BASE = "https://istanbul-ulasim.pages.dev";
+export const DEFAULT_HTTP_TIMEOUT_MS = 25000;
+// Proxy 404/405 verdikten sonra en çok bu kadar istek atlanır ya da bu süre beklenir, sonra yeniden denenir.
+export const PROXY_RETRY_AFTER_SKIPS = 2;
+export const PROXY_RETRY_AFTER_MS = 30000;
+let proxyMissing = null;
+
+function isProxyMissing() {
+  if (!proxyMissing) return false;
+  if (proxyMissing.skips >= PROXY_RETRY_AFTER_SKIPS || Date.now() - proxyMissing.at >= PROXY_RETRY_AFTER_MS) {
+    proxyMissing = null;
+    return false;
+  }
+  proxyMissing.skips++;
+  return true;
+}
+
+function noProxyError() {
+  const e = new Error("Static hosting (proxy yok)");
+  e.noProxy = true;
+  e.status = 0;
+  e.code = "no_proxy";
+  return e;
+}
+
+/**
+ * Ağ katmanı hatası: HTTP yanıtı hiç gelmedi. `status` her zaman 0'dır;
+ * `code`: "timeout" (süre doldu) | "offline" (cihaz çevrimdışı) | "abort" (istek iptal edildi) | "network".
+ */
+export function transportError(code, cause) {
+  const e = new Error(`İstek tamamlanamadı (${code})`, cause ? { cause } : undefined);
+  e.status = 0;
+  e.code = code;
+  e.retryAfter = null;
+  return e;
+}
+
+function isOffline() {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
 const unsupportedJourney = () => ({
   status: "unsupported",
   reason: "android-journey-unavailable",
@@ -65,9 +105,13 @@ async function saveFileViaShare(share, { filename, content }) {
   }
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_HTTP_TIMEOUT_MS) {
   const ctrl = new AbortController();
-  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  let timedOut = false;
+  const id = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, timeoutMs);
   try {
     const r = await fetch(url, { ...options, signal: ctrl.signal });
     return {
@@ -76,9 +120,21 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
       proxyCache: r.headers?.get?.("X-Proxy-Cache") ?? null,
       retryAfter: r.headers?.get?.("Retry-After") ?? null,
     };
+  } catch (err) {
+    if (timedOut) throw transportError("timeout", err);
+    if (isOffline()) throw transportError("offline", err);
+    throw transportError(err?.name === "AbortError" ? "abort" : "network", err);
   } finally {
     clearTimeout(id);
   }
+}
+
+function proxyRequest(base, { url, method, headers, body }, timeoutMs) {
+  return fetchWithTimeout(base ? `${base}/api/proxy` : "./api/proxy", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, method, headers, body }),
+  }, timeoutMs);
 }
 
 export const Bridge = {
@@ -90,14 +146,14 @@ export const Bridge = {
 
   setProxyUrl(url) {
     customProxyBase = String(url || "").trim().replace(/\/+$/, "");
-    proxyMissing = false;
+    proxyMissing = null;
   },
 
   getProxyUrl() {
     return customProxyBase;
   },
 
-  async http({ url, method = "GET", headers = {}, body = null, forceProxy = false }) {
+  async http({ url, method = "GET", headers = {}, body = null, forceProxy = false, timeoutMs = DEFAULT_HTTP_TIMEOUT_MS }) {
     const rt = Bridge.runtime;
 
     if (rt === "capacitor" && !forceProxy) {
@@ -113,22 +169,16 @@ export const Bridge = {
             },
             data: body != null ? body : undefined,
             responseType: "text",
-            connectTimeout: 20000,
-            readTimeout: 25000,
+            connectTimeout: Math.min(20000, timeoutMs),
+            readTimeout: timeoutMs,
           });
           return {
             status: r.status,
             text: typeof r.data === "string" ? r.data : JSON.stringify(r.data),
           };
-        } catch (err) {
-          if (customProxyBase) {
-            return fetchWithTimeout(`${customProxyBase}/api/proxy`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ url, method, headers, body }),
-            });
-          }
-          throw err;
+        } catch {
+          // Doğrudan istek düştü: özel proxy yoksa varsayılan proxy yedeği kullanılır.
+          return proxyRequest(customProxyBase || DEFAULT_PROXY_BASE, { url, method, headers, body }, timeoutMs);
         }
       }
     }
@@ -139,30 +189,22 @@ export const Bridge = {
         method,
         headers: { "User-Agent": "IstanbulUlasim/5.0", ...headers },
         body: body != null ? body : undefined,
-      });
+      }, timeoutMs);
     }
     if (!forceProxy && isDirectCorsHost(url)) {
-      return fetchWithTimeout(url, { method, headers, body: body != null ? body : undefined });
+      return fetchWithTimeout(url, { method, headers, body: body != null ? body : undefined }, timeoutMs);
     }
 
-    const proxyBase = customProxyBase || (forceProxy && rt === "capacitor" ? "https://istanbul-ulasim.pages.dev" : "");
-    if (proxyMissing && !proxyBase) {
-      const e = new Error("Static hosting (proxy yok)");
-      e.noProxy = true;
-      throw e;
-    }
+    // Yerel uygulamada göreli "./api/proxy" yoktur (WebView yalnız paketlenmiş dosyaları sunar);
+    // CapacitorHttp eklentisi eksikse de varsayılan proxy kullanılır.
+    const proxyBase = customProxyBase || (rt === "capacitor" ? DEFAULT_PROXY_BASE : "");
+    if (!customProxyBase && isProxyMissing()) throw noProxyError();
 
-    const proxyEndpoint = proxyBase ? `${proxyBase}/api/proxy` : "./api/proxy";
-    const res = await fetchWithTimeout(proxyEndpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, method, headers, body }),
-    });
+    const res = await proxyRequest(proxyBase, { url, method, headers, body }, timeoutMs);
     if ((res.status === 404 || res.status === 405) && !customProxyBase) {
-      proxyMissing = true;
-      const e = new Error("Static hosting (proxy yok)");
-      e.noProxy = true;
-      throw e;
+      // Kalıcı mandal değil: birkaç istek ya da kısa bir süre sonra proxy yeniden denenir.
+      proxyMissing = { at: Date.now(), skips: 0 };
+      throw noProxyError();
     }
     return res;
   },
