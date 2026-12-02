@@ -87,6 +87,13 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
 
+    const disruptionFilter = e.target.closest("button[data-disruption-filter]");
+    if (disruptionFilter) {
+      if (sayfa().tur !== "kesinti") return;
+      disruptionView.peek()?.setFilter(disruptionFilter.dataset.disruptionFilter);
+      return ciz(false);
+    }
+
     const ar = e.target.closest("[data-arac]");
     if (ar && sayfa().tur === "hat") {
       e.stopImmediatePropagation();

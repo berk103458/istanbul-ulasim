@@ -90,9 +90,31 @@
   background: var(--kart);
 }
 
-.disruption-kind {
-  color: var(--soluk);
-  font-size: var(--fs-sm);
+.disruption-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.disruption-card[data-severity] {
+  border-left-width: 4px;
+}
+
+.disruption-card[data-severity="high"] {
+  border-left-color: var(--hata);
+}
+
+.disruption-card[data-severity="medium"] {
+  border-left-color: var(--uyari);
+}
+
+.disruption-filters {
+  margin: 0;
+}
+
+.disruption-panel h4 {
+  font-size: var(--fs-md);
 }
 
 .disruption-panel .disruption-warning {
