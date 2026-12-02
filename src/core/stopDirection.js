@@ -21,6 +21,8 @@ export const COMPASS_KEYS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const TERMINAL_SUFFIX_RE =
   /\s+(SON\s*DURAK|SONDURAK|PERONLAR[Iİ]?(\s*\d+)?|PERON(\s*\d+)?|GARAJ[Iİ]?|HAREKET\s*AM[Iİ]RL[Iİ][GĞ][Iİ])\s*$/i;
 const NUMBERED_STREET_RE = /^\d+\.?\s*(SOKAK|SK\.?|CADDE(S[Iİ])?|CAD\.?|CD\.?)\b/i;
+// Sokak/cadde/bulvar adı: kullanıcının tanımadığı yerel bir ad; yön etiketi olarak gösterilmez.
+const STREET_NAME_RE = /(?:^|\s)(SOKA[KĞ][IıİiI]?|SOK\.?|SK\.?|CADDE(S[IıİiI])?|CAD\.?|CD\.?|BULVAR[IıİiI]?|BLV\.?)$/iu;
 const HUB_NAME_RE = /\b(metro|marmaray|metrob[uü]s|aktarma|iskele(s[iı])?|meydan[iı]?|merkez|gar[iı]?)\b/i;
 const PIER_OPERATOR_SUFFIX_RE = /\s*(?:ŞH\.?|SH\.?|İDO|IDO|TURYOL|DENTUR|FERİBOT|FERIBOT|VAPUR|\(TARİHİ\)|\(TARIHI\))\s*/gi;
 
@@ -159,6 +161,25 @@ function resolveLineEndpoint(hatAd, firstStopName, lastStopName) {
  *  - "n": immediate next stop along passing routes
  *  - "c": compass direction from route geometry bearing
  */
+/** Yön hedefi bir sokak/cadde adı mı (ör. "Kelkit Sokak", "55. Sokak", "Anadolu Caddesi")? */
+export function isStreetLikeTarget(label) {
+  const text = String(label || "").trim();
+  return Boolean(text) && (NUMBERED_STREET_RE.test(text) || STREET_NAME_RE.test(text));
+}
+
+/**
+ * Kullanıcıya gösterilecek yön: "bir sonraki durak" adı ve sokak/cadde adları tanınabilir
+ * bir yön değildir; bunlar güzergâh açısından pusula yönüne çevrilir (açı yoksa etiket yok).
+ * Terminus, ana aktarma, İETT'nin kendi yönü ve pusula olduğu gibi kalır.
+ */
+export function sanitizeDirection(dir) {
+  if (!dir) return null;
+  if (dir.yonTip === "compass" || dir.yonKaynak === "iett") return dir;
+  if (dir.yonKaynak !== "nextStop" && !isStreetLikeTarget(dir.yonHedef)) return dir;
+  if (!Number.isFinite(dir.yonAci)) return null;
+  return { ...dir, yonHedef: compassKeyFromBearing(dir.yonAci), yonTip: "compass", yonKaynak: "compass" };
+}
+
 export function decodeCompactDirection(tuple) {
   if (!Array.isArray(tuple) || !tuple[0]) return null;
   const tipCode = String(tuple[2] || "t");
@@ -172,12 +193,12 @@ export function decodeCompactDirection(tuple) {
       n: "nextStop",
       c: "compass",
     }[tipCode] || "terminus";
-  return {
+  return sanitizeDirection({
     yonHedef: String(tuple[0]),
     yonTip,
     yonAci: aci,
     yonKaynak,
-  };
+  });
 }
 
 export function encodeCompactDirection(dir) {
@@ -359,9 +380,9 @@ export function computeIettStopDirections(rawAg, { hatlarMeta = [], iettStopYon 
     }
 
     // Priority 2: Route-sequence consensus (dominant terminus -> next major hub -> terminus -> immediate next stop)
-    const topTerm = rankedTerms[0];
-    const topMajor = rankedMajors[0];
-    const topNext = rankedNexts[0];
+    // Street-named termini/hubs are not recognisable directions: skip to the next candidate.
+    const topTerm = rankedTerms.find((c) => !isStreetLikeTarget(c.label));
+    const topMajor = rankedMajors.find((c) => !isStreetLikeTarget(c.label));
 
     let entry = null;
     if (
@@ -376,13 +397,13 @@ export function computeIettStopDirections(rawAg, { hatlarMeta = [], iettStopYon 
       entry = { yonHedef: topMajor.label, yonTip: "target", yonAci, yonKaynak: "nextMajor" };
     } else if (topTerm) {
       entry = { yonHedef: topTerm.label, yonTip: "target", yonAci, yonKaynak: "terminus" };
-    } else if (topNext) {
-      entry = { yonHedef: topNext.label, yonTip: "target", yonAci, yonKaynak: "nextStop" };
     } else if (yonAci != null) {
-      // Priority 3: Compass direction from route geometry
+      // Priority 3: Compass direction from route geometry. The immediate next stop (topNext) is
+      // never a label: users do not recognise a neighbouring stop's name as a direction.
       entry = { yonHedef: compassKeyFromBearing(yonAci), yonTip: "compass", yonAci, yonKaynak: "compass" };
     }
 
+    entry = sanitizeDirection(entry);
     if (entry) byCode.set(kod, entry);
   }
 
@@ -426,20 +447,23 @@ export function computeIettStopDirections(rawAg, { hatlarMeta = [], iettStopYon 
 
     for (const colliding of collisions.values()) {
       if (colliding.length < 2) continue;
-      const nextLabels = colliding.map((c) => candidatesByCode.get(c.kod)?.rankedNexts?.[0]?.label || "");
-      const distinctNexts = new Set(nextLabels.filter(Boolean).map(normText));
-      if (distinctNexts.size >= 2 && nextLabels.every(Boolean)) {
+      // Same-name stops that share a label are told apart by their dominant terminus or next
+      // major hub when those differ; otherwise by compass. The next stop's name is never shown.
+      for (const key of ["rankedTerms", "rankedMajors"]) {
+        const labels = colliding.map((c) => candidatesByCode.get(c.kod)?.[key]?.[0]?.label || "");
+        if (!labels.every((l) => l && !isStreetLikeTarget(l)) || new Set(labels.map(normText)).size < colliding.length) continue;
         for (let i = 0; i < colliding.length; i++) {
           const existing = byCode.get(colliding[i].kod);
           byCode.set(colliding[i].kod, {
             ...existing,
-            yonHedef: nextLabels[i],
+            yonHedef: labels[i],
             yonTip: "target",
-            yonKaynak: "nextStop",
+            yonKaynak: key === "rankedTerms" ? "terminus" : "nextMajor",
           });
         }
-        continue;
+        break;
       }
+      if (new Set(colliding.map((c) => byCode.get(c.kod)?.yonHedef)).size === colliding.length) continue;
 
       const bearings = colliding.map((c) => byCode.get(c.kod)?.yonAci);
       if (bearings.every((b) => Number.isFinite(b))) {
