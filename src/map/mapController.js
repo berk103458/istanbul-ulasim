@@ -188,7 +188,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   });
 
   /** Geçerli tema/mod için tokens.css'ten çözülmüş harita renkleri. */
-  const tok = () => mapTokens(appearance.theme, appearance.colorMode);
+  // Araç/durak döngülerinde her çağrıda getComputedStyle çalışmasın diye
+  // önbelleğe alınır; tema değişince (onThemeChange) sıfırlanır.
+  let tokCache = null;
+  const tok = () => (tokCache ||= mapTokens(appearance.theme, appearance.colorMode));
 
   function updateBaseLayer() {
     const { theme, colorMode } = appearance;
@@ -199,6 +202,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   function onThemeChange({ theme, colorMode }) {
     appearance = { theme, colorMode };
+    tokCache = null;
     updateBaseLayer();
   }
 

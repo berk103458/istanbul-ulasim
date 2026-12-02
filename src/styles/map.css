@@ -27,11 +27,6 @@
    durduğu yer, --sheet-y panelin o anki kayması (.harita-konum ile aynı kalıp).
    Masaüstünde (>= 900 px) panel solda olduğundan köşe haritanın sol altında,
    güvenli alanın içinde kalır; sağ alttaki konum düğmesiyle çakışmaz. */
-.maplibregl-map .maplibregl-ctrl-bottom-left {
-  left: var(--safe-left);
-  bottom: var(--safe-bottom);
-}
-
 .maplibregl-map .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib.maplibregl-compact {
   margin: 0 0 var(--sp-2) var(--sp-2);
 }
@@ -39,6 +34,7 @@
 #harita .maplibregl-ctrl-bottom-left {
   top: var(--sheet-top);
   bottom: auto;
+  left: var(--safe-left);
   /* Açılan atıf metni sağdaki konum düğmesinin altına uzamasın. */
   max-width: calc(100% - 48px - var(--float-inset) * 2 - var(--safe-left) - var(--safe-right));
   transform: translate3d(0, calc(var(--sheet-y) - 100%), 0);
@@ -408,7 +404,7 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.25;
-  /* Uzun durak adı kırpılmaz ("Çekmeköy Bele…"), satıra bölünür. */
+  /* Uzun durak adı tek satıra sıkışmaz; satıra bölünür. */
   max-width: 168px;
   white-space: normal;
   overflow-wrap: anywhere;

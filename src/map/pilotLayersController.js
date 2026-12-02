@@ -723,8 +723,11 @@ function renderLayerStatusChipsHTML(layerId, summary, lang) {
 /**
  * Render the standalone pilot layer selector HTML (supports floating and inline modes).
  */
-/** Lejantta gösterilen mod iğneleri (renk: MODE_TOKENS üzerinden --mod-* tokenı). */
-export const MAP_LEGEND_MODES = Object.freeze(["otobus", "mb", "metro", "marmaray", "tram", "vapur", "fun", "minibus"]);
+/**
+ * Lejantta gösterilen mod iğneleri (renk: MODE_TOKENS üzerinden --mod-* tokenı).
+ * Yalnızca haritada gerçekten durak iğnesi olan türler listelenir.
+ */
+export const MAP_LEGEND_MODES = Object.freeze(["otobus", "metro", "marmaray", "tram", "vapur", "minibus"]);
 
 /**
  * Harita lejantı: küme rengi, mod iğnesi renkleri, güzergâh çizgisi ve seçim

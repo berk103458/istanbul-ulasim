@@ -132,7 +132,7 @@ test("mode pins take their colours from --mod-* tokens and follow theme changes"
   assert.equal(tm.native.getSource("istanbul-stops"), source, "source survives the repaint");
 });
 
-test("clutter rules: minibus pins and labels wait for closer zoom; labels never overlap or truncate", (t) => {
+test("clutter rules: minibus pins and labels wait for closer zoom; labels never overlap and wrap", (t) => {
   const { layer } = setup(t);
   const points = layer(STOPS_POINT_LAYER_ID);
   assert.equal(points.minzoom, toNativeZoom(MAP_ZOOM.STOP_POINT_MIN));
@@ -266,7 +266,10 @@ test("attribution is a compact control in the bottom-left corner, positioned abo
   const rule = phone.slice(0, phone.indexOf("}"));
   assert.match(rule, /top:\s*var\(--sheet-top\)/, "anchored to the bottom sheet's resting top");
   assert.match(rule, /translate3d\(0,\s*calc\(var\(--sheet-y\) - 100%\)/, "follows the sheet detent, sits above it");
-  assert.match(css, /\.maplibregl-ctrl-bottom-left\s*\{[^}]*var\(--safe-left\)[^}]*var\(--safe-bottom\)/s, "safe-area insets");
+  assert.match(rule, /left:\s*var\(--safe-left\)/, "safe-area inset on the left");
+  const desktop = css.slice(css.indexOf("@media (min-width: 900px)"));
+  assert.match(desktop.slice(0, desktop.indexOf("}")), /bottom:\s*var\(--safe-bottom\)/, "safe-area inset at the bottom on desktop");
+  assert.doesNotMatch(css, /\.maplibregl-map \.maplibregl-ctrl-bottom-left\s*\{/, "placement is scoped to the main map, not stop previews");
   assert.match(css, /@media \(min-width: 900px\)\s*\{\s*#harita \.maplibregl-ctrl-bottom-left/, "desktop keeps the map corner");
   assert.doesNotMatch(css, /!important/);
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b(?![^{]*\{)/i, "no hex colours in map.css");
