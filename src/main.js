@@ -1,5 +1,3 @@
-import { setWorkerCount, setWorkerUrl } from "maplibre-gl";
-import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url&no-inline";
 import "./styles/index.css";
 import "./styles/tokens.css";
 import "./styles/layout.css";
@@ -7,8 +5,31 @@ import "./styles/components.css";
 import "./styles/map.css";
 import "./styles/appearance.css";
 import "./styles/utilities.css";
-import { bootstrap } from "./app/bootstrap.js";
+// Static index.html markup depends on these; keep them in the render-blocking stylesheet
+// instead of the lazily loaded application chunk.
+import "./map/pilotLayersStyles.css";
+import "./styles/offlineRailScreen.css";
 
-setWorkerUrl(mapWorkerUrl);
-setWorkerCount(2);
-bootstrap();
+// The static shell in index.html paints without JavaScript. The application (MapLibre, map
+// controller, views) is downloaded and evaluated only after that first frame. The chunks are
+// deliberately not modulepreloaded: on a slow connection they compete with the stylesheet and
+// delay the first paint more than they speed up the map.
+function afterFirstPaint() {
+  return new Promise((resolve) => {
+    if (document.hidden || typeof requestAnimationFrame !== "function") {
+      resolve();
+      return;
+    }
+    // A hidden or throttled tab may never deliver the frame callback.
+    const fallback = setTimeout(resolve, 250);
+    requestAnimationFrame(() => {
+      clearTimeout(fallback);
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
+afterFirstPaint()
+  .then(() => import("./app/bootstrap.js"))
+  .then(({ bootstrap }) => bootstrap())
+  .catch((error) => console.error("Uygulama başlatılamadı", error));

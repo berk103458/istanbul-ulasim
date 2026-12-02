@@ -1,3 +1,5 @@
+import { setWorkerCount, setWorkerUrl } from "maplibre-gl";
+import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url&no-inline";
 import { API } from "../core/api.js";
 import { androidFavoriteWidget } from "../core/favoriteWidget.js";
 import { loadIettStopCatalog } from "../core/stopDiscovery.js";
@@ -25,6 +27,8 @@ import { bindViewEvents } from "./viewEvents.js";
 import { createViews } from "./views.js";
 
 export async function bootstrap() {
+  setWorkerUrl(mapWorkerUrl);
+  setWorkerCount(2);
   const store = createAppStore();
   const S = store.get();
   const ciz = (degisti) => panelView.ciz(degisti);

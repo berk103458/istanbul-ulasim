@@ -1,9 +1,21 @@
-const CACHE_VERSION = "v5.0.0";
+// Replaced at build time (scripts/sw-build.mjs via vite.config.js) with the package version plus
+// a hash of the shipped files, the hashed assets of this build and the offline precache list.
+// The unbuilt file keeps a parseable placeholder; such a worker refuses to install.
+const BUILD = /*__SW_BUILD__*/{ version: "dev", appVersion: "dev", assets: null, precache: [] }/*__SW_BUILD_END__*/;
+const CACHE_VERSION = BUILD.version;
 const CACHE_PREFIX = "istanbul-ulasim-";
-const APP_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}-appearance`;
-const DATA_CACHE = `${CACHE_PREFIX}data-${CACHE_VERSION}`;
-const TILE_CACHE = `${CACHE_PREFIX}tiles-v1`;
+// The shell cache keeps its name across builds: hashed assets are immutable, so unchanged
+// chunks (MapLibre in particular) are not downloaded again after a deploy. Entries of older
+// builds are pruned on activate.
+const APP_CACHE = `${CACHE_PREFIX}shell-v6`;
+const DATA_CACHE = `${CACHE_PREFIX}data-${BUILD.appVersion}`;
+const TILE_CACHE = `${CACHE_PREFIX}tiles-v2`;
 const VALID_CACHES = new Set([APP_CACHE, DATA_CACHE, TILE_CACHE]);
+
+const TILE_MAX_ENTRIES = 2000;
+const TILE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const TILE_TRIM_EVERY = 50;
+const TILE_STAMP_HEADER = "x-sw-cached-at";
 
 const SHELL_ASSETS = [
   "./",
@@ -20,13 +32,6 @@ const OFFLINE_RAIL_DATA = [
   "./data/metro-ag.json",
   "./data/rail-schematic.json",
   "./data/rail-exits.json",
-];
-
-// The settings dialog is needed to switch languages during an offline session.
-const OFFLINE_VIEW_ENTRIES = [
-  "src/views/railView.js",
-  "src/views/offlineRailScreen.js",
-  "src/views/stopModal.js",
 ];
 
 const LIVE_API_HOSTS = [
@@ -121,26 +126,75 @@ function extractShellBundleAssets(htmlText) {
   return [...found];
 }
 
-async function precacheOfflineViews(cache) {
-  const response = await fetch("./asset-manifest.json", { cache: "reload" });
-  if (!response.ok) throw new Error("Offline view asset manifest is unavailable");
-  const manifest = await response.json();
-  const assets = new Set();
-  const visited = new Set();
-
-  function collect(key) {
-    if (visited.has(key)) return;
-    visited.add(key);
-    const entry = manifest[key];
-    if (!entry?.file) throw new Error(`Offline view asset is missing: ${key}`);
-    for (const file of [entry.file, ...(entry.css ?? []), ...(entry.assets ?? [])]) {
-      assets.add(`./${file}`);
-    }
-    for (const dependency of entry.imports ?? []) collect(dependency);
+// Application chunk, lazy offline views and their imports, listed by the build.
+async function precacheBuildAssets(cache) {
+  if (!Array.isArray(BUILD.assets)) throw new Error("Service worker build info is missing");
+  const missing = [];
+  for (const file of BUILD.precache) {
+    const url = `./${file}`;
+    if (!(await cache.match(url, { ignoreVary: true }))) missing.push(url);
   }
+  await cache.addAll(missing);
+}
 
-  OFFLINE_VIEW_ENTRIES.forEach(collect);
-  await cache.addAll([...assets]);
+// Cache entries carry their own timestamp because the Cache API does not record one.
+function stampTile(response) {
+  if (response.type === "opaque") return response;
+  const headers = new Headers(response.headers);
+  headers.set(TILE_STAMP_HEADER, String(Date.now()));
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function isTileExpired(response) {
+  const stamp = Number(response.headers.get(TILE_STAMP_HEADER));
+  return stamp > 0 && Date.now() - stamp > TILE_MAX_AGE_MS;
+}
+
+// cache.keys() is in insertion order, so dropping from the front removes the oldest tiles.
+async function trimTileCache({ expire = false } = {}) {
+  const cache = await caches.open(TILE_CACHE);
+  let keys = await cache.keys();
+  if (expire) {
+    const kept = [];
+    for (const key of keys) {
+      const response = await cache.match(key, { ignoreVary: true });
+      if (response && isTileExpired(response)) await cache.delete(key);
+      else kept.push(key);
+    }
+    keys = kept;
+  }
+  const excess = keys.length - TILE_MAX_ENTRIES;
+  if (excess > 0) await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)));
+}
+
+let tilePutsUntilTrim = 1;
+async function storeTile(cache, request, response) {
+  await cache.put(request, stampTile(response));
+  if (--tilePutsUntilTrim > 0) return;
+  tilePutsUntilTrim = TILE_TRIM_EVERY;
+  await trimTileCache();
+}
+
+// Drop hashed /assets/ files that the current build no longer ships.
+async function pruneStaleAssets() {
+  if (!Array.isArray(BUILD.assets)) return;
+  const current = new Set(BUILD.assets.map((file) => new URL(`./${file}`, self.location.href).href));
+  const cache = await caches.open(APP_CACHE);
+  const keys = await cache.keys();
+  await Promise.all(
+    keys
+      .filter((request) => {
+        const url = new URL(request.url);
+        url.search = "";
+        url.hash = "";
+        return isHashedAssetRequest(url) && !current.has(url.href);
+      })
+      .map((request) => cache.delete(request))
+  );
 }
 
 async function precacheShell() {
@@ -178,7 +232,7 @@ async function precacheShell() {
 
 self.addEventListener("install", (event) => {
   const railData = caches.open(DATA_CACHE).then((cache) => cache.addAll(OFFLINE_RAIL_DATA));
-  const shell = precacheShell().then(() => caches.open(APP_CACHE)).then(precacheOfflineViews);
+  const shell = precacheShell().then(() => caches.open(APP_CACHE)).then(precacheBuildAssets);
   event.waitUntil(Promise.all([shell, railData]).then(() => self.skipWaiting()));
 });
 
@@ -193,13 +247,22 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key))
         )
       )
+      .then(() => pruneStaleAssets().catch(() => {}))
       .then(() => self.clients.claim())
   );
+});
+
+// The tile sweep reads every entry, so it must not hold back clients.claim().
+self.addEventListener("activate", (event) => {
+  event.waitUntil(trimTileCache({ expire: true }).catch(() => {}));
 });
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") {
     self.skipWaiting();
+  }
+  if (event.data?.type === "GET_VERSION") {
+    event.ports?.[0]?.postMessage({ version: CACHE_VERSION });
   }
 });
 
@@ -244,19 +307,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3) Map tiles: cache-first with offline fallback
+  // 3) Map tiles: cache-first (bounded, refreshed after 7 days) with offline fallback
   if (isTileRequest(url)) {
     event.respondWith(
       caches.open(TILE_CACHE).then(async (cache) => {
         const cached = await cache.match(request, { ignoreVary: true });
-        if (cached) return cached;
+        if (cached && !isTileExpired(cached)) return cached;
         try {
           const res = await fetch(request);
           if (res && res.ok) {
-            cache.put(request, res.clone());
+            event.waitUntil(storeTile(cache, request, res.clone()).catch(() => {}));
           }
           return res;
         } catch {
+          // An expired tile is still better than a hole in the offline map.
           return cached || Response.error();
         }
       })
