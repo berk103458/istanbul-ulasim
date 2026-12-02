@@ -127,10 +127,20 @@ export function createStopModal(S, mc, callbacks = {}) {
     }
   });
 
+  // İç içe yerel <dialog> (ör. hesap silme onayı) açıkken Esc ve odak tuzağı tarayıcıya bırakılır.
+  const inNativeDialog = (target) => {
+    try {
+      return Boolean(target?.closest?.("dialog[open]"));
+    } catch {
+      return false;
+    }
+  };
+
   // Escape key & Tab focus trap while modal is open
   document.addEventListener("keydown", (e) => {
     const el = modalEl();
     if (!el || el.hasAttribute("hidden")) return;
+    if (inNativeDialog(e.target)) return;
 
     if (e.key === "Escape") {
       e.preventDefault();

@@ -98,6 +98,12 @@ for (const [label, finish, expected] of [
     const dismiss = showAppearanceWelcome(dialog, appearance);
     assert.equal(dialog.open, true);
     assert.equal(dialog.headingFocused(), true);
+    // Faz 7: ortak düğme sınıfları, iki tema seçeneği ve ipucuna bağlı seçenek grubu.
+    assert.match(dialog.innerHTML, /<h1 id="appearanceWelcomeTitle">/);
+    assert.match(dialog.innerHTML, /<fieldset class="appearance-options" aria-describedby="appearanceWelcomeHint">/);
+    assert.equal((dialog.innerHTML.match(/type="radio" name="welcome-theme"/g) || []).length, 2);
+    assert.match(dialog.innerHTML, /<button class="btn birincil" type="submit">/);
+    assert.match(dialog.innerHTML, /<button class="btn hayalet welcome-skip" type="button">/);
     finish(dialog, dismiss);
     assert.equal(dialog.open, false);
 

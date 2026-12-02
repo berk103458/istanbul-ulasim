@@ -18,6 +18,33 @@ function message(error) {
   return t("account.error");
 }
 
+/**
+ * Giriş / kayıt formu. Şifre kuralı (en az 12 karakter) her iki kipte de alanın
+ * hemen altında görünür ve aria-describedby ile alana bağlanır.
+ */
+export function accountFormHTML({ register = false, email = "" } = {}) {
+  return `<form class="places-form" id="account-form">
+      <label for="account-email">${label("account.email")}</label>
+      <input class="giris" id="account-email" type="email" name="email" required maxlength="254" autocomplete="username" value="${esc(email)}">
+      <label for="account-password">${label("account.password")}</label>
+      <input class="giris" id="account-password" type="password" name="password" required minlength="12" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" aria-describedby="account-password-rule">
+      <p class="places-caption account-rule" id="account-password-rule">${label("account.passwordHint")}</p>
+      <button type="submit" class="btn birincil">${label(register ? "account.register" : "account.login")}</button>
+    </form>`;
+}
+
+/** Hesap silme onayı: yerel <dialog> (odak tuzağı ve Esc tarayıcıdan gelir). */
+export function accountDeleteDialogHTML() {
+  return `<dialog class="account-dialog" aria-labelledby="accountDeleteTitle" aria-describedby="accountDeleteDesc">
+      <h4 id="accountDeleteTitle">${label("account.delete")}</h4>
+      <p id="accountDeleteDesc">${label("account.deleteConfirm")} ${label("account.deleteIrreversible")}</p>
+      <div class="places-actions">
+        <button type="button" class="btn" data-dialog-cancel>${label("account.cancel")}</button>
+        <button type="button" class="btn places-danger" data-dialog-confirm>${label("account.delete")}</button>
+      </div>
+    </dialog>`;
+}
+
 export function createPlacesPanel({ saved, state, show, setDisposer }) {
   function page(title, content, back) {
     const box = show(`
@@ -308,19 +335,18 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
     const user = saved.user;
     const register = mode === "register";
     const reopen = () => account(back);
-    const form = `<form class="places-form" id="account-form">
-      <label>${label("account.email")}<input class="giris" type="email" name="email" required maxlength="254" autocomplete="username" value="${esc(email)}"></label>
-      <label>${label("account.password")}<input class="giris" type="password" name="password" required minlength="12" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}"></label>
-      ${register ? `<p class="places-caption">${label("account.passwordHint")}</p>` : ""}
-      <button type="submit" class="btn birincil">${label(register ? "account.register" : "account.login")}</button>
-    </form>${button(register ? "account.login" : "account.register", "switch")}`;
+    const form = `${accountFormHTML({ register, email })}${button(register ? "account.login" : "account.register", "switch")}`;
     const box = page(t(user || saved.hasSession ? "account.title" : register ? "account.register" : "account.login"), `
       ${user ? `<p class="places-email">${esc(user.email)}</p>
         <section class="account-places" aria-labelledby="accountPlacesTitle">
           <h4 id="accountPlacesTitle">${label("places.title")}</h4>
           ${placesContent()}
         </section>
-        ${button("account.export", "export", "", "download")}${button("account.logout", "logout")}${button("account.delete", "delete", "places-danger")}` :
+        <section class="account-data" aria-labelledby="accountDataTitle">
+          <h4 id="accountDataTitle">${label("account.dataSection")}</h4>
+          ${button("account.export", "export", "", "download")}${button("account.logout", "logout")}${button("account.delete", "delete", "places-danger")}
+        </section>
+        ${accountDeleteDialogHTML()}` :
         saved.hasSession ? `${button("account.retry", "retry")}${button("account.logout", "logout")}` : form}
       ${button("account.privacy", "privacy")}`, back);
     if (notice) feedback(box, notice);
@@ -329,13 +355,26 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
     bind(box, "switch", () => account(back, register ? "login" : "register"));
     bind(box, "retry", () => action(box, async () => { await saved.reconnect(); reopen(); }));
     bind(box, "logout", () => action(box, async () => { await saved.logout(); reopen(); }));
-    bind(box, "delete", () => confirmation("account.delete", "account.deleteConfirm", reopen, async () => {
+    const removeAccount = async () => {
       await saved.removeAccount();
       reopen();
-    }));
+    };
+    const dialog = box.querySelector(".account-dialog");
+    dialog?.querySelector("[data-dialog-cancel]")?.addEventListener("click", () => dialog.close());
+    dialog?.querySelector("[data-dialog-confirm]")?.addEventListener("click", () => {
+      dialog.close();
+      void action(box, removeAccount);
+    });
+    bind(box, "delete", () => {
+      // Yerel <dialog> yoksa (eski WebView) önceki onay sayfasına düş.
+      if (typeof dialog?.showModal !== "function") return confirmation("account.delete", "account.deleteConfirm", reopen, removeAccount);
+      dialog.showModal();
+      dialog.querySelector("[data-dialog-cancel]")?.focus();
+    });
     bind(box, "export", () => action(box, async () => {
       const data = await saved.exportAccount();
-      await Bridge.saveFile({ filename: "istanbul-ulasim-account.json", content: JSON.stringify(data, null, 2) });
+      const result = await Bridge.saveFile({ filename: "istanbul-ulasim-account.json", content: JSON.stringify(data, null, 2) });
+      if (!result?.cancelled) feedback(box, t("account.exported"));
     }));
     box.querySelector("form")?.addEventListener("submit", (event) => {
       event.preventDefault();
