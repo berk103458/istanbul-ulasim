@@ -20,7 +20,9 @@
 
 /* Faz 9: kartın asıl eylemi kart içinde gerçek bir <button> (.kart-dugme); favori yıldızı gibi
    ikincil eylemler kardeş öğedir. Kart kabı data-* kancasını taşır, fare tıklaması karttan da
-   çalışır; klavye ve ekran okuyucu düğmeyi kullanır. Sıfır özgüllük: .bas/.kart-sol kazanır. */
+   çalışır; klavye ve ekran okuyucu düğmeyi kullanır. Düğmedeki data-kart-ac olay kancası
+   değildir: panel yeniden çizilince odağı aynı satıra geri vermek içindir.
+   Sıfır özgüllük: .bas/.kart-sol kazanır. */
 :where(.kart-dugme) {
   margin: 0;
   padding: 0;

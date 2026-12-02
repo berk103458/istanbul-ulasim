@@ -127,12 +127,14 @@ test("rota kartı: asıl eylem gerçek düğme, kart data-rota kancasını taş�
 
   assert.match(card, /^<div class="kart tik rota-kart-oneri" data-rota="0">/);
   assert.doesNotMatch(html, /role="button"|tabindex=/);
-  const button = /<button type="button" class="u-justify-between bas kart-dugme" aria-describedby="rotaOzet0">([\s\S]*?)<\/button>/.exec(card);
+  const button = /<button type="button" class="u-justify-between bas kart-dugme" data-kart-ac="0" aria-describedby="rotaOzet0">([\s\S]*?)<\/button>/.exec(card);
   assert.ok(button, "kartın başlığı gerçek <button>");
   assert.match(button[1], /<span class="zincir">[\s\S]*500T[\s\S]*<span class="sure yakin">40 dk<\/span>/);
   // Düğme içinde yalnız ifade (phrasing) içeriği ve başka denetim yok.
   assert.doesNotMatch(button[1], /<div\b/);
   assertNoNestedControls(html, "rota sonuçlarında iç içe denetim olmamalı");
+  // data-kart-ac olay kancası değil (yeniden çizimde odak geri yüklenir): tıklama karta düşer.
+  assert.doesNotMatch(fs.readFileSync(new URL("../../src/app/viewEvents.js", import.meta.url), "utf8"), /data-kart-ac/);
   // Özet satırı düğmeyi açıklar.
   assert.match(card, /<div class="alt" id="rotaOzet0">/);
 });

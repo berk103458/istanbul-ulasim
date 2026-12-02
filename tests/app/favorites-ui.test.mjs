@@ -804,7 +804,7 @@ describe("Faz 6A — Favori klasörleri ve hesapsız JSON yedekleme arayüzü", 
 
     // Faz 9: satırın asıl eylemi gerçek <button>; favori yıldızı onun kardeşidir (iç içe değil).
     assert.doesNotMatch(allHtml, /role="button"|tabindex=/);
-    const busRow = /<div class="kart satir tik" data-hat="500T">\s*<button type="button" class="kart-sol kart-dugme">([\s\S]*?)<\/button>\s*<div class="kart-sag">\s*<button type="button" class="btn ikon fav-btn" data-fav="500T"/.exec(allHtml);
+    const busRow = /<div class="kart satir tik" data-hat="500T">\s*<button type="button" class="kart-sol kart-dugme" data-kart-ac="500T">([\s\S]*?)<\/button>\s*<div class="kart-sag">\s*<button type="button" class="btn ikon fav-btn" data-fav="500T"/.exec(allHtml);
     assert.ok(busRow, "hat satırı: düğme + kardeş favori düğmesi");
     assert.doesNotMatch(busRow[1], /<(button|a|div)\b/);
     assert.match(busRow[1], /<span class="klasor-etiketler">/);

@@ -86,7 +86,7 @@ export function createRouteResults({ S, mc, routeFare }) {
     return `
       <div class="kart tik${enIyi ? " rota-kart-oneri" : ""}" data-rota="${i}">
         ${enIyi ? `<div class="rota-oneri-etiket">${statusPill({ kind: "bilgi", text: t("route.recommended") })}</div>` : ""}
-        <button type="button" class="u-justify-between bas kart-dugme" aria-describedby="rotaOzet${i}">
+        <button type="button" class="u-justify-between bas kart-dugme" data-kart-ac="${i}" aria-describedby="rotaOzet${i}">
           <span class="u-grow u-min-w-0">${zincirHTML(r)}</span>
           <span class="sure ${i === 0 && !gece ? "yakin" : ""}">${gece ? saat(cikis) : `${Math.round(r.sure)} ${minUnit}`}</span>
         </button>

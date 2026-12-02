@@ -110,7 +110,7 @@ export function createBusView(S, mc, callbacks) {
         : "";
       return `
         <div class="kart satir tik" data-hat="${esc(h.kod)}">
-          <button type="button" class="kart-sol kart-dugme">
+          <button type="button" class="kart-sol kart-dugme" data-kart-ac="${esc(h.kod)}">
             <span class="bas">
               <span class="rozet ${mb ? "mb" : "otobus"}" style="${mb ? "" : accessibleBadgeStyle(renkKod(h.kod))}">${iconSvg(mb ? "mb" : "otobus", 13)} ${esc(h.kod)}</span>
               <span>${esc(bas(h.ad))}</span>
