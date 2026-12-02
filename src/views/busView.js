@@ -104,21 +104,21 @@ export function createBusView(S, mc, callbacks) {
       const favLabel = fav ? t("bus.favRemove", { hat: h.kod }) : t("bus.favAdd", { hat: h.kod });
       const lineFolders = fav ? folders.filter((f) => f.lines.includes(h.kod)) : [];
       const folderTags = lineFolders.length
-        ? `<div class="klasor-etiketler">${lineFolders
+        ? `<span class="klasor-etiketler">${lineFolders
             .map((folder) => `<span class="klasor-etiket">${iconSvg("folder", 11)} ${esc(folder.name)}</span>`)
-            .join("")}</div>`
+            .join("")}</span>`
         : "";
       return `
-        <div class="kart satir tik" role="button" tabindex="0" data-hat="${esc(h.kod)}">
-          <div class="kart-sol">
-            <div class="bas">
+        <div class="kart satir tik" data-hat="${esc(h.kod)}">
+          <button type="button" class="kart-sol kart-dugme">
+            <span class="bas">
               <span class="rozet ${mb ? "mb" : "otobus"}" style="${mb ? "" : accessibleBadgeStyle(renkKod(h.kod))}">${iconSvg(mb ? "mb" : "otobus", 13)} ${esc(h.kod)}</span>
               <span>${esc(bas(h.ad))}</span>
               ${dVar ? `<span class="rozet" style="${accessibleBadgeStyle("var(--uyari)")}" role="img" title="${esc(t("bus.hasAlert"))}" aria-label="${esc(t("bus.hasAlert"))}">${iconSvg("alert", 12)}</span>` : ""}
-            </div>
-            <div class="alt">${mb ? `${esc(t("bus.catMb"))} · ` : ""}${h.km ? h.km.toFixed(1) + " km · " : ""}${h.dk ? `${Math.round(h.dk)} ${esc(t("unit.minShort"))}` : ""}</div>
+            </span>
+            <span class="alt">${mb ? `${esc(t("bus.catMb"))} · ` : ""}${h.km ? h.km.toFixed(1) + " km · " : ""}${h.dk ? `${Math.round(h.dk)} ${esc(t("unit.minShort"))}` : ""}</span>
             ${folderTags}
-          </div>
+          </button>
           <div class="kart-sag">
             <button type="button" class="btn ikon fav-btn" data-fav="${esc(h.kod)}" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${fav ? "true" : "false"}">${iconSvg(fav ? "starFill" : "star", 20)}</button>
           </div>

@@ -802,6 +802,13 @@ describe("Faz 6A — Favori klasörleri ve hesapsız JSON yedekleme arayüzü", 
     assert.match(allHtml, /data-hat="18K"/);
     assert.match(allHtml, /klasor-etiket.*İşe Gidiş/);
 
+    // Faz 9: satırın asıl eylemi gerçek <button>; favori yıldızı onun kardeşidir (iç içe değil).
+    assert.doesNotMatch(allHtml, /role="button"|tabindex=/);
+    const busRow = /<div class="kart satir tik" data-hat="500T">\s*<button type="button" class="kart-sol kart-dugme">([\s\S]*?)<\/button>\s*<div class="kart-sag">\s*<button type="button" class="btn ikon fav-btn" data-fav="500T"/.exec(allHtml);
+    assert.ok(busRow, "hat satırı: düğme + kardeş favori düğmesi");
+    assert.doesNotMatch(busRow[1], /<(button|a|div)\b/);
+    assert.match(busRow[1], /<span class="klasor-etiketler">/);
+
     // nearbyView: klasör filtresi favori durakları (orijinal indeksle) ve favori hatları süzer, ETA göstergelerini korur
     const origTransitous = API.transitous;
     const origMetroIst = API.metro.istasyonlar;
@@ -887,6 +894,11 @@ describe("Faz 6A — Favori klasörleri ve hesapsız JSON yedekleme arayüzü", 
     assert.match(nearbyFiltered, /data-hat="500T"/);
     assert.doesNotMatch(nearbyFiltered, /data-hat="18K"/);
     assert.match(nearbyFiltered, /class="canli">CANLI</, "Favori hat ETA güven göstergeleri korunmalı");
+    // Faz 9: favori hat başlığı gerçek <button>, kancası data-hat.
+    assert.doesNotMatch(nearbyFiltered, /role="button"/);
+    const favHead = /<button type="button" class="u-justify-between bas tik kart-dugme" data-hat="500T">([\s\S]*?)<\/button>/.exec(nearbyFiltered);
+    assert.ok(favHead, "favori hat başlığı düğme olmalı");
+    assert.doesNotMatch(favHead[1], /<(button|a|div)\b/);
 
     // Boş klasör seçildiğinde düzenleme ve filtre temizleme eylemleri gösterilir
     nearbyS.favKlasor = "bos";

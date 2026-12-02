@@ -18,6 +18,27 @@
   display: block;
 }
 
+/* Faz 9: kartın asıl eylemi kart içinde gerçek bir <button> (.kart-dugme); favori yıldızı gibi
+   ikincil eylemler kardeş öğedir. Kart kabı data-* kancasını taşır, fare tıklaması karttan da
+   çalışır; klavye ve ekran okuyucu düğmeyi kullanır. Sıfır özgüllük: .bas/.kart-sol kazanır. */
+:where(.kart-dugme) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  appearance: none;
+  min-width: 0;
+}
+.kart-dugme:focus-visible {
+  outline: 2.5px solid var(--odak);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 /* Yakınımda: aynı adlı durak grubu (<details>) */
 .durak-grup > summary { list-style: none; }
 .durak-grup > summary::-webkit-details-marker { display: none; }
