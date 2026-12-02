@@ -1,12 +1,14 @@
 import {
   findSchematicNode,
   getStationGuide,
-  mountRailSchematic,
   renderStationGuideHTML,
   validateMetroNetworkData,
   validateRailExitsData,
   validateRailSchematicData,
 } from "../ui/railSchematic.js";
+
+// Ana harita katmanı aynı tembel parçada gelir; çevrimdışı ön belleğe bu parçayla birlikte alınır.
+export { createRailOfflineLayer } from "../map/railOfflineLayer.js";
 
 const COPY = {
   tr: {
@@ -22,7 +24,7 @@ const COPY = {
     metroUnavailable: "Yerel metro envanteri bulunamadı veya okunamadı.",
     stationUnavailable: "İstasyon çevrimdışı şemada bulunamadı.",
     retry: "Tekrar dene",
-    coverage: "Şema ölçeksizdir. Metrobüste yalnızca ana aktarma ve uç durakları gösterilir. T2 şema kapsamı dışındadır.",
+    coverage: "Hatlar ve istasyonlar haritada gösterilir; internet gerekmez. Metrobüste yalnızca ana aktarma ve uç durakları var. T2 kapsam dışındadır.",
     selected: (name) => `${name} seçildi. İstasyon rehberi güncellendi.`,
   },
   en: {
@@ -38,7 +40,7 @@ const COPY = {
     metroUnavailable: "The local metro inventory is missing or unreadable.",
     stationUnavailable: "The station was not found on the offline schematic.",
     retry: "Try again",
-    coverage: "The schematic is not to scale. Only major transfer stops and termini are shown for Metrobus. T2 is outside the schematic coverage.",
+    coverage: "Lines and stations are shown on the map; no internet needed. Metrobus shows only major transfer stops and termini. T2 is not covered.",
     selected: (name) => `${name} selected. Station guide updated.`,
   },
 };
@@ -97,10 +99,12 @@ function verifiedGuideData(data) {
 
 /**
  * Mount in a dedicated host. Import styles/offlineRailScreen.css at the host's entry point.
+ * mapLayer (createRailOfflineLayer) draws lines and stations on the main map; without it the
+ * screen still works as a picker + station guide.
  * ready settles after the initial local load, including when the screen shows an error.
  * The host owns language changes and must call destroy before discarding the screen.
  */
-export function mountOfflineRailScreen(container, { lang = "tr", initialStation, fetchImpl = globalThis.fetch } = {}) {
+export function mountOfflineRailScreen(container, { lang = "tr", initialStation, fetchImpl = globalThis.fetch, mapLayer = null } = {}) {
   const doc = container.ownerDocument;
   const root = doc.createElement("section");
   root.className = "offline-rail-screen";
@@ -114,7 +118,6 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
         <label><span data-rail-station-label></span><select data-rail-station></select></label>
       </div>
       <p class="offline-rail-note" data-rail-coverage></p>
-      <div data-rail-map></div>
       <h3 data-rail-guide-title></h3>
       <div data-rail-guide></div>
       <p class="offline-rail-announcement" role="status" data-rail-selection></p>
@@ -127,12 +130,10 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
   const content = element("content");
   const line = element("line");
   const station = element("station");
-  const mapHost = element("map");
   const guideHost = element("guide");
   const announcement = element("selection");
   const lifecycle = new AbortController();
   let copy;
-  let map;
   let schematic;
   let metro;
   let exits;
@@ -167,37 +168,27 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     guideHost.innerHTML = renderStationGuideHTML(guide, { schematicData: schematic, lang });
   }
 
-  function updateMapTabStops() {
-    // The native picker exposes every visible station without hundreds of map tab stops.
-    // tabindex="-1" keeps each role="button" node focusable (screen reader cursor, pointer),
-    // so Enter/Space still activate it, without adding it to the Tab order.
-    for (const node of mapHost.querySelectorAll("[data-schematic-node]")) node.setAttribute("tabindex", "-1");
+  function selectNode(id, { fit = "station", announce = true } = {}) {
+    const node = schematic.nodes.find((item) => item.id === id);
+    if (!node) return;
+    nodeId = node.id;
+    unknownStation = false;
+    station.value = node.id;
+    renderGuide();
+    mapLayer?.select({ lineCode, nodeId }, { fit });
+    announcement.textContent = announce ? copy.selected(node.name) : "";
   }
 
-  function renderMap() {
-    map?.destroy();
-    const lines = lineCode ? schematic.lines.filter(({ code }) => code === lineCode) : schematic.lines;
-    const codes = new Set(lines.map(({ code }) => code));
-    const nodes = schematic.nodes.filter((node) => node.lines.some((code) => codes.has(code)));
+  function renderMap({ fit = "line" } = {}) {
+    const codes = lineCode ? new Set([lineCode]) : null;
+    const nodes = codes ? schematic.nodes.filter((node) => node.lines.some((code) => codes.has(code))) : schematic.nodes;
     if (!nodes.some(({ id }) => id === nodeId)) nodeId = null;
 
     const sorted = [...nodes].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id.localeCompare(b.id));
     station.replaceChildren(option("", copy.chooseStation), ...sorted.map(({ id, name, lines }) =>
       option(id, `${name} (${lines.join(", ")})`)));
     station.value = nodeId ?? "";
-    map = mountRailSchematic(mapHost, { ...schematic, lines, nodes }, {
-      lang,
-      selectedNodeId: nodeId,
-      onSelectNode(node) {
-        nodeId = node.id;
-        unknownStation = false;
-        station.value = node.id;
-        renderGuide();
-        updateMapTabStops();
-        announcement.textContent = copy.selected(node.name);
-      },
-    });
-    updateMapTabStops();
+    mapLayer?.select({ lineCode, nodeId }, { fit: nodeId ? "station" : fit });
     renderGuide();
     announcement.textContent = "";
   }
@@ -255,11 +246,11 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     }
     loading = false;
     setStatus();
-    if (schematic) renderControls();
-    else {
-      map?.destroy();
-      map = null;
-      mapHost.replaceChildren();
+    if (schematic) {
+      mapLayer?.show(schematic);
+      renderControls();
+    } else {
+      mapLayer?.clear();
       guideHost.replaceChildren();
     }
   }
@@ -271,13 +262,23 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     renderMap();
   }, listeners);
   station.addEventListener("change", () => {
-    if (station.value) map.selectNode(station.value, { focus: true });
+    if (station.value) selectNode(station.value);
     else {
       nodeId = null;
       unknownStation = false;
-      renderMap();
+      renderMap({ fit: null });
     }
   }, listeners);
+  // Haritada istasyona dokunma: seçim kutusu ve rehber de güncellenir (çift yönlü).
+  mapLayer?.onStationTap((id) => {
+    if (lifecycle.signal.aborted || !schematic) return;
+    if (lineCode && !schematic.nodes.find((node) => node.id === id)?.lines.includes(lineCode)) {
+      lineCode = "";
+      line.value = "";
+      renderMap({ fit: null });
+    }
+    selectNode(id, { fit: null });
+  });
   retry.addEventListener("click", async () => {
     const hadFocus = doc.activeElement === retry;
     await load();
@@ -292,7 +293,7 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     setLanguage,
     destroy() {
       lifecycle.abort();
-      map?.destroy();
+      mapLayer?.destroy();
       root.remove();
     },
   };

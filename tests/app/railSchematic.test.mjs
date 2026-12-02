@@ -8,18 +8,13 @@ import { fileURLToPath } from "node:url";
 import { getLang, setLang } from "../../src/i18n/index.js";
 import {
   SCHEMA_VERSION,
-  RAIL_GROUPS,
   validateMetroNetworkData,
   validateRailSchematicData,
   validateRailExitsData,
   findSchematicNode,
   getStationGuide,
   filterBoardingGuides,
-  renderRailSchematicSVG,
   renderStationGuideHTML,
-  renderSchematicLegendHTML,
-  createSchematicViewport,
-  mountRailSchematic,
 } from "../../src/ui/railSchematic.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -204,77 +199,6 @@ describe("Veri şeması, lisans ve çapraz referans bütünlüğü (public/data)
     const dirtyTransferRes = validateRailExitsData(dirtyTransferExits, railSchematic);
     assert.equal(dirtyTransferRes.ok, false);
     assert.ok(dirtyTransferRes.errors.some((e) => e.includes("invalid transfer line code")));
-  });
-});
-
-describe("Çevrimdışı SVG şematik çizim ve filtreleme (renderRailSchematicSVG)", () => {
-  test("tam çevrimdışı şema geçerli, erişilebilir ve tüm hatları içeren SVG üretir", () => {
-    const svg = renderRailSchematicSVG(railSchematic, {
-      selectedNodeId: "node:yenikapi",
-      lang: "tr",
-    });
-    assert.ok(svg.startsWith("<svg ") && svg.endsWith("</svg>"));
-    // Etkileşimli istasyon düğümleri içerdiği için kap "img" değil adlandırılmış bir gruptur.
-    assert.match(svg, /^<svg [^>]*role="group"[^>]*aria-label="[^"]+"/);
-    assert.doesNotMatch(svg, /role="img"/);
-    for (const [node] of svg.matchAll(/<g class="rail-node[^>]*>/g)) {
-      assert.match(node, /role="button"/);
-      assert.match(node, /tabindex="0"/);
-      assert.match(node, /aria-label="[^"]+"/);
-      assert.match(node, /aria-pressed="(true|false)"/);
-    }
-    assert.match(svg, /<title>İstanbul Raylı Sistem Şematik Ağı<\/title>/);
-    assert.match(svg, /data-layer="waterways"/);
-    assert.match(svg, /data-layer="interchanges"/);
-    assert.match(svg, /data-layer="lines"/);
-    assert.match(svg, /data-layer="stations"/);
-    assert.match(svg, /data-line="M2"/);
-    assert.match(svg, /data-line="MR"/);
-    assert.match(svg, /data-line="M11"/);
-    assert.match(svg, /data-line="MB"/);
-    assert.match(svg, /data-schematic-node="node:yenikapi"[^>]*aria-pressed="true"/);
-    assert.match(svg, /data-schematic-node="node:taksim"[^>]*aria-pressed="false"/);
-    assert.match(svg, /Ölçeksiz şematik görünüm/);
-  });
-
-  test("highlightLines ve visibleGroups çizimi beklenen biçimde süzer ve soluklaştırır", () => {
-    const highlighted = renderRailSchematicSVG(railSchematic, {
-      highlightLines: ["M4"],
-      lang: "tr",
-    });
-    assert.match(highlighted, /opacity="0\.95"[^>]*data-line="M4"/);
-    assert.match(highlighted, /opacity="0\.18"[^>]*data-line="M2"/);
-
-    const tramOnly = renderRailSchematicSVG(railSchematic, {
-      visibleGroups: ["tram"],
-      lang: "tr",
-    });
-    assert.match(tramOnly, /data-line="T1"/);
-    assert.match(tramOnly, /data-line="T5"/);
-    assert.doesNotMatch(tramOnly, /data-line="M2"/);
-    assert.doesNotMatch(tramOnly, /data-line="MR"/);
-  });
-
-  test("eksik veya bozuk şema verisinde çökmeden erişilebilir yedek SVG üretir ve XSS kaçışı uygular", () => {
-    const emptyTr = renderRailSchematicSVG(null, { lang: "tr" });
-    assert.match(emptyTr, /rail-schematic-fallback/);
-    assert.match(emptyTr, /Raylı ağ şeması yüklenemedi/);
-
-    const emptyEn = renderRailSchematicSVG({ lines: [], nodes: [] }, { lang: "en" });
-    assert.match(emptyEn, /Rail schematic unavailable/);
-
-    const xssData = {
-      schemaVersion: 1,
-      canvas: { width: 400, height: 200 },
-      lines: [{ id: "X", code: "M2", group: "metro", color: "#009944", segments: [["n1", "n2"]] }],
-      nodes: [
-        { id: "n1", name: '<script>alert("xss")</script>', x: 80, y: 100, lines: ["M2"], isMajorHub: true },
-        { id: "n2", name: "Safe", x: 300, y: 100, lines: ["M2"] },
-      ],
-    };
-    const safeSvg = renderRailSchematicSVG(xssData, { lang: "tr" });
-    assert.doesNotMatch(safeSvg, /<script>/);
-    assert.match(safeSvg, /&lt;script&gt;alert\(&quot;xss&quot;\)&lt;\/script&gt;/);
   });
 });
 
@@ -476,161 +400,5 @@ describe("İstasyon bulma ve eksik / kısmi / tam çıkış-vagon rehberi senary
     assert.match(unvHtml, /Doğrulanmamış/);
     assert.match(unvHtml, /Arka vagon/);
   });
-
-  test("renderSchematicLegendHTML tüm aktif hat gruplarını ve bilinen şema eksiklerini basar", () => {
-    const html = renderSchematicLegendHTML(railSchematic, { lang: "tr" });
-    for (const g of RAIL_GROUPS) {
-      assert.match(html, new RegExp(`data-rail-group="${g}"`));
-    }
-    assert.match(html, /data-gap-code="metrobus-corridor-interchange-only"/);
-    assert.match(html, /data-gap-code="t2-omitted-from-schematic"/);
-  });
 });
 
-describe("Viewport yakınlaştırma/kaydırma ve etkileşimli bağlama (mountRailSchematic)", () => {
-  test("createSchematicViewport yakınlaştırma sınırlarını, kaydırmayı ve düğüme odaklanmayı doğru hesaplar", () => {
-    const vp = createSchematicViewport(railSchematic.canvas);
-    assert.equal(vp.getState().zoom, 1);
-    assert.equal(vp.getState().viewBox, "0 0 1600 980");
-
-    const zIn = vp.zoomIn(2);
-    assert.equal(zIn.zoom, 2);
-    assert.equal(zIn.viewBox, "400 245 800 490");
-
-    // maxZoom (4) üzerine çıkmamalı
-    vp.zoomBy(10);
-    assert.equal(vp.getState().zoom, 4);
-
-    // minZoom (0.75) altına inmemeli
-    vp.zoomBy(0.01);
-    assert.equal(vp.getState().zoom, 0.75);
-
-    // Düğüme odaklanma
-    const ykNode = findSchematicNode(railSchematic, "node:yenikapi");
-    const focused = vp.focusNode(ykNode, 2.5);
-    assert.equal(focused.zoom, 2.5);
-    assert.ok(Math.abs(focused.cx - ykNode.x) <= 2);
-
-    // Sıfırlama
-    const resetState = vp.reset();
-    assert.equal(resetState.zoom, 1);
-    assert.equal(resetState.viewBox, "0 0 1600 980");
-  });
-
-  test("mountRailSchematic araç çubuğu, tıklama/klavye istasyon seçimi, pinch-zoom ve destroy döngüsünü yönetir", () => {
-    const listeners = new Map();
-    const attrs = { viewBox: "" };
-    const readout = { textContent: "" };
-    const fakeSvg = {
-      setAttribute(k, v) { attrs[k] = v; },
-      getBoundingClientRect: () => ({ width: 800, height: 490 }),
-    };
-    const container = {
-      innerHTML: "",
-      addEventListener(type, fn) {
-        (listeners.get(type) || listeners.set(type, []).get(type)).push(fn);
-      },
-      removeEventListener(type, fn) {
-        const list = listeners.get(type) || [];
-        listeners.set(type, list.filter((x) => x !== fn));
-      },
-      querySelector(sel) {
-        if (sel === "svg.rail-schematic-svg") return fakeSvg;
-        if (sel === "[data-schematic-zoom-readout]") return readout;
-        return null;
-      },
-    };
-    const emit = (type, event) => {
-      for (const fn of listeners.get(type) || []) fn(event);
-    };
-
-    const selections = [];
-    const ctrl = mountRailSchematic(container, railSchematic, {
-      exitsData: railExits,
-      metroData: metroAg,
-      lang: "tr",
-      onSelectNode: (node, guide) => selections.push({ node, guide }),
-    });
-
-    assert.match(container.innerHTML, /data-schematic-action="zoom-in"/);
-    // Faz 3: 44 px dokunma hedefi inline stil yerine u-tap yardımcı sınıfıyla (--tap: 44px).
-    assert.match(container.innerHTML, /class="u-tap btn kucuk" data-schematic-action="zoom-in"/);
-    const utilCss = fs.readFileSync(new URL("../../src/styles/utilities.css", import.meta.url), "utf8");
-    assert.match(utilCss, /\.u-tap \{ min-width: var\(--tap\); min-height: var\(--tap\); \}/);
-
-    // + düğmesi tıklaması
-    emit("click", {
-      target: {
-        closest: (sel) => (sel === "[data-schematic-action]" ? { getAttribute: () => "zoom-in" } : null),
-      },
-    });
-    assert.ok(ctrl.getState().zoom > 1);
-    assert.equal(attrs.viewBox, ctrl.getState().viewBox);
-    assert.match(readout.textContent, /%130/);
-
-    // Klavye '0' ile sıfırlama
-    emit("keydown", { key: "0", preventDefault() {} });
-    assert.equal(ctrl.getState().zoom, 1);
-
-    // İki parmaklı pinch-zoom büyütme
-    emit("pointerdown", { pointerId: 1, clientX: 100, clientY: 100, target: {} });
-    emit("pointerdown", { pointerId: 2, clientX: 200, clientY: 100, target: {} });
-    emit("pointermove", { pointerId: 2, clientX: 300, clientY: 100, target: {} });
-    assert.ok(ctrl.getState().zoom > 1.5, "pinch büyütme yakınlaştırmayı artırmalı");
-    emit("pointerup", { pointerId: 1 });
-    emit("pointerup", { pointerId: 2 });
-
-    // Tek parmakla kaydırma sonrası gelen yapay click istasyonu yanlışlıkla seçmemeli
-    emit("pointerdown", { pointerId: 3, clientX: 200, clientY: 200, target: {} });
-    emit("pointermove", { pointerId: 3, clientX: 240, clientY: 210, target: {} });
-    emit("pointerup", { pointerId: 3 });
-    emit("click", {
-      target: {
-        closest: (sel) => (sel === "[data-schematic-node]" ? { getAttribute: () => "node:yenikapi" } : null),
-      },
-    });
-    assert.equal(selections.length, 0, "kaydırma sonrası click yutulmalı");
-
-    // İstasyon tıklaması
-    emit("click", {
-      target: {
-        closest: (sel) => (sel === "[data-schematic-node]" ? { getAttribute: () => "node:yenikapi" } : null),
-      },
-    });
-    assert.equal(selections.length, 1);
-    assert.equal(selections[0].node.id, "node:yenikapi");
-    assert.equal(selections[0].guide.guideState, "partial");
-
-    // Klavye Enter ile istasyon seçimi
-    emit("keydown", {
-      key: "Enter",
-      preventDefault() {},
-      target: {
-        closest: (sel) => (sel === "[data-schematic-node]" ? { getAttribute: () => "node:taksim" } : null),
-      },
-    });
-    assert.equal(selections.length, 2);
-    assert.equal(selections[1].node.id, "node:taksim");
-
-    // Temiz kapanış
-    ctrl.destroy();
-    const remainingListeners = [...listeners.values()].reduce((sum, list) => sum + list.length, 0);
-    assert.equal(remainingListeners, 0, "destroy tüm olay dinleyicilerini kaldırmalı");
-  });
-});
-
-describe("Şema renkleri tasarım değişkenlerine bağlanır (Faz 7)", () => {
-  test("SVG öğeleri rail-map-* sınıfları taşır ve stil dosyası bunları --rail-map-* ile ezer", () => {
-    const svg = renderRailSchematicSVG(railSchematic, { lang: "tr", selectedNodeId: railSchematic.nodes[0].id });
-    for (const cls of ["rail-map-bg", "rail-map-dot", "rail-map-ring", "rail-map-label", "rail-map-muted"]) {
-      assert.match(svg, new RegExp(`class="[^"]*${cls}`), `${cls} sınıfı eksik`);
-    }
-    const css = fs.readFileSync(path.resolve(__dirname, "../../src/styles/offlineRailScreen.css"), "utf8");
-    const tokens = fs.readFileSync(path.resolve(__dirname, "../../src/styles/tokens.css"), "utf8");
-    assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, "şema stilinde sabit hex renk olmamalı");
-    for (const name of ["bg", "ink", "muted", "frame", "node", "link", "water", "water-line"]) {
-      assert.match(tokens, new RegExp(`--rail-map-${name}:`));
-      assert.match(css, new RegExp(`var\\(--rail-map-${name}\\)`));
-    }
-  });
-});

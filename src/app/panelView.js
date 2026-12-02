@@ -144,12 +144,12 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         }
 
         onYukle(esc(t("rail.title")), true);
-        const { mountOfflineRailScreen } = await offlineRailView.get();
+        const { mountOfflineRailScreen, createRailOfflineLayer } = await offlineRailView.get();
         if (no !== cizimNo) return;
         const host = document.createElement("div");
         ic.innerHTML = baslikHTML(esc(t("rail.title")), true);
         ic.append(host);
-        offlineRail = mountOfflineRailScreen(host, { lang: getLang() });
+        offlineRail = mountOfflineRailScreen(host, { lang: getLang(), mapLayer: createRailOfflineLayer(mc) });
         syncPageTitle(p);
         const heading = host.querySelector("h2");
         heading.tabIndex = -1;

@@ -164,16 +164,12 @@ test("modal başlıkları h2: sayfa h1 → modal h2 sırası atlamaz", () => {
   }
 });
 
-test("görünümlerde role=\"button\" yalnız SVG şema düğümünde kalır", () => {
-  for (const file of ["src/views/nearbyView.js", "src/views/busView.js", "src/views/route/results.js"]) {
+test("görünümlerde role=\"button\" kalmaz; raylı şema ana haritada çizilir", () => {
+  for (const file of ["src/views/nearbyView.js", "src/views/busView.js", "src/views/route/results.js", "src/ui/railSchematic.js"]) {
     assert.doesNotMatch(read(file), /role="button"/, file);
   }
-  const rail = read("src/ui/railSchematic.js");
-  assert.equal(rail.match(/role="button" tabindex=/g)?.length, 1);
-  assert.match(rail, /data-schematic-node="[^"]+"[^`]*role="button" tabindex="0" aria-label=/);
-  // Çevrimdışı ekran düğümleri Tab sırasından çıkarır ama odaklanabilir bırakır.
-  assert.match(read("src/views/offlineRailScreen.js"), /node\.setAttribute\("tabindex", "-1"\)/);
-  assert.doesNotMatch(read("src/views/offlineRailScreen.js"), /removeAttribute\("tabindex"\)/);
+  // Çevrimdışı raylı ekranında istasyon seçimi yerel <select> ile klavyeden yapılır.
+  assert.match(read("src/views/offlineRailScreen.js"), /<select data-rail-station>/);
   // SVG öğesinde .click() yoktur: genel klavye etkinleştirici onu atlar.
   assert.match(read("src/views/a11y.js"), /if \(typeof btn\.click !== "function"\) return;/);
 });

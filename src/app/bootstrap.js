@@ -108,7 +108,7 @@ export async function bootstrap() {
   }
   const views = createViews(S, mc, callbacks);
   const bottomSheet = createBottomSheet(mc, {
-    getFocus: () => S.bulundugumDurak || S.ben || null,
+    getFocus: () => mc.getRailFocusPoint() || S.bulundugumDurak || S.ben || null,
   });
   const navigation = createNavigation(store, mc, bottomSheet, ciz);
   const liveUpdates = createLiveUpdates(S, mc, {
@@ -163,9 +163,12 @@ export async function bootstrap() {
     container: document.querySelector("#pilotLayersControl"),
     statusContainer: document.querySelector("#pilotLayersStatus"),
   });
-  // Hat odağı açıkken pilot katmanlar (minibüs, taksi…) da gizlenir; çıkışta geri gelir.
-  pilotLayers.setSuppressed(Boolean(mc.getLineFocus()));
-  mc.map.on("linefocuschange", ({ active }) => pilotLayers.setSuppressed(active));
+  // Hat odağı veya çevrimdışı raylı sistem ekranı açıkken pilot katmanlar (minibüs, taksi…)
+  // da gizlenir; çıkışta geri gelir.
+  const pilotGizli = () => Boolean(mc.getLineFocus()) || mc.isRailMode();
+  pilotLayers.setSuppressed(pilotGizli());
+  mc.map.on("linefocuschange", () => pilotLayers.setSuppressed(pilotGizli()));
+  mc.map.on("railmodechange", () => pilotLayers.setSuppressed(pilotGizli()));
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
