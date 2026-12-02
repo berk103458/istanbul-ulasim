@@ -441,15 +441,10 @@ export function createBusView(S, mc, callbacks) {
     if (no !== callbacks.getCizimNo()) return null;
 
     const a = S.arac.get(key);
-    if (ilk || p.cizilenYon !== a?.yon) {
-      mc.katman.clearLayers();
-      if (a) {
-        mc.guzergahCiz(p.hat, a.yon);
-        p.cizilenYon = a.yon;
-        if (ilk) mc.map.setView([a.gor.lat, a.gor.lon], Math.max(mc.map.getZoom(), 15));
-      }
-    }
-    mc.aracCiz(p.hat);
+    // Hat odağı: yalnız bu aracın yönündeki güzergâh, duraklar ve aynı hat+yön araçları çizilir.
+    // Yön sonradan gelirse güzergâh bir kez yenilenir; iki yön birlikte çizilmez.
+    mc.enterLineFocus({ hat: p.hat, kapino: p.kapino, yon: a?.yon }, { takip: false });
+    if (a && ilk) mc.map.setView([a.gor.lat, a.gor.lon], Math.max(mc.map.getZoom(), 15));
     if (a) {
       mc.hedefKatmani.clearLayers();
       const hd = mc.hedefDurak(p.hat, a.yon);

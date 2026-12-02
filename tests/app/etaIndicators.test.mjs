@@ -473,6 +473,7 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
         katman: { clearLayers() {} },
         hedefKatmani: { clearLayers() {} },
         guzergahCiz() { return []; },
+        enterLineFocus() {},
         aracCiz() {},
         durakIsaretle() {},
         hedefDurak: () => ({ i: 3, d: STOPS[3], secili: true }),

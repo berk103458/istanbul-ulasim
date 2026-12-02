@@ -191,6 +191,36 @@ body.tam #harita {
   border-color: transparent;
 }
 
+/* Hat odağı şeridi: "34B · Gidiş → … — Kapat" (src/app/lineFocus.js) */
+#hatOdakSerit {
+  pointer-events: auto;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0 0 0 14px;
+  border-radius: 999px;
+  background: var(--cam-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--cam-cizgi);
+  box-shadow: var(--golge-hafif);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--yazi);
+}
+
+#hatOdakSerit.acik {
+  display: inline-flex;
+}
+
+.hat-odak-yazi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Map Point Picker Banner */
 #secimBandi {
   position: fixed;

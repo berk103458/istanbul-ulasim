@@ -269,8 +269,11 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   let benIsaret = null;
   let benDaire = null;
   let tahminiKaynak = null;
+  // Kamera takibi (takipArac) ile hat odağı (lineFocus) ayrı durumlardır:
+  // sürükleme yalnız kamerayı bırakır, hat izolasyonu exitLineFocus'a kadar sürer.
   let takipArac = null;
   let trackingFocusActive = false;
+  let lineFocus = null;
 
   function kaydetCanliHata(hat, err) {
     if (!hat) return false;
@@ -331,11 +334,17 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     zoomAyarla();
   }
 
+  // Sürükleme yalnız kamera takibini bırakır; hat odağı (izolasyon) açık kalır.
   map.on("dragstart", () => {
     if (takipArac) {
       setTakipArac(null);
       callbacks?.panelYenile?.();
     }
+  });
+
+  // Boş haritaya dokunma (araç/durak isabeti yok, kapanan balon yok) odaktan çıkarır.
+  map.on("click", (event) => {
+    if (lineFocus && event?.empty) callbacks?.odakKapat?.();
   });
 
   function zoomAyarla() {
@@ -360,6 +369,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     aracKatmani.clearLayers();
     tahminiIsaret.clear();
     tahminiKaynak = null;
+    // Güzergâh silindi: odak açıksa bir sonraki yenilemede yeniden çizilsin.
+    if (lineFocus) lineFocus.cizilenYon = null;
   }
 
   function kesifRenk(stop) {
@@ -504,7 +515,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   function durakPopup(hat, d) {
     const el = document.createElement("div");
     el.className = "stop-map-popup";
-    const sec = S.durak[hat] === d.kod;
+    const sec = S.durak?.[hat] === d.kod;
     let dirText = "";
     const v = S.hatVeri[hat];
     if (v?.duraklar) {
@@ -592,7 +603,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       pts.push(...ll);
       mapGraphics.polyline(ll, { color: v.renk, weight: ROUTE_LINE_WEIGHT, opacity: 0.95, interactive: false }).addTo(katman);
       for (const d of liste) {
-        const sec = S.durak[hat] === d.kod;
+        const sec = S.durak?.[hat] === d.kod;
         if (sec) {
           // Seçili durak: harita iğnelerindekiyle aynı halka (zemin boşluğu + vurgu rengi).
           mapGraphics.circleMarker([d.lat, d.lon], {
@@ -682,7 +693,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     for (const [k, a] of S.arac) {
       if (a.hat === hat && !gor.has(k)) {
         a.eksikTur = (a.eksikTur || 0) + 1;
-        if (takipArac === k || a.eksikTur < 3) {
+        if (takipArac === k || focusKey() === k || a.eksikTur < 3) {
           if (!a.sonGorulme) {
             a.sonGorulme = true;
             degisti = true;
@@ -769,8 +780,21 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   function aracCiz(hat) {
     const v = S.hatVeri[hat];
     if (!v) return;
+    // Yalnız etkin hatlar çizilir: geç kalan bir konum yanıtı (ör. Yakınımda favorileri)
+    // başka bir sayfaya ya da hat odağına araç işareti ekleyemez.
+    if (S.aktifHatlar && !S.aktifHatlar.has(hat)) return;
+    if (lineFocus) {
+      if (hat !== lineFocus.hat) return;
+      // Odaktaki aracın yönü yeni geldiyse/değiştiyse güzergâh bir kez yenilenir.
+      syncLineFocusRoute();
+    }
     for (const a of S.arac.values()) {
       if (a.hat !== hat) continue;
+      if (lineFocus && !inLineFocus(a)) {
+        if (a.isaret) aracKatmani.removeLayer(a.isaret);
+        a.isaret = null;
+        continue;
+      }
       const liste = v.duraklar?.[a.yon] || [];
       const s = liste.length ? Core.siradakiDurak(liste, a.gor) : -1;
       const aci = s >= 0 ? Core.yonAcisi(a.gor, liste[s]) : null;
@@ -1556,10 +1580,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   }
 
   // ---------------- Tracking & Focusing ----------------
+  /** Yalnız kamera takibi: hat odağını (katman izolasyonu) açmaz/kapatmaz. */
   function setTakipArac(key) {
     const prev = takipArac;
     takipArac = key || null;
-    applyTrackingVisibility(Boolean(takipArac));
     if (prev !== takipArac) {
       // Vurgu halkasını eski araçtan kaldır, yenisine ekle (ikon yeniden çizilir).
       for (const k of [prev, takipArac]) {
@@ -1574,6 +1598,119 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   }
   function getTakipArac() {
     return takipArac;
+  }
+
+  // ---------------- Line focus (hat + yön izolasyonu) ----------------
+  function focusKey() {
+    return lineFocus?.kapino ? lineFocus.hat + "/" + lineFocus.kapino : null;
+  }
+
+  /** Odak yönü: önce odaktaki aracın canlı yönü, yoksa girişte verilen yön, tek yönlü hatta o yön. */
+  function resolveFocusYon() {
+    if (!lineFocus) return null;
+    const duraklar = S.hatVeri[lineFocus.hat]?.duraklar;
+    const gecerli = (yon) => Boolean(yon) && (!duraklar || Boolean(duraklar[yon]));
+    const canli = S.arac.get(focusKey())?.yon;
+    if (gecerli(canli)) return canli;
+    if (gecerli(lineFocus.yon)) return lineFocus.yon;
+    const yonler = duraklar ? Object.keys(duraklar) : [];
+    return yonler.length === 1 ? yonler[0] : null;
+  }
+
+  /** Araç odakta görünür mü: aynı hat + aynı yön; yön bilinmiyorken yalnız odaktaki araç. */
+  function inLineFocus(a) {
+    if (!lineFocus) return true;
+    if (a.hat !== lineFocus.hat) return false;
+    if (a.kapino === lineFocus.kapino) return true;
+    return Boolean(lineFocus.yon) && a.yon === lineFocus.yon;
+  }
+
+  /**
+   * Odak yönünü günceller ve güzergâhı yalnız yön değiştiğinde (ya da silindiğinde) çizer.
+   * Yön bilinmiyorken güzergâh çizilmez; böylece iki yön asla birlikte görünmez.
+   */
+  function syncLineFocusRoute() {
+    if (!lineFocus) return false;
+    const yon = resolveFocusYon();
+    const yonDegisti = (yon || null) !== (lineFocus.yon || null);
+    if (yon) lineFocus.yon = yon;
+    const duraklar = S.hatVeri[lineFocus.hat]?.duraklar;
+    if (!lineFocus.yon || !duraklar?.[lineFocus.yon] || lineFocus.cizilenYon === lineFocus.yon) return false;
+    katman.clearLayers();
+    durakKatmani.clearLayers();
+    guzergahCiz(lineFocus.hat, lineFocus.yon);
+    lineFocus.cizilenYon = lineFocus.yon;
+    if (yonDegisti) fireLineFocus();
+    return true;
+  }
+
+  function fireLineFocus() {
+    map.fire?.("linefocuschange", { active: Boolean(lineFocus), focus: getLineFocus() });
+  }
+
+  function getLineFocus() {
+    return lineFocus ? { hat: lineFocus.hat, kapino: lineFocus.kapino, yon: lineFocus.yon || null } : null;
+  }
+
+  /** Odak açıkken güzergâhı (gerekiyorsa) ve yalnız aynı hat+yön araçlarını çizer. */
+  function refreshLineFocus() {
+    if (!lineFocus) return null;
+    aracCiz(lineFocus.hat);
+    return getLineFocus();
+  }
+
+  /**
+   * Hat odağına girer: şehir durak kümeleri, keşif, filo, İSPARK, dolum, Wi-Fi (ve
+   * "linefocuschange" olayıyla pilot katmanlar) gizlenir; yalnız bu hattın bu yönü kalır.
+   * Tekrar çağrılabilir (araç değiştirme / sayfa yenileme); önceki etkin hat kümesi yalnız
+   * ilk girişte saklanır. takip: false kamera takibine dokunmaz.
+   */
+  function enterLineFocus({ hat, kapino, yon } = {}, { takip = true } = {}) {
+    if (!hat) return null;
+    const onceki = lineFocus;
+    const ayni = Boolean(onceki) && onceki.hat === hat && onceki.kapino === (kapino || null);
+    if (!ayni) {
+      const oncekiAktif = onceki ? onceki.oncekiAktif : [...(S.aktifHatlar || [])];
+      lineFocus = { hat, kapino: kapino || null, yon: yon || null, cizilenYon: null, oncekiAktif };
+      if (onceki) {
+        // Başka bir araca/hatta geçildi: eski odağın çizimi temizlenir.
+        katman.clearLayers();
+        durakKatmani.clearLayers();
+        hedefKatmani.clearLayers();
+        hedefGor.clear();
+        hedefAdlar.length = 0;
+      }
+    } else if (yon && !onceki.yon) {
+      onceki.yon = yon;
+    }
+    applyTrackingVisibility(true);
+    aktifHatlarAyarla([hat]);
+    if (takip && kapino) setTakipArac(hat + "/" + kapino);
+    aracCiz(hat);
+    if (!ayni) fireLineFocus();
+    return getLineFocus();
+  }
+
+  /** Odaktan çıkar: kamera takibi biter, gizlenen katmanlar ve önceki etkin hatlar geri gelir. */
+  function exitLineFocus() {
+    if (!lineFocus) {
+      setTakipArac(null);
+      return false;
+    }
+    const { oncekiAktif } = lineFocus;
+    lineFocus = null;
+    setTakipArac(null);
+    map.closePopup?.();
+    katman.clearLayers();
+    durakKatmani.clearLayers();
+    hedefKatmani.clearLayers();
+    hedefGor.clear();
+    hedefAdlar.length = 0;
+    applyTrackingVisibility(false);
+    aktifHatlarAyarla(oncekiAktif);
+    for (const hat of oncekiAktif) aracCiz(hat);
+    fireLineFocus();
+    return true;
   }
 
   function aracOdakla(hat, kapino) {
@@ -1648,6 +1785,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     benimKonum,
     setTakipArac,
     getTakipArac,
+    enterLineFocus,
+    exitLineFocus,
+    refreshLineFocus,
+    getLineFocus,
     aracOdakla,
   };
 }

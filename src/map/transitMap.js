@@ -923,8 +923,11 @@ export class TransitMap extends Evented {
           return;
         }
       }
+      // Boş tıklama: hiçbir grafik/durak isabeti yok. Açık bir balonu kapatan tıklama
+      // "boş" sayılmaz (ilk dokunuş balonu kapatır, hat odağından çıkarmaz).
+      const closedPopup = Boolean(this.popup);
       this.closePopup();
-      this.fire("click", { latlng: event.lngLat });
+      this.fire("click", { latlng: event.lngLat, empty: !closedPopup });
     });
     map.on("mousemove", (event) => {
       const item = hitAt(event.point);

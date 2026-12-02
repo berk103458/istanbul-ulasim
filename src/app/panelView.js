@@ -93,7 +93,10 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       offlineRail = undefined;
     }
     if (sayfaDegisti) {
-      if (p.tur !== "arac") mc.setTakipArac(null);
+      // Değişmez: en üstte araç sayfası varsa hat odağı açıktır; başka her sayfada kapalıdır.
+      // (geri, popstate, donanım geri tuşu ve sekme değişimi buradan geçer.)
+      if (p.tur === "arac") mc.enterLineFocus({ hat: p.hat, kapino: p.kapino }, { takip: false });
+      else mc.exitLineFocus();
       mc.haritaTemizle();
       const ic = document.querySelector("#icerik");
       if (ic) ic.scrollTop = 0;

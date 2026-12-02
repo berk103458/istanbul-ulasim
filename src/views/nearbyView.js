@@ -437,7 +437,7 @@ export function createNearbyView(S, mc, callbacks) {
                     S.hatVeri[h].otobusler = [];
                   }
                 }
-                mc.aracCiz(h);
+                if (no === callbacks.getCizimNo()) mc.aracCiz(h);
                 return null;
               } catch (e) {
                 return `${h}: ${hataMesaji(e)}`;
