@@ -84,13 +84,13 @@ export function createRouteResults({ S, mc, routeFare }) {
 
     const enIyi = i === 0;
     return `
-      <div class="kart tik${enIyi ? " rota-kart-oneri" : ""}" role="button" tabindex="0" data-rota="${i}">
+      <div class="kart tik${enIyi ? " rota-kart-oneri" : ""}" data-rota="${i}">
         ${enIyi ? `<div class="rota-oneri-etiket">${statusPill({ kind: "bilgi", text: t("route.recommended") })}</div>` : ""}
-        <div class="u-justify-between bas">
-          <div class="u-grow u-min-w-0">${zincirHTML(r)}</div>
+        <button type="button" class="u-justify-between bas kart-dugme" data-kart-ac="${i}" aria-describedby="rotaOzet${i}">
+          <span class="u-grow u-min-w-0">${zincirHTML(r)}</span>
           <span class="sure ${i === 0 && !gece ? "yakin" : ""}">${gece ? saat(cikis) : `${Math.round(r.sure)} ${minUnit}`}</span>
-        </div>
-        <div class="alt">
+        </button>
+        <div class="alt" id="rotaOzet${i}">
           ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
           <b class="u-ink">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma })) : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`}
         </div>

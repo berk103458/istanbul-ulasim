@@ -1,4 +1,5 @@
 import { getLang, t } from "../i18n/index.js";
+import { announcedLiveRegions, muteRepeatedLiveRegions } from "../ui/liveRegions.js";
 import { syncPageTitle } from "../ui/pageTitle.js";
 import { esc } from "../ui/html.js";
 import { skeleton } from "../ui/components/index.js";
@@ -163,7 +164,10 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
         ? [...aktif.attributes].filter(({ name }) => name.startsWith("data-"))
         : [];
 
+      // Aynı sayfanın yenilenmesinde değişmeyen durum/hata kutuları yeniden duyurulmasın.
+      const announced = sayfaDegisti ? null : announcedLiveRegions(ic);
       ic.innerHTML = pwaInstall.renderBanner() + html;
+      muteRepeatedLiveRegions(ic, announced);
       syncPageTitle(p);
       if (p.tur === "rdetay") {
         const summary = ic.querySelector(".route-result-summary");

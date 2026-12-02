@@ -144,7 +144,7 @@ export function createFavoriteFolders({ S, callbacks, resolvedStore, renderBox, 
         <div class="modal-baslik">
           <div class="u-flex u-items-center u-gap-8 u-min-w-0 u-grow">
             ${backBtn}
-            <h3 id="modalBaslik">${iconSvg("folder", 18)} ${esc(t("favorites.manageFolders"))}</h3>
+            <h2 id="modalBaslik">${iconSvg("folder", 18)} ${esc(t("favorites.manageFolders"))}</h2>
           </div>
           <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
         </div>

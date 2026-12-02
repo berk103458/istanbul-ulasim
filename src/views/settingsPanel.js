@@ -170,7 +170,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
     renderBox(
       `
       <div class="modal-baslik">
-        <h3 id="modalBaslik">${iconSvg("settings", 18)} ${esc(t("settings.title"))}</h3>
+        <h2 id="modalBaslik">${iconSvg("settings", 18)} ${esc(t("settings.title"))}</h2>
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
       </div>
 

@@ -50,6 +50,7 @@ export function zincirHTML(r) {
         : bacakRozet(b)
     );
   });
-  return `<div class="zincir">${p.join("")}</div>`;
+  // <span>: the chain is also rendered inside the route card's <button>.
+  return `<span class="zincir">${p.join("")}</span>`;
 }
 

@@ -214,7 +214,15 @@ describe("Çevrimdışı SVG şematik çizim ve filtreleme (renderRailSchematicS
       lang: "tr",
     });
     assert.ok(svg.startsWith("<svg ") && svg.endsWith("</svg>"));
-    assert.match(svg, /role="img"/);
+    // Etkileşimli istasyon düğümleri içerdiği için kap "img" değil adlandırılmış bir gruptur.
+    assert.match(svg, /^<svg [^>]*role="group"[^>]*aria-label="[^"]+"/);
+    assert.doesNotMatch(svg, /role="img"/);
+    for (const [node] of svg.matchAll(/<g class="rail-node[^>]*>/g)) {
+      assert.match(node, /role="button"/);
+      assert.match(node, /tabindex="0"/);
+      assert.match(node, /aria-label="[^"]+"/);
+      assert.match(node, /aria-pressed="(true|false)"/);
+    }
     assert.match(svg, /<title>İstanbul Raylı Sistem Şematik Ağı<\/title>/);
     assert.match(svg, /data-layer="waterways"/);
     assert.match(svg, /data-layer="interchanges"/);

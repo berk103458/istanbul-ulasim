@@ -111,6 +111,8 @@ export function bindKeyboardActivators() {
 
     const btn = target.closest('[role="button"][tabindex="0"]');
     if (!btn) return;
+    // SVG düğümlerinde (raylı şema) .click() yoktur; onları kendi keydown dinleyicisi etkinleştirir.
+    if (typeof btn.click !== "function") return;
     e.preventDefault();
     btn.click();
   });

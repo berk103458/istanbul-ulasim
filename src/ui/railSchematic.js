@@ -796,8 +796,10 @@ export function renderRailSchematicSVG(schematicData, options = {}) {
   const ariaLabel = options.ariaLabel || msg(lang, "mapAria");
 
   const parts = [];
+  // role="group", "img" değil: img alt öğeleri sunumsal yapar ve role="button" istasyon
+  // düğümleri yardımcı teknolojilere hiç ulaşmaz.
   parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${escHtml(viewBox)}" role="img" class="rail-schematic-svg" aria-label="${escHtml(ariaLabel)}" data-schema-version="${escHtml(schematicData.schemaVersion ?? SCHEMA_VERSION)}">`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${escHtml(viewBox)}" role="group" class="rail-schematic-svg" aria-label="${escHtml(ariaLabel)}" data-schema-version="${escHtml(schematicData.schemaVersion ?? SCHEMA_VERSION)}">`
   );
   parts.push(`<title>${escHtml(title)}</title><desc>${escHtml(desc)}</desc>`);
   parts.push(`<rect x="0" y="0" width="${width}" height="${height}" class="rail-map-bg" fill="#f8fafc" data-layer="backdrop"/>`);
@@ -1265,7 +1267,7 @@ export function mountRailSchematic(container, schematicData, options = {}) {
       `<div class="rail-schematic-toolbar" role="toolbar" aria-label="${escHtml(msg(lang, "mapTitle"))}">` +
       `<button type="button" class="u-tap btn kucuk" data-schematic-action="zoom-in" aria-label="${escHtml(msg(lang, "zoomIn"))}">+</button>` +
       `<button type="button" class="u-tap btn kucuk" data-schematic-action="zoom-out" aria-label="${escHtml(msg(lang, "zoomOut"))}">−</button>` +
-      `<button type="button" class="u-tap btn kucuk" data-schematic-action="reset" aria-label="${escHtml(msg(lang, "zoomReset"))}">1:1</button>` +
+      `<button type="button" class="u-tap btn kucuk" data-schematic-action="reset" aria-label="${escHtml(`1:1 ${msg(lang, "zoomReset")}`)}">1:1</button>` +
       `<span class="alt" data-schematic-zoom-readout aria-live="polite">${escHtml(msg(lang, "zoomLevel", { pct: st.zoomPct }))}</span>` +
       `</div>` +
       `<div class="u-touch-none rail-schematic-stage">${svgHtml}</div>` +

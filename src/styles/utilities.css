@@ -86,4 +86,19 @@
 .u-pointer { cursor: pointer; }
 .u-o-45 { opacity: 0.45; }
 .u-strike { text-decoration: line-through; }
+
+/* --- Hareket azaltma (Faz 9): tek genel kural. utilities son katman olduğu için bütün
+   katmanlı animasyon ve geçişleri özgüllükten bağımsız ezer; süre sıfıra yakın bırakılır ki
+   transitionend/animationend bekleyen kod çalışmaya devam etsin. --- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    transition-delay: 0s;
+    scroll-behavior: auto;
+  }
+}
 }
