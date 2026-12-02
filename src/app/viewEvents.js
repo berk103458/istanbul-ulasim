@@ -87,6 +87,14 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
 
+    const muteLine = e.target.closest("button[data-duyuru-sessiz], button[data-duyuru-sessiz-temizle]");
+    if (muteLine && sayfa().tur === "kesinti") {
+      const view = disruptionView.peek();
+      if ("duyuruSessiz" in muteLine.dataset) view?.toggleMute(muteLine.dataset.duyuruSessiz);
+      else view?.unmuteAll();
+      return ciz(false);
+    }
+
     const disruptionFilter = e.target.closest("button[data-disruption-filter]");
     if (disruptionFilter) {
       if (sayfa().tur !== "kesinti") return;
