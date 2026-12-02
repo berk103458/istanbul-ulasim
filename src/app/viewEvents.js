@@ -118,7 +118,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
 
     const el = e.target.closest(
-      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
+      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
     );
     if (!el) return;
     const d = el.dataset;
@@ -246,9 +246,19 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
     if (d.kartTipi && ["tam", "ogrenci", "ogrenci30", "sosyal"].includes(d.kartTipi)) {
-      store.set({ kartTipi: d.kartTipi });
-      KV.set("kartTipi", d.kartTipi);
+      // Etkin çipe yeniden basmak seçimi kaldırır.
+      const kartTipi = S.kartTipi === d.kartTipi ? null : d.kartTipi;
+      store.set({ kartTipi });
+      KV.set("kartTipi", kartTipi ?? "yok");
       return ciz(false);
+    }
+    if ("ucretGizle" in d || "ucretGoster" in d) {
+      const ucretOzetiGizli = "ucretGizle" in d;
+      store.set({ ucretOzetiGizli });
+      KV.set("ucretOzetiGizli", ucretOzetiGizli);
+      await ciz(false);
+      document.querySelector(ucretOzetiGizli ? "[data-ucret-goster]" : "[data-ucret-gizle]")?.focus({ preventScroll: true });
+      return;
     }
     if (d.rotaDurak) {
       // Rota adımındaki durak adı: harita durağa gider; tam açık alt panel yarıya iner ve durak

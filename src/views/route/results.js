@@ -9,7 +9,7 @@ import { esc } from "../../ui/html.js";
 import { emptyState, statusPill } from "../../ui/components/index.js";
 import { metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
-import { renderCardTypeSelectorHTML, renderFareSummaryInlineHTML } from "./fare.js";
+import { renderCardTypeSelectorHTML, renderFareSummaryInlineHTML, renderFareTotalBadgeHTML } from "./fare.js";
 import { accessibilityHTML, zincirHTML, zincirMetni } from "./shared.js";
 
 export function createRouteResults({ S, mc, routeFare }) {
@@ -98,7 +98,7 @@ export function createRouteResults({ S, mc, routeFare }) {
           <b class="u-ink">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma })) : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`}
         </div>
         ${bacakSeridiHTML(r)}
-        ${renderFareSummaryInlineHTML(fare)}
+        ${S.ucretOzetiGizli ? renderFareTotalBadgeHTML(fare) : renderFareSummaryInlineHTML(fare)}
         ${accessibilityHTML(r, true)}
         ${canli}
       </div>`;
@@ -130,7 +130,7 @@ export function createRouteResults({ S, mc, routeFare }) {
               .join("")}
           </div>`;
 
-      html += renderCardTypeSelectorHTML(S.kartTipi || "tam");
+      if (!S.ucretOzetiGizli) html += renderCardTypeSelectorHTML(S.kartTipi);
 
       const sirali = filtreleSirala(R.sonuclar, filtre);
       R.gosterilenSonuclar = sirali;

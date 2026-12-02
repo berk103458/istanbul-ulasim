@@ -11,7 +11,7 @@ import { esc } from "../../ui/html.js";
 import { statusPill } from "../../ui/components/index.js";
 import { bas, metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
-import { renderFareDetailCardHTML } from "./fare.js";
+import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
 import { accessibilityHTML, bacakRozet, durakAdiHTML, hatSayfasiVar, yerAdi, zincirHTML } from "./shared.js";
 
 export function createRouteDetail({ S, mc, callbacks, routeFare }) {
@@ -129,7 +129,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       </div>
     </div>
     <div data-route-journey="detail"></div>
-    ${renderFareDetailCardHTML(fare)}`;
+    ${S.ucretOzetiGizli ? renderFareHiddenHTML() : renderFareDetailCardHTML(fare)}`;
 
     return html;
   }

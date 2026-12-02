@@ -150,6 +150,15 @@ for (const lang of ["en", "tr"]) {
     expect((await cards.allTextContents()).join(" ")).toMatch(lang === "en" ? /Scheduled 12:10/ : /Tarife 12:10/);
     await expect(page.locator("[data-rota] .canli")).toHaveCount(0);
 
+    // Pressing the active card-type chip again clears the selection (full fare, nothing pressed).
+    const fullChip = page.locator("#ucretKartSecici [data-kart-tipi=tam]");
+    await expect(fullChip).toHaveAttribute("aria-pressed", "true");
+    await fullChip.click();
+    await expect(fullChip).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator('#ucretKartSecici [aria-pressed="true"]')).toHaveCount(0);
+    await fullChip.click();
+    await expect(fullChip).toHaveAttribute("aria-pressed", "true");
+
     // The card's keyboard target is the real button inside it; the detail has a back button.
     await cards.filter({ hasText: "T1" }).first().locator("button.kart-dugme").focus();
     await page.keyboard.press("Enter");
@@ -159,6 +168,12 @@ for (const lang of ["en", "tr"]) {
     expect(await page.locator(".route-accessibility-summary a").count()).toBeGreaterThanOrEqual(3);
     // On the route detail the visible banner heading is the page's only h1.
     await expect(page.locator("h1").filter({ visible: true })).toHaveCount(1);
+    // The fare summary can be hidden and shown again; the choice is kept.
+    await page.locator("[data-ucret-gizle]").click();
+    await expect(page.locator("[data-ucret-goster]")).toBeFocused();
+    await expect(page.locator("#rotaUcretKart [data-kart-tipi]")).toHaveCount(0);
+    await page.locator("[data-ucret-goster]").click();
+    await expect(page.locator("[data-ucret-gizle]")).toBeFocused();
     // A stop name in a step shows that stop on the map with a popup.
     const stopLink = page.locator(".route-legs [data-rota-durak]").first();
     const stopName = (await stopLink.textContent()).trim();

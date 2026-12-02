@@ -53,3 +53,40 @@ test("bacak uçları ve ara duraklar konumla çözülür; konumsuz ad düz metin
   assert.deepEqual(bacakDurakKonumu({ ...kayik, araKonum: [{ lat: 40.99, lon: 28.9 }, {}] }, "ara", 0), { ad: "B", lat: 40.99, lon: 28.9 });
   assert.equal(bacakDurakKonumu({ ...kayik, araKonum: [{ lat: 40.99, lon: 28.9 }, {}] }, "ara", 1), null);
 });
+
+// Madde 6: ücret çipleri seçimi kaldırılabilir, ücret özeti gizlenebilir.
+import { renderCardTypeSelectorHTML, renderFareDetailCardHTML, renderFareHiddenHTML, renderFareTotalBadgeHTML, summarizeRouteFare } from "../../src/views/route/fare.js";
+import { hesaplaRotaUcreti as ucretHesapla } from "../../src/core/fareEngine.js";
+
+const otobusRotasi = { bacaklar: [{ tur: "otobus", hat: "500T", kalkis: 600, varis: 640, iett: true }] };
+
+test("kart tipi seçilmemişse ücret tam tarifeyle hesaplanır ve hiçbir çip basılı değildir", () => {
+  const yok = summarizeRouteFare(otobusRotasi, { kartTipi: null });
+  const tam = summarizeRouteFare(otobusRotasi, { kartTipi: "tam" });
+  assert.equal(yok.selectedCard, null);
+  assert.equal(yok.card, "tam");
+  assert.equal(yok.verifiedSelectedTL, tam.verifiedSelectedTL);
+  assert.equal(tam.selectedCard, "tam");
+  const chips = renderCardTypeSelectorHTML(null);
+  assert.doesNotMatch(chips, /aria-pressed="true"/);
+  assert.equal((chips.match(/aria-pressed="false"/g) || []).length, 4);
+  assert.match(renderCardTypeSelectorHTML("ogrenci"), /data-kart-tipi="ogrenci" aria-pressed="true"/);
+  assert.doesNotMatch(renderFareDetailCardHTML(yok), /aria-pressed="true"/);
+  assert.match(renderFareDetailCardHTML(tam), /data-ucret-gizle/);
+});
+
+test("fareEngine null kart tipini tam tarife olarak ele alır", () => {
+  const yok = ucretHesapla(otobusRotasi, { kartTipi: null });
+  const tam = ucretHesapla(otobusRotasi, { kartTipi: "tam" });
+  assert.equal(yok.seciliTL, tam.seciliTL);
+  assert.equal(yok.tamTL, tam.tamTL);
+});
+
+test("gizli ücret özeti: detayda yalnız göster düğmesi, kartta tek toplam", () => {
+  assert.match(renderFareHiddenHTML(), /data-ucret-goster/);
+  assert.doesNotMatch(renderFareHiddenHTML(), /data-kart-tipi/);
+  const ozet = summarizeRouteFare(otobusRotasi, { kartTipi: null });
+  const rozet = renderFareTotalBadgeHTML(ozet);
+  if (ozet.isComplete) assert.match(rozet, /Ücret \d+\.\d{2} ₺/);
+  assert.equal(renderFareTotalBadgeHTML({ isComplete: false, verifiedSelectedTL: 5 }), "");
+});
