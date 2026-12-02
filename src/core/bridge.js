@@ -255,33 +255,73 @@ export function hostHealth(reset = false) {
  * Zaman aşımı sırada beklemeyi değil, isteğin kendisini kapsar.
  */
 export const PROXY_CONCURRENCY = 4;
+// Tek bir hedef sunucu yuvaların hepsini tutamaz: yavaş bir servis diğerlerini bekletmesin.
+export const PROXY_PER_HOST = 3;
 let proxyActive = 0;
-const proxyQueue = [];
+const activeByHost = new Map();
+const proxyQueue = []; // { host, resolve }
 
-function proxySlot() {
-  if (proxyActive < PROXY_CONCURRENCY) {
-    proxyActive++;
+function hostSlotFree(host) {
+  return (activeByHost.get(host) || 0) < PROXY_PER_HOST;
+}
+
+function takeSlot(host) {
+  proxyActive++;
+  activeByHost.set(host, (activeByHost.get(host) || 0) + 1);
+}
+
+function proxySlot(host) {
+  if (proxyActive < PROXY_CONCURRENCY && hostSlotFree(host)) {
+    takeSlot(host);
     return Promise.resolve();
   }
-  return new Promise((resolve) => proxyQueue.push(resolve));
+  return new Promise((resolve) => proxyQueue.push({ host, resolve }));
 }
 
-function releaseProxySlot() {
-  const next = proxyQueue.shift();
-  if (next) next();
-  else proxyActive--;
+function releaseProxySlot(host) {
+  proxyActive--;
+  const n = (activeByHost.get(host) || 1) - 1;
+  if (n > 0) activeByHost.set(host, n);
+  else activeByHost.delete(host);
+  startQueued();
 }
 
-async function proxyRequest(base, { url, method, headers, body }, timeoutMs) {
-  await proxySlot();
+function startQueued() {
+  // Sıradaki ilk uygun istek (sunucusu yuva sınırında olmayan) başlar.
+  while (proxyActive < PROXY_CONCURRENCY) {
+    const i = proxyQueue.findIndex((q) => hostSlotFree(q.host));
+    if (i < 0) break;
+    const [next] = proxyQueue.splice(i, 1);
+    takeSlot(next.host);
+    next.resolve();
+  }
+}
+
+/**
+ * beforeSend: yuva alınınca, istek gönderilmeden çağrılır (sırada beklerken sunucu kapandıysa
+ * hata fırlatır). onSettled(res, err): yuva boşalmadan önce çağrılır; sunucu sağlığı burada
+ * güncellenir ki sıradaki istek gönderilmeden önce yeni durumu görsün.
+ */
+async function proxyRequest(base, { url, method, headers, body }, timeoutMs, { beforeSend, onSettled } = {}) {
+  const host = hostOf(url);
+  await proxySlot(host);
   try {
-    return await fetchWithTimeout(base ? `${base}/api/proxy` : "./api/proxy", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, method, headers, body }),
-    }, timeoutMs);
+    beforeSend?.();
+    let res;
+    try {
+      res = await fetchWithTimeout(base ? `${base}/api/proxy` : "./api/proxy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, method, headers, body }),
+      }, timeoutMs);
+    } catch (err) {
+      onSettled?.(null, err);
+      throw err;
+    }
+    onSettled?.(res, null);
+    return res;
   } finally {
-    releaseProxySlot();
+    releaseProxySlot(host);
   }
 }
 
@@ -354,21 +394,23 @@ export const Bridge = {
     probeBase = proxyBase;
     if (!live) gateHost(host, req);
 
-    let res;
-    try {
-      res = await proxyRequest(proxyBase, req, timeoutMs);
-    } catch (err) {
-      if (!live && err?.code === "timeout") markDown(host);
-      throw err;
-    }
-    const kind = unreachableKind(res);
-    if (kind && !live) {
-      markDown(host, kind);
-      const st = hostDown.get(host);
-      if (st) st.lastReq = req;
-    } else if (!kind && res.status < 500) {
-      markUp(host);
-    }
+    const res = await proxyRequest(proxyBase, req, timeoutMs, {
+      beforeSend: live ? null : () => gateHost(host, req),
+      onSettled: (r, err) => {
+        if (err) {
+          if (!live && err?.code === "timeout") markDown(host);
+          return;
+        }
+        const kind = unreachableKind(r);
+        if (kind && !live) {
+          markDown(host, kind);
+          const st = hostDown.get(host);
+          if (st) st.lastReq = req;
+        } else if (!kind && r.status < 500) {
+          markUp(host);
+        }
+      },
+    });
     if ((res.status === 404 || res.status === 405) && !customProxyBase) {
       // Kalıcı mandal değil: birkaç istek ya da kısa bir süre sonra proxy yeniden denenir.
       proxyMissing = { at: Date.now(), skips: 0 };
