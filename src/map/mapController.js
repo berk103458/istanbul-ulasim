@@ -2,7 +2,7 @@
  * İstanbul Ulaşım v5.0 — MapLibre Map Controller, Live Vehicles, Batched Traffic, Fleet Radar & İSPARK
  */
 import { TransitMap, mapGraphics } from "./transitMap.js";
-import { mapPalette } from "./basemapStyle.js";
+import { MAP_ZOOM, mapTokens, modeColor } from "./mapTokens.js";
 import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
@@ -21,6 +21,11 @@ import { TrafficEngine } from "../engines/trafficEngine.js";
 import { EtaEngine, parseIettGpsTimestamp, STALE_GPS_SEC } from "../engines/etaEngine.js";
 import { TrackingEngine } from "../engines/trackingEngine.js";
 
+/** Güzergâh çizgisi kalınlığı ve zemin renkli kılıfın eklediği pay (px). */
+const ROUTE_LINE_WEIGHT = 4;
+const ROUTE_CASING_EXTRA = 3.5;
+
+// Trafik yoğunluk ölçeği: tokens.css'te karşılığı yok (bilinçli olarak sabit).
 const TRAFIK_RENK = { 0: "#9ca3af", 1: "#16a34a", 2: "#84cc16", 3: "#f59e0b", 4: "#dc2626", 5: "#7f1d1d" };
 
 // ---------------- Shared Pure Helpers ----------------
@@ -182,14 +187,22 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     mode: appearance.colorMode, detail: S.mapStyle, ...mapOptions,
   });
 
+  /** Geçerli tema/mod için tokens.css'ten çözülmüş harita renkleri. */
+  // Araç/durak döngülerinde her çağrıda getComputedStyle çalışmasın diye
+  // önbelleğe alınır; tema değişince (onThemeChange) sıfırlanır.
+  let tokCache = null;
+  const tok = () => (tokCache ||= mapTokens(appearance.theme, appearance.colorMode));
+
   function updateBaseLayer() {
     const { theme, colorMode } = appearance;
     map.setAppearance(theme, colorMode, S.mapStyle);
+    benDaire?.setStyle({ color: tok().highlight });
     for (const preview of previews) preview.update();
   }
 
   function onThemeChange({ theme, colorMode }) {
     appearance = { theme, colorMode };
+    tokCache = null;
     updateBaseLayer();
   }
 
@@ -200,7 +213,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       mode: appearance.colorMode, detail: S.mapStyle, ...mapOptions,
     });
     const marker = mapGraphics.circleMarker(point, {
-      radius: 7, weight: 2, color: "#fff", fillOpacity: 1, interactive: false,
+      radius: 7, weight: 2, color: tok().pinStroke, fillOpacity: 1, interactive: false,
     }).addTo(preview);
     const rawAci = Number(stop?.yonAci);
     const hasBearing = stop?.yonAci != null && Number.isFinite(rawAci) && rawAci >= 0;
@@ -213,9 +226,9 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         html: `<svg class="map-heading-34" style="--rot:${Math.round(rawAci)}deg" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 1 L22.5 9.5 H11.5 Z" fill="${esc(accent)}" stroke="${esc(stroke)}" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
       });
     if (hasBearing) {
-      const p0 = mapPalette(appearance.theme, appearance.colorMode);
+      const p0 = tok();
       dirMarker = mapGraphics.marker(point, {
-        icon: renderDirIcon(p0.accent, appearance.colorMode === "dark" ? "#111b27" : "#ffffff"),
+        icon: renderDirIcon(p0.highlight, p0.surface),
         interactive: false,
         zIndexOffset: 20,
       }).addTo(preview);
@@ -223,10 +236,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const entry = {
       update() {
         const { theme, colorMode } = appearance;
-        const pal = mapPalette(theme, colorMode);
+        const pal = tok();
         preview.setAppearance(theme, colorMode, S.mapStyle);
-        marker.setStyle({ fillColor: pal.accent });
-        dirMarker?.setIcon(renderDirIcon(pal.accent, colorMode === "dark" ? "#111b27" : "#ffffff"));
+        marker.setStyle({ fillColor: pal.highlight, color: pal.pinStroke });
+        dirMarker?.setIcon(renderDirIcon(pal.highlight, pal.surface));
       },
     };
     previews.add(entry);
@@ -327,12 +340,12 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   function zoomAyarla() {
     const z = map.getZoom();
-    if (trackingFocusActive || z >= 13) {
+    if (trackingFocusActive || z >= MAP_ZOOM.STOP_POINT_MIN) {
       if (!map.hasLayer(durakKatmani)) durakKatmani.addTo(map);
     } else if (map.hasLayer(durakKatmani)) {
       map.removeLayer(durakKatmani);
     }
-    map.getContainer()?.classList?.toggle?.("uzak", !trackingFocusActive && z < 13);
+    map.getContainer()?.classList?.toggle?.("uzak", !trackingFocusActive && z < MAP_ZOOM.STOP_POINT_MIN);
   }
   map.on("zoomend", zoomAyarla);
 
@@ -351,10 +364,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   function kesifRenk(stop) {
     if (stop?.renk && !String(stop.renk).startsWith("var(")) return stop.renk;
-    if (stop?.tur === "vapur") return "#0369a1";
-    if (stop?.tur === "marmaray") return "#1d4ed8";
-    if (stop?.tur === "rayli") return "#0a56e0";
-    return "#b45309";
+    return modeColor(stop?.tur);
   }
 
   let istanbulStopsLoaded = false;
@@ -392,11 +402,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const fc = buildStopsGeoJson(stops);
     istanbulStopsLoaded = fc.features.length > 0;
     if (istanbulStopsLoaded) kesifKatmani.clearLayers();
+    // Zoom eşikleri MAP_ZOOM sabitlerinden gelir (src/map/mapTokens.js).
     map.setStopClusterData?.(fc, {
-      minzoom: 9,
-      stopMinzoom: 12,
-      arrowMinzoom: 14,
-      clusterMaxZoom: 13,
       clusterRadius: 48,
       onStopClick: (stop) => {
         map.openPopup([stop.lat, stop.lon], stopMapPopup(stop, onSelect));
@@ -426,7 +433,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       else if (d.alt) tooltipParts.push(esc(d.alt));
       const marker = mapGraphics.circleMarker([d.lat, d.lon], {
         radius: isMajor ? 7 : 5.5,
-        color: "#fff",
+        color: tok().pinStroke,
         weight: 2,
         fillColor: kesifRenk(d),
         fillOpacity: 0.96,
@@ -454,7 +461,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       }).addTo(map);
       benDaire = mapGraphics.circle(ll, {
         radius: S.ben.acc || 30,
-        color: "#0f62fe",
+        color: tok().highlight,
         weight: 1,
         fillOpacity: 0.08,
         interactive: false,
@@ -474,15 +481,16 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     });
   }
 
-  function aracIkon(tur, renk, aci, etiket, tahmini) {
+  function aracIkon(tur, renk, aci, etiket, tahmini, takip = false) {
     const iconName = ["otobus", "mb", "metro", "marmaray", "tram", "fun", "tf", "vapur"].includes(tur) ? tur : "otobus";
     const svg = iconSvg(iconName, 14);
     const ok =
       aci == null
         ? ""
-        : `<svg class="map-heading-40" style="--rot:${Math.round(aci)}deg" viewBox="0 0 38 38"><path d="M19 1 L24 7 H14 Z" fill="${esc(renk)}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+        : `<svg class="map-heading-40" style="--rot:${Math.round(aci)}deg" viewBox="0 0 38 38"><path d="M19 1 L24 7 H14 Z" fill="${esc(renk)}" stroke="${esc(tok().pinStroke)}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
     return mapGraphics.divIcon({
-      className: "arac" + (tahmini ? " tahmini" : ""),
+      // .takip: takip edilen araç — seçili durak ve güzergâhla aynı vurgu halkası (map.css).
+      className: "arac" + (tahmini ? " tahmini" : "") + (takip ? " takip" : ""),
       iconSize: [36, 36],
       iconAnchor: [18, 18],
       html:
@@ -547,7 +555,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     hedefGor.add(d.kod);
     const m = mapGraphics.circleMarker([d.lat, d.lon], {
       radius: 8,
-      color: "#fff",
+      color: tok().pinStroke,
       weight: 3,
       fillColor: renk,
       fillOpacity: 1,
@@ -570,18 +578,32 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const v = S.hatVeri[hat];
     if (!v?.duraklar) return [];
     const pts = [];
-    for (const [yon, liste] of Object.entries(v.duraklar)) {
-      if (sadeceYon && yon !== sadeceYon) continue;
+    const renkler = tok();
+    const yonler = Object.entries(v.duraklar).filter(([yon]) => !sadeceYon || yon === sadeceYon);
+    // Güzergâh vurgusu: zemin renginde kılıf + hat renginde çizgi. Kılıflar önce
+    // çizilir ki bir yönün kılıfı diğer yönün çizgisini örtmesin.
+    for (const [, liste] of yonler) {
+      mapGraphics.polyline(liste.map((d) => [d.lat, d.lon]), {
+        color: renkler.surface, weight: ROUTE_LINE_WEIGHT + ROUTE_CASING_EXTRA, opacity: 0.9, interactive: false,
+      }).addTo(katman);
+    }
+    for (const [, liste] of yonler) {
       const ll = liste.map((d) => [d.lat, d.lon]);
       pts.push(...ll);
-      mapGraphics.polyline(ll, { color: v.renk, weight: 3.5, opacity: 0.8, interactive: false }).addTo(katman);
+      mapGraphics.polyline(ll, { color: v.renk, weight: ROUTE_LINE_WEIGHT, opacity: 0.95, interactive: false }).addTo(katman);
       for (const d of liste) {
         const sec = S.durak[hat] === d.kod;
+        if (sec) {
+          // Seçili durak: harita iğnelerindekiyle aynı halka (zemin boşluğu + vurgu rengi).
+          mapGraphics.circleMarker([d.lat, d.lon], {
+            radius: 10.5, color: renkler.highlight, weight: 3, fillColor: renkler.surface, fillOpacity: 1, interactive: false,
+          }).addTo(katman);
+        }
         mapGraphics.circleMarker([d.lat, d.lon], {
           radius: sec ? 6.5 : 4,
           color: v.renk,
           weight: 2,
-          fillColor: sec ? v.renk : "#fff",
+          fillColor: sec ? v.renk : renkler.pinStroke,
           fillOpacity: 1,
         })
           .bindPopup(() => durakPopup(hat, d))
@@ -602,7 +624,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       v.bilgi = bilgi;
       v.duraklar = duraklar;
       v.mb = metrobusMu(bilgi);
-      if (v.mb) v.renk = "#d9381e";
+      if (v.mb) v.renk = modeColor("mb");
       v.hiz = Core.ortalamaHiz({ uzunlukKm: bilgi?.km, seferSuresiDk: bilgi?.dk });
       if (v.mb) v.hiz = Math.max(v.hiz, 25);
     }
@@ -752,7 +774,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       const liste = v.duraklar?.[a.yon] || [];
       const s = liste.length ? Core.siradakiDurak(liste, a.gor) : -1;
       const aci = s >= 0 ? Core.yonAcisi(a.gor, liste[s]) : null;
-      const ikon = aracIkon(v.mb ? "mb" : "otobus", v.renk, aci, hat, false);
+      const ikon = aracIkon(v.mb ? "mb" : "otobus", v.renk, aci, hat, false, takipArac === hat + "/" + a.kapino);
       if (!a.isaret) {
         a.isaret = mapGraphics.marker([a.gor.lat, a.gor.lon], { icon: ikon, zIndexOffset: 500 })
           .on("click", () => callbacks.aracAc(a.hat, a.kapino))
@@ -994,7 +1016,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         seferler.push({
           key: p.id + "@" + k,
           hat: "MR",
-          renk: p.renk || "#1d4ed8",
+          renk: p.renk || modeColor("marmaray"),
           tur: "marmaray",
           hedef: d[d.length - 1].ad,
           d,
@@ -1539,6 +1561,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     takipArac = key || null;
     applyTrackingVisibility(Boolean(takipArac));
     if (prev !== takipArac) {
+      // Vurgu halkasını eski araçtan kaldır, yenisine ekle (ikon yeniden çizilir).
+      for (const k of [prev, takipArac]) {
+        const a = k ? S.arac.get(k) : null;
+        if (!a?.isaret) continue;
+        a.aci = null;
+        aracCiz(a.hat);
+      }
       syncTrackingButton(takipArac);
       map.fire?.("trackingchange", { key: takipArac, active: Boolean(takipArac) });
     }
