@@ -2,6 +2,7 @@ import { setWorkerCount, setWorkerUrl } from "maplibre-gl";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url&no-inline";
 import { API } from "../core/api.js";
 import { androidFavoriteWidget } from "../core/favoriteWidget.js";
+import { perfMark } from "../core/perfMarks.js";
 import { loadIettStopCatalog } from "../core/stopDiscovery.js";
 import { KV } from "../core/storage.js";
 import { createSavedPlaces } from "../core/savedPlaces.js";
@@ -28,6 +29,7 @@ import { bindViewEvents } from "./viewEvents.js";
 import { createViews } from "./views.js";
 
 export async function bootstrap() {
+  perfMark("app:bootstrap-start");
   setWorkerUrl(mapWorkerUrl);
   setWorkerCount(2);
   const store = createAppStore();
@@ -73,6 +75,8 @@ export async function bootstrap() {
   };
 
   const mc = createMapController(S, callbacks);
+  mc.map.native?.once?.("render", () => perfMark("app:map-first-render"));
+  mc.map.native?.once?.("idle", () => perfMark("app:map-first-idle"));
   const widgetPlugin = androidFavoriteWidget();
   const appearance = createAppearance(store, {
     root: document.documentElement,
