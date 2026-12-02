@@ -16,7 +16,7 @@ import { createJourneyPanel } from "../ui/journeyPanel.js";
 import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc } from "../ui/html.js";
-import { emptyState } from "../ui/components/index.js";
+import { emptyState, statusPill } from "../ui/components/index.js";
 import { bas, metre, saat, renkKod, hataMesaji } from "../ui/format.js";
 import { accessibleBadgeStyle, bindKeyboardActivators, safeColor } from "./a11y.js";
 
@@ -1102,6 +1102,21 @@ export function createRouteView(S, mc, callbacks) {
     return `<div class="zincir">${p.join("")}</div>`;
   }
 
+  /** Bacakların süresiyle orantılı, hat/tür renkli şerit (yürüme kesik çizgili). */
+  function bacakSeridiHTML(r) {
+    const toplam = r.bacaklar.reduce((s, b) => s + Math.max(0, b.varis - b.kalkis), 0);
+    if (!toplam) return "";
+    const parcalar = r.bacaklar
+      .map((b) => {
+        const pay = Math.max(3, Math.round(((b.varis - b.kalkis) / toplam) * 100));
+        return b.tur === "yuru"
+          ? `<span class="rota-serit-yuru" style="--w:${pay}"></span>`
+          : `<span style="--w:${pay};--bg:${esc(safeColor(b.renk))}"></span>`;
+      })
+      .join("");
+    return `<div class="rota-serit" aria-hidden="true">${parcalar}</div>`;
+  }
+
   function rotaKart(r, i) {
     if (r.gecersiz) {
       return `
@@ -1122,8 +1137,10 @@ export function createRouteView(S, mc, callbacks) {
       ? `<div class="alt">${ilkB?.kaynak === "canlı" ? `<span class="canli">${esc(t("common.live"))}</span>` : iconSvg("clock", 13)} ${esc(r.canli)}</div>`
       : "";
 
+    const enIyi = i === 0;
     return `
-      <div class="kart tik" role="button" tabindex="0" data-rota="${i}">
+      <div class="kart tik${enIyi ? " rota-kart-oneri" : ""}" role="button" tabindex="0" data-rota="${i}">
+        ${enIyi ? `<div class="rota-oneri-etiket">${statusPill({ kind: "bilgi", text: t("route.recommended") })}</div>` : ""}
         <div class="u-justify-between bas">
           <div class="u-grow u-min-w-0">${zincirHTML(r)}</div>
           <span class="sure ${i === 0 && !gece ? "yakin" : ""}">${gece ? saat(cikis) : `${Math.round(r.sure)} ${minUnit}`}</span>
@@ -1132,6 +1149,7 @@ export function createRouteView(S, mc, callbacks) {
           ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
           <b class="u-ink">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma })) : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`}
         </div>
+        ${bacakSeridiHTML(r)}
         ${renderFareSummaryInlineHTML(fare)}
         ${accessibilityHTML(r, true)}
         ${canli}
@@ -1396,7 +1414,7 @@ export function createRouteView(S, mc, callbacks) {
       html += `
         <div class="bacak u-border-l-var" style="--border-color:${esc(safeColor(b.renk))}">
           <time>${saat(b.kalkis)}</time>
-          <div class="bas">${bacakRozet(b)} <span>${esc(b.from.ad)}</span> ${canli}</div>
+          <div class="bas">${bacakRozet(b)} <span>${esc(b.from.ad)}</span> ${canli} ${statusPill(b.kaynak === "canlı" ? { kind: "canli", text: t("common.live") } : { kind: "tarife", text: t("eta.sourceSchedule") })}</div>
           <div class="alt">${esc(tur)}${b.yonAd ? " · " + esc(bas(b.yonAd)) : ""}${b.headsign ? " · " + esc(bas(b.headsign)) : ""}${b.bekleme ? ` · ${esc(t("route.waitMin", { min: Math.round(b.bekleme) }))}` : ""}</div>
           <div class="alt">${b.durakSayisi ? `${esc(t("eta.stopsAway", { n: b.durakSayisi }))} · ` : ""}${Math.max(1, Math.round(b.varis - b.kalkis))} ${minUnit} → <b class="u-ink">${esc(b.to.ad)}</b> (${saat(b.varis)})</div>
           ${ara.length ? `<button type="button" class="u-self-start u-mt-4 btn kucuk" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
