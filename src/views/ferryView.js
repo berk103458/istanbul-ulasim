@@ -8,8 +8,8 @@ import { Plan } from "../core/router.js";
 import { formatStopNameWithDirection, inferFerryPierDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
-import { esc } from "../ui/html.js";
-import { emptyState } from "../ui/components/index.js";
+import { esc, raw } from "../ui/html.js";
+import { chip, emptyState, listRow, sectionHeader, statusPill } from "../ui/components/index.js";
 import { bas } from "../ui/format.js";
 import { bindKeyboardActivators } from "./a11y.js";
 
@@ -45,10 +45,7 @@ export function createFerryView(S, mc, callbacks) {
       </div>
       <div class="cip-satir" role="group" aria-label="${esc(t("ferry.groupsAria"))}">
         ${["Tümü", "İstanbul İçi", "Boğaz", "Adalar"]
-          .map((g) => {
-            const active = grup === g;
-            return `<button type="button" class="cip ${active ? "aktif" : ""}" data-vapur-grup="${esc(g)}" aria-pressed="${active ? "true" : "false"}">${esc(groupLabel(g))}</button>`;
-          })
+          .map((g) => chip({ label: groupLabel(g), active: grup === g, attrs: { "data-vapur-grup": g } }))
           .join("")}
       </div>`;
 
@@ -64,20 +61,19 @@ export function createFerryView(S, mc, callbacks) {
       if (!l.length) continue;
       toplam += l.length;
 
-      html += `<div class="baslik-satir"><h2>${esc(groupLabel(g))}</h2><span class="soluk">${esc(t("nearby.linesCount", { n: l.length }))}</span></div>`;
-      html += `<div class="liste">${l
-        .map(
-          (h) => `
-          <div class="kart satir tik" role="button" tabindex="0" data-vhat="${esc(h.url)}">
-            <div class="kart-sol">
-              <div class="bas">
-                <span class="rozet vapur">${iconSvg("vapur", 13)} ${esc(t("nav.vapur"))}</span>
-                <span>${esc(bas(h.ad))}</span>
-              </div>
-              <div class="alt">${esc(groupLabel(h.grup))}</div>
-            </div>
-            <div class="kart-sag">${iconSvg("chevronRight", 16)}</div>
-          </div>`
+      html += sectionHeader({
+        title: groupLabel(g),
+        trailing: raw(`<span class="soluk">${esc(t("nearby.linesCount", { n: l.length }))}</span>`),
+      });
+      html += `<div class="liste iskele-liste">${l
+        .map((h) =>
+          listRow({
+            className: "iskele-kart",
+            title: raw(`<span class="rozet vapur">${iconSvg("vapur", 13)} ${esc(t("nav.vapur"))}</span> <span>${esc(bas(h.ad))}</span>`),
+            meta: groupLabel(h.grup),
+            trailing: raw(iconSvg("chevronRight", 16)),
+            attrs: { "data-vhat": h.url },
+          })
         )
         .join("")}</div>`;
     }
@@ -185,8 +181,11 @@ export function createFerryView(S, mc, callbacks) {
 
       const ilkSonraki = uygun ? tbl.satirlar.find((r) => !Plan.satirYok(r, yok) && (satirZaman(r) ?? -1) >= simdi) : null;
 
-      html += `<div class="baslik-satir"><h2>${esc(tbl.baslik)}</h2>${!uygun ? `<span class="soluk">${esc(t("ferry.notToday"))}</span>` : ""}</div>`;
-      html += `<div class="u-mb-10 kart">`;
+      html += sectionHeader({
+        title: tbl.baslik,
+        trailing: !uygun ? statusPill({ kind: "bilgi", text: t("ferry.notToday") }) : "",
+      });
+      html += `<div class="u-mb-10 kart iskele-kart iskele-tarife">`;
       if (tbl.not) html += `<div class="alt">${esc(tbl.not)}</div>`;
       if (ilkSonraki) {
         const z = ilkSonraki.find((c) => Zaman.dk(c) != null);
@@ -195,7 +194,7 @@ export function createFerryView(S, mc, callbacks) {
         html += `<div class="alt">${esc(t("ferry.noRemainingToday"))}</div>`;
       }
 
-      html += `<div class="u-overflow-x-auto"><table class="tarife">${tbl.basliklar
+      html += `<div class="u-overflow-x-auto"><table class="tarife"><caption class="sr-only">${esc(tbl.baslik)}</caption>${tbl.basliklar
         .map((r) => `<tr>${r.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr>`)
         .join("")}${govde}</table></div>`;
 

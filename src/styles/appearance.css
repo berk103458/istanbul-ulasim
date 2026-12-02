@@ -1516,4 +1516,15 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 [data-theme="b"] .modal-stop .modal-baslik::after { display: none; }
 
 [data-theme="b"] .modal-stop .modal-baslik { padding-right: 0; }
+
+/* ---------------- Faz 7: Vapur iskele kartları ---------------- */
+.iskele-kart { border-left: 4px solid var(--mod-vapur); }
+.iskele-tarife { display: grid; gap: var(--sp-2); }
+[data-theme="b"] .iskele-kart { border-left-color: var(--pier-rule); }
+[data-theme="b"] .iskele-tarife table.tarife th {
+  border-bottom: 2px solid var(--pier-rule);
+  background: var(--status-bg);
+  color: var(--status-ink);
+}
+/* faz7-end */
 }
