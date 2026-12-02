@@ -2,7 +2,6 @@
  * İstanbul Ulaşım v5.0 — Rota Planlayıcı (Web Worker A*, 6-Criteria Scoring, Fare & Delay Alerts)
  */
 import { mapGraphics } from "../map/transitMap.js";
-import { Zaman } from "../core/time.js";
 import { KV } from "../core/storage.js";
 import { API } from "../core/api.js";
 import { Bridge } from "../core/bridge.js";
@@ -16,7 +15,7 @@ import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { RouteEngine } from "../engines/routeEngine.js";
 import { esc } from "../ui/html.js";
 import { emptyState, statusPill } from "../ui/components/index.js";
-import { bas, metre, saat, hataMesaji } from "../ui/format.js";
+import { bas, metre, saat } from "../ui/format.js";
 import { bindKeyboardActivators, safeColor } from "./a11y.js";
 import {
   createRouteFare,
@@ -26,6 +25,7 @@ import {
 } from "./route/fare.js";
 import { createRouteNetwork } from "./route/network.js";
 import { createRouteRefiner } from "./route/refine.js";
+import { createRouteSearch } from "./route/search.js";
 import { TUR_IKON, accessibilityHTML, bacakRozet, yerAdi, zincirHTML } from "./route/shared.js";
 
 export {
@@ -39,17 +39,14 @@ export {
 export { yerAdi } from "./route/shared.js";
 
 const ACCESSIBILITY_INPUT = "route-accessibility-preference";
-const accessibilityRank = { verified: 0, unknown: 1, blocked: 2 };
 
 export function createRouteView(S, mc, callbacks) {
   bindKeyboardActivators();
   const routeFare = createRouteFare(S);
-  let rotaNo = 0;
   let yerAramaNo = 0;
   let yerAramaZaman = null;
   let secimAlani = null;
   let accessibilityPreference = false;
-  let searchOptions = {};
   let journeyPanel;
   let journeyHost;
   let journeyRoute;
@@ -157,226 +154,12 @@ export function createRouteView(S, mc, callbacks) {
 
   // rotaBul ↔ ağ hazırlığı döngüseldir; ağ modülü aramayı geç bağlanan okla çağırır.
   const network = createRouteNetwork({ S, callbacks, rotaBul: (sessiz) => rotaBul(sessiz) });
-  const { AG, SEFER, PLAN_ZAMAN, gunTipiPlan, agKur, agHazirla, seferHazirla, seferBekleme } = network;
-  const { rotaInceltme, trDonustur } = createRouteRefiner({ S, mc, network });
-
-  async function rotaBul(sessiz = false) {
-    const R = S.rota;
-    const no = ++rotaNo;
-    const options = sessiz ? searchOptions : (accessibilityPreference ? { accessible: true } : {});
-    searchOptions = options;
-    const compareAccess = (x, y) => options.accessible
-      ? (accessibilityRank[x.accessibility?.status] ?? 1) - (accessibilityRank[y.accessibility?.status] ?? 1)
-      : 0;
-    if (!sessiz) {
-      R.sonuclar = null;
-      R.durum = t("route.calculating");
-      callbacks.ciz();
-    }
-    try {
-      let a = R.nereden;
-      let b = R.nereye;
-      if (a.benim) {
-        const k = S.ben || (await mc.benimKonum(false));
-        if (!k) throw new Error(t("route.locationError"));
-        a = { ...k, ad: t("route.myLocation") };
-      }
-      if (b.benim) {
-        const k = S.ben || (await mc.benimKonum(false));
-        if (!k) throw new Error(t("route.locationError"));
-        b = { ...k, ad: t("route.myLocation") };
-      }
-
-      const taban = R.zaman ? new Date(R.zaman) : new Date();
-      const ileri = Boolean(R.zaman) && Math.abs(taban - Date.now()) > 20 * 60e3;
-      const tabanDk = taban.getHours() * 60 + taban.getMinutes() + (taban.getHours() < 4 ? 1440 : 0);
-      PLAN_ZAMAN.gunTipi = Zaman.gunTipi(taban);
-      PLAN_ZAMAN.canli = !ileri;
-      PLAN_ZAMAN.tabanMs = ileri ? taban.getTime() : Date.now();
-      PLAN_ZAMAN.tabanDk = ileri ? tabanDk : Zaman.simdi() + new Date().getSeconds() / 60;
-
-      let ag = await agHazirla();
-      if (ileri) {
-        ag = await agKur({ saat: tabanDk, gun: taban.getDay() });
-        AG.saatDilimi = null;
-      }
-
-      const simdi = () => (ileri ? tabanDk : Zaman.simdi() + new Date().getSeconds() / 60);
-      const t0 = simdi();
-      const nowISO = taban.toISOString();
-
-      const trDirekt = API.transitous.plan(a, b, nowISO).then((l) => l.map(trDonustur)).catch(() => []);
-
-      let sonuc = [];
-      let etiketler = null;
-      if (typeof RouteEngine?.compute === "function") {
-        try {
-          const workerRes = await RouteEngine.compute(a, b, t0, options, 7);
-          if (workerRes && Array.isArray(workerRes.sonuc)) {
-            sonuc = workerRes.sonuc;
-            etiketler = workerRes.etiketler || null;
-          }
-        } catch {
-          sonuc = [];
-        }
-      }
-
-      if (!sonuc.length && ag?.duraklar) {
-        for (let tur = 0; tur < 4; tur++) {
-          const localOptions = { ...options, bekleme: seferBekleme };
-          ({ sonuc, etiketler } = Plan.alternatifler(ag, a, b, t0, localOptions, 7));
-          sonuc = Plan.direkler(ag, a, b, t0, localOptions).concat(sonuc);
-          const yeni = [...new Set(sonuc.flatMap((r) => r.bacaklar.filter((x) => x.iett).map((x) => x.hat)))].filter(
-            (h) => !SEFER.has(gunTipiPlan() + "|" + h)
-          );
-          if (!yeni.length) break;
-          R.durum = t("route.checkingTimetables", { lines: yeni.join(", ") });
-          if (!sessiz) callbacks.ciz();
-          await Promise.all(yeni.map(seferHazirla));
-          if (no !== rotaNo) return;
-        }
-      }
-
-      let adaylar = sonuc.slice();
-      if (!AG.otobus && ag?.duraklar) {
-        const yakinDurak = (pt) => Plan.yakinDuraklar(ag, pt, 8000, 60);
-        const uzak = (pt) => Plan.yurume(yakinDurak(pt)[0]?.[1] ?? 1e9) > 10;
-        const adaylar3 = (pt, f = () => true) => {
-          const g = new Set();
-          const o = [];
-          for (const [i, m] of yakinDurak(pt)) {
-            if (!f(i)) continue;
-            const k = Plan.norm(ag.duraklar[i].ad);
-            if (g.has(k)) continue;
-            g.add(k);
-            o.push([i, m]);
-            if (o.length >= 3) break;
-          }
-          return o;
-        };
-        if (uzak(a)) {
-          const tohumlar = (
-            await Promise.all(
-              adaylar3(a).map(async ([i]) => {
-                try {
-                  const en = (await API.transitous.plan(a, ag.duraklar[i], nowISO)).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
-                  return en ? { durak: i, t: en.varis + 1, bacaklar: en.bacaklar } : null;
-                } catch {
-                  return null;
-                }
-              })
-            )
-          ).filter(Boolean);
-          if (tohumlar.length) adaylar.push(...Plan.alternatifler(ag, a, b, t0, { ...options, tohumlar }, 3).sonuc);
-        }
-        if (uzak(b) && etiketler) {
-          const ekler = await Promise.all(
-            adaylar3(b, (i) => etiketler.en[i] < Infinity).map(async ([i]) => {
-              try {
-                const zISO = new Date(Date.now() + (etiketler.zaman[i] - t0) * 60000).toISOString();
-                const en = (await API.transitous.plan(ag.duraklar[i], b, zISO)).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
-                return en ? Plan.duzenle({ bacaklar: etiketler.zincir(i).concat(en.bacaklar) }, t0, ag) : null;
-              } catch {
-                return null;
-              }
-            })
-          );
-          adaylar.push(...ekler.filter(Boolean));
-        }
-      }
-
-      adaylar.push(...(await trDirekt));
-      if (no !== rotaNo) return;
-
-      adaylar = adaylar.filter((r) => r?.bacaklar.length && (!options.accessible || r.accessibility?.status !== "blocked"));
-      const tekil0 = [];
-      const im0 = new Set();
-      for (const r of adaylar.sort((x, y) => compareAccess(x, y) || (x.aktarma - y.aktarma) * 15 + x.varis - y.varis)) {
-        if (im0.has(r.imza)) continue;
-        im0.add(r.imza);
-        tekil0.push(r);
-        if (tekil0.length >= 12) break;
-      }
-
-      R.durum = t("route.checkingLive");
-      if (!sessiz) callbacks.ciz();
-      await Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {})));
-      if (no !== rotaNo) return;
-
-      for (const route of tekil0) {
-        for (const leg of route.bacaklar) {
-          // These parallel arrays come from the graph's ordered stop sequence.
-          if (leg.durakAdlari?.length && leg.durakAdlari.length === leg.yol?.length) {
-            leg.stops = leg.yol.map(([lat, lon], i) => ({
-              lat, lon, name: leg.durakAdlari[i], id: leg.durakKodlari?.[i],
-            }));
-          }
-        }
-      }
-
-      const yuruDk = (r) => Plan.yurume(r.yurumeM);
-      const cikis = (r) => {
-        const iA = r.bacaklar.findIndex((x) => x.tur !== "yuru");
-        return iA >= 0 ? r.bacaklar[0].kalkis : r.kalkis;
-      };
-      const puan = (r) => r.varis + r.aktarma * 12 + (Plan.yurumeMaliyet(yuruDk(r)) - yuruDk(r)) + (r.varis - cikis(r)) * 0.05;
-      let gecerli = tekil0.filter((r) => !r.gecersiz).sort((x, y) => compareAccess(x, y) || puan(x) - puan(y));
-
-      const birlesik = new Map();
-      for (const r of gecerli) {
-        const k = options.accessible ? r.imza : r.bacaklar.filter((x) => x.tur !== "yuru")
-          .map((x) => `${x.tur}:${x.from?.ad}>${x.to?.ad}`).join("|");
-        const e = birlesik.get(k);
-        if (!e) {
-          birlesik.set(k, r);
-          continue;
-        }
-        r.bacaklar
-          .filter((x) => x.tur !== "yuru")
-          .forEach((x, i) => {
-            const eb = e.bacaklar.filter((z) => z.tur !== "yuru")[i];
-            if (eb && eb.hat !== x.hat) {
-              eb.ekHat = eb.ekHat || [];
-              if (!eb.ekHat.includes(x.hat)) eb.ekHat.push(x.hat);
-            }
-          });
-      }
-      gecerli = [...birlesik.values()];
-      const enAzAktarma = gecerli.length ? Math.min(...gecerli.map((r) => r.aktarma)) : 0;
-      gecerli = gecerli.filter((r) => r.aktarma <= enAzAktarma + 2);
-      const tekil = [];
-      for (const r of gecerli) {
-        if (tekil.length && puan(r) > puan(tekil[0]) + 90) continue;
-        tekil.push(r);
-        if (tekil.length >= 8) break;
-      }
-
-      const gecersizler = tekil0.filter((r) => r.gecersiz).slice(0, 5);
-      R.sonuclar = tekil.concat(gecersizler).map((r) => ({ ...r, accessibleSearch: options.accessible === true }));
-      const geceMi =
-        !ileri &&
-        tekil.length &&
-        tekil.every((r) => {
-          const ib = r.bacaklar.find((x) => x.tur !== "yuru");
-          return ib && ib.kalkis - r.kalkis > 45;
-        });
-      R.durum = [
-        geceMi ? t("route.nightNotice") : "",
-        ileri ? t("route.futureNotice") : "",
-        !AG.otobus ? t("route.busGraphDownloading") : "",
-        !S.agVapur ? t("route.ferryLoading") : "",
-      ]
-        .filter(Boolean)
-        .join(" ");
-
-      if (["rota", "rdetay"].includes(callbacks.sayfa().tur)) callbacks.ciz();
-    } catch (e) {
-      if (no !== rotaNo) return;
-      R.durum = t("route.computeError", { msg: hataMesaji(e) });
-      R.sonuclar = [];
-      callbacks.ciz();
-    }
-  }
+  const { AG, agHazirla } = network;
+  const refiner = createRouteRefiner({ S, mc, network });
+  const { rotaBul } = createRouteSearch({
+    S, mc, callbacks, network, refiner,
+    isAccessibilityPreferred: () => accessibilityPreference,
+  });
 
   function yerAramaYap() {
     const R = S.rota;
