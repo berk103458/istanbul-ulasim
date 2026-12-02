@@ -20,6 +20,46 @@
   filter: invert(1);
 }
 
+/* ---------------- Atıf (ⓘ) konumu ----------------
+   Atıf sol alt köşeye eklenir (ATTRIBUTION_POSITION, transitMap.js). Ana harita
+   tam ekran olduğu için köşe varsayılan hâlde alt panelin ve alt menünün altında
+   kalır. Telefonda köşeyi alt panelin üst kenarına bağlarız: --sheet-top panelin
+   durduğu yer, --sheet-y panelin o anki kayması (.harita-konum ile aynı kalıp).
+   Masaüstünde (>= 900 px) panel solda olduğundan köşe haritanın sol altında,
+   güvenli alanın içinde kalır; sağ alttaki konum düğmesiyle çakışmaz. */
+.maplibregl-map .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib.maplibregl-compact {
+  margin: 0 0 var(--sp-2) var(--sp-2);
+}
+
+#harita .maplibregl-ctrl-bottom-left {
+  top: var(--sheet-top);
+  bottom: auto;
+  left: var(--safe-left);
+  /* Açılan atıf metni sağdaki konum düğmesinin altına uzamasın. */
+  max-width: calc(100% - 48px - var(--float-inset) * 2 - var(--safe-left) - var(--safe-right));
+  transform: translate3d(0, calc(var(--sheet-y) - 100%), 0);
+  transition: transform var(--dur-sheet) var(--ease-sheet), opacity var(--dur-fast) var(--ease-standard);
+}
+
+/* Panel tam açıkken veya sürüklenirken harita şeridi kontrollerle doludur. */
+body.genis #harita .maplibregl-ctrl-bottom-left,
+body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  #harita .maplibregl-ctrl-bottom-left,
+  body.genis #harita .maplibregl-ctrl-bottom-left {
+    top: auto;
+    bottom: var(--safe-bottom);
+    max-width: calc(100% - 48px - var(--float-inset) * 2);
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .maplibregl-map .maplibregl-popup-content {
   padding: 14px;
   border: 1px solid var(--cizgi);
@@ -118,6 +158,16 @@
 
 .arac.tahmini .halka {
   display: none;
+}
+
+/* Harita vurgu dili: seçili durak (GL halkası), takip edilen araç ve güzergâh
+   kılıfı aynı kalıbı kullanır — zemin renginde boşluk + vurgu renginde halka. */
+.arac.takip .govde {
+  box-shadow: 0 0 0 3px var(--kart), 0 0 0 6px var(--vurgu), var(--map-pin-shadow);
+}
+
+.arac.takip .halka {
+  inset: -9px;
 }
 
 @keyframes aracPulse {
@@ -353,6 +403,12 @@
   padding: 4px 8px;
   font-size: var(--fs-xs);
   font-weight: 600;
+  line-height: 1.25;
+  /* Uzun durak adı tek satıra sıkışmaz; satıra bölünür. */
+  max-width: 168px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
   box-shadow: var(--golge-hafif);
 }
 
@@ -375,6 +431,10 @@
 /* Hareket azaltma: utilities son katman olduğu için zorlama gerekmez. */
 @layer utilities {
 @media (prefers-reduced-motion: reduce) {
+  #harita .maplibregl-ctrl-bottom-left {
+    transition: none;
+  }
+
   .arac .halka,
   .ben-ikon::after {
     animation: none;

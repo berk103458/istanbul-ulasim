@@ -55,6 +55,7 @@ export const PILOT_I18N_STRINGS = Object.freeze({
     "pilot.status.degradedMeta": "Kaynak güncelleme tarihi belirsiz; pilot geometri olarak gösteriliyor",
     "pilot.status.emptyViewport": "Bu harita alanında kayıt yok; haritayı kaydırın veya uzaklaştırın",
     "pilot.status.truncatedHint": "Yoğun alan: yakınlaştırdıkça daha fazla hat/durak görünür",
+    "pilot.status.zoomIn": "Bu katman yakınlaştırınca görünür",
     "pilot.status.dataDate": "Katalog: {date}",
 
     "pilot.count.routesStops": "Görünür: {visRoutes}/{totalRoutes} hat · {visStops}/{totalStops} durak",
@@ -69,6 +70,7 @@ export const PILOT_I18N_STRINGS = Object.freeze({
     "pilot.pill.missing": "Pilot verisi eksik ({layers}) · İBB Açık Veri",
     "pilot.pill.stale": "Pilot ({layers}) · Eski veri ({date}) · Sadece geometri · İBB Açık Veri",
     "pilot.pill.empty": "Pilot ({layers}) · Görünür alanda kayıt yok · İBB Açık Veri",
+    "pilot.pill.zoomIn": "Pilot ({layers}) · Görmek için yakınlaştırın · İBB Açık Veri",
 
     "pilot.popup.mode.maritime": "Deniz · Pilot Geometri",
     "pilot.popup.mode.minibus": "Minibüs · Pilot Geometri",
@@ -93,6 +95,18 @@ export const PILOT_I18N_STRINGS = Object.freeze({
     "pilot.announce.disabled": "{layer} katmanı kapatıldı",
     "pilot.announce.cleared": "Tüm pilot katmanlar kapatıldı",
     "pilot.announce.error": "{layer}: {message}",
+
+    "pilot.legend.title": "Harita Göstergeleri",
+    "pilot.legend.cluster": "Durak kümesi: sayı o alandaki durakları gösterir, daire büyüdükçe yoğunluk artar",
+    "pilot.legend.route": "Güzergâh çizgisi: seçili hattın izlediği yol, hat renginde",
+    "pilot.legend.selected": "Halka: seçili durak veya takip edilen araç",
+    "pilot.legend.modes": "Durak iğnesi rengi ulaşım türünü gösterir:",
+    "pilot.legend.mode.otobus": "Otobüs",
+    "pilot.legend.mode.metro": "Metro",
+    "pilot.legend.mode.marmaray": "Marmaray",
+    "pilot.legend.mode.tram": "Tramvay",
+    "pilot.legend.mode.vapur": "Vapur",
+    "pilot.legend.mode.minibus": "Minibüs",
   }),
   en: Object.freeze({
     "pilot.regionLabel": "Pilot map layers",
@@ -145,6 +159,7 @@ export const PILOT_I18N_STRINGS = Object.freeze({
     "pilot.status.stale": "Catalog data is stale ({date}) — field service may have changed",
     "pilot.status.degradedMeta": "Source update date missing; displayed as pilot geometry",
     "pilot.status.emptyViewport": "No features in current map area; pan or zoom out",
+    "pilot.status.zoomIn": "This layer appears when you zoom in",
     "pilot.status.truncatedHint": "Dense area: zoom in to view more routes and stops",
     "pilot.status.dataDate": "Catalog: {date}",
 
@@ -160,6 +175,7 @@ export const PILOT_I18N_STRINGS = Object.freeze({
     "pilot.pill.missing": "Pilot data missing ({layers}) · İBB Open Data",
     "pilot.pill.stale": "Pilot ({layers}) · Stale data ({date}) · Geometry only · İBB Open Data",
     "pilot.pill.empty": "Pilot ({layers}) · No items in view · İBB Open Data",
+    "pilot.pill.zoomIn": "Pilot ({layers}) · Zoom in to see · İBB Open Data",
 
     "pilot.popup.mode.maritime": "Maritime · Pilot Geometry",
     "pilot.popup.mode.minibus": "Minibus · Pilot Geometry",
@@ -184,5 +200,17 @@ export const PILOT_I18N_STRINGS = Object.freeze({
     "pilot.announce.disabled": "{layer} layer disabled",
     "pilot.announce.cleared": "All pilot layers cleared",
     "pilot.announce.error": "{layer}: {message}",
+
+    "pilot.legend.title": "Map Legend",
+    "pilot.legend.cluster": "Stop cluster: the number is the stops in that area; a larger circle means more stops",
+    "pilot.legend.route": "Route line: the path of the selected line, in the line's colour",
+    "pilot.legend.selected": "Ring: selected stop or followed vehicle",
+    "pilot.legend.modes": "Stop pin colour shows the transport mode:",
+    "pilot.legend.mode.otobus": "Bus",
+    "pilot.legend.mode.metro": "Metro",
+    "pilot.legend.mode.marmaray": "Marmaray",
+    "pilot.legend.mode.tram": "Tram",
+    "pilot.legend.mode.vapur": "Ferry",
+    "pilot.legend.mode.minibus": "Minibus",
   }),
 });

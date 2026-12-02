@@ -225,6 +225,109 @@
   border-style: dashed;
 }
 
+/* ---------------- Harita lejantı (Faz 8) ---------------- */
+.pilot-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-sm, 12px);
+  border: 1px solid var(--cizgi);
+  background: var(--kart);
+}
+
+.pilot-legend-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--yazi);
+}
+
+.pilot-legend-list,
+.pilot-legend-modes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pilot-legend-row,
+.pilot-legend-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--yazi);
+}
+
+.pilot-legend-caption {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--soluk);
+}
+
+.pilot-legend-modes {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.pilot-legend-swatch {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+/* Küme: haritadaki gibi tek vurgu rengi + sayı. */
+.pilot-legend-swatch--cluster {
+  border-radius: 999px;
+  border: 2px solid var(--kart);
+  background: var(--vurgu);
+  color: var(--vurgu-yazi);
+  box-shadow: 0 0 0 1px var(--cizgi);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Güzergâh: zemin renginde kılıf + çizgi (örnek olarak otobüs rengi). */
+.pilot-legend-swatch--line {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--mod-otobus);
+  box-shadow: 0 0 0 2px var(--kart), 0 0 0 3px var(--cizgi);
+}
+
+/* Seçim: zemin boşluğu + vurgu halkası; ortada iğne. */
+.pilot-legend-swatch--selected {
+  flex-basis: 20px;
+  width: 20px;
+  height: 20px;
+  margin: 3px;
+  border-radius: 999px;
+  border: 4px solid var(--kart);
+  background: var(--mod-otobus);
+  box-shadow: 0 0 0 3px var(--vurgu);
+}
+
+.pilot-legend-pin {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 2px solid var(--simge-beyaz);
+  box-shadow: 0 0 0 1px var(--cizgi);
+  box-sizing: border-box;
+}
+
 .pilot-row-desc {
   font-size: var(--fs-xs);
   color: var(--soluk);
@@ -401,7 +504,7 @@
 
 .pilot-stop-pin--minibus,
 .pilot-cluster-pin--minibus {
-  background: var(--mod-otobus);
+  background: var(--mod-aktarma);
 }
 
 .pilot-stop-pin--taxi_dolmus,

@@ -1,7 +1,12 @@
-﻿export const BASE_SOURCE = "openfreemap";
+﻿import { mapTokens } from "./mapTokens.js";
+
+export const BASE_SOURCE = "openfreemap";
 export const BASE_URL = "https://tiles.openfreemap.org/backup_planet";
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 
+// Altlık tonları (kara, park, yol, etiket) dört tema × mod için elle ayarlıdır ve
+// tokens.css'te karşılıkları yoktur. Su ve vurgu ise tokenlardan okunur
+// (--map-water, --color-accent); buradaki değerler yalnızca yedek/başvurudur.
 const palettes = {
   "a-light": { land: "#e5e9e5", park: "#c7ded0", water: "#a8cdea", street: "#f8faf9", edge: "#c9d2d5", road: "#ffffff", text: "#475e65", nautical: "#365e78", accent: "#2456ca" },
   "a-dark": { land: "#24303a", park: "#263e3d", water: "#304d6b", street: "#37444e", edge: "#273741", road: "#465360", text: "#becbd0", nautical: "#c3d6e9", accent: "#9ebaff" },
@@ -16,7 +21,9 @@ const noTunnel = ["!=", ["get", "brunnel"], "tunnel"];
 const lineWidth = (low, high) => ["interpolate", ["linear"], ["zoom"], 9, low, 17, high];
 
 export function mapPalette(theme, mode) {
-  return palettes[`${theme}-${mode}`] || palettes["a-light"];
+  const base = palettes[`${theme}-${mode}`] || palettes["a-light"];
+  const tokens = mapTokens(theme, mode);
+  return { ...base, water: tokens.water || base.water, accent: tokens.highlight || base.accent };
 }
 
 export function createBasemap(theme, mode, detail, online) {

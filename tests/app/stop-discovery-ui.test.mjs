@@ -13,6 +13,7 @@ import {
   STOPS_SOURCE_ID,
   TransitMap,
 } from "../../src/map/transitMap.js";
+import { fallbackTokens } from "../../src/map/mapTokens.js";
 import { createAppStore } from "../../src/state/store.js";
 import { renderHomeHeader } from "../../src/ui/appearance.js";
 import { freezeTime, stubLocalStorage } from "../fixtures/helpers.mjs";
@@ -210,7 +211,7 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
     // Theme B dark switch preserves source and updates cluster text color
     tm.setAppearance("b", "dark", "standart");
     assert.equal(tm.native.getSource(STOPS_SOURCE_ID), src);
-    assert.equal(addedLayers.get(STOPS_COUNT_LAYER_ID).paint["text-color"], "#111b27");
+    assert.equal(addedLayers.get(STOPS_COUNT_LAYER_ID).paint["text-color"], fallbackTokens("b", "dark")["--color-accent-ink"]);
 
     // flyTo forwards to MapLibre native flyTo with zoom - 1
     tm.flyTo([41.0038, 28.6373], 15);
