@@ -13,7 +13,11 @@ import {
 } from "../../src/map/pilotLayersI18n.js";
 import {
   PILOT_GEOMETRY_ONLY_CAPABILITIES,
+  MAP_LEGEND_MODES,
   PILOT_LAYER_IDS,
+  PILOT_LAYER_META,
+  PILOT_LAYER_MIN_ZOOM,
+  renderMapLegendHTML,
   clusterPilotStops,
   createPilotLayersController,
   enforceGeometryOnlyBundle,
@@ -25,6 +29,8 @@ import {
   selectVisiblePilotFeatures,
   summarizePilotLayerState,
 } from "../../src/map/pilotLayersController.js";
+
+import { MODE_TOKENS, fallbackTokens } from "../../src/map/mapTokens.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "../..");
@@ -828,7 +834,23 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
     });
 
     await ctrl.toggleLayer("minibus_duraklar", true);
+    // Faz 8: below PILOT_LAYER_MIN_ZOOM the layer is not drawn at all (no clutter)
+    // and the UI asks the user to zoom in instead of claiming the area is empty.
+    assert.ok(11 < PILOT_LAYER_MIN_ZOOM.minibus_duraklar);
+    const gated = ctrl.getState();
+    assert.equal(created.markers.length, 0, "no minibus pins below the zoom threshold");
+    assert.equal(gated.layers.minibus_duraklar.isZoomGated, true);
+    assert.equal(gated.layers.minibus_duraklar.isEmptyViewport, false);
+    assert.equal(gated.layers.minibus_duraklar.ok, true);
+    assert.match(renderPilotStatusPillHTML(gated), /Görmek için yakınlaştırın/);
+    assert.doesNotMatch(renderPilotStatusPillHTML(gated), /kayıt yok/);
+    assert.match(renderPilotSelectorHTML(gated, { mode: "inline" }), /Bu katman yakınlaştırınca görünür/);
+    assert.match(renderPilotStatusPillHTML(gated, "en"), /Zoom in to see/);
+
+    map.setZoom(PILOT_LAYER_MIN_ZOOM.minibus_duraklar);
+    map.emit("zoomend");
     const snapLow = ctrl.getState();
+    assert.equal(snapLow.layers.minibus_duraklar.isZoomGated, false);
     assert.equal(snapLow.layers.minibus_duraklar.visibleStops, 150);
     assert.ok(created.markers.length < 150, `Expected clustered markers (<150), got ${created.markers.length}`);
 
@@ -839,7 +861,7 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
     // Clicking cluster zooms in
     clusterMarker.fire("click");
     assert.equal(map.viewCalls.length, 1);
-    assert.equal(map.viewCalls[0].zoom, 13);
+    assert.equal(map.viewCalls[0].zoom, PILOT_LAYER_MIN_ZOOM.minibus_duraklar + 2);
 
     // At zoom 15, stops uncluster into individual stop pins (capped safely)
     const beforeCount = created.markers.length;
@@ -853,6 +875,74 @@ describe("Faz 6C Pilot UI — Toggling, lazy loading & viewport bbox filtering",
     assert.match(unnamedPopup, /İsimsiz Durak/);
 
     ctrl.destroy();
+  });
+
+  test("Each pilot layer has a zoom threshold; route lines are hidden below it and use mode tokens above it", async () => {
+    assert.deepEqual(Object.keys(PILOT_LAYER_MIN_ZOOM).sort(), [...PILOT_LAYER_IDS].sort());
+    for (const id of PILOT_LAYER_IDS) {
+      assert.match(PILOT_LAYER_META[id].colorToken, /^--mod-/);
+      assert.equal("color" in PILOT_LAYER_META[id], false, "no hard-coded hex in layer meta");
+    }
+    const map = createMockMap({
+      bounds: { minLat: 40.98, maxLat: 41.05, minLon: 28.95, maxLon: 29.05 },
+      zoom: PILOT_LAYER_MIN_ZOOM.taksi_dolmus - 1,
+    });
+    const { L, created } = createMockMapGraphics();
+    const core = createFakePilotCore({ taksi_dolmus: makeTaxiDolmusBundle(), deniz: makeDenizBundle() });
+    const ctrl = createPilotLayersController({ map, graphics: L, pilotCore: core, lang: "tr" });
+
+    await ctrl.toggleLayer("taksi_dolmus", true);
+    assert.equal(created.polylines.length, 0);
+    assert.equal(ctrl.getState().layers.taksi_dolmus.isZoomGated, true);
+    assert.equal(core.calls.query.length, 0, "gated layers skip the viewport query");
+
+    // Ferries stay visible at the same zoom: the thresholds are per layer.
+    await ctrl.toggleLayer("deniz", true);
+    assert.equal(ctrl.getState().layers.deniz.isZoomGated, false);
+    const denizLines = created.polylines.length;
+    assert.ok(denizLines > 0);
+    assert.equal(created.polylines[0].options.color, fallbackTokens()["--mod-vapur"]);
+    assert.match(renderPilotStatusPillHTML(ctrl.getState()), /hat/);
+
+    map.setZoom(PILOT_LAYER_MIN_ZOOM.taksi_dolmus);
+    map.emit("zoomend");
+    assert.equal(ctrl.getState().layers.taksi_dolmus.isZoomGated, false);
+    const taxi = created.polylines.slice(denizLines).filter((p) => p.options.color === fallbackTokens()["--mod-tram"]);
+    assert.ok(taxi.length > 0, "taxi dolmuş lines use the --mod-tram token colour");
+    ctrl.destroy();
+  });
+
+  test("Map legend explains cluster colour, mode pin colours, route line and selection ring in TR and EN", () => {
+    const tr = renderMapLegendHTML("tr");
+    const en = renderMapLegendHTML("en");
+    assert.match(tr, /Harita Göstergeleri/);
+    assert.match(tr, /Durak kümesi/);
+    assert.match(tr, /Güzergâh çizgisi/);
+    assert.match(tr, /seçili durak veya takip edilen araç/);
+    assert.match(en, /Map Legend/);
+    assert.match(en, /Stop cluster/);
+    assert.match(en, /Route line/);
+    assert.match(en, /selected stop or followed vehicle/);
+    for (const html of [tr, en]) {
+      for (const mode of MAP_LEGEND_MODES) {
+        assert.ok(html.includes(`--bg:var(${MODE_TOKENS[mode]})`), `${mode} swatch uses its mode token`);
+      }
+      assert.doesNotMatch(html, /#[0-9a-f]{3,8}\b/i, "legend colours come from tokens, not hex");
+      assert.doesNotMatch(html, /style="(?!--)/, "templates only set CSS custom properties");
+      assert.doesNotMatch(html, /undefined|pilot\.legend\./, "every legend string is translated");
+    }
+    for (const mode of MAP_LEGEND_MODES) {
+      assert.ok(PILOT_I18N_STRINGS.tr[`pilot.legend.mode.${mode}`]);
+      assert.ok(PILOT_I18N_STRINGS.en[`pilot.legend.mode.${mode}`]);
+    }
+    // The legend lives inside the layers menu in both presentation modes.
+    const snapshot = { activeIds: [], layers: {}, open: true, lang: "tr" };
+    assert.match(renderPilotSelectorHTML(snapshot, { mode: "floating" }), /data-map-legend="true"/);
+    assert.match(renderPilotSelectorHTML(snapshot, { mode: "inline" }), /data-map-legend="true"/);
+    const css = readFileSync(path.join(rootDir, "src/map/pilotLayersStyles.css"), "utf8");
+    assert.match(css, /\.pilot-legend-swatch--cluster\s*\{[^}]*var\(--vurgu\)/);
+    assert.match(css, /\.pilot-legend-pin\s*\{[^}]*var\(--bg\)/);
+    assert.doesNotMatch(css.slice(css.indexOf(".pilot-legend")), /!important/);
   });
 
   test("Caps dense route rendering at low zoom and prioritizes routes nearest viewport center", () => {

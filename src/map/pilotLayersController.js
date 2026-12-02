@@ -19,6 +19,9 @@ import {
 } from "./pilotLayersI18n.js";
 import { esc as escHtml } from "../ui/html.js";
 import { safeColor } from "../views/a11y.js";
+import { MODE_TOKENS, PILOT_LAYER_MIN_ZOOM, tokenColor } from "./mapTokens.js";
+
+export { PILOT_LAYER_MIN_ZOOM };
 
 export const PILOT_LAYER_IDS = Object.freeze([
   "deniz",
@@ -54,8 +57,8 @@ export const PILOT_LAYER_META = Object.freeze({
     mode: "maritime",
     includesRoutes: true,
     includesStops: true,
-    color: "#0369a1",
-    supplementaryColor: "#0284c7",
+    colorToken: "--mod-vapur",
+    supplementaryColorToken: "--mod-wifi",
     weight: 3,
     dashArray: null,
     supplementaryDashArray: "6 5",
@@ -67,8 +70,8 @@ export const PILOT_LAYER_META = Object.freeze({
     mode: "minibus",
     includesRoutes: true,
     includesStops: false,
-    color: "#b45309",
-    supplementaryColor: "#b45309",
+    colorToken: "--mod-aktarma",
+    supplementaryColorToken: "--mod-aktarma",
     weight: 2.5,
     dashArray: null,
     supplementaryDashArray: null,
@@ -80,8 +83,8 @@ export const PILOT_LAYER_META = Object.freeze({
     mode: "minibus",
     includesRoutes: false,
     includesStops: true,
-    color: "#b45309",
-    supplementaryColor: "#b45309",
+    colorToken: "--mod-aktarma",
+    supplementaryColorToken: "--mod-aktarma",
     weight: 2,
     dashArray: null,
     supplementaryDashArray: null,
@@ -93,8 +96,8 @@ export const PILOT_LAYER_META = Object.freeze({
     mode: "taxi_dolmus",
     includesRoutes: true,
     includesStops: true,
-    color: "#0f766e",
-    supplementaryColor: "#0f766e",
+    colorToken: "--mod-tram",
+    supplementaryColorToken: "--mod-tram",
     weight: 3,
     dashArray: "8 4",
     supplementaryDashArray: "8 4",
@@ -438,7 +441,7 @@ export function summarizePilotLayerState(layerId, entry = {}, lang = null) {
     mode: "unknown",
     includesRoutes: true,
     includesStops: true,
-    color: "#0369a1",
+    colorToken: "--mod-vapur",
   };
   const activeLang = resolvePilotLang(lang);
   const enabled = Boolean(entry.enabled);
@@ -512,7 +515,9 @@ export function summarizePilotLayerState(layerId, entry = {}, lang = null) {
   const totalStops = Number(bundle.stats?.stopCount ?? bundle.stops?.length ?? 0);
   const visibleRoutes = enabled && !isError ? Number(visible?.visibleRouteCount ?? 0) : 0;
   const visibleStops = enabled && !isError ? Number(visible?.visibleStopCount ?? 0) : 0;
-  const isEmptyViewport = enabled && !isError && visibleRoutes === 0 && visibleStops === 0;
+  // Düşük zoom'da katman bilerek çizilmez (kalabalığı önler); "kayıt yok" uyarısı verilmez.
+  const isZoomGated = enabled && !isError && Boolean(visible?.zoomGated);
+  const isEmptyViewport = enabled && !isError && !isZoomGated && visibleRoutes === 0 && visibleStops === 0;
   const truncated = Boolean(visible?.routesTruncated || visible?.stopsTruncated);
 
   let errorMessage = "";
@@ -537,6 +542,8 @@ export function summarizePilotLayerState(layerId, entry = {}, lang = null) {
     isStale,
     isDegradedMetadata,
     isEmptyViewport,
+    isZoomGated,
+    minZoom: PILOT_LAYER_MIN_ZOOM[layerId] ?? 0,
     truncated,
     updatedDate,
     totalRoutes,
@@ -688,7 +695,9 @@ function renderLayerStatusChipsHTML(layerId, summary, lang) {
   }
 
   const chips = [];
-  if (summary.isEmptyViewport) {
+  if (summary.isZoomGated) {
+    chips.push(`<span class="pilot-chip">${escHtml(tPilot("pilot.status.zoomIn", {}, lang))}</span>`);
+  } else if (summary.isEmptyViewport) {
     chips.push(`<span class="pilot-chip pilot-chip--warn">${escHtml(tPilot("pilot.status.emptyViewport", {}, lang))}</span>`);
   } else {
     chips.push(`<span class="pilot-chip pilot-chip--ok">${escHtml(formatCountLabel(layerId, summary, lang, false))}</span>`);
@@ -714,6 +723,36 @@ function renderLayerStatusChipsHTML(layerId, summary, lang) {
 /**
  * Render the standalone pilot layer selector HTML (supports floating and inline modes).
  */
+/** Lejantta gösterilen mod iğneleri (renk: MODE_TOKENS üzerinden --mod-* tokenı). */
+export const MAP_LEGEND_MODES = Object.freeze(["otobus", "mb", "metro", "marmaray", "tram", "vapur", "fun", "minibus"]);
+
+/**
+ * Harita lejantı: küme rengi, mod iğnesi renkleri, güzergâh çizgisi ve seçim
+ * halkası ne anlama gelir. Saf işlev; katman menüsünde (pilot paneli) gösterilir,
+ * ayarlar panelindeki "Harita Katmanları" kartına da gömülebilir.
+ * @param {"tr"|"en"|null} [lang]
+ */
+export function renderMapLegendHTML(lang = null) {
+  const l = resolvePilotLang(lang);
+  const modes = MAP_LEGEND_MODES.map(
+    (mode) =>
+      `<li class="pilot-legend-mode"><span class="pilot-legend-pin" style="--bg:var(${escHtml(MODE_TOKENS[mode])})" aria-hidden="true"></span><span>${escHtml(tPilot(`pilot.legend.mode.${mode}`, {}, l))}</span></li>`
+  ).join("");
+  const row = (swatch, key) =>
+    `<li class="pilot-legend-row"><span class="pilot-legend-swatch ${swatch}" aria-hidden="true">${swatch === "pilot-legend-swatch--cluster" ? "12" : ""}</span><span>${escHtml(tPilot(key, {}, l))}</span></li>`;
+  return `
+        <section class="pilot-legend" aria-label="${escHtml(tPilot("pilot.legend.title", {}, l))}" data-map-legend="true">
+          <h4 class="pilot-legend-title">${escHtml(tPilot("pilot.legend.title", {}, l))}</h4>
+          <ul class="pilot-legend-list">
+            ${row("pilot-legend-swatch--cluster", "pilot.legend.cluster")}
+            ${row("pilot-legend-swatch--line", "pilot.legend.route")}
+            ${row("pilot-legend-swatch--selected", "pilot.legend.selected")}
+          </ul>
+          <p class="pilot-legend-caption">${escHtml(tPilot("pilot.legend.modes", {}, l))}</p>
+          <ul class="pilot-legend-modes">${modes}</ul>
+        </section>`;
+}
+
 export function renderPilotSelectorHTML(snapshot, opts = {}) {
   const lang = resolvePilotLang(opts.lang ?? snapshot?.lang);
   const mode = opts.mode === "inline" ? "inline" : "floating";
@@ -747,7 +786,7 @@ export function renderPilotSelectorHTML(snapshot, opts = {}) {
       <li class="pilot-row${summary.enabled ? " pilot-row--active" : ""}" data-pilot-layer="${escHtml(layerId)}">
         <div class="pilot-row-info">
           <div class="pilot-row-title">
-            <span class="pilot-swatch${meta.dashArray ? " pilot-swatch--dashed" : ""}" style="--bg:${escHtml(safeColor(meta.color))}" aria-hidden="true"></span>
+            <span class="pilot-swatch${meta.dashArray ? " pilot-swatch--dashed" : ""}" style="--bg:${escHtml(safeColor(`var(${meta.colorToken})`))}" aria-hidden="true"></span>
             <span>${escHtml(title)}</span>
           </div>
           <div class="pilot-row-desc" id="${escHtml(descId)}">${escHtml(desc)}</div>
@@ -791,6 +830,7 @@ export function renderPilotSelectorHTML(snapshot, opts = {}) {
         </div>
         <p class="pilot-scope-note" role="note">${escHtml(tPilot("pilot.geometryOnlyNotice", {}, lang))}</p>
         <ul class="pilot-list">${rowsHtml}</ul>
+        ${renderMapLegendHTML(lang)}
         <footer class="pilot-attribution" aria-label="${escHtml(tPilot("pilot.attributionTitle", {}, lang))}">
           <div><strong>${escHtml(attr.provider)}</strong> · ${escHtml(attr.licenseName)}</div>
           <div>${escHtml(attr.notice)}</div>
@@ -834,6 +874,9 @@ export function renderPilotStatusPillHTML(snapshot, langOverride = null) {
 
   const visRoutes = activeSummaries.reduce((acc, s) => acc + (s.ok ? s.visibleRoutes : 0), 0);
   const visStops = activeSummaries.reduce((acc, s) => acc + (s.ok ? s.visibleStops : 0), 0);
+  if (visRoutes === 0 && visStops === 0 && activeSummaries.some((s) => s.isZoomGated)) {
+    return `<div class="pilot-status-pill" role="status" aria-live="polite">${escHtml(tPilot("pilot.pill.zoomIn", { layers: layerNames }, lang))}</div>`;
+  }
   if (visRoutes === 0 && visStops === 0) {
     return `<div class="pilot-status-pill pilot-status-pill--warn" role="status" aria-live="polite">${escHtml(tPilot("pilot.pill.empty", { layers: layerNames }, lang))}</div>`;
   }
@@ -1044,6 +1087,13 @@ export function createPilotLayersController(options = {}) {
     const viewBbox = mapBoundsToViewBbox(bounds, 0.12);
     const zoom = map && typeof map.getZoom === "function" ? map.getZoom() : 12;
 
+    // Kalabalığı önle: katman kendi eşiğinin altındaki zoom'da çizilmez
+    // (PILOT_LAYER_MIN_ZOOM, uygulama ölçeği). Durum çubuğu "yakınlaştırın" der.
+    if (zoom < (PILOT_LAYER_MIN_ZOOM[layerId] ?? 0)) {
+      entry.visible = { ...selectVisiblePilotFeatures(null, null), zoomGated: true };
+      return;
+    }
+
     const visible = selectVisiblePilotFeatures(entry.bundle, viewBbox, zoom, {
       queryPilotFeaturesInBbox: resolvedCore?.queryPilotFeaturesInBbox,
     });
@@ -1063,7 +1113,7 @@ export function createPilotLayersController(options = {}) {
     for (const route of visible.routes) {
       if (!Array.isArray(route.segments) || !route.segments.length) continue;
       const latlngs = route.segments.length === 1 ? route.segments[0] : route.segments;
-      const color = route.isSupplementary ? meta.supplementaryColor : meta.color;
+      const color = tokenColor(route.isSupplementary ? meta.supplementaryColorToken : meta.colorToken);
       const dashArray = route.isSupplementary ? meta.supplementaryDashArray : meta.dashArray;
       const polyOpts = {
         color,

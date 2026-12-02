@@ -78,6 +78,7 @@ const SHARED_TOKENS = Object.freeze({
   "--mod-vapur": "#0369a1",
   "--mod-fun": "#7c3aed",
   "--mod-aktarma": "#d97706",
+  "--mod-wifi": "#0284c7",
 });
 
 const THEME_TOKENS = Object.freeze({
@@ -162,6 +163,11 @@ export function mapTokens(theme = "a", mode = "light", root) {
 /** Tek bir mod rengini (tur) tokenından çözer. */
 export function modeColor(tur, root) {
   const token = MODE_TOKENS[tur] || MODE_TOKENS.otobus;
+  return readCssTokens([token], { root, fallback: SHARED_TOKENS })[token];
+}
+
+/** Temadan bağımsız tek bir renk tokenını (--mod-*) çözer. */
+export function tokenColor(token, root) {
   return readCssTokens([token], { root, fallback: SHARED_TOKENS })[token];
 }
 
