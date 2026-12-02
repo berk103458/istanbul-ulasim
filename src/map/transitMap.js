@@ -1,16 +1,56 @@
-import { Map as GLMap, Marker, Popup, Evented, LngLatBounds } from "maplibre-gl";
+import { Map as GLMap, Marker, Popup, Evented, LngLatBounds, AttributionControl } from "maplibre-gl";
 import { getLang } from "../i18n/index.js";
-import { BASE_SOURCE, BASE_URL, createBasemap, mapPalette } from "./basemapStyle.js";
+import { ICONS } from "../ui/icons.js";
+import { BASE_SOURCE, BASE_URL, createBasemap } from "./basemapStyle.js";
+import {
+  MAP_ZOOM, fallbackTokens, mapTokens, modeColorExpression, modePriorityExpression, toNativeZoom,
+} from "./mapTokens.js";
 
 export const STOPS_SOURCE_ID = "istanbul-stops";
 export const STOPS_CLUSTER_LAYER_ID = "istanbul-stops-clusters";
 export const STOPS_COUNT_LAYER_ID = "istanbul-stops-cluster-count";
 export const STOPS_POINT_LAYER_ID = "istanbul-stops-point";
 export const STOPS_ARROW_LAYER_ID = "istanbul-stops-direction-arrow";
+export const STOPS_CLUSTER_FOCUS_LAYER_ID = "istanbul-stops-cluster-focus";
+export const STOPS_SELECTED_LAYER_ID = "istanbul-stops-selected";
+export const STOPS_ICON_LAYER_ID = "istanbul-stops-mode-icon";
+export const STOPS_LABEL_LAYER_ID = "istanbul-stops-label";
 export const STOP_ARROW_IMAGE_PREFIX = "stop-dir-arrow";
+export const STOP_MODE_IMAGE_PREFIX = "stop-mode";
+/** Durak kaynağına bağlı tüm katmanlar (görünürlük birlikte değişir). */
+export const STOPS_LAYER_IDS = Object.freeze([
+  STOPS_CLUSTER_LAYER_ID, STOPS_CLUSTER_FOCUS_LAYER_ID, STOPS_COUNT_LAYER_ID, STOPS_SELECTED_LAYER_ID,
+  STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID, STOPS_ICON_LAYER_ID, STOPS_LABEL_LAYER_ID,
+]);
+/** Harita atfı (ⓘ) sol altta durur; konumu map.css alt panele göre ayarlar. */
+export const ATTRIBUTION_POSITION = "bottom-left";
+
+/** Durak türü → iğne içi simge (src/ui/icons.js). */
+export const STOP_MODE_ICONS = Object.freeze({
+  otobus: "otobus", minibus: "otobus", mb: "mb", rayli: "metro", metro: "metro",
+  marmaray: "marmaray", tram: "tram", vapur: "vapur", fun: "fun",
+});
+
+const NOT_CLUSTER = ["!", ["has", "point_count"]];
+const NOT_MINIBUS = ["!=", ["get", "tur"], "minibus"];
+const MAJOR_MODE = ["match", ["get", "tur"], ["rayli", "metro", "marmaray", "tram", "vapur", "fun"], true, false];
+const NO_FEATURE = ["==", ["get", "cluster_id"], -1];
+const clusterFocusFilter = (id) => ["==", ["get", "cluster_id"], id ?? -1];
+/** Küme yarıçapı durak sayısıyla büyür (tek renk, boyut = yoğunluk). */
+const CLUSTER_RADIUS = ["interpolate", ["linear"], ["get", "point_count"], 2, 13, 25, 17, 100, 22, 400, 28];
+const DEFAULT_GRAPHIC_COLOR = fallbackTokens()["--color-accent"];
+
+/** Mod simgesini MapLibre sprite'ı için beyaz çizgili SVG veri adresine çevirir. */
+export function modeIconDataUrl(iconName, stroke = fallbackTokens()["--simge-beyaz"]) {
+  const body = ICONS[iconName] || ICONS.otobus;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="${stroke}" color="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 function hexToRgb(hex) {
-  const clean = String(hex || "").replace("#", "");
+  const rgb = String(hex || "").match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  const clean = String(hex || "").trim().replace("#", "");
   if (clean.length === 3) {
     return [
       parseInt(clean[0] + clean[0], 16),
@@ -312,7 +352,7 @@ class Graphic {
 
   feature() {
     const o = this.options;
-    const color = o.color || "#2456ca";
+    const color = o.color || DEFAULT_GRAPHIC_COLOR;
     const properties = {
       color, weight: o.weight ?? 2, opacity: o.opacity ?? 1,
       fill: o.fillColor || color, fillOpacity: o.fillOpacity ?? 0.2,
@@ -429,7 +469,7 @@ export class TransitMap extends Evented {
     try {
       this.native = new MapClass({
         container: this.container, style, center: position(center), zoom: zoom - 1,
-        interactive, attributionControl: { compact: true }, maxZoom: 18,
+        interactive, attributionControl: false, maxZoom: 18,
         renderWorldCopies: false, dragRotate: false, pitchWithRotate: false,
         touchPitch: false, maxPitch: 0, pixelRatio: Math.min(globalThis.devicePixelRatio || 1, 2),
         cancelPendingTileRequestsWhileZooming: true,
@@ -444,7 +484,12 @@ export class TransitMap extends Evented {
     this.native?.touchZoomRotate?.disableRotation();
     // Atıf (attribution) kompakt ve kapalı başlar: yalnız ⓘ düğmesi görünür,
     // dokununca açılır. MapLibre varsayılanı açık başlatıp harita kontrollerinin
-    // altına uzanan geniş bir şerit gösteriyordu.
+    // altına uzanan geniş bir şerit gösteriyordu. Sol alt köşeye eklenir;
+    // map.css onu telefonda alt panelin üstüne, masaüstünde güvenli alana taşır
+    // (sağ altta konum düğmesiyle çakışıyordu, telefonda alt menünün altındaydı).
+    if (typeof this.native?.addControl === "function") {
+      this.native.addControl(new AttributionControl({ compact: true }), ATTRIBUTION_POSITION);
+    }
     this.native?.once?.("load", () => collapseAttribution(this.container));
     this.native?.on("style.load", () => {
       this.ready = true;
@@ -522,7 +567,7 @@ export class TransitMap extends Evented {
     this.stopClustersVisible = Boolean(visible);
     if (!this.ready || !this.native) return;
     const visibility = this.stopClustersVisible ? "visible" : "none";
-    for (const id of [STOPS_CLUSTER_LAYER_ID, STOPS_COUNT_LAYER_ID, STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID]) {
+    for (const id of STOPS_LAYER_IDS) {
       if (this.native.getLayer(id) && typeof this.native.setLayoutProperty === "function") {
         this.native.setLayoutProperty(id, "visibility", visibility);
       }
@@ -531,29 +576,91 @@ export class TransitMap extends Evented {
 
   setStopClusterData(featureCollection, options = {}) {
     this.stopClusterData = featureCollection;
-    this.stopClusterOptions = {
-      minzoom: 9,
-      stopMinzoom: 12,
-      clusterMaxZoom: 13,
-      clusterRadius: 48,
-      ...options,
-    };
+    // Zoom seçenekleri MapLibre ölçeğindedir; verilmeyenler MAP_ZOOM sabitlerinden türetilir.
+    this.stopClusterOptions = { clusterRadius: 48, ...options };
     this.syncStopClusterLayer();
+  }
+
+  /** Katmanı ekler; varsa boya/yerleşim/filtre değerlerini günceller (tema değişimi). */
+  upsertLayer(layer, before) {
+    const map = this.native;
+    if (!map.getLayer(layer.id)) {
+      map.addLayer(layer, before);
+      return;
+    }
+    for (const [k, v] of Object.entries(layer.paint || {})) map.setPaintProperty(layer.id, k, v);
+    if (typeof map.setLayoutProperty === "function") {
+      for (const [k, v] of Object.entries(layer.layout || {})) map.setLayoutProperty(layer.id, k, v);
+    }
+    if (layer.filter && typeof map.setFilter === "function") map.setFilter(layer.id, layer.filter);
+  }
+
+  /**
+   * Seçili durağı vurgular (halka). `null` vurguyu kaldırır.
+   * @param {{ featureId?: number, kod?: string, stopId?: string }|null} stop
+   */
+  setSelectedStop(stop) {
+    const key = stop?.featureId != null ? ["==", ["id"], stop.featureId]
+      : stop?.kod ? ["==", ["get", "kod"], String(stop.kod)]
+      : stop?.stopId ? ["==", ["get", "stopId"], String(stop.stopId)]
+      : null;
+    this.selectedStopFilter = key ? ["all", NOT_CLUSTER, key] : NO_FEATURE;
+    this.selectedStop = key ? stop : null;
+    if (this.ready && this.native?.getLayer(STOPS_SELECTED_LAYER_ID)) {
+      this.native.setFilter?.(STOPS_SELECTED_LAYER_ID, this.selectedStopFilter);
+    }
+  }
+
+  /** İmleç/dokunma altındaki kümeyi vurgular; `null` vurguyu kaldırır. */
+  setFocusedCluster(clusterId) {
+    const id = clusterId ?? null;
+    if (id === (this.focusedClusterId ?? null)) return;
+    this.focusedClusterId = id;
+    if (this.ready && this.native?.getLayer(STOPS_CLUSTER_FOCUS_LAYER_ID)) {
+      this.native.setFilter?.(STOPS_CLUSTER_FOCUS_LAYER_ID, clusterFocusFilter(id));
+    }
+  }
+
+  /** Mod simgelerini (beyaz glif) sprite olarak yükler; hazır olunca katmanı ekler. */
+  ensureModeIcons() {
+    const map = this.native;
+    if (typeof map.hasImage !== "function" || typeof map.addImage !== "function") return false;
+    let ready = true;
+    for (const [tur, icon] of Object.entries(STOP_MODE_ICONS)) {
+      const id = `${STOP_MODE_IMAGE_PREFIX}-${tur}`;
+      if (map.hasImage(id)) continue;
+      ready = false;
+      if (this.modeIconPending?.has(id) || typeof Image !== "function") continue;
+      (this.modeIconPending ||= new Set()).add(id);
+      const image = new Image(48, 48);
+      image.onload = () => {
+        this.modeIconPending.delete(id);
+        if (!this.ready || !this.native) return;
+        if (!map.hasImage(id)) map.addImage(id, image, { pixelRatio: 2 });
+        if (!this.modeIconPending.size) this.syncStopClusterLayer();
+      };
+      image.onerror = () => this.modeIconPending.delete(id);
+      image.src = modeIconDataUrl(icon);
+    }
+    return ready;
   }
 
   syncStopClusterLayer() {
     if (!this.ready || !this.native || !this.stopClusterData) return;
     const map = this.native;
     const opts = this.stopClusterOptions || {};
-    const minzoom = opts.minzoom ?? 9;
-    const stopMinzoom = opts.stopMinzoom ?? 12;
-    const clusterMaxZoom = opts.clusterMaxZoom ?? 13;
+    // Seçenekler MapLibre (512 px) ölçeğindedir; varsayılanlar MAP_ZOOM sabitlerinden gelir.
+    const minzoom = opts.minzoom ?? toNativeZoom(MAP_ZOOM.STOP_CLUSTER_MIN);
+    const stopMinzoom = opts.stopMinzoom ?? toNativeZoom(MAP_ZOOM.STOP_POINT_MIN);
+    const clusterMaxZoom = opts.clusterMaxZoom ?? toNativeZoom(MAP_ZOOM.STOP_CLUSTER_MAX);
     const clusterRadius = opts.clusterRadius ?? 48;
-    const palette = mapPalette(this.appearance.theme, this.appearance.mode);
-    const isDark = this.appearance.mode === "dark";
-    const clusterFill = palette.accent;
-    const clusterLargeFill = palette.nautical;
-    const clusterTextColor = isDark ? "#111b27" : "#ffffff";
+    const arrowMinzoom = opts.arrowMinzoom ?? toNativeZoom(MAP_ZOOM.STOP_ARROW_MIN);
+    const minibusMinzoom = Math.max(stopMinzoom, opts.minibusMinzoom ?? toNativeZoom(MAP_ZOOM.MINIBUS_STOP_MIN));
+    const iconMinzoom = Math.max(stopMinzoom, opts.iconMinzoom ?? toNativeZoom(MAP_ZOOM.STOP_ICON_MIN));
+    const labelMinzoom = Math.max(stopMinzoom, opts.labelMinzoom ?? toNativeZoom(MAP_ZOOM.STOP_LABEL_MIN));
+    const labelMinorMinzoom = Math.max(labelMinzoom, opts.labelMinorMinzoom ?? toNativeZoom(MAP_ZOOM.STOP_LABEL_MINOR_MIN));
+    // Renkler tokens.css'ten okunur (tema/mod değişince bu yöntem yeniden çalışır).
+    const tokens = mapTokens(this.appearance.theme, this.appearance.mode);
 
     const existing = map.getSource(STOPS_SOURCE_ID);
     if (existing) {
@@ -569,116 +676,156 @@ export class TransitMap extends Evented {
     }
 
     const beforeTransit = map.getStyle().layers.find((layer) => layer.source?.startsWith("transit-"))?.id;
-
     const visibility = this.stopClustersVisible ? "visible" : "none";
-    const clusterPaint = {
-      "circle-color": ["step", ["get", "point_count"], clusterFill, 60, clusterLargeFill],
-      "circle-radius": ["step", ["get", "point_count"], 15, 25, 19, 100, 23],
-      "circle-stroke-width": 2,
-      "circle-stroke-color": palette.road,
-      "circle-opacity": 0.92,
-    };
-    if (!map.getLayer(STOPS_CLUSTER_LAYER_ID)) {
-      map.addLayer({
-        id: STOPS_CLUSTER_LAYER_ID,
-        type: "circle",
-        source: STOPS_SOURCE_ID,
-        minzoom,
-        filter: ["has", "point_count"],
-        layout: { visibility },
-        paint: clusterPaint,
-      }, beforeTransit);
-    } else {
-      for (const [k, v] of Object.entries(clusterPaint)) map.setPaintProperty(STOPS_CLUSTER_LAYER_ID, k, v);
-      map.setLayoutProperty?.(STOPS_CLUSTER_LAYER_ID, "visibility", visibility);
-    }
+    const add = (layer) => this.upsertLayer({ source: STOPS_SOURCE_ID, ...layer }, beforeTransit);
+    // Minibüs durakları daha yakın zoom'da açılır; küme sayılarına yine dahildir.
+    const pointFilter = ["step", ["zoom"], ["all", NOT_CLUSTER, NOT_MINIBUS], minibusMinzoom, NOT_CLUSTER];
+    const pointRadius = ["interpolate", ["linear"], ["zoom"], stopMinzoom, 4, iconMinzoom - 1, 6.5, iconMinzoom, 9, 18, 11];
 
-    if (!map.getLayer(STOPS_COUNT_LAYER_ID)) {
-      map.addLayer({
-        id: STOPS_COUNT_LAYER_ID,
-        type: "symbol",
-        source: STOPS_SOURCE_ID,
-        minzoom,
-        filter: ["has", "point_count"],
-        layout: {
-          visibility,
-          "text-field": ["get", "point_count_abbreviated"],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 12,
-          "text-allow-overlap": true,
-        },
-        paint: {
-          "text-color": clusterTextColor,
-        },
-      }, beforeTransit);
-    } else {
-      map.setPaintProperty(STOPS_COUNT_LAYER_ID, "text-color", clusterTextColor);
-      map.setLayoutProperty?.(STOPS_COUNT_LAYER_ID, "visibility", visibility);
-    }
+    // 1) Kümeler: TEK anlamsal renk (vurgu); büyüklük durak sayısıyla ölçeklenir.
+    add({
+      id: STOPS_CLUSTER_LAYER_ID,
+      type: "circle",
+      minzoom,
+      filter: ["has", "point_count"],
+      layout: { visibility },
+      paint: {
+        "circle-color": tokens.cluster,
+        "circle-radius": CLUSTER_RADIUS,
+        "circle-stroke-width": 2,
+        "circle-stroke-color": tokens.surface,
+        "circle-opacity": 0.94,
+      },
+    });
+    // 2) Küme odak halkası (imleç/dokunma).
+    add({
+      id: STOPS_CLUSTER_FOCUS_LAYER_ID,
+      type: "circle",
+      minzoom,
+      filter: clusterFocusFilter(this.focusedClusterId),
+      layout: { visibility },
+      paint: {
+        "circle-color": tokens.cluster,
+        "circle-opacity": 0,
+        "circle-radius": ["+", CLUSTER_RADIUS, 4],
+        "circle-stroke-width": 3,
+        "circle-stroke-color": tokens.highlight,
+      },
+    });
+    add({
+      id: STOPS_COUNT_LAYER_ID,
+      type: "symbol",
+      minzoom,
+      filter: ["has", "point_count"],
+      layout: {
+        "text-field": ["get", "point_count_abbreviated"],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": 12,
+        // Sayı kendi balonunun içindedir; gizlenirse boş balon kalır.
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+        visibility,
+      },
+      paint: { "text-color": tokens.clusterInk },
+    });
+    // 3) Seçili durak vurgusu: zemin boşluğu + vurgu halkası (iğnenin altında).
+    add({
+      id: STOPS_SELECTED_LAYER_ID,
+      type: "circle",
+      minzoom: stopMinzoom,
+      filter: this.selectedStopFilter || NO_FEATURE,
+      layout: { visibility },
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], stopMinzoom, 9, iconMinzoom - 1, 11.5, iconMinzoom, 14, 18, 16],
+        "circle-color": tokens.surface,
+        "circle-stroke-width": 3,
+        "circle-stroke-color": tokens.highlight,
+      },
+    });
+    // 4) Mod iğneleri: renk --mod-* tokenlarından.
+    add({
+      id: STOPS_POINT_LAYER_ID,
+      type: "circle",
+      minzoom: stopMinzoom,
+      filter: pointFilter,
+      layout: { "circle-sort-key": ["-", 10, modePriorityExpression()], visibility },
+      paint: {
+        "circle-radius": pointRadius,
+        "circle-color": modeColorExpression(tokens),
+        "circle-stroke-width": 1.8,
+        "circle-stroke-color": tokens.pinStroke,
+        "circle-opacity": 0.97,
+      },
+    });
 
-    const pointPaint = {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], stopMinzoom, 4, 15, 6.5],
-      "circle-color": [
-        "match",
-        ["get", "tur"],
-        "rayli", "#0a56e0",
-        "tram", "#0f766e",
-        "marmaray", "#1d4ed8",
-        "vapur", "#0369a1",
-        "minibus", "#d97706",
-        "#b45309",
-      ],
-      "circle-stroke-width": 1.8,
-      "circle-stroke-color": isDark ? "#111b27" : "#ffffff",
-      "circle-opacity": 0.95,
-    };
-    if (!map.getLayer(STOPS_POINT_LAYER_ID)) {
-      map.addLayer({
-        id: STOPS_POINT_LAYER_ID,
-        type: "circle",
-        source: STOPS_SOURCE_ID,
-        minzoom: stopMinzoom,
-        filter: ["!", ["has", "point_count"]],
-        layout: { visibility },
-        paint: pointPaint,
-      }, beforeTransit);
-    } else {
-      for (const [k, v] of Object.entries(pointPaint)) map.setPaintProperty(STOPS_POINT_LAYER_ID, k, v);
-      map.setLayoutProperty?.(STOPS_POINT_LAYER_ID, "visibility", visibility);
-    }
-
-    const arrowMinzoom = opts.arrowMinzoom ?? 14;
     const arrowImageId = `${STOP_ARROW_IMAGE_PREFIX}-${this.appearance.theme || "a"}-${this.appearance.mode || "light"}`;
-    const arrowStroke = isDark ? "#111b27" : "#ffffff";
     if (typeof map.hasImage === "function" && typeof map.addImage === "function" && !map.hasImage(arrowImageId)) {
-      map.addImage(arrowImageId, createDirectionArrowImage(palette.accent, arrowStroke), { pixelRatio: 2 });
+      map.addImage(arrowImageId, createDirectionArrowImage(tokens.highlight, tokens.surface), { pixelRatio: 2 });
     }
-
-    if (!map.getLayer(STOPS_ARROW_LAYER_ID)) {
-      map.addLayer({
-        id: STOPS_ARROW_LAYER_ID,
+    // 5) Yön okları (Faz 13).
+    add({
+      id: STOPS_ARROW_LAYER_ID,
+      type: "symbol",
+      minzoom: arrowMinzoom,
+      filter: ["all", NOT_CLUSTER, ["has", "yonAci"], [">=", ["get", "yonAci"], 0]],
+      layout: {
+        "icon-image": arrowImageId,
+        "icon-rotate": ["get", "yonAci"],
+        "icon-rotation-alignment": "map",
+        "icon-pitch-alignment": "map",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+        "icon-size": ["interpolate", ["linear"], ["zoom"], arrowMinzoom, 0.9, iconMinzoom, 1.3, 18, 1.5],
+        visibility,
+      },
+      paint: { "icon-opacity": 0.96 },
+    });
+    // 6) İğne içi mod simgesi (sprite hazır olunca eklenir).
+    if (this.ensureModeIcons()) {
+      add({
+        id: STOPS_ICON_LAYER_ID,
         type: "symbol",
-        source: STOPS_SOURCE_ID,
-        minzoom: arrowMinzoom,
-        filter: ["all", ["!", ["has", "point_count"]], ["has", "yonAci"], [">=", ["get", "yonAci"], 0]],
+        minzoom: iconMinzoom,
+        filter: NOT_CLUSTER,
         layout: {
-          visibility,
-          "icon-image": arrowImageId,
-          "icon-rotate": ["get", "yonAci"],
-          "icon-rotation-alignment": "map",
-          "icon-pitch-alignment": "map",
+          "icon-image": ["concat", `${STOP_MODE_IMAGE_PREFIX}-`, ["match", ["get", "tur"], Object.keys(STOP_MODE_ICONS).filter((tur) => tur !== "otobus"), ["get", "tur"], "otobus"]],
+          "icon-size": ["interpolate", ["linear"], ["zoom"], iconMinzoom, 0.5, 18, 0.6],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
-          "icon-size": ["interpolate", ["linear"], ["zoom"], arrowMinzoom, 0.9, 16, 1.08, 18, 1.24],
+          "symbol-sort-key": modePriorityExpression(),
+          visibility,
         },
-        paint: {
-          "icon-opacity": 0.96,
-        },
-      }, beforeTransit);
-    } else if (typeof map.setLayoutProperty === "function") {
-      map.setLayoutProperty(STOPS_ARROW_LAYER_ID, "icon-image", arrowImageId);
-      map.setLayoutProperty(STOPS_ARROW_LAYER_ID, "visibility", visibility);
+        paint: {},
+      });
     }
+    // 7) Durak adları: çakışan etiket gizlenir, raylı/vapur önceliklidir, uzun ad satıra bölünür.
+    add({
+      id: STOPS_LABEL_LAYER_ID,
+      type: "symbol",
+      minzoom: labelMinzoom,
+      filter: ["step", ["zoom"], ["all", NOT_CLUSTER, MAJOR_MODE], labelMinorMinzoom, NOT_CLUSTER],
+      layout: {
+        "text-field": ["get", "ad"],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": 12,
+        "text-max-width": 9,
+        "text-line-height": 1.15,
+        "text-variable-anchor": ["top", "bottom", "left", "right"],
+        "text-radial-offset": 1.25,
+        "text-justify": "auto",
+        "text-allow-overlap": false,
+        "text-ignore-placement": false,
+        "text-optional": true,
+        "text-padding": 3,
+        "symbol-sort-key": modePriorityExpression(),
+        visibility,
+      },
+      paint: {
+        "text-color": tokens.text,
+        "text-halo-color": tokens.surface,
+        "text-halo-width": 1.6,
+      },
+    });
   }
 
   updateStatus() {
@@ -701,7 +848,7 @@ export class TransitMap extends Evented {
     };
     const stopClusterFeatureAt = (point) => {
       if (!this.ready || !this.stopClustersVisible) return null;
-      const stopLayers = [STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID, STOPS_CLUSTER_LAYER_ID].filter((id) => map.getLayer(id));
+      const stopLayers = [STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID, STOPS_ICON_LAYER_ID, STOPS_CLUSTER_LAYER_ID].filter((id) => map.getLayer(id));
       if (!stopLayers.length) return null;
       const hits = map.queryRenderedFeatures([[point.x - 5, point.y - 5], [point.x + 5, point.y + 5]], { layers: stopLayers });
       return hits[0] || null;
@@ -720,6 +867,7 @@ export class TransitMap extends Evented {
         const coords = stopFeature.geometry?.coordinates;
         if (stopFeature.layer?.id === STOPS_CLUSTER_LAYER_ID && coords) {
           const clusterId = stopFeature.properties?.cluster_id;
+          this.setFocusedCluster(clusterId);
           const src = map.getSource(STOPS_SOURCE_ID);
           if (src && typeof src.getClusterExpansionZoom === "function" && clusterId != null) {
             const zoomTo = (z) => {
@@ -740,7 +888,7 @@ export class TransitMap extends Evented {
           return;
         }
         if (
-          (stopFeature.layer?.id === STOPS_POINT_LAYER_ID || stopFeature.layer?.id === STOPS_ARROW_LAYER_ID) &&
+          [STOPS_POINT_LAYER_ID, STOPS_ARROW_LAYER_ID, STOPS_ICON_LAYER_ID].includes(stopFeature.layer?.id) &&
           coords &&
           typeof this.stopClusterOptions?.onStopClick === "function"
         ) {
@@ -765,6 +913,12 @@ export class TransitMap extends Evented {
             lon: coords[0],
           };
           this.stopClusterOptions.onStopClick(stop);
+          // Seçim vurgusu: durak balonu açıkken halka kalır, balon kapanınca kalkar.
+          this.setSelectedStop({ featureId: stopFeature.id, kod: stop.kod, stopId: stop.stopId });
+          const selected = this.selectedStop;
+          this.popup?.popup.on?.("close", () => {
+            if (this.selectedStop === selected) this.setSelectedStop(null);
+          });
           this.fire("click", { latlng: event.lngLat });
           return;
         }
@@ -776,6 +930,7 @@ export class TransitMap extends Evented {
       const item = hitAt(event.point);
       const stopFeature = item ? null : stopClusterFeatureAt(event.point);
       map.getCanvas().style.cursor = item || stopFeature ? "pointer" : "";
+      this.setFocusedCluster(stopFeature?.layer?.id === STOPS_CLUSTER_LAYER_ID ? stopFeature.properties?.cluster_id : null);
       if (this.hoverItem === item) return;
       this.hover?.remove();
       this.hoverItem = item;
@@ -783,7 +938,11 @@ export class TransitMap extends Evented {
       this.hover = new Popup({ closeButton: false, closeOnClick: false, className: "transit-tooltip", offset: 9 })
         .setLngLat(position(item.point)).setHTML(item.tooltip).addTo(map);
     });
-    map.getCanvas().addEventListener("mouseleave", () => this.clearHover());
+    map.getCanvas().addEventListener("mouseleave", () => {
+      this.clearHover();
+      this.setFocusedCluster(null);
+    });
+    map.on("zoomend", () => this.setFocusedCluster(null));
     map.on("move", () => this.clearHover());
     this._userMoved = false;
     map.on("movestart", (event) => {
