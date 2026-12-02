@@ -7,8 +7,8 @@
 // - every /api/* and third-party request is mocked (tests/e2e/helpers.mjs): metro and
 //   announcements come from fixtures, the rest falls back to the bundled public/data files;
 // - the MapLibre canvas and its markers are hidden (WebGL output is not pixel-stable);
-// - the system sans-serif stack is replaced by a bundled Inter webfont, because the fonts
-//   installed on a developer machine and on the CI runner differ;
+// - the system sans-serif stack is replaced by the Inter webfont of the inter-ui package,
+//   because the fonts installed on a developer machine and on the CI runner differ;
 // - animations disabled, reduced motion, device scale factor 1.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,25 +16,20 @@ import { expect, test } from "@playwright/test";
 import { json, metroHandlers, openApp, openLineTab, openTab, settle, soapJson } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
-const fontFile = (name) => readFileSync(require.resolve(`@fontsource-variable/inter/files/${name}`));
-const FONTS = {
-  "/__e2e/inter-latin.woff2": fontFile("inter-latin-wght-normal.woff2"),
-  "/__e2e/inter-latin-ext.woff2": fontFile("inter-latin-ext-wght-normal.woff2"),
-};
-// Same subsets as the Source Serif 4 faces in src/styles/tokens.css.
-const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
-const LATIN_EXT = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF";
-// "Segoe UI Variable" is the first family of --font, so the whole sans-serif UI uses these faces.
+// The complete Inter variable font (not a Unicode subset): arrows such as "→" must not fall back
+// to whatever font the machine has.
+const FONT_PATH = "/__e2e/InterVariable.woff2";
+const FONT = readFileSync(require.resolve("inter-ui/variable/InterVariable.woff2"));
+// "Segoe UI Variable" is the first family of --font, so the whole sans-serif UI uses this face.
 const STABLE_CSS = `
-@font-face { font-family: "Segoe UI Variable"; src: url("/__e2e/inter-latin.woff2") format("woff2"); font-weight: 100 900; unicode-range: ${LATIN}; }
-@font-face { font-family: "Segoe UI Variable"; src: url("/__e2e/inter-latin-ext.woff2") format("woff2"); font-weight: 100 900; unicode-range: ${LATIN_EXT}; }
+@font-face { font-family: "Segoe UI Variable"; src: url("${FONT_PATH}") format("woff2"); font-weight: 100 900; }
 #harita canvas, #harita .maplibregl-marker, #harita .map-availability,
 .maplibregl-ctrl, #altModal .maplibregl-map canvas, #altModal .maplibregl-marker { visibility: hidden !important; }
 *, *::before, *::after { scroll-behavior: auto !important; caret-color: transparent !important; }
 `;
 
-const fonts = ({ url }) => (FONTS[url.pathname]
-  ? { status: 200, contentType: "font/woff2", body: FONTS[url.pathname] }
+const fonts = ({ url }) => (url.pathname === FONT_PATH
+  ? { status: 200, contentType: "font/woff2", body: FONT }
   : undefined);
 
 const announcements = ({ soapMethod, upstream }) => {

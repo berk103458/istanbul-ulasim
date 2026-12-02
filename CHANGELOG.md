@@ -5,12 +5,14 @@ uygulamalarının sürüm ve derleme numaraları (`appBuild`, `android/`, `ios/`
 
 ## 2.0.0 — 2026-12-02
 
-Yeniden tasarım sürümü. Uygulamanın özellikleri aynı kaldı; görsel dil, gezinme, kod yapısı,
-erişilebilirlik ve test altyapısı on bir fazda (Faz 0–10) yenilendi. Ayrıntılar:
+Yeniden tasarım sürümü: görsel dil, gezinme, kod yapısı, erişilebilirlik ve test altyapısı on
+bir fazda (Faz 0–10) yenilendi. Ayrıntılar:
 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) ve [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-> Yerel uygulamalar bu sürümde güncellenmedi: `appBuild` 6'da, Android ve iOS projeleri 1.5'te
-> duruyor. Mağaza/TestFlight sürümleri ayrıca çıkarılacak.
+> Yerel uygulamalar bu sürümde yayımlanmadı: `appBuild` 6'da kaldı, `android/` ve `ios/`
+> dizinlerine dokunulmadı. Android `versionName` ve iOS `MARKETING_VERSION` derleme sırasında
+> `package.json`'dan türetildiği için bir sonraki yerel derleme "2.0" adını alır; mağaza/TestFlight
+> sürümü çıkarılmadan önce `appBuild` artırılmalıdır.
 
 ### Öne çıkanlar
 
@@ -41,18 +43,25 @@ erişilebilirlik ve test altyapısı on bir fazda (Faz 0–10) yenilendi. Ayrın
   hapı, kart, boş/hata durumu, iskelet) eklendi.
 - **Faz 4 | Uygulama kabuğu.** Altı sekme dörde indi, Hatlar alt sekmeleri ve masaüstü sol
   menüsü geldi. Alt panel tutamağı durumunu duyurur ve klavyeyle yönetilir.
-- **Faz 5 | Yakınımda ve Durak detayı.** Bulunduğun durak başlığı, aynı adlı durakların
-  gruplanması, kayıtlı yer kısayolları ve yeniden düzenlenen durak panosu.
-- **Faz 6 | Rota, Canlı Yolculuk ve Park & Ride.** Rota formu, sonuç kartları, rota detayı,
-  yolculuk paneli ve Park Et Devam Et ekranı yeni bileşenlerle yazıldı.
-- **Faz 7 | Otobüs, Raylı, Vapur, Kesinti, Ayarlar ve Hesap.** Hat listeleri, kesinti ekranı,
-  ayarlar ve hesap pencereleri tasarım sistemine taşındı.
-- **Faz 8 | Harita görsel dili.** Harita renkleri tokenlardan gelir; durak, araç ve hat
-  işaretleri iki temada ve iki modda tutarlıdır.
-- **Faz 9 | Performans, PWA ve erişilebilirlik.** MapLibre ayrı parçada ve ilk boyamadan
-  sonra yüklenir, service worker çevrimdışı açılış için gerekenleri önbelleğe alır. Her ekranda
-  tek `h1`, klavye ve odak düzeni, kontrast ve küçük ekran (reflow) düzeltmeleri yapıldı;
-  `npm run test:a11y` axe taraması ve tasarım sistemi belgesi eklendi.
+- **Faz 5 | Yakınımda ve Durak detayı.** Aynı adlı yakın duraklar tek satırda gruplanır,
+  satırlar gerçek düğmedir, konum izni yoksa uyarı gösterilir. Durak detayında canlı veri
+  yokken tarife yedeği, son güncelleme/yenile satırı ve okunaklı duyurular var. `stopModal.js`
+  modüllere bölündü (`src/views/stopDetail/`, ayarlar, hesap, favori klasörleri, İSPARK).
+- **Faz 6 | Rota, Canlı Yolculuk ve Park & Ride.** Rota sonuç kartında bacak şeridi ve
+  "En uygun" rozeti, detayda canlı/tarife durumu. Canlı Yolculuk ve Park Et Devam Et panelleri
+  ortak bileşenlere ve tokenlara taşındı.
+- **Faz 7 | Otobüs, Raylı, Vapur, Kesinti, Ayarlar ve Hesap.** Listeler ortak bileşenleri ve
+  gerçek düğmeleri kullanır. Kesinti ekranı önem sırası, hat rozetleri ve kaynak süzgeci
+  kazandı; Ayarlar bölümlere ayrıldı ve bildirim durumunu gösterir; Hesap ekranında şifre
+  kuralı görünür, yerel silme onaylıdır. Marmaray istasyon listesi tek kaynakta toplandı.
+- **Faz 8 | Harita görsel dili.** Harita renkleri tokenlardan MapLibre'ye aktarılır; durak
+  kümeleri, mod iğneleri, seçim vurgusu, zoom eşikleri, pilot katmanlar ve harita lejantı iki
+  temada ve iki modda tutarlıdır.
+- **Faz 9 | Performans, PWA ve erişilebilirlik.** Paket bölündü, uygulama ilk boyamadan sonra
+  yüklenir, service worker sürümü derlemeden gelir; canlı güncellemede üstel geri çekilme var.
+  `role="button"` kaplar gerçek düğme oldu; başlık ve bölge düzeni, odak halkası, hareket
+  azaltma, canlı bölgeler ve küçük görünüm düzeltildi. `npm run test:a11y` axe taraması ve
+  tasarım sistemi belgesi eklendi.
 - **Faz 10 | Test, CI ve sürüm.**
   - `@playwright/test` ile e2e testleri (`npm run test:e2e`): kabuk ve sekmeler, gruplanmış
     duraktan durak detayı, rota planlayıcı, misafir kayıtlı yerler, çevrimdışı raylı şema.

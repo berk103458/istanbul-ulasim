@@ -6,7 +6,17 @@
 import { expect, test } from "@playwright/test";
 import { openApp, settle, trackPageErrors } from "./helpers.mjs";
 
-test.use({ serviceWorkers: "allow" });
+// context.route does not see the service worker's own fetches (map tiles are fetched by it), so
+// name resolution is limited to the local preview server: no request can reach a real host.
+test.use({
+  serviceWorkers: "allow",
+  launchOptions: {
+    args: [
+      "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
+    ],
+  },
+});
 
 const datasets = ["metro-ag", "rail-schematic", "rail-exits"];
 
