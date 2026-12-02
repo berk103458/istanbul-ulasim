@@ -14,7 +14,13 @@
     "capacitor:sync:before": "node scripts/sync-ios-version.mjs",
     "pretest": "npm run build",
     "test": "node tests/verify-all.mjs",
-    "test:a11y": "node tests/browser/a11y.mjs"
+    "test:a11y": "node tests/browser/a11y.mjs",
+    "test:e2e": "playwright test --project=e2e",
+    "test:visual": "playwright test --project=visual",
+    "test:visual:update": "playwright test --project=visual --update-snapshots",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

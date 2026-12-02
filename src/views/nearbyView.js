@@ -558,7 +558,7 @@ export function createNearbyView(S, mc, callbacks) {
       void callbacks.openStopBoard?.(st);
     });
 
-    let yakinHeaderHTML = "";
+    let yakinHeaderHTML;
     if (isRemote) {
       const areaLabel = remoteArea.ad || t("nearby.thisArea");
       yakinHeaderHTML = `
@@ -680,7 +680,7 @@ export function createNearbyView(S, mc, callbacks) {
           const h = mc.hedefDurak(hat, yon);
           S.ben = origBen;
 
-          let govde = "";
+          let govde;
           if (!h) {
             govde = `<div class="alt">${esc(t("nearby.noLocOrStop"))}</div>`;
           } else {
