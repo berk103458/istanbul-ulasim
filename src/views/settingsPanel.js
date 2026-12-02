@@ -11,7 +11,9 @@ import { appearanceOptions } from "../ui/appearance.js";
 import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
-import { esc } from "../ui/html.js";
+import { NotificationEngine } from "../engines/notificationEngine.js";
+import { esc, raw } from "../ui/html.js";
+import { sectionHeader, statusPill } from "../ui/components/index.js";
 import { summarizeOpenDataLayer } from "../map/mapController.js";
 import {
   backupCounts,
@@ -35,15 +37,15 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
 
     const badge = (status) => {
       if (status === "ok" || status === "healthy" || status === true) {
-        return `<span class="durum-rozet iyi">${esc(t("settings.statusOk"))}</span>`;
+        return `${statusPill({ kind: "canli", text: t("settings.statusOk") })}`;
       }
       if (status === "degraded" || status === "warn" || status === "fallback") {
-        return `<span class="durum-rozet uyari">${esc(t("settings.statusWarn"))}</span>`;
+        return `${statusPill({ kind: "uyari", text: t("settings.statusWarn") })}`;
       }
       if (status === "unconfigured") {
         return `<span class="durum-rozet soluk">${esc(t("settings.statusUnconfigured"))}</span>`;
       }
-      return `<span class="durum-rozet hata">${esc(t("settings.statusDown"))}</span>`;
+      return `${statusPill({ kind: "hata", text: t("settings.statusDown") })}`;
     };
 
     const rows = providers.map((p) => {
@@ -93,6 +95,67 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
     return (trigger?.textContent || "").trim() || "Pilot Katmanlar";
   }
 
+  /** Ayar bölümü: h3 başlık + içerik. */
+  function group(id, title, body, trailing) {
+    return `<section class="ayar-grup" data-ayar-grup="${id}" aria-label="${esc(title)}">${sectionHeader({ title, level: 3, trailing })}${body}</section>`;
+  }
+
+  const label = (id, text) => `<p class="ayar-etiket" id="${id}">${esc(text)}</p>`;
+
+  function notificationPermission() {
+    if (typeof Notification === "undefined") return "unsupported";
+    return ["granted", "denied"].includes(Notification.permission) ? Notification.permission : "default";
+  }
+
+  function renderNotificationsHTML() {
+    const permission = notificationPermission();
+    const pill = {
+      granted: statusPill({ kind: "canli", text: t("settings.notifGranted") }),
+      denied: statusPill({ kind: "hata", text: t("settings.notifDenied") }),
+      default: statusPill({ kind: "uyari", text: t("settings.notifDefault") }),
+      unsupported: statusPill({ kind: "bilgi", text: t("settings.notifUnsupported") }),
+    }[permission];
+    const watches = typeof NotificationEngine?.getWatches === "function" ? NotificationEngine.getWatches().length : 0;
+    const hint = permission === "denied" ? "settings.notifDeniedHint" : permission === "unsupported" ? "settings.notifUnsupportedHint" : "settings.notifDesc";
+    return `
+      <div class="katman-satir">
+        <div class="katman-bilgi">
+          <div class="katman-baslik">${iconSvg("alert", 16)} <span>${esc(t("settings.notifPermission"))}</span> ${pill}</div>
+          <div class="alt">${esc(t(hint))}</div>
+        </div>
+        ${permission === "default" ? `<button type="button" class="btn kucuk birincil" id="bildirimIzinBtn">${esc(t("settings.notifEnable"))}</button>` : ""}
+      </div>
+      <div class="katman-satir">
+        <div class="katman-bilgi">
+          <div class="alt" id="bildirimAlarmOzet">${esc(t("settings.notifWatches", { n: watches }))}</div>
+        </div>
+        ${watches ? `<button type="button" class="btn kucuk" id="bildirimTemizleBtn">${esc(t("settings.notifClear"))}</button>` : ""}
+      </div>`;
+  }
+
+  function bindNotifications() {
+    const box = document.querySelector("#bildirimKart");
+    const redraw = () => {
+      const current = document.querySelector("#bildirimKart");
+      if (!current) return;
+      current.innerHTML = renderNotificationsHTML();
+      bindNotifications();
+    };
+    box?.querySelector?.("#bildirimIzinBtn")?.addEventListener("click", async () => {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // izin penceresi açılamadı: durum olduğu gibi yeniden yazılır
+      }
+      redraw();
+    });
+    box?.querySelector?.("#bildirimTemizleBtn")?.addEventListener("click", () => {
+      NotificationEngine.clearWatches?.();
+      redraw();
+      callbacks.ciz?.(false);
+    });
+  }
+
   function openSettings(options = {}) {
     const tema = S.theme || "system";
     const stil = S.mapStyle || "standart";
@@ -111,37 +174,39 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
       </div>
 
-      ${places ? `<div class="places-shortcuts">
+      ${places ? group("hesap", t("settings.groupAccount"), `<div class="ayar-kisayol">
         <button type="button" class="btn" id="settingsAccount">${esc(t(callbacks.savedPlaces.hasSession ? "account.title" : "account.open"))}</button>
-        <button type="button" class="btn" id="settingsPlaces">${esc(t("places.title"))}</button>
-      </div>` : ""}
+        <button type="button" class="btn" id="settingsPlaces">${iconSvg("konum", 16)} ${esc(t("places.title"))}</button>
+      </div>`) : ""}
 
+      ${group("gorunum", t("settings.groupAppearance"), `
       <fieldset class="appearance-options settings-appearance">
         <legend>${esc(t("appearance.title"))}</legend>
         ${appearanceOptions("settings-theme", S.appearance?.theme || "a")}
       </fieldset>
 
-      <div class="baslik-satir"><h3>${esc(t("appearance.colorMode"))}</h3></div>
-      <div class="segment" id="temaSegment" role="group" aria-label="${esc(t("appearance.colorMode"))}">
+      ${label("ayarRenkModu", t("appearance.colorMode"))}
+      <div class="segment" id="temaSegment" role="group" aria-labelledby="ayarRenkModu">
         <button type="button" data-tema="system" class="${tema === "system" ? "aktif" : ""}" aria-pressed="${tema === "system" ? "true" : "false"}">${esc(t("settings.themeSystem"))}</button>
         <button type="button" data-tema="light" class="${tema === "light" ? "aktif" : ""}" aria-pressed="${tema === "light" ? "true" : "false"}">${iconSvg("sun", 15)} ${esc(t("settings.themeLight"))}</button>
         <button type="button" data-tema="dark" class="${tema === "dark" ? "aktif" : ""}" aria-pressed="${tema === "dark" ? "true" : "false"}">${iconSvg("moon", 15)} ${esc(t("settings.themeDark"))}</button>
       </div>
 
-      <div class="baslik-satir"><h3>${esc(t("settings.language"))}</h3></div>
-      <div class="segment" id="langSegment" role="group" aria-label="${esc(t("settings.language"))}">
-        <button type="button" data-lang="tr" class="${lang === "tr" ? "aktif" : ""}" aria-pressed="${lang === "tr" ? "true" : "false"}">Türkçe</button>
-        <button type="button" data-lang="en" class="${lang === "en" ? "aktif" : ""}" aria-pressed="${lang === "en" ? "true" : "false"}">English</button>
-      </div>
+      ${label("ayarDil", t("settings.language"))}
+      <div class="segment" id="langSegment" role="group" aria-labelledby="ayarDil">
+        <button type="button" data-lang="tr" lang="tr" class="${lang === "tr" ? "aktif" : ""}" aria-pressed="${lang === "tr" ? "true" : "false"}">Türkçe</button>
+        <button type="button" data-lang="en" lang="en" class="${lang === "en" ? "aktif" : ""}" aria-pressed="${lang === "en" ? "true" : "false"}">English</button>
+      </div>`)}
 
-      <div class="baslik-satir"><h3>${esc(t("settings.mapStyle"))}</h3></div>
-      <div class="segment" id="haritaStilSegment" role="group" aria-label="${esc(t("settings.mapStyle"))}">
+      ${group("harita", t("settings.groupMap"), `
+      ${label("ayarHaritaStil", t("settings.mapStyle"))}
+      <div class="segment" id="haritaStilSegment" role="group" aria-labelledby="ayarHaritaStil">
         <button type="button" data-stil="standart" class="${stil === "standart" ? "aktif" : ""}" aria-pressed="${stil === "standart" ? "true" : "false"}">${esc(t("settings.styleStandard"))}</button>
         <button type="button" data-stil="sade" class="${stil === "sade" ? "aktif" : ""}" aria-pressed="${stil === "sade" ? "true" : "false"}">${esc(t("settings.styleClean"))}</button>
         <button type="button" data-stil="osm" class="${stil === "osm" ? "aktif" : ""}" aria-pressed="${stil === "osm" ? "true" : "false"}">${esc(t("settings.styleOsm"))}</button>
       </div>
 
-      <div class="baslik-satir"><h3>${esc(t("settings.mapLayers"))}</h3></div>
+      ${label("ayarKatmanlar", t("settings.mapLayers"))}
       <div class="kart katman-kart" id="acikVeriKatmanKart">
         <div class="katman-satir">
           <div class="katman-bilgi">
@@ -166,26 +231,12 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
           <button type="button" class="btn kucuk" id="katmanPilotBtn" aria-haspopup="dialog">${esc(t("common.open"))}</button>
         </div>
         <div class="katman-atif" id="ibbAcikVeriAtif">${esc(t("settings.layerIbbAttribution"))}</div>
-      </div>
+      </div>`)}
 
-      <div class="baslik-satir"><h3>${esc(t("settings.providerHealth"))}</h3></div>
-      <div class="u-mb-10 kart" id="providerHealthBox">
-        ${renderHealthRows(null, null)}
-      </div>
+      ${group("bildirim", t("settings.groupNotifications"), `
+      <div class="kart katman-kart" id="bildirimKart">${renderNotificationsHTML()}</div>`)}
 
-      <div class="baslik-satir"><h3>${esc(t("settings.proxy"))}</h3></div>
-      <div class="u-mb-10 kart">
-        <label class="alt" for="proxyInput">${esc(t("settings.proxyHint"))}</label>
-        <div class="u-flex u-gap-8">
-          <input class="giris" id="proxyInput" type="url" placeholder="https://ornek.pages.dev" value="${esc(proxy)}">
-          <button type="button" class="btn" id="proxyKaydetBtn">${esc(t("common.save"))}</button>
-        </div>
-      </div>
-
-      <div class="baslik-satir">
-        <h3>${esc(t("settings.backupTitle"))}</h3>
-        <button type="button" class="btn kucuk" id="ayarKlasorYonetBtn">${iconSvg("folder", 14)} ${esc(t("favorites.manageFoldersBtn"))}</button>
-      </div>
+      ${group("yedek", t("settings.backupTitle"), `
       <div class="kart yedek-kart" id="favYedekKart">
         <div class="alt">${esc(t("settings.backupDesc"))}</div>
         <div class="alt" id="yedekOzet"><b class="u-ink">${esc(t("favorites.backupSummary", counts))}</b></div>
@@ -195,15 +246,31 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
           <input type="file" id="favYedekDosyaInput" class="sr-only" tabindex="-1" accept=".json,application/json" aria-label="${esc(t("settings.backupFileLabel"))}">
         </div>
         <div id="favYedekDurum" class="yedek-durum" role="status" aria-live="polite"></div>
-      </div>
+      </div>`, raw(`<button type="button" class="btn kucuk" id="ayarKlasorYonetBtn">${iconSvg("folder", 14)} ${esc(t("favorites.manageFoldersBtn"))}</button>`))}
 
+      ${group("depolama", t("settings.groupStorage"), `
       <button type="button" class="ayar-satir tik" id="cacheTemizleBtn">
         <span class="ayar-bilgi">
           <span class="ayar-baslik">${esc(t("settings.clearCache"))}</span>
           <span class="ayar-alt">${esc(t("settings.clearCacheDesc"))}</span>
         </span>
         <span class="btn kucuk" aria-hidden="true">${iconSvg("refresh", 14)} ${esc(t("common.clear"))}</span>
-      </button>
+      </button>`)}
+
+      ${group("gelismis", t("settings.groupAdvanced"), `
+      ${label("ayarSaglik", t("settings.providerHealth"))}
+      <div class="u-mb-10 kart" id="providerHealthBox" role="group" aria-labelledby="ayarSaglik">
+        ${renderHealthRows(null, null)}
+      </div>
+
+      ${label("ayarProxy", t("settings.proxy"))}
+      <div class="u-mb-10 kart">
+        <label class="alt" for="proxyInput">${esc(t("settings.proxyHint"))}</label>
+        <div class="u-flex u-gap-8">
+          <input class="giris" id="proxyInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://ornek.pages.dev" value="${esc(proxy)}">
+          <button type="button" class="btn" id="proxyKaydetBtn">${esc(t("common.save"))}</button>
+        </div>
+      </div>`)}
 
       <div class="u-mt-12 kart">
         <div class="bas">${esc(t("settings.version", { version: appPackage.version.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
@@ -215,6 +282,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
 
     document.querySelector("#settingsAccount")?.addEventListener("click", () => openAccount(openSettings));
     document.querySelector("#settingsPlaces")?.addEventListener("click", () => places.list(openSettings));
+    bindNotifications();
     document.querySelectorAll('input[name="settings-theme"]').forEach((input) => {
       input.addEventListener("change", () => callbacks.selectAppearance?.(input.value));
     });

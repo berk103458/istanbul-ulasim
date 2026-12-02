@@ -1,13 +1,13 @@
 @layer views {
 .offline-rail-screen {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--sp-3);
   color: var(--yazi);
 }
 
 .offline-rail-screen [data-rail-content] {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--sp-3);
   min-width: 0;
 }
 
@@ -26,7 +26,7 @@
 .offline-rail-screen .offline-rail-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0.75rem;
+  gap: var(--sp-3);
 }
 
 .offline-rail-screen .offline-rail-controls label {
@@ -36,14 +36,25 @@
   font-weight: 600;
 }
 
-.offline-rail-screen :is(select, button) {
-  min-height: 44px;
-  padding-inline: 0.625rem;
+/* Düğmeler ortak .btn / .cip görünümünü kullanır; yalnız yerel seçim kutusu burada biçimlenir. */
+.offline-rail-screen select {
+  min-height: var(--tap);
+  padding-inline: var(--sp-3);
   border: 1px solid var(--cizgi);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   background: var(--kart);
   color: inherit;
   font: inherit;
+}
+
+.offline-rail-screen .btn {
+  margin-bottom: 0;
+}
+
+.offline-rail-screen .rail-group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
 
 .offline-rail-screen select {
@@ -51,7 +62,7 @@
   font-weight: 400;
 }
 
-.offline-rail-screen :is(select, button):focus-visible {
+.offline-rail-screen select:focus-visible {
   outline: 2px solid var(--odak);
   outline-offset: 2px;
 }
@@ -71,10 +82,24 @@
 .offline-rail-screen .rail-schematic-stage {
   margin-block-start: 0.5rem;
   overflow: hidden;
-  border: 1px solid var(--cizgi);
-  border-radius: 0.5rem;
-  background: var(--offline-rail-surface);
+  border: 1px solid var(--rail-map-frame);
+  border-radius: var(--radius-sm);
+  background: var(--rail-map-bg);
 }
+
+/* Şema renkleri: SVG sunum özniteliklerini tasarım değişkenleriyle ez. */
+.rail-schematic-svg .rail-map-bg { fill: var(--rail-map-bg); }
+.rail-schematic-svg .rail-map-frame { stroke: var(--rail-map-frame); }
+.rail-schematic-svg .rail-map-ink { fill: var(--rail-map-ink); }
+.rail-schematic-svg .rail-map-muted { fill: var(--rail-map-muted); }
+.rail-schematic-svg .rail-map-water { fill: var(--rail-map-water); }
+.rail-schematic-svg .rail-map-water-line { stroke: var(--rail-map-water-line); }
+.rail-schematic-svg .rail-map-link { stroke: var(--rail-map-link); }
+.rail-schematic-svg .rail-map-link-dash { stroke: var(--rail-map-node); }
+.rail-schematic-svg .rail-map-dot { fill: var(--rail-map-node); }
+.rail-schematic-svg .rail-map-ring { stroke: var(--rail-map-ink); }
+.rail-schematic-svg .rail-map-label { fill: var(--rail-map-ink); stroke: var(--rail-map-bg); }
+.rail-schematic-svg .rail-node:focus-visible { outline: 2px solid var(--odak); outline-offset: 2px; }
 
 .offline-rail-screen .rail-schematic-svg {
   display: block;
@@ -93,9 +118,9 @@
 .offline-rail-screen .rail-guide-card {
   display: grid;
   gap: 0.625rem;
-  padding: 0.75rem;
+  padding: var(--sp-3);
   border: 1px solid var(--cizgi);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--kart);
 }
 

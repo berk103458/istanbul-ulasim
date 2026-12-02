@@ -25,11 +25,64 @@ test("kaynaklar ayrı listelenir, duyuru metni güvenle kaçışlanır ve ham za
   await view.refresh();
   const html = view.render(page, false);
   for (const source of Object.keys(healthy)) assert.match(html, new RegExp(`data-disruption-source="${source}"`));
-  assert.match(html, /11ÜS&quot;&amp; · &lt;b&gt;Hat&lt;\/b&gt;/);
+  // Hat kodu artık hat rozetinde, başlık ayrı satırda; ikisi de kaçışlı.
+  assert.match(html, /<span class="rozet" style="--line-color:[^"]*">11ÜS&quot;&amp;<\/span>/);
+  assert.match(html, /<h4>&lt;b&gt;Hat&lt;\/b&gt;<\/h4>/);
+  assert.doesNotMatch(html, /<h4>M5<\/h4>/);
   assert.match(html, /&lt;img src=x onerror=&quot;x\(\)&quot;&gt;/);
   assert.doesNotMatch(html, /<img|<b>|17:59|21:59/);
   assert.match(html, /Teknik arıza/);
   assert.match(html, /Sağ şerit kapalı/);
+});
+
+test("duyurular önem sırasına dizilir, tür rozeti alır ve kaynak çipleriyle süzülür", async () => {
+  const view = fixture(async () => ({
+    items: [
+      { source: "iett", lineCode: "500T", title: "500T", message: "Genel bilgilendirme", kind: "advisory" },
+      { source: "iett", lineCode: "34AS", title: "34AS", message: "Sefer yapılamıyor", kind: "cancellation" },
+      { source: "iett", lineCode: "15F", title: "15F", message: "Güzergâh değişti", kind: "reroute" },
+      { source: "tkm", title: "Kaza", message: "Sol şerit kapalı", kind: "traffic" },
+    ],
+    sources: healthy,
+  }));
+  await view.refresh();
+  const all = view.render(page, false);
+  const order = ["Sefer yapılamıyor", "Güzergâh değişti", "Genel bilgilendirme"].map((text) => all.indexOf(text));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), "iptal → güzergâh → duyuru sırası");
+  assert.match(all, /data-disruption-kind="cancellation" data-severity="high"/);
+  assert.match(all, /data-disruption-kind="reroute" data-severity="medium"/);
+  assert.match(all, /data-disruption-kind="advisory" data-severity="low"/);
+  assert.match(all, /durum-rozet hata">Sefer iptali</);
+  assert.match(all, /durum-rozet uyari">Trafik olayı</);
+  assert.match(all, /role="group" aria-label="Duyuruları türe göre süz"/);
+  assert.match(all, /<button type="button" class="cip aktif" aria-pressed="true" data-disruption-filter="all">Tümü \(4\)<\/button>/);
+  assert.match(all, /aria-pressed="false" data-disruption-filter="iett">Otobüs \(3\)<\/button>/);
+  assert.match(all, /data-disruption-filter="metro">Raylı \(0\)<\/button>/);
+  assert.match(all, /data-disruption-filter="tkm">Trafik \(1\)<\/button>/);
+  // Durum satırı (canlı bölgeye kopyalanan metin) süzgeçten bağımsızdır ve sonuçlardan önce gelir.
+  assert.ok(all.indexOf("data-disruption-status") < all.indexOf("data-disruption-filter"));
+
+  view.setFilter("tkm");
+  const traffic = view.render(page, false);
+  assert.match(traffic, /data-disruption-source="tkm"/);
+  assert.doesNotMatch(traffic, /data-disruption-source="iett"|Sefer yapılamıyor/);
+  assert.match(traffic, /Duyuru sayısı 4/);
+  assert.match(traffic, /aria-pressed="true" data-disruption-filter="tkm"/);
+
+  view.setFilter("metro");
+  const none = view.render(page, false);
+  assert.doesNotMatch(none, /data-disruption-source=/);
+  assert.match(none, /class="bos"><div>Bu filtreyle eşleşen duyuru yok\.<\/div>/);
+  assert.match(none, /<button type="button" class="btn kucuk" data-disruption-filter="all">Tümünü göster<\/button>/);
+
+  view.setFilter("<script>");
+  assert.equal(view.getFilter(), "all");
+});
+
+test("duyuru yokken süzgeç çipleri gösterilmez", async () => {
+  const view = fixture(async () => ({ items: [], sources: healthy }));
+  await view.refresh();
+  assert.doesNotMatch(view.render(page, false), /data-disruption-filter/);
 });
 
 test("kısmi kaynak hatası eldeki kayıtları korur ve boş sonuçtan ayrılır", async () => {

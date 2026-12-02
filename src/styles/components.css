@@ -49,6 +49,8 @@
 /* ---------------- Disruption and Night Transport ---------------- */
 .disruption-panel {
   display: grid;
+  /* Kaydırılabilir çip satırı sütunu genişletmesin. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   overflow-wrap: anywhere;
 }
@@ -90,9 +92,31 @@
   background: var(--kart);
 }
 
-.disruption-kind {
-  color: var(--soluk);
-  font-size: var(--fs-sm);
+.disruption-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.disruption-card[data-severity] {
+  border-left-width: 4px;
+}
+
+.disruption-card[data-severity="high"] {
+  border-left-color: var(--hata);
+}
+
+.disruption-card[data-severity="medium"] {
+  border-left-color: var(--uyari);
+}
+
+.disruption-filters {
+  margin: 0;
+}
+
+.disruption-panel h4 {
+  font-size: var(--fs-md);
 }
 
 .disruption-panel .disruption-warning {
@@ -786,6 +810,56 @@ ol.duraklar li.aktif {
 ol.duraklar li.aktif::before {
   background: var(--vurgu);
   transform: translateY(-50%) scale(1.18);
+}
+
+/* Satırın tamamı gerçek <button>: dolguyu li yerine düğme taşır (Faz 7). */
+ol.duraklar li.durak-satir {
+  padding: 0 var(--sp-2) 0 0;
+}
+
+ol.duraklar .durak-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) 18px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  appearance: none;
+}
+
+ol.duraklar li.arada .durak-btn {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding-left: 26px;
+}
+
+ol.duraklar li.arada::before {
+  width: 7px;
+  height: 7px;
+  left: -14px;
+  border-width: 2px;
+  opacity: 0.6;
+}
+
+.durak-araclar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.durak-araclar:empty {
+  display: none;
 }
 
 .arac-cip {

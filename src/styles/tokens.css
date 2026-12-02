@@ -122,8 +122,10 @@
     --mod-wifi: #0284c7;
     --map-pin-shadow: 0 3px 10px #0f172a47;
     --map-feature-shadow: 0 4px 12px #0f172a4d;
-    /* Çevrimdışı raylı ekranı: seçili istasyon zemini (eski görünüm korunuyor). */
-    --offline-rail-surface: #f8fafc;
+    /* Raylı şema (SVG): hat renkleri açık zemin için seçildiğinden şema her modda
+       açık "kâğıt" üzerinde çizilir; yalnız Tema B krem kâğıda geçer.
+       --rail-map-* değerleri tema bloklarında (Tema A / Tema B — açık) tanımlıdır. */
+    --offline-rail-surface: var(--rail-map-bg);
   }
 
   /* ---------- Anlamsal renkler ----------
@@ -168,6 +170,14 @@
 
   /* Tema A — açık */
   :where(:root, [data-theme="a"]) {
+    --rail-map-bg: #f8fafc;
+    --rail-map-ink: #0f172a;
+    --rail-map-muted: #475569;
+    --rail-map-frame: #cbd5e1;
+    --rail-map-node: #ffffff;
+    --rail-map-link: #334155;
+    --rail-map-water: #dbeafe;
+    --rail-map-water-line: #bfdbfe;
     --color-bg: #fcfdfd;
     --color-surface: #fff;
     --color-surface-2: #edf2f6;
@@ -202,6 +212,14 @@
 
   /* Tema B — açık */
   :where([data-theme="b"]) {
+    --rail-map-bg: #fffbf0;
+    --rail-map-ink: #19343a;
+    --rail-map-muted: #50635f;
+    --rail-map-frame: #d7cbb4;
+    --rail-map-node: #fffbf0;
+    --rail-map-link: #123a47;
+    --rail-map-water: #d3e3e2;
+    --rail-map-water-line: #adcbd0;
     --color-bg: #faf5e8;
     --color-surface: #fffbf0;
     --color-surface-2: #f1e9d8;

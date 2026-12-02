@@ -127,10 +127,21 @@ export function createStopModal(S, mc, callbacks = {}) {
     }
   });
 
+  // İç içe yerel <dialog> (ör. hesap silme onayı) açıkken Esc ve odak tuzağı tarayıcıya bırakılır.
+  // (Odak tarayıcı arayüzüne/gövdeye geçebildiği için hedef öğeye değil açık dialoga bakılır.)
+  const nativeDialogOpen = (el) => {
+    try {
+      return Boolean(el?.querySelector?.("dialog[open]"));
+    } catch {
+      return false;
+    }
+  };
+
   // Escape key & Tab focus trap while modal is open
   document.addEventListener("keydown", (e) => {
     const el = modalEl();
     if (!el || el.hasAttribute("hidden")) return;
+    if (nativeDialogOpen(el)) return;
 
     if (e.key === "Escape") {
       e.preventDefault();
@@ -172,6 +183,7 @@ export function createStopModal(S, mc, callbacks = {}) {
   document.addEventListener("focusin", (e) => {
     const el = modalEl();
     if (!el || el.hasAttribute("hidden")) return;
+    if (nativeDialogOpen(el)) return;
     const dialog = el.querySelector?.(".alt-modal-kutu");
     if (!dialog || dialog.contains?.(e.target)) return;
     const focusables = getFocusable(dialog);
