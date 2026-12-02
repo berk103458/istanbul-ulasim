@@ -1526,5 +1526,25 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
   background: var(--status-bg);
   color: var(--status-ink);
 }
+
+/* ---------------- Faz 7: Ayarlar bölümleri ---------------- */
+.ayar-grup > .baslik-satir { margin-top: 0; }
+.ayar-grup > .baslik-satir h3 { font-size: var(--fs-lg); }
+.ayar-grup + .ayar-grup { padding-top: var(--sp-5); border-top: 1px solid var(--cizgi); }
+.ayar-etiket {
+  margin: var(--sp-4) 0 var(--sp-2);
+  color: var(--soluk);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.ayar-grup .settings-appearance { margin-bottom: 0; }
+.ayar-grup .settings-appearance legend {
+  padding-bottom: var(--sp-2);
+  color: var(--soluk);
+  font: 600 var(--fs-sm)/1.3 var(--font);
+}
+.ayar-kisayol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.ayar-kisayol .btn { margin: 0; justify-content: center; }
+.ayar-grup .ayar-satir { margin-bottom: 0; }
 /* faz7-end */
 }
