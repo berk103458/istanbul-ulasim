@@ -9,6 +9,8 @@ const ALLOWED_HOSTS = new Set([
   "www.sehirhatlari.istanbul",
   "tkmservices.ibb.gov.tr",
   "api.transitous.org",
+  // Havalimanı canlı hava gözlemi (METAR): hava teması için.
+  "aviationweather.gov",
 ]);
 
 const DEFAULT_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/5.0";
@@ -42,6 +44,7 @@ export function getCacheTtlSeconds(url, body = "") {
   if (lower.includes("getduyurular") || bodyStr.includes("GetDuyurular")) return 180;
   if (lower.includes("ispark/park")) return 120;
   if (lower.includes("sehirhatlari.istanbul")) return 600;
+  if (lower.includes("aviationweather.gov")) return 300;
   if (
     lower.includes("gethat_json") ||
     bodyStr.includes("GetHat_json") ||

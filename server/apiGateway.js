@@ -27,6 +27,7 @@ export class ApiGateway {
     if (u.includes("sehirhatlari.istanbul")) return "sehirhatlari";
     if (u.includes("ispark")) return "ispark";
     if (u.includes("transitous.org")) return "transitous";
+    if (u.includes("aviationweather.gov")) return "metar";
     if (u.includes("googleapis.com")) return "google";
     return "other";
   }

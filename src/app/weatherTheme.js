@@ -4,6 +4,10 @@
 import {
   WEATHER_KINDS, WEATHER_LOOK, WEATHER_LABEL, WEATHER_NOTE, fetchWeather, weatherIsDark, WEATHER_TTL_MS, ISTANBUL_CENTER,
 } from "../core/weather.js";
+import {
+  fetchMetar, nearestMetar, combineWeather, RADAR_INDEX_URL, RADAR_WINDOW, radarTile, radarFromPixels, applyRadar,
+} from "../core/weatherLive.js";
+import { Bridge, DEFAULT_PROXY_BASE } from "../core/bridge.js";
 import { getLang } from "../i18n/index.js";
 
 const PREF_KEY = "havaTema";
@@ -31,6 +35,55 @@ export function readWeatherPreference(storage = globalThis.localStorage) {
 export function weatherOverride(search = globalThis.location?.search || "") {
   const kind = new URLSearchParams(search).get("weather");
   return WEATHER_KINDS.includes(kind) ? kind : null;
+}
+
+// Radar karesindeki konum penceresini okur. Hata/eski kare/desteklenmeyen tarayıcı → null.
+let radarIndex = null;
+async function readRadar(point) {
+  try {
+    if (typeof createImageBitmap !== "function") return null;
+    const fresh = radarIndex && Date.now() - radarIndex.at < 5 * 60 * 1000;
+    if (!fresh) {
+      const res = await fetchWithTimeout(RADAR_INDEX_URL);
+      radarIndex = { at: Date.now(), json: await res.json() };
+    }
+    const tile = radarTile(radarIndex.json, point);
+    if (!tile) return null;
+    const img = await createImageBitmap(await (await fetchWithTimeout(tile.url)).blob());
+    const r = RADAR_WINDOW;
+    const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement("canvas"), { width: 256, height: 256 });
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    img.close?.();
+    const x = Math.max(0, Math.min(256 - (2 * r + 1), tile.px - r));
+    const y = Math.max(0, Math.min(256 - (2 * r + 1), tile.py - r));
+    return radarFromPixels(ctx.getImageData(x, y, 2 * r + 1, 2 * r + 1).data);
+  } catch {
+    return null;
+  }
+}
+
+// METAR doğrudan Cloudflare proxy'sinden (Türkiye proxy'sinin izin listesine bağlı kalmasın).
+async function viaEdgeProxy({ url, timeoutMs }) {
+  const base = Bridge.runtime === "capacitor" ? DEFAULT_PROXY_BASE : "";
+  const res = await fetchWithTimeout(`${base}/api/proxy`, timeoutMs, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, method: "GET" }),
+  });
+  return { status: res.status, text: await res.text() };
+}
+
+async function fetchWithTimeout(url, ms = 8000, init = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { ...init, signal: ctrl.signal });
+    if (!res.ok) throw new Error(String(res.status));
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function createWeatherTheme({ root = document.documentElement, onChange = () => {}, getLocation = () => null } = {}) {
@@ -92,7 +145,16 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
     const here = getLocation();
     const point = here && Number.isFinite(here.lat) && Number.isFinite(here.lon) ? here : ISTANBUL_CENTER;
     lastPoint = point;
-    const live = navigator.onLine === false ? null : await fetchWeather({ point });
+    let live = null;
+    if (navigator.onLine !== false) {
+      // Model + havalimanı canlı gözlemi paralel; biri düşerse diğeriyle devam.
+      const [model, metars, radar] = await Promise.all([
+        fetchWeather({ point }),
+        fetchMetar({ httpImpl: viaEdgeProxy }),
+        readRadar(point),
+      ]);
+      live = applyRadar(combineWeather(model, nearestMetar(metars, point)), radar);
+    }
     if (override) {
       data = { kind: override, isDay: override !== "night", temp: live?.temp ?? null, lodos: override === "storm" };
     } else {

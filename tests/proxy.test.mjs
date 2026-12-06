@@ -17,6 +17,7 @@ const ALLOWED_HOSTS = [
   "www.sehirhatlari.istanbul",
   "tkmservices.ibb.gov.tr",
   "api.transitous.org",
+  "aviationweather.gov",
 ];
 
 const CORS = {
