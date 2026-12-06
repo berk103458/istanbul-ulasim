@@ -27,7 +27,6 @@ import { createPwaInstall, syncThemeMeta } from "./pwa.js";
 import { createSettings } from "./settings.js";
 import { bindViewEvents } from "./viewEvents.js";
 import { createViews } from "./views.js";
-import { createWeatherTheme } from "./weatherTheme.js";
 
 export async function bootstrap() {
   perfMark("app:bootstrap-start");
@@ -180,16 +179,18 @@ export async function bootstrap() {
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
-  // Hava teması en son: veri gelmezse uygulama normal temada kalır.
-  weather = createWeatherTheme({
-    onChange() {
-      appearance.refresh();
-      const root = document.documentElement;
-      mc.onThemeChange({ theme: root.dataset.theme, colorMode: root.dataset.colorMode });
-    },
-  });
-  callbacks.weatherTheme = weather;
-  weather.start();
+  // Hava teması en son ve ayrı parça olarak: veri gelmezse uygulama normal temada kalır.
+  void import("./weatherTheme.js").then(({ createWeatherTheme }) => {
+    weather = createWeatherTheme({
+      onChange() {
+        appearance.refresh();
+        const root = document.documentElement;
+        mc.onThemeChange({ theme: root.dataset.theme, colorMode: root.dataset.colorMode });
+      },
+    });
+    callbacks.weatherTheme = weather;
+    weather.start();
+  }).catch(() => {});
   warmUpViews(views);
 }
 
