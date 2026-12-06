@@ -84,8 +84,11 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
       (note ? `<p class="hava-not" aria-hidden="true">${note}</p>` : "");
   }
 
+  // Otomatik testlerde (e2e, görsel regresyon) canlı hava temayı değiştirmesin; ?weather= yine çalışır.
+  const automated = Boolean(globalThis.navigator?.webdriver) && !override;
+
   async function refresh() {
-    if (!enabled) return;
+    if (!enabled || automated) return;
     const live = navigator.onLine === false ? null : await fetchWeather();
     if (override) {
       data = { kind: override, isDay: override !== "night", temp: live?.temp ?? null, lodos: override === "storm" };
