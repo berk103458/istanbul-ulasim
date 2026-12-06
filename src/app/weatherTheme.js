@@ -2,7 +2,7 @@
 // html[data-weather] + html[data-wx] → src/styles/weather.css renkleri, yazıları ve imzaları;
 // altlık boyası src/map/basemapStyle.js içinde havaya göre seçilir. Hat renkleri değişmez.
 import {
-  WEATHER_KINDS, WEATHER_LOOK, WEATHER_LABEL, WEATHER_NOTE, fetchWeather, weatherIsDark, WEATHER_TTL_MS,
+  WEATHER_KINDS, WEATHER_LOOK, WEATHER_LABEL, WEATHER_NOTE, fetchWeather, weatherIsDark, WEATHER_TTL_MS, ISTANBUL_CENTER,
 } from "../core/weather.js";
 import { getLang } from "../i18n/index.js";
 
@@ -33,7 +33,7 @@ export function weatherOverride(search = globalThis.location?.search || "") {
   return WEATHER_KINDS.includes(kind) ? kind : null;
 }
 
-export function createWeatherTheme({ root = document.documentElement, onChange = () => {} } = {}) {
+export function createWeatherTheme({ root = document.documentElement, onChange = () => {}, getLocation = () => null } = {}) {
   let enabled = readWeatherPreference();
   let data = null;
   let timer = null;
@@ -76,7 +76,7 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
     const temp = Number.isFinite(data.temp) ? `${data.temp}°` : "";
     const note = WEATHER_NOTE[lang][kind] || "";
     el.dataset.kind = kind;
-    el.setAttribute("aria-label", [lang === "en" ? "Istanbul weather" : "İstanbul hava durumu", temp, label, note].filter(Boolean).join(", "));
+    el.setAttribute("aria-label", [lang === "en" ? "Weather here" : "Bulunduğun yerde hava", temp, label, note].filter(Boolean).join(", "));
     el.innerHTML =
       `<div class="hava-satir" aria-hidden="true"><svg class="wxi wxi-${kind}" width="22" height="22" viewBox="0 0 24 24">${WEATHER_ICON[kind]}</svg>` +
       (temp ? `<span class="hava-derece">${temp}</span>` : "") +
@@ -89,13 +89,25 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
 
   async function refresh() {
     if (!enabled || automated) return;
-    const live = navigator.onLine === false ? null : await fetchWeather();
+    const here = getLocation();
+    const point = here && Number.isFinite(here.lat) && Number.isFinite(here.lon) ? here : ISTANBUL_CENTER;
+    lastPoint = point;
+    const live = navigator.onLine === false ? null : await fetchWeather({ point });
     if (override) {
       data = { kind: override, isDay: override !== "night", temp: live?.temp ?? null, lodos: override === "storm" };
     } else {
       data = live;
     }
     render();
+  }
+
+  let lastPoint = null;
+  // Konum ~2 km'den fazla değişince hemen yeniden çek (önbellek anahtarı konuma bağlı).
+  function locationChanged() {
+    const here = getLocation();
+    if (!here || !enabled) return;
+    if (lastPoint && Math.abs(here.lat - lastPoint.lat) < 0.02 && Math.abs(here.lon - lastPoint.lon) < 0.02) return;
+    refresh();
   }
 
   function schedule() {
@@ -105,6 +117,7 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
 
   return {
     isDark,
+    locationChanged,
     isEnabled: () => enabled,
     current: () => (enabled ? data : null),
     start() {
@@ -113,6 +126,7 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
       refresh();
       schedule();
       window.addEventListener("online", refresh);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
     },
     setEnabled(next) {
       enabled = Boolean(next);

@@ -64,13 +64,40 @@ test("hava verisi önbelleğe alınır, hata sessizce null döner", async () => 
   assert.equal(a.kind, "snow");
   assert.deepEqual(a, b);
   assert.equal(calls, 1);
-  await fetchWeather({ fetchImpl, storage, now: 1_000 + 31 * 60_000 });
-  assert.equal(calls, 2);
+  await fetchWeather({ fetchImpl, storage, now: 1_000 + 11 * 60_000 });
+  assert.equal(calls, 2, "10 dakikadan eski önbellek yenilenir");
 
   const failing = await fetchWeather({ fetchImpl: async () => { throw new Error("çevrimdışı"); }, storage: memoryStorage() });
   assert.equal(failing, null);
   const bad = await fetchWeather({ fetchImpl: async () => ({ ok: false }), storage: memoryStorage() });
   assert.equal(bad, null);
+});
+
+test("hava kullanıcının konumuna göre çekilir; konum değişince önbellek kullanılmaz", async () => {
+  const storage = memoryStorage();
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    return { ok: true, json: async () => ({ current: { temperature_2m: 12, weather_code: 3, is_day: 1 } }) };
+  };
+  await fetchWeather({ fetchImpl, storage, now: 0, point: { lat: 40.98765, lon: 29.02811 } });
+  assert.match(urls[0], /latitude=40\.99&longitude=29\.03/, "konum ~1 km'ye yuvarlanır");
+  await fetchWeather({ fetchImpl, storage, now: 1000, point: { lat: 40.9881, lon: 29.0279 } });
+  assert.equal(urls.length, 1, "aynı bölge önbellekten");
+  await fetchWeather({ fetchImpl, storage, now: 2000, point: { lat: 41.1, lon: 29.05 } });
+  assert.equal(urls.length, 2, "başka bölge yeniden çekilir");
+  assert.match(urls[1], /current=[^&]*precipitation/);
+});
+
+test("o an ölçülen yağış, gecikmeli bulut kodunu ezer", () => {
+  const base = { temperature_2m: 9, weather_code: 3, is_day: 1, wind_gusts_10m: 20 };
+  assert.equal(parseOpenMeteo({ current: { ...base, rain: 0.4 } }).kind, "rain");
+  assert.equal(parseOpenMeteo({ current: { ...base, showers: 0.2 } }).kind, "rain");
+  assert.equal(parseOpenMeteo({ current: { ...base, precipitation: 0.3 } }).kind, "rain");
+  assert.equal(parseOpenMeteo({ current: { ...base, snowfall: 0.5, temperature_2m: -1 } }).kind, "snow");
+  assert.equal(parseOpenMeteo({ current: { ...base, rain: 0.05 } }).kind, "cloudy", "iz yağış bulutlu kalır");
+  assert.equal(parseOpenMeteo({ current: { ...base, rain: 1, wind_gusts_10m: 70 } }).kind, "storm");
+  assert.equal(parseOpenMeteo({ current: { ...base, is_day: 0, rain: 0.5 } }).kind, "rain");
 });
 
 test("?weather= test parametresi ve kalıcı ayar", () => {
