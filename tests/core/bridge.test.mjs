@@ -257,7 +257,7 @@ test("Bridge.saveFile still rejects invalid args on iOS and Android", async () =
 
 // ---- Bridge.http: yapılandırılmış ağ hataları, yerel proxy yedeği, proxy mandalı ----
 
-const PAGES_PROXY = "https://istanbul-ulasim.pages.dev/api/proxy";
+const PAGES_PROXY = "https://istanbululasim.org/api/proxy";
 const IETT_URL = "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx";
 
 function stubFetch(t, impl) {
@@ -543,5 +543,5 @@ test("Bridge.http Capacitor: doğrudan istek düşerse önce Türkiye proxy'si, 
   assert.deepEqual(seen, ["https://tr.example/api/proxy"]);
   trUp = false;
   await Bridge.http({ url: "https://api.ibb.gov.tr/ispark/Park" });
-  assert.deepEqual(seen.slice(1), ["https://tr.example/api/proxy", "https://istanbul-ulasim.pages.dev/api/proxy"]);
+  assert.deepEqual(seen.slice(1), ["https://tr.example/api/proxy", "https://istanbululasim.org/api/proxy"]);
 });
