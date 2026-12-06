@@ -3,7 +3,9 @@
 // altlık boyası src/map/basemapStyle.js içinde havaya göre seçilir. Hat renkleri değişmez.
 import {
   WEATHER_KINDS, WEATHER_LOOK, WEATHER_LABEL, WEATHER_NOTE, fetchWeather, weatherIsDark, WEATHER_TTL_MS, ISTANBUL_CENTER,
+  fetchMetar, nearestMetar, combineWeather,
 } from "../core/weather.js";
+import { Bridge } from "../core/bridge.js";
 import { getLang } from "../i18n/index.js";
 
 const PREF_KEY = "havaTema";
@@ -92,7 +94,15 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
     const here = getLocation();
     const point = here && Number.isFinite(here.lat) && Number.isFinite(here.lon) ? here : ISTANBUL_CENTER;
     lastPoint = point;
-    const live = navigator.onLine === false ? null : await fetchWeather({ point });
+    let live = null;
+    if (navigator.onLine !== false) {
+      // Model + havalimanı canlı gözlemi paralel; biri düşerse diğeriyle devam.
+      const [model, metars] = await Promise.all([
+        fetchWeather({ point }),
+        fetchMetar({ httpImpl: (req) => Bridge.http(req) }),
+      ]);
+      live = combineWeather(model, nearestMetar(metars, point));
+    }
     if (override) {
       data = { kind: override, isDay: override !== "night", temp: live?.temp ?? null, lodos: override === "storm" };
     } else {

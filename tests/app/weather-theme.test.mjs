@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   WEATHER_KINDS, WEATHER_LOOK, kindFromWmo, parseOpenMeteo, fetchWeather, weatherMapPalette, weatherIsDark, isLodos,
+  kindFromMetar, nearestMetar, combineWeather, fetchMetar, METAR_URL,
 } from "../../src/core/weather.js";
 import { weatherOverride, readWeatherPreference, WEATHER_ICON } from "../../src/app/weatherTheme.js";
 
@@ -98,6 +99,51 @@ test("o an ölçülen yağış, gecikmeli bulut kodunu ezer", () => {
   assert.equal(parseOpenMeteo({ current: { ...base, rain: 0.05 } }).kind, "cloudy", "iz yağış bulutlu kalır");
   assert.equal(parseOpenMeteo({ current: { ...base, rain: 1, wind_gusts_10m: 70 } }).kind, "storm");
   assert.equal(parseOpenMeteo({ current: { ...base, is_day: 0, rain: 0.5 } }).kind, "rain");
+});
+
+test("METAR hava grubu türe çevrilir", () => {
+  assert.equal(kindFromMetar("-SHRA"), "rain");
+  assert.equal(kindFromMetar("SHRA"), "rain");
+  assert.equal(kindFromMetar("-DZ BR"), "rain");
+  assert.equal(kindFromMetar("TSRA"), "storm");
+  assert.equal(kindFromMetar("-RASN"), "snow");
+  assert.equal(kindFromMetar("FG"), "fog");
+  assert.equal(kindFromMetar("BR"), null);
+  assert.equal(kindFromMetar("VCSH"), null, "civardaki sağanak sayılmaz");
+  assert.equal(kindFromMetar(undefined), null);
+});
+
+test("canlı gözlem: en yakın taze istasyon modeli ezer", () => {
+  const now = 1_800_000_000_000;
+  const obs = (icaoId, wxString, ago = 10) => ({ icaoId, wxString, temp: 3, wspd: 10, obsTime: (now - ago * 60_000) / 1000 });
+  const list = [obs("LTBA", "-SHRA"), obs("LTFJ", null), obs("LTFM", "SHRA", 200)];
+  const bakirkoy = { lat: 40.98, lon: 28.87 };
+  assert.equal(nearestMetar(list, bakirkoy, now).icaoId, "LTBA");
+  assert.equal(nearestMetar(list, { lat: 41.25, lon: 28.75 }, now)?.icaoId, "LTBA", "eski rapor atlanır");
+  assert.equal(nearestMetar(list, { lat: 39.9, lon: 32.85 }, now), null, "uzak istasyon yok");
+
+  const model = { kind: "cloudy", isDay: true, temp: 5, lodos: false, code: 3 };
+  const wet = combineWeather(model, nearestMetar(list, bakirkoy, now));
+  assert.equal(wet.kind, "rain");
+  assert.equal(wet.temp, 3, "ölçülen sıcaklık");
+  assert.equal(combineWeather(model, obs("LTFJ", null)).kind, "cloudy", "gözlem olay yok derse model kalır");
+  assert.equal(combineWeather({ ...model, kind: "rain" }, obs("LTFJ", "FG")).kind, "rain");
+  assert.equal(combineWeather(model, { ...obs("LTBA", "RA"), wgst: 40 }).kind, "storm", "40 kt hamle fırtına");
+  assert.deepEqual(combineWeather(model, null), model);
+  assert.equal(combineWeather(null, obs("LTBA", "SHRA")).kind, "rain", "model düşse de gözlem yeter");
+  assert.equal(combineWeather(null, null), null);
+});
+
+test("METAR proxy üzerinden çekilir ve 5 dk önbelleğe alınır", async () => {
+  const storage = memoryStorage();
+  const calls = [];
+  const httpImpl = async (req) => { calls.push(req.url); return { status: 200, text: JSON.stringify([{ icaoId: "LTBA" }]) }; };
+  assert.deepEqual(await fetchMetar({ httpImpl, storage, now: 0 }), [{ icaoId: "LTBA" }]);
+  await fetchMetar({ httpImpl, storage, now: 60_000 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0], METAR_URL);
+  assert.equal(await fetchMetar({ httpImpl: async () => ({ status: 502, text: "" }), storage: memoryStorage() }), null);
+  assert.equal(await fetchMetar({ httpImpl: async () => { throw new Error("x"); }, storage: memoryStorage() }), null);
 });
 
 test("?weather= test parametresi ve kalıcı ayar", () => {
