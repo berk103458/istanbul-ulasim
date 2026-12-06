@@ -3,9 +3,10 @@
 // altlık boyası src/map/basemapStyle.js içinde havaya göre seçilir. Hat renkleri değişmez.
 import {
   WEATHER_KINDS, WEATHER_LOOK, WEATHER_LABEL, WEATHER_NOTE, fetchWeather, weatherIsDark, WEATHER_TTL_MS, ISTANBUL_CENTER,
-  fetchMetar, nearestMetar, combineWeather,
-  RADAR_INDEX_URL, RADAR_WINDOW, radarTile, radarFromPixels, applyRadar,
 } from "../core/weather.js";
+import {
+  fetchMetar, nearestMetar, combineWeather, RADAR_INDEX_URL, RADAR_WINDOW, radarTile, radarFromPixels, applyRadar,
+} from "../core/weatherLive.js";
 import { Bridge, DEFAULT_PROXY_BASE } from "../core/bridge.js";
 import { getLang } from "../i18n/index.js";
 

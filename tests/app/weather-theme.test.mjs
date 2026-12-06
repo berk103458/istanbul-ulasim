@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   WEATHER_KINDS, WEATHER_LOOK, kindFromWmo, parseOpenMeteo, fetchWeather, weatherMapPalette, weatherIsDark, isLodos,
-  kindFromMetar, nearestMetar, combineWeather, fetchMetar, METAR_URL,
-  radarTile, radarFromPixels, applyRadar,
 } from "../../src/core/weather.js";
+import {
+  kindFromMetar, nearestMetar, combineWeather, fetchMetar, METAR_URL, radarTile, radarFromPixels, applyRadar,
+} from "../../src/core/weatherLive.js";
 import { weatherOverride, readWeatherPreference, WEATHER_ICON } from "../../src/app/weatherTheme.js";
 
 test("WMO kodu → hava teması", () => {
