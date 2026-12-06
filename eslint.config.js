@@ -33,7 +33,7 @@ export default [
     // Application code runs in the browser, in Capacitor web views and (the engines) in Node tests.
     files: ["src/**/*.js"],
     languageOptions: {
-      globals: { ...globals.browser, ...globals.worker, __APP_VERSION__: "readonly", Capacitor: "readonly" },
+      globals: { ...globals.browser, ...globals.worker, __APP_VERSION__: "readonly", __TR_PROXY_BASE__: "readonly", Capacitor: "readonly" },
     },
   },
   {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 
-const { Bridge, hostHealth } = await import("../../src/core/bridge.js");
+const { Bridge, hostHealth, setTrProxyBase, trProxyState } = await import("../../src/core/bridge.js");
 
 // Sunucu sağlık durumu modül düzeyindedir: bir testin işaretlediği kapalı sunucu ötekine sızmasın.
-beforeEach(() => hostHealth(true));
+beforeEach(() => { hostHealth(true); setTrProxyBase(""); });
 
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0";
 
@@ -457,4 +457,91 @@ test("Bridge.http proxy sırası: tek sunucu yuvaların hepsini tutamaz; sırada
   const results = await Promise.all(ibbCalls);
   assert.equal(sent.filter((u) => u.includes("api.ibb")).length, 3, "kapandıktan sonra sıradakiler gönderilmedi");
   assert.ok(results.slice(3).every((r) => r?.hostDown), "sıradakiler beklemeden 'servis yanıt vermiyor' hatası aldı");
+});
+
+test("Bridge.http web: canlı veri önce Türkiye proxy'sinden istenir; o yanıt verirse Cloudflare'e gidilmez", async (t) => {
+  const origWin = globalThis.window;
+  globalThis.window = {};
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; setTrProxyBase(""); if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; });
+  setTrProxyBase("https://tr.example/");
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    return { status: 200, headers: new Headers(), text: async () => "<ok/>" };
+  };
+  const res = await Bridge.http({ url: "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetLines" });
+  assert.equal(res.status, 200);
+  assert.deepEqual(seen, ["https://tr.example/api/proxy"]);
+});
+
+test("Bridge.http web: Türkiye proxy'sine ulaşılamazsa Cloudflare proxy'sine düşer ve bir süre onu kullanır", async (t) => {
+  const origWin = globalThis.window;
+  globalThis.window = {};
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; setTrProxyBase(""); if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; });
+  setTrProxyBase("https://tr.example");
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    if (String(url).startsWith("https://tr.example")) throw new TypeError("Failed to fetch");
+    return { status: 200, headers: new Headers(), text: async () => "<ok/>" };
+  };
+  const url = "https://api.ibb.gov.tr/ispark/Park";
+  assert.equal((await Bridge.http({ url })).status, 200);
+  assert.deepEqual(seen, ["https://tr.example/api/proxy", "./api/proxy"]);
+  assert.equal(trProxyState().down, true);
+  await Bridge.http({ url });
+  assert.deepEqual(seen.slice(2), ["./api/proxy"], "kapalı Türkiye proxy'si bir süre denenmez");
+});
+
+test("Bridge.http web: Türkiye proxy'sinin ön sunucu hatası (Bad Gateway) yedeğe düşürür; hedef servisin hatası düşürmez", async (t) => {
+  const origWin = globalThis.window;
+  globalThis.window = {};
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; setTrProxyBase(""); if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; });
+  setTrProxyBase("https://tr.example");
+  let trReply = { status: 502, text: '{"error":"upstream_timeout"}' };
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    const r = String(url).startsWith("https://tr.example") ? trReply : { status: 200, text: "<ok/>" };
+    return { status: r.status, headers: new Headers(), text: async () => r.text };
+  };
+  const konum = { url: "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", method: "POST", body: "<GetHatOtoKonum_json/>" };
+  // Hedef servisin zaman aşımı (proxy çalışıyor): yanıt olduğu gibi döner, yedeğe geçilmez.
+  assert.equal((await Bridge.http(konum)).status, 502);
+  assert.deepEqual(seen, ["https://tr.example/api/proxy"]);
+  assert.equal(trProxyState().down, false);
+  // Ön sunucu hatası (proxy kapalı): yedeğe düşülür.
+  trReply = { status: 502, text: "<html>Bad Gateway</html>" };
+  assert.equal((await Bridge.http(konum)).status, 200);
+  assert.deepEqual(seen.slice(1), ["https://tr.example/api/proxy", "./api/proxy"]);
+  assert.equal(trProxyState().down, true);
+});
+
+test("Bridge.http Capacitor: doğrudan istek düşerse önce Türkiye proxy'si, o da düşerse pages.dev", async (t) => {
+  const origWin = globalThis.window;
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; setTrProxyBase(""); if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; });
+  globalThis.window = {
+    Capacitor: {
+      isNativePlatform: () => true,
+      getPlatform: () => "android",
+      Plugins: { CapacitorHttp: { request: async () => { throw new Error("native down"); } } },
+    },
+  };
+  setTrProxyBase("https://tr.example");
+  const seen = [];
+  let trUp = true;
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    if (String(url).startsWith("https://tr.example") && !trUp) throw new TypeError("Failed to fetch");
+    return { status: 200, headers: new Headers(), text: async () => "<ok/>" };
+  };
+  await Bridge.http({ url: "https://api.ibb.gov.tr/ispark/Park" });
+  assert.deepEqual(seen, ["https://tr.example/api/proxy"]);
+  trUp = false;
+  await Bridge.http({ url: "https://api.ibb.gov.tr/ispark/Park" });
+  assert.deepEqual(seen.slice(1), ["https://tr.example/api/proxy", "https://istanbul-ulasim.pages.dev/api/proxy"]);
 });

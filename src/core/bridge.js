@@ -3,6 +3,41 @@ let customProxyBase = "";
 // Yerel uygulama için varsayılan yedek proxy; hesap API'sinin CORS köken listesindeki adresle aynıdır.
 export const DEFAULT_PROXY_BASE = "https://istanbul-ulasim.pages.dev";
 export const DEFAULT_HTTP_TIMEOUT_MS = 25000;
+
+/**
+ * Türkiye'deki proxy: İBB servisleri yurt dışı Cloudflare merkezlerinden gelen bağlantıları kabul
+ * etmediği için canlı veri önce buradan istenir. Bu sunucuya ulaşılamazsa (bağlantı hatası,
+ * zaman aşımı, sunucu kapalı) bir süre Cloudflare proxy'sine düşülür. Adres derleme zamanında
+ * gelir (vite.config.js); Node testlerinde tanımsızdır.
+ */
+let trProxyBase = typeof __TR_PROXY_BASE__ === "string" ? __TR_PROXY_BASE__.replace(/\/+$/, "") : "";
+let trProxyDownUntil = 0;
+export const TR_PROXY_RETRY_MS = 60_000;
+
+/** Testler ve tanı için: Türkiye proxy adresini ayarlar (boş: kullanma) ve durumu sıfırlar. */
+export function setTrProxyBase(base) {
+  trProxyBase = String(base || "").trim().replace(/\/+$/, "");
+  trProxyDownUntil = 0;
+}
+export function trProxyState() {
+  return { base: trProxyBase, down: Date.now() < trProxyDownUntil };
+}
+
+function trProxyUsable() {
+  return Boolean(trProxyBase) && Date.now() >= trProxyDownUntil;
+}
+
+/** Yanıt proxy sunucusunun kendisinin çalışmadığını mı gösteriyor (hedef servisin hatası değil)? */
+function proxyItselfFailed(res) {
+  if (!res || ![502, 503, 504].includes(res.status)) return false;
+  // proxyCore hataları JSON gövde taşır ({ error: "upstream_timeout" | "circuit_open" … }): bunlar
+  // hedef servisin sorunudur. Ön sunucunun (Caddy) "Bad Gateway" sayfası ise proxy'nin kapalı olduğunu gösterir.
+  try {
+    return !JSON.parse(res.text)?.error;
+  } catch {
+    return true;
+  }
+}
 // Proxy 404/405 verdikten sonra en çok bu kadar istek atlanır ya da bu süre beklenir, sonra yeniden denenir.
 export const PROXY_RETRY_AFTER_SKIPS = 2;
 export const PROXY_RETRY_AFTER_MS = 30000;
@@ -365,8 +400,18 @@ export const Bridge = {
             text: typeof r.data === "string" ? r.data : JSON.stringify(r.data),
           };
         } catch {
-          // Doğrudan istek düştü: özel proxy yoksa varsayılan proxy yedeği kullanılır.
-          return proxyRequest(customProxyBase || DEFAULT_PROXY_BASE, { url, method, headers, body }, timeoutMs);
+          // Doğrudan istek düştü: özel proxy, yoksa Türkiye proxy'si, o da yoksa varsayılan proxy.
+          const req = { url, method, headers, body };
+          if (!customProxyBase && trProxyUsable()) {
+            try {
+              const res = await proxyRequest(trProxyBase, req, timeoutMs);
+              if (!proxyItselfFailed(res)) return res;
+            } catch {
+              // Türkiye proxy'sine ulaşılamadı: varsayılan proxy denenir.
+            }
+            trProxyDownUntil = Date.now() + TR_PROXY_RETRY_MS;
+          }
+          return proxyRequest(customProxyBase || DEFAULT_PROXY_BASE, req, timeoutMs);
         }
       }
     }
@@ -391,10 +436,10 @@ export const Bridge = {
     const host = hostOf(url);
     const live = isLivePositionRequest(body);
     const req = { url, method, headers, body };
-    probeBase = proxyBase;
+    probeBase = !customProxyBase && rt === "web" && trProxyUsable() ? trProxyBase : proxyBase;
     if (!live) gateHost(host, req);
 
-    const res = await proxyRequest(proxyBase, req, timeoutMs, {
+    const settled = {
       beforeSend: live ? null : () => gateHost(host, req),
       onSettled: (r, err) => {
         if (err) {
@@ -410,7 +455,28 @@ export const Bridge = {
           markUp(host);
         }
       },
-    });
+    };
+
+    // Web: önce Türkiye proxy'si; sunucunun kendisine ulaşılamazsa Cloudflare proxy'si.
+    if (!customProxyBase && rt === "web" && trProxyUsable()) {
+      let viaTr = null;
+      try {
+        viaTr = await proxyRequest(trProxyBase, req, timeoutMs, {
+          beforeSend: settled.beforeSend,
+          onSettled: (r, err) => {
+            // Proxy'nin kendisi düştüyse hedef sunucunun sağlığı bu yanıttan değerlendirilmez.
+            if (err || proxyItselfFailed(r)) return;
+            settled.onSettled(r, null);
+          },
+        });
+      } catch (err) {
+        if (err?.hostDown || err?.code === "offline" || err?.code === "abort") throw err;
+      }
+      if (viaTr && !proxyItselfFailed(viaTr)) return viaTr;
+      trProxyDownUntil = Date.now() + TR_PROXY_RETRY_MS;
+    }
+
+    const res = await proxyRequest(proxyBase, req, timeoutMs, settled);
     if ((res.status === 404 || res.status === 405) && !customProxyBase) {
       // Kalıcı mandal değil: birkaç istek ya da kısa bir süre sonra proxy yeniden denenir.
       proxyMissing = { at: Date.now(), skips: 0 };
