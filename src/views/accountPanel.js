@@ -1,5 +1,5 @@
 /**
- * Hesap ve kayıtlı yerler: placesPanel'i modal kabuğuna bağlar.
+ * Kayıtlı yerler: placesPanel'i modal kabuğuna bağlar. (Hesap/kayıt özelliği kaldırıldı.)
  */
 import { createPlacesPanel } from "./placesPanel.js";
 
@@ -13,10 +13,10 @@ export function createAccountPanel({ S, callbacks, renderBox, modalEl, setDispos
     setDisposer,
   });
 
-  async function openAccount(back) {
+  async function openPlaces(back) {
     await callbacks.accountReady?.();
-    places?.account(back);
+    places?.list(back);
   }
 
-  return { places, openAccount };
+  return { places, openPlaces };
 }

@@ -47,7 +47,7 @@ export function createStopModal(S, mc, callbacks = {}) {
   let disposeStopMap;
   let boardOpenSeq = 0;
   const setDisposer = (dispose) => { disposeStopMap = dispose; };
-  const { places, openAccount } = createAccountPanel({ S, callbacks, renderBox, modalEl, setDisposer });
+  const { places, openPlaces } = createAccountPanel({ S, callbacks, renderBox, modalEl, setDisposer });
 
   function setBackgroundHidden(hidden) {
     for (const sel of BACKGROUND_REGIONS) {
@@ -228,7 +228,6 @@ export function createStopModal(S, mc, callbacks = {}) {
     renderBox,
     close,
     places,
-    openAccount,
     openFavoriteFolders,
   });
 
@@ -239,7 +238,7 @@ export function createStopModal(S, mc, callbacks = {}) {
     openFavoriteFolders,
     openIspark,
     openSettings,
-    openAccount,
+    openPlaces,
     savedPlaceEditor: (type) => places?.edit(type),
     savedPlacesList: () => places?.list(),
   };

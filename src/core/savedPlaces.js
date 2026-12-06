@@ -68,25 +68,17 @@ export async function accountRequest(path, { method = "GET", token, body } = {})
   }
 }
 
+// Hesap/kayıt özelliği kaldırıldı: yerler yalnız bu cihazda saklanır. Eskiden giriş yapmış
+// kullanıcıların yerleri bir kez sunucudan alınıp cihaza taşınır, ardından oturum kapatılır.
 export function createSavedPlaces(store, { storage = KV, request = accountRequest, redraw = () => {} } = {}) {
   const state = store.get();
   let guest = [];
-  let token;
-  let user;
-  let version;
-  let pending;
   let running = false;
 
-  function show(list, clearRoute = false) {
+  function show(list) {
     const savedPlaces = { ev: null, is: null };
     for (const p of list) if (p.type !== "ozel") savedPlaces[p.type] = routePlace(p, p.address);
-    const routeFields = ["nereden", "nereye"].filter((field) => state.rota[field]?.savedPlaceId);
-    if (clearRoute && routeFields.length) {
-      for (const field of routeFields) state.rota[field] = null;
-      state.rota.sonuclar = null;
-      state.rota.gosterilenSonuclar = null;
-    }
-    store.set({ savedPlaces, placeList: list, accountUser: user });
+    store.set({ savedPlaces, placeList: list });
     redraw();
   }
 
@@ -102,114 +94,41 @@ export function createSavedPlaces(store, { storage = KV, request = accountReques
     };
   }
 
-  async function forget() {
-    token = user = version = pending = undefined;
-    await storage.set("accountToken", null);
-    show(guest, true);
-  }
-
-  async function refresh(accountUser = user) {
-    const data = await request("/places", { token });
-    user = accountUser;
-    version = data.version;
-    show(data.places);
-  }
-
-  async function restoreSession() {
+  async function migrateAccount() {
+    const token = await storage.get("accountToken");
+    if (!token) return;
+    let remote;
     try {
-      const account = await request("/account", { token });
-      await refresh(account.user);
+      remote = await request("/places", { token });
     } catch (error) {
-      if (error.status !== 401) throw error;
-      await forget();
+      // Çevrimdışı ya da sunucu hatası: bir dahaki açılışta yeniden denenir.
+      if (error.status !== 401) return;
     }
-  }
-
-  async function completeImport(choices) {
-    const { places, conflicts } = mergeGuestPlaces(pending.remote.places, guest, choices);
-    if (conflicts.length) return conflicts;
-    if (!normalizePlaces(places)) throw new Error("limit");
-    if (guest.length) {
-      try {
-        pending.remote = await request("/places", { method: "PUT", token: pending.token,
-          body: { places, version: pending.remote.version } });
-      } catch (error) {
-        if (error.status !== 409) throw error;
-        pending.remote = await request("/places", { token: pending.token });
-        throw error;
-      }
-      if (!(await storage.set("savedPlaces", []))) throw new Error("storage");
-      guest = [];
+    if (remote?.places?.length) {
+      // Oturum açıkken gösterilen liste hesaptakiydi; çakışmada o kalır, cihazdaki yeni yerler eklenir.
+      const { places } = mergeGuestPlaces(remote.places, guest, Object.fromEntries(guest.map((p) => [p.id, "account"])));
+      const list = normalizePlaces(places) || guest;
+      if (!(await storage.set("savedPlaces", list))) return;
+      guest = list;
+      show(list);
     }
-    ({ user, token } = pending);
-    version = pending.remote.version;
-    const list = pending.remote.places;
-    pending = undefined;
-    await storage.set("accountToken", token);
-    show(list, true);
-    return [];
+    await request("/auth/logout", { method: "POST", token }).catch(() => {});
+    await storage.set("accountToken", null);
   }
 
   return {
-    get user() { return user; },
-    get hasSession() { return Boolean(token); },
     get places() { return state.placeList || []; },
     restore: exclusive(async () => {
       guest = readGuestPlaces(state.savedPlaces);
-      token = await storage.get("accountToken");
-      show(token ? [] : guest);
-      if (token) await restoreSession();
+      show(guest);
+      await migrateAccount();
     }),
-    reconnect: exclusive(restoreSession),
-    register: exclusive((body) => request("/auth/register", { method: "POST", body })),
-    login: exclusive(async (body) => {
-      if (pending) {
-        const previous = pending.token;
-        pending = undefined;
-        await request("/auth/logout", { method: "POST", token: previous }).catch(() => {});
-      }
-      const session = await request("/auth/login", { method: "POST", body });
-      pending = { ...session, remote: await request("/places", { token: session.token }) };
-      return completeImport();
-    }),
-    completeImport: exclusive(completeImport),
-    cancelImport: exclusive(async () => {
-      const session = pending;
-      pending = undefined;
-      if (session) await request("/auth/logout", { method: "POST", token: session.token });
-    }),
-    logout: exclusive(async () => {
-      try {
-        await request("/auth/logout", { method: "POST", token });
-      } catch (error) {
-        if (error.status !== 401) throw error;
-      }
-      await forget();
-    }),
-    removeAccount: exclusive(async () => {
-      await request("/account", { method: "DELETE", token });
-      await forget();
-    }),
-    exportAccount: exclusive(() => request("/account/export", { token })),
     change: exclusive(async (update) => {
       const list = normalizePlaces(orderPlaces(update(state.placeList || [])));
       if (!list) throw new Error("limit");
-      if (token) {
-        if (version == null) throw new Error("unavailable");
-        try {
-          const result = await request("/places", { method: "PUT", token, body: { places: list, version } });
-          version = result.version;
-          show(result.places);
-        } catch (error) {
-          if (error.status === 409) await refresh();
-          if (error.status === 401) await forget();
-          throw error;
-        }
-      } else {
-        if (!(await storage.set("savedPlaces", list))) throw new Error("storage");
-        guest = list;
-        show(list);
-      }
+      if (!(await storage.set("savedPlaces", list))) throw new Error("storage");
+      guest = list;
+      show(list);
     }),
   };
 }

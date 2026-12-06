@@ -75,8 +75,6 @@ body[data-page="yakin"] .home-header {
   cursor: pointer;
 }
 
-.home-profile span:empty, .home-profile[data-account="true"] svg { display: none; }
-.home-profile[data-account="true"] { background: var(--vurgu-yumusak); }
 
 .home-search {
   position: relative;

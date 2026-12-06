@@ -11,7 +11,6 @@ import { createMapController } from "../map/mapController.js";
 import { createPilotLayersController } from "../map/pilotLayersController.js";
 import "../map/pilotLayersStyles.css";
 import { createAppStore } from "../state/store.js";
-import { showAppearanceWelcome } from "../ui/appearance.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";
 import { createAppearance } from "./appearance.js";
 import { createBottomSheet } from "./bottomSheet.js";
@@ -70,7 +69,6 @@ export async function bootstrap() {
       });
       return result;
     },
-    selectAppearance: (theme) => appearance.select(theme),
     setNearbyCache: (list) => panelView.setNearbyCache(list),
   };
 
@@ -123,8 +121,6 @@ export async function bootstrap() {
   const pwaInstall = createPwaInstall(S, { sayfa: navigation.sayfa, panelYenile });
   const panelView = createPanelView(S, mc, views, navigation, pwaInstall);
   const settings = createSettings(store, mc);
-  const welcome = document.querySelector("#appearanceWelcome");
-  let skipWelcome;
 
   const homeSearch = createHomeSearch(store, mc, {
     ciz,
@@ -142,11 +138,6 @@ export async function bootstrap() {
     geri: navigation.geri,
     panelKonum: bottomSheet.panelKonum,
     panelAyarla: bottomSheet.panelAyarla,
-    dismissWelcome() {
-      if (!welcome.open) return false;
-      skipWelcome();
-      return true;
-    },
   });
   pwaInstall.bind();
   liveUpdates.startTimers();
@@ -158,7 +149,6 @@ export async function bootstrap() {
   const preferencesReady = settings.restore();
   accountReady = preferencesReady.then(savedPlaces.restore).catch(() => {});
   await preferencesReady;
-  skipWelcome = showAppearanceWelcome(welcome, appearance);
   if (favoriteWidget) {
     KV.onFavoritesSaved(favoriteWidget.save);
     void favoriteWidget.save(S);

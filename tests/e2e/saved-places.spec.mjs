@@ -1,5 +1,4 @@
-// Saved places as a guest (port of the guest part of tests/browser/saved-places.mjs; the
-// account/D1 part of that script needs a real backend and stays there).
+// Saved places on the device (there is no account or sign-in any more).
 import { expect, test } from "@playwright/test";
 import { json, openApp, openTab, settle, trackPageErrors } from "./helpers.mjs";
 
@@ -27,13 +26,14 @@ test("misafir: adres arama, pin sürükleme, kayıt ve tek dokunuşla rota", asy
   const control = (name) => modal.getByRole("button", { name, exact: true });
   const close = () => modal.locator("[data-modal-kapat]").click();
 
-  // Guest profile button: a 44px target that opens the sign-in dialog.
+  // Search-row button: a 44px target that opens saved places (no sign-in).
   const profile = page.locator("#homeProfile");
-  await expect(profile).toHaveAttribute("aria-label", "Giriş / Kayıt");
+  await expect(profile).toHaveAttribute("aria-label", "Kayıtlı yerler");
   const target = await profile.boundingBox();
   expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
   await profile.click();
-  await expect(heading("Giriş yap")).toBeVisible();
+  await expect(heading("Kayıtlı yerler")).toBeVisible();
+  await expect(modal.getByRole("button", { name: /Giriş|Kayıt ol/ })).toHaveCount(0);
   await close();
 
   // Rota → manage places → add a place from a street result (no house number in the data).
