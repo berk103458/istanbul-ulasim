@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { createAppearance } from "../../src/app/appearance.js";
 import { KV } from "../../src/core/storage.js";
 import { createAppStore, restorePreferences } from "../../src/state/store.js";
-import { showAppearanceWelcome } from "../../src/ui/appearance.js";
 
 function useLocalStorage(t) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -27,30 +26,6 @@ function setup(store) {
   return { appearance, root, systemDark, notifications };
 }
 
-function createWelcomeDialog() {
-  const input = { value: "" };
-  const form = Object.assign(new EventTarget(), { elements: { namedItem: () => input } });
-  const skip = new EventTarget();
-  let focused = false;
-  const heading = { focus: () => { focused = true; } };
-  return Object.assign(new EventTarget(), {
-    dataset: {},
-    open: false,
-    querySelector: (selector) => ({ form, ".welcome-skip": skip, h1: heading })[selector],
-    showModal() { this.open = true; },
-    close() { this.open = false; },
-    select(theme) {
-      input.value = theme;
-      const radio = Object.assign(new EventTarget(), { name: "welcome-theme", value: theme });
-      const event = new Event("change");
-      Object.defineProperty(event, "target", { value: radio });
-      form.dispatchEvent(event);
-    },
-    submit: () => form.dispatchEvent(new Event("submit", { cancelable: true })),
-    skip: () => skip.dispatchEvent(new Event("click")),
-    headingFocused: () => focused,
-  });
-}
 
 test("theme switches immediately, persists across reload and cache clear, and leaves the existing color mode intact", async (t) => {
   useLocalStorage(t);
@@ -83,35 +58,11 @@ test("theme switches immediately, persists across reload and cache clear, and le
   assert.equal(notifications.length, count);
 });
 
-for (const [label, finish, expected] of [
-  ["B seçimi", (dialog) => { dialog.select("b"); dialog.submit(); }, "b"],
-  ["seçimsiz devam", (dialog) => dialog.submit(), "a"],
-  ["B önizlemesinden sonra geç", (dialog) => { dialog.select("b"); dialog.skip(); }, "a"],
-  ["Escape", (dialog) => dialog.dispatchEvent(new Event("cancel", { cancelable: true })), "a"],
-  ["Android geri", (_dialog, dismiss) => dismiss(), "a"],
-]) {
-  test(`ilk açılış: ${label}`, async (t) => {
-    useLocalStorage(t);
-    const store = createAppStore();
-    const { appearance } = setup(store);
-    const dialog = createWelcomeDialog();
-    const dismiss = showAppearanceWelcome(dialog, appearance);
-    assert.equal(dialog.open, true);
-    assert.equal(dialog.headingFocused(), true);
-    // Faz 7: ortak düğme sınıfları, iki tema seçeneği ve ipucuna bağlı seçenek grubu.
-    assert.match(dialog.innerHTML, /<h1 id="appearanceWelcomeTitle">/);
-    assert.match(dialog.innerHTML, /<fieldset class="appearance-options" aria-describedby="appearanceWelcomeHint">/);
-    assert.equal((dialog.innerHTML.match(/type="radio" name="welcome-theme"/g) || []).length, 2);
-    assert.match(dialog.innerHTML, /<button class="btn birincil" type="submit">/);
-    assert.match(dialog.innerHTML, /<button class="btn hayalet welcome-skip" type="button">/);
-    finish(dialog, dismiss);
-    assert.equal(dialog.open, false);
-
-    const reopened = createAppStore();
-    await restorePreferences(reopened);
-    assert.deepEqual(reopened.get().appearance, { theme: expected, onboarded: true });
-    const nextDialog = createWelcomeDialog();
-    assert.equal(showAppearanceWelcome(nextDialog, setup(reopened).appearance), undefined);
-    assert.equal(nextDialog.open, false);
-  });
-}
+test("ilk açılışta tema seçme penceresi yok; yalnız renk modu ayarlanır", async () => {
+  const { readFileSync } = await import("node:fs");
+  const index = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(index, /appearanceWelcome/);
+  const ui = await import("../../src/ui/appearance.js");
+  assert.equal("showAppearanceWelcome" in ui, false);
+  assert.equal("appearanceOptions" in ui, false);
+});

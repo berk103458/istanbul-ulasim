@@ -62,7 +62,7 @@ test("ayarlar bölümlere ayrılır ve mevcut kancalar korunur", async (t) => {
     "favYedekIndirBtn", "favYedekIceAktarBtn", "favYedekDosyaInput", "favYedekDurum", "cacheTemizleBtn", "bildirimKart"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
-  assert.match(html, /name="settings-theme" value="b" checked/);
+  assert.doesNotMatch(html, /name="settings-theme"|appearance-options/);
   assert.match(html, /data-tema="dark" class="aktif" aria-pressed="true"/);
   assert.match(html, /data-stil="sade" class="aktif" aria-pressed="true"/);
   // Segmentler görünür etiketleriyle adlandırılır.

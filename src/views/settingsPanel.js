@@ -9,7 +9,6 @@ import { KV } from "../core/storage.js";
 import { exportFavoriteBackup, importFavoriteBackup } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
 import { iconSvg } from "../ui/icons.js";
-import { appearanceOptions } from "../ui/appearance.js";
 import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
@@ -182,10 +181,6 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
       </div>`) : ""}
 
       ${group("gorunum", t("settings.groupAppearance"), `
-      <fieldset class="appearance-options settings-appearance">
-        <legend>${esc(t("appearance.title"))}</legend>
-        ${appearanceOptions("settings-theme", S.appearance?.theme || "a")}
-      </fieldset>
 
       ${label("ayarRenkModu", t("appearance.colorMode"))}
       <div class="segment" id="temaSegment" role="group" aria-labelledby="ayarRenkModu">
@@ -291,9 +286,6 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
 
     document.querySelector("#settingsPlaces")?.addEventListener("click", () => places.list(openSettings));
     bindNotifications();
-    document.querySelectorAll('input[name="settings-theme"]').forEach((input) => {
-      input.addEventListener("change", () => callbacks.selectAppearance?.(input.value));
-    });
 
     // Populate live provider health asynchronously without blocking modal open
     Promise.all([
