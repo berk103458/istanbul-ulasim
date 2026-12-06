@@ -1,7 +1,7 @@
 // ---- Birleşik Platform Köprüsü: Capacitor Android / Web Proxy / Node ----
 let customProxyBase = "";
 // Yerel uygulama için varsayılan yedek proxy; hesap API'sinin CORS köken listesindeki adresle aynıdır.
-export const DEFAULT_PROXY_BASE = "https://istanbul-ulasim.pages.dev";
+export const DEFAULT_PROXY_BASE = "https://istanbululasim.org";
 export const DEFAULT_HTTP_TIMEOUT_MS = 25000;
 
 /**
