@@ -2,7 +2,6 @@ import { Map as GLMap, Marker } from "maplibre-gl";
 import { MAX_PLACES, PLACE_ICONS } from "../../shared/placeFields.js";
 import { searchAddresses } from "../core/addressSearch.js";
 import { API } from "../core/api.js";
-import { Bridge } from "../core/bridge.js";
 import { fixedIcon, placeLabel } from "../core/savedPlaces.js";
 import { getLang, t } from "../i18n/index.js";
 import { createBasemap } from "../map/basemapStyle.js";
@@ -14,35 +13,8 @@ const button = (key, action, classes = "", glyph) => `<button type="button" clas
 function message(error) {
   const key = error.message;
   if (key === "limit") return t("places.limit");
-  if (["credentials", "rate", "input", "unauthorized", "conflict"].includes(key)) return t(`account.${key}`);
+  if (key === "storage") return t("account.error");
   return t("account.error");
-}
-
-/**
- * Giriş / kayıt formu. Şifre kuralı (en az 12 karakter) her iki kipte de alanın
- * hemen altında görünür ve aria-describedby ile alana bağlanır.
- */
-export function accountFormHTML({ register = false, email = "" } = {}) {
-  return `<form class="places-form" id="account-form">
-      <label for="account-email">${label("account.email")}</label>
-      <input class="giris" id="account-email" type="email" name="email" required maxlength="254" autocomplete="username" value="${esc(email)}">
-      <label for="account-password">${label("account.password")}</label>
-      <input class="giris" id="account-password" type="password" name="password" required minlength="12" maxlength="128" autocomplete="${register ? "new-password" : "current-password"}" aria-describedby="account-password-rule">
-      <p class="places-caption account-rule" id="account-password-rule">${label("account.passwordHint")}</p>
-      <button type="submit" class="btn birincil">${label(register ? "account.register" : "account.login")}</button>
-    </form>`;
-}
-
-/** Hesap silme onayı: yerel <dialog> (odak tuzağı ve Esc tarayıcıdan gelir). */
-export function accountDeleteDialogHTML() {
-  return `<dialog class="account-dialog" aria-labelledby="accountDeleteTitle" aria-describedby="accountDeleteDesc">
-      <h4 id="accountDeleteTitle">${label("account.delete")}</h4>
-      <p id="accountDeleteDesc">${label("account.deleteConfirm")} ${label("account.deleteIrreversible")}</p>
-      <div class="places-actions">
-        <button type="button" class="btn" data-dialog-cancel>${label("account.cancel")}</button>
-        <button type="button" class="btn places-danger" data-dialog-confirm>${label("account.delete")}</button>
-      </div>
-    </dialog>`;
 }
 
 export function createPlacesPanel({ saved, state, show, setDisposer }) {
@@ -103,7 +75,7 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
         <span><strong>${esc(placeLabel(type))}</strong><small>${label("places.noAddress")}</small></span>
         </button></li>`);
     return `
-      <p class="places-caption">${label(saved.hasSession ? "places.synced" : "places.guest")}</p>
+      <p class="places-caption">${label("places.guest")}</p>
       <ul class="place-list" aria-label="${label("places.title")}">${rows.join("")}</ul>
       ${current.length < MAX_PLACES ? button("places.add", "add", "birincil") : `<p>${label("places.limit")}</p>`}`;
   }
@@ -297,101 +269,5 @@ export function createPlacesPanel({ saved, state, show, setDisposer }) {
     bind(box, "confirm", () => action(box, confirm));
   }
 
-  function privacy(back) {
-    page(t("account.privacy"), `<p>${label("account.data")}</p><p>${label("account.addressData")}</p><p>${label("account.rights")}</p>`, back);
-  }
-
-  function conflict(conflicts, back) {
-    const cancel = () => {
-      back();
-      void saved.cancelImport().catch(() => {});
-    };
-    const box = page(t("account.choose"), `<p>${label("account.chooseHint")}</p><form class="places-form">
-      ${conflicts.map(({ guest, account }) => `<fieldset class="place-conflict"><legend>${esc(placeLabel(guest.type, guest.name))}</legend>
-        <label><input required type="radio" name="${esc(guest.id)}" value="guest"><span>${label("account.deviceChoice")}<small>${esc(guest.address)}</small></span></label>
-        <label><input required type="radio" name="${esc(guest.id)}" value="account"><span>${label("account.accountChoice")}<small>${esc(account.address)}</small></span></label>
-      </fieldset>`).join("")}
-      <div class="places-actions">${button("account.cancel", "cancel")}<button class="btn birincil">${label("account.merge")}</button></div></form>`, cancel);
-    bind(box, "cancel", cancel);
-    box.querySelector("form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      const choices = Object.fromEntries(new FormData(event.target));
-      void action(box, async () => {
-        try {
-          const next = await saved.completeImport(choices);
-          if (next.length) conflict(next, back);
-          else back();
-        } catch (error) {
-          if (error.status !== 409) throw error;
-          const next = await saved.completeImport();
-          if (next.length) conflict(next, back);
-          else back();
-        }
-      });
-    });
-  }
-
-  function account(back, mode = "login", notice = "", email = "") {
-    const user = saved.user;
-    const register = mode === "register";
-    const reopen = () => account(back);
-    const form = `${accountFormHTML({ register, email })}${button(register ? "account.login" : "account.register", "switch")}`;
-    const box = page(t(user || saved.hasSession ? "account.title" : register ? "account.register" : "account.login"), `
-      ${user ? `<p class="places-email">${esc(user.email)}</p>
-        <section class="account-places" aria-labelledby="accountPlacesTitle">
-          <h4 id="accountPlacesTitle">${label("places.title")}</h4>
-          ${placesContent()}
-        </section>
-        <section class="account-data" aria-labelledby="accountDataTitle">
-          <h4 id="accountDataTitle">${label("account.dataSection")}</h4>
-          ${button("account.export", "export", "", "download")}${button("account.logout", "logout")}${button("account.delete", "delete", "places-danger")}
-        </section>
-        ${accountDeleteDialogHTML()}` :
-        saved.hasSession ? `${button("account.retry", "retry")}${button("account.logout", "logout")}` : form}
-      ${button("account.privacy", "privacy")}`, back);
-    if (notice) feedback(box, notice);
-    if (user) bindList(box, reopen);
-    bind(box, "privacy", () => privacy(reopen));
-    bind(box, "switch", () => account(back, register ? "login" : "register"));
-    bind(box, "retry", () => action(box, async () => { await saved.reconnect(); reopen(); }));
-    bind(box, "logout", () => action(box, async () => { await saved.logout(); reopen(); }));
-    const removeAccount = async () => {
-      await saved.removeAccount();
-      reopen();
-    };
-    const dialog = box.querySelector(".account-dialog");
-    dialog?.querySelector("[data-dialog-cancel]")?.addEventListener("click", () => dialog.close());
-    dialog?.querySelector("[data-dialog-confirm]")?.addEventListener("click", () => {
-      dialog.close();
-      void action(box, removeAccount);
-    });
-    bind(box, "delete", () => {
-      // Yerel <dialog> yoksa (eski WebView) önceki onay sayfasına düş.
-      if (typeof dialog?.showModal !== "function") return confirmation("account.delete", "account.deleteConfirm", reopen, removeAccount);
-      dialog.showModal();
-      dialog.querySelector("[data-dialog-cancel]")?.focus();
-    });
-    bind(box, "export", () => action(box, async () => {
-      const data = await saved.exportAccount();
-      const result = await Bridge.saveFile({ filename: "istanbul-ulasim-account.json", content: JSON.stringify(data, null, 2) });
-      if (!result?.cancelled) feedback(box, t("account.exported"));
-    }));
-    box.querySelector("form")?.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const body = Object.fromEntries(new FormData(event.target));
-      event.target.elements.password.value = "";
-      void action(box, async () => {
-        if (register) {
-          await saved.register(body);
-          account(back, "login", t("account.registered"), body.email);
-        } else {
-          const conflicts = await saved.login(body);
-          if (conflicts.length) conflict(conflicts, reopen);
-          else reopen();
-        }
-      });
-    });
-  }
-
-  return { list, edit, account };
+  return { list, edit };
 }

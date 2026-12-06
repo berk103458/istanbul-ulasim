@@ -22,32 +22,49 @@ test("merge prompts for conflicting fixed locations and named custom places whil
   assert.deepEqual(merged, { conflicts: [], places: [{ ...guest[0], sort: 0 }, remote[1], guest[2]] });
 });
 
-test("login preserves device locations until the user decides and the server acknowledges the merge", async () => {
+function memoryStorage(entries) {
+  const values = new Map(entries);
+  return { values, get: (key) => values.get(key), set(key, value) { values.set(key, value); return true; } };
+}
+
+test("places are saved on the device without any account", async () => {
+  const store = createAppStore();
+  const storage = memoryStorage([]);
+  const model = createSavedPlaces(store, { storage, request: async () => { throw new Error("no server call expected"); } });
+  await model.restore();
+  await model.change(() => [place("is", "İş Caddesi")]);
+  assert.deepEqual(storage.values.get("savedPlaces"), [place("is", "İş Caddesi")]);
+  assert.deepEqual(model.places, [place("is", "İş Caddesi")]);
+  assert.equal("login" in model, false);
+});
+
+test("a former signed-in user keeps their account places on the device and the session is closed", async () => {
+  const store = createAppStore();
+  const guest = [place("school-1", "Cihazdaki Okul")];
+  store.set({ savedPlaces: guest });
+  const storage = memoryStorage([["savedPlaces", guest], ["accountToken", "eski-oturum"]]);
+  const calls = [];
+  const model = createSavedPlaces(store, { storage, request: async (path, { method } = {}) => {
+    calls.push(`${method || "GET"} ${path}`);
+    if (path === "/places") return { version: 3, places: [place("ev", "Hesaptaki Ev")] };
+    return null;
+  } });
+  await model.restore();
+  assert.deepEqual(calls, ["GET /places", "POST /auth/logout"]);
+  assert.equal(storage.values.get("accountToken"), null);
+  assert.deepEqual(model.places.map((p) => p.id), ["ev", "school-1"]);
+  assert.deepEqual(storage.values.get("savedPlaces"), model.places);
+});
+
+test("offline migration keeps the session for a later retry and shows device places", async () => {
   const store = createAppStore();
   const guest = [place("ev", "Cihazdaki Ev")];
   store.set({ savedPlaces: guest });
-  const values = new Map([["savedPlaces", guest]]);
-  const storage = { get: (key) => values.get(key), set(key, value) { values.set(key, value); return true; } };
-  let fail = true;
-  const model = createSavedPlaces(store, { storage, request: async (path, { method, body }) => {
-    if (path === "/auth/login") return { user: { email: "merge@example.test" }, token: crypto.randomUUID() };
-    if (path === "/auth/logout") return null;
-    if (!method) return { version: 5, places: [place("ev", "Hesaptaki Ev")] };
-    assert.equal(body.version, 5);
-    if (fail) throw new Error("unavailable");
-    return { version: 6, places: body.places };
-  } });
+  const storage = memoryStorage([["savedPlaces", guest], ["accountToken", "eski-oturum"]]);
+  const model = createSavedPlaces(store, { storage, request: async () => { throw new Error("unavailable"); } });
   await model.restore();
-  assert.equal((await model.login({})).length, 1);
-  assert.equal(values.has("accountToken"), false);
-  await assert.rejects(() => model.completeImport({ ev: "guest" }), /unavailable/);
-  assert.deepEqual(values.get("savedPlaces"), guest);
-  fail = false;
-  await model.completeImport({ ev: "guest" });
-  assert.deepEqual(values.get("savedPlaces"), []);
+  assert.equal(storage.values.get("accountToken"), "eski-oturum");
   assert.deepEqual(model.places, guest);
-  await model.logout();
-  assert.deepEqual(model.places, []);
 });
 
 const street = { type: "ADDRESS", name: "Yunus Emre Caddesi", lat: 41.0355582, lon: 29.1736935,

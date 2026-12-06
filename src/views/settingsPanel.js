@@ -25,7 +25,7 @@ import {
   saveJsonBackupFile,
 } from "./favoriteBackup.js";
 
-export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox, close, places, openAccount, openFavoriteFolders }) {
+export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox, close, places, openFavoriteFolders }) {
   function renderHealthRows(health, gmaps) {
     const providers = [
       { key: "iett", label: "İETT" },
@@ -177,8 +177,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         <button type="button" class="btn ikon" data-modal-kapat aria-label="${esc(t("common.close"))}">${iconSvg("close", 18)}</button>
       </div>
 
-      ${places ? group("hesap", t("settings.groupAccount"), `<div class="ayar-kisayol">
-        <button type="button" class="btn" id="settingsAccount">${esc(t(callbacks.savedPlaces.hasSession ? "account.title" : "account.open"))}</button>
+      ${places ? group("yerler", t("places.title"), `<div class="ayar-kisayol">
         <button type="button" class="btn" id="settingsPlaces">${iconSvg("konum", 16)} ${esc(t("places.title"))}</button>
       </div>`) : ""}
 
@@ -290,7 +289,6 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
       { ...options, kind: "settings" }
     );
 
-    document.querySelector("#settingsAccount")?.addEventListener("click", () => openAccount(openSettings));
     document.querySelector("#settingsPlaces")?.addEventListener("click", () => places.list(openSettings));
     bindNotifications();
     document.querySelectorAll('input[name="settings-theme"]').forEach((input) => {

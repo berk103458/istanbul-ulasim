@@ -8,19 +8,13 @@ import { iconSvg } from "../ui/icons.js";
 import { HIZLI_SEMTLER } from "../views/nearbyView.js";
 import { toggleStopWatch } from "./notifications.js";
 
-export function bindHomeProfile(button, store, openAccount) {
+/** Arama satırındaki düğme: kayıtlı yerleri (ev, iş, diğer) açar. Hesap/kayıt yok. */
+export function bindHomeProfile(button, openPlaces) {
   if (!button) return;
-  const sync = ({ accountUser }) => {
-    const first = Array.from(accountUser?.email ?? "")[0];
-    const label = t(accountUser ? "account.title" : "account.open");
-    button.dataset.account = String(Boolean(accountUser));
-    button.querySelector("span").textContent = first?.toUpperCase() ?? "";
-    button.setAttribute("aria-label", label);
-    button.title = label;
-  };
-  sync(store.get());
-  store.subscribe(sync);
-  button.addEventListener("click", openAccount);
+  const label = t("places.title");
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.addEventListener("click", openPlaces);
 }
 
 export function bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch }) {
@@ -30,8 +24,8 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   const { ciz, getNearbyStop } = panelView;
   const { modal, routeView, disruptionView } = views;
 
-  bindHomeProfile(document.querySelector("#homeProfile"), store, async () => {
-    (await modal.get()).openAccount();
+  bindHomeProfile(document.querySelector("#homeProfile"), async () => {
+    (await modal.get()).openPlaces();
   });
 
   document.querySelector("#katmanBtn")?.addEventListener("click", async () => {

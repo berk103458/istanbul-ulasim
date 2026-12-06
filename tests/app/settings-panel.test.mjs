@@ -52,12 +52,12 @@ test("ayarlar bölümlere ayrılır ve mevcut kancalar korunur", async (t) => {
 
   const groups = [...html.matchAll(/<section class="ayar-grup" data-ayar-grup="(\w+)" aria-label="([^"]+)"><div class="baslik-satir"><h3>([^<]+)<\/h3>/g)]
     .map((m) => [m[1], m[2], m[3]]);
-  assert.deepEqual(groups.map(([id]) => id), ["hesap", "gorunum", "harita", "bildirim", "yedek", "depolama", "gelismis"]);
+  assert.deepEqual(groups.map(([id]) => id), ["yerler", "gorunum", "harita", "bildirim", "yedek", "depolama", "gelismis"]);
   for (const [, label, heading] of groups) assert.equal(label, heading);
   assert.deepEqual(groups.map(([, , heading]) => heading),
-    ["Hesap ve yerler", "Görünüm", "Harita", "Bildirimler", "Favoriler &amp; Yedekleme", "Depolama", "Gelişmiş"]);
+    ["Kayıtlı yerler", "Görünüm", "Harita", "Bildirimler", "Favoriler &amp; Yedekleme", "Depolama", "Gelişmiş"]);
 
-  for (const id of ["settingsAccount", "settingsPlaces", "temaSegment", "langSegment", "haritaStilSegment", "katmanDolumBtn",
+  for (const id of ["settingsPlaces", "temaSegment", "langSegment", "haritaStilSegment", "katmanDolumBtn",
     "katmanWifiBtn", "katmanPilotBtn", "providerHealthBox", "proxyInput", "proxyKaydetBtn", "ayarKlasorYonetBtn",
     "favYedekIndirBtn", "favYedekIceAktarBtn", "favYedekDosyaInput", "favYedekDurum", "cacheTemizleBtn", "bildirimKart"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
@@ -75,7 +75,8 @@ test("ayarlar bölümlere ayrılır ve mevcut kancalar korunur", async (t) => {
   assert.match(html, /<button type="button" class="ayar-satir tik" id="cacheTemizleBtn">/);
 
   const without = render(t, { permission: "default", places: false });
-  assert.doesNotMatch(without, /data-ayar-grup="hesap"|id="settingsAccount"/);
+  assert.doesNotMatch(without, /data-ayar-grup="yerler"|id="settingsPlaces"/);
+  assert.doesNotMatch(html, /settingsAccount|Giriş|Kayıt ol/);
   await settle();
 });
 

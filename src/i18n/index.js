@@ -1487,8 +1487,7 @@ function syncDomLang() {
   setLabel("#isparkBtn", "map.isparkTitle", true);
   setLabel("#katmanBtn", "map.layersTitle", true);
   setLabel("#konumBtn", "map.locationTitle", true);
-  const profile = document.querySelector("#homeProfile");
-  if (profile) setLabel("#homeProfile", profile.dataset?.account === "true" ? "account.title" : "account.open");
+  setLabel("#homeProfile", "places.title", true);
 
   const secimYazi = document.querySelector("#secimBandiYazi");
   if (secimYazi) secimYazi.textContent = t("route.tapMapHint");
