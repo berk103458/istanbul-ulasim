@@ -211,6 +211,61 @@ export async function fetchMetar({ httpImpl, storage = globalThis.localStorage, 
   }
 }
 
+// ---- Yağış radarı (RainViewer, anahtarsız, 10 dakikada bir yeni kare) ----
+// Tam bulunduğun noktada şu an yağış var mı sorusunu en iyi radar yanıtlar; türü (kar/fırtına/sis)
+// gözlem ve model belirler.
+export const RADAR_INDEX_URL = "https://api.rainviewer.com/public/weather-maps.json";
+export const RADAR_ZOOM = 7; // ücretsiz katmanın en yüksek yakınlığı (~1 km/piksel)
+export const RADAR_MAX_AGE_MS = 40 * 60 * 1000;
+export const RADAR_WINDOW = 2; // ±2 piksel ≈ 2 km
+
+/** Konum → RainViewer karo adresi ve karo içindeki piksel. */
+export function radarTile(index, { lat, lon }, now = Date.now()) {
+  const frames = index?.radar?.past;
+  const frame = Array.isArray(frames) ? frames[frames.length - 1] : null;
+  if (!frame?.path || !index.host || now - frame.time * 1000 > RADAR_MAX_AGE_MS) return null;
+  const n = 2 ** RADAR_ZOOM;
+  const fx = ((lon + 180) / 360) * n;
+  const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+  const x = Math.floor(fx);
+  const y = Math.floor(fy);
+  return {
+    url: `${index.host}${frame.path}/256/${RADAR_ZOOM}/${x}/${y}/2/0_0.png`,
+    px: Math.floor((fx - x) * 256),
+    py: Math.floor((fy - y) * 256),
+    time: frame.time,
+  };
+}
+
+/**
+ * Pencere pikselleri (RGBA düz dizi) → { wet, trace }. Renk şemasında yarı saydam bej tonlar
+ * yere ulaşmayan çok zayıf yankıdır; tam opak (mavi/sarı) pikseller gerçek yağıştır.
+ */
+export function radarFromPixels(rgba) {
+  let solid = 0;
+  let faint = 0;
+  for (let i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] >= 250) solid++;
+    else if (rgba[i] > 0) faint++;
+  }
+  return { wet: solid >= 3, trace: solid + faint > 0 };
+}
+
+/** Radar en yereldir: yağış varsa yağmur (soğukta kar); hiç yankı yoksa yağış temaları kalkar. */
+export function applyRadar(data, radar) {
+  if (!data || !radar) return data;
+  const wetKinds = ["rain", "snow", "storm"];
+  if (radar.wet) {
+    if (wetKinds.includes(data.kind)) return { ...data, radar: true };
+    const kind = Number.isFinite(data.temp) && data.temp <= 0 ? "snow" : "rain";
+    return { ...data, kind, radar: true };
+  }
+  if (!radar.trace && wetKinds.includes(data.kind)) {
+    return { ...data, kind: data.isDay ? "cloudy" : "night", radar: true };
+  }
+  return data;
+}
+
 // ---- Harita altlığı: her görünüm için açık/koyu taban + havaya göre ayar ----
 const MAP = {
   tramvay: {
