@@ -4,7 +4,13 @@ const encoder = new TextEncoder();
 const ITERATIONS = 100_000;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const WINDOW_SECONDS = 15 * 60;
-const ORIGINS = new Set(["https://istanbul-ulasim.pages.dev", "capacitor://localhost", "https://localhost"]);
+const ORIGINS = new Set([
+  "https://istanbululasim.org",
+  "https://www.istanbululasim.org",
+  "https://istanbul-ulasim.pages.dev",
+  "capacitor://localhost",
+  "https://localhost",
+]);
 const METHODS = {
   "/api/auth/register": ["POST"], "/api/auth/login": ["POST"], "/api/auth/logout": ["POST"],
   "/api/account": ["GET", "DELETE"], "/api/account/export": ["GET"], "/api/places": ["GET", "PUT"],

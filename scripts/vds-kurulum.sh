@@ -13,7 +13,10 @@
 #   - Node.js 22 (NodeSource), git, Caddy (otomatik HTTPS, Let's Encrypt), ufw güvenlik duvarı
 #   - /opt/istanbul-ulasim  (GitHub'dan, yalnız server/ kullanılır; npm paketi gerekmez)
 #   - systemd servisi "istanbul-ulasim-proxy" (yetkisiz "ulasim" kullanıcısı, 127.0.0.1:4173)
-#   - HTTPS adresi: https://<ip-tireli>.sslip.io  (alan adı gerekmez; ALAN_ADI=... ile değiştirilebilir)
+#   - HTTPS adresi: https://<ip-tireli>.sslip.io  (alan adı gerekmez)
+#     Kendi alan adınız için: önce DNS'te A kaydını bu sunucunun IP'sine yönlendirin, sonra
+#       curl -fsSL .../vds-kurulum.sh | EK_ALAN_ADI=api.istanbululasim.org bash
+#     sslip.io adresi de çalışmaya devam eder (geçiş sırasında kesinti olmaz).
 set -euo pipefail
 
 REPO_URL="https://github.com/berk103458/istanbul-ulasim.git"
@@ -103,8 +106,10 @@ if [ -z "${ALAN_ADI:-}" ]; then
   fi
   ALAN_ADI="${IP//./-}.sslip.io"
 fi
+SITE_ADLARI="$ALAN_ADI"
+if [ -n "${EK_ALAN_ADI:-}" ]; then SITE_ADLARI="$ALAN_ADI, $EK_ALAN_ADI"; fi
 cat > /etc/caddy/Caddyfile <<EOF
-$ALAN_ADI {
+$SITE_ADLARI {
 	encode zstd gzip
 	@api path /api/* /health
 	handle @api {
@@ -160,7 +165,7 @@ cat <<EOF
 
 ────────────────────────────────────────────────────────────
 Kurulum bitti.
-Proxy adresi:  https://$ALAN_ADI
+Proxy adresi:  https://$ALAN_ADI${EK_ALAN_ADI:+  ve  https://$EK_ALAN_ADI}
 Bu adresi ve yukarıdaki "İBB ..." satırlarını Claude'a gönderin.
 
 Güncellemek için aynı komutu tekrar çalıştırın.
