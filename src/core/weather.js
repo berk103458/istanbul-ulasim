@@ -1,5 +1,6 @@
 // Hava durumu → tema eşlemesi (saf fonksiyonlar; DOM'a dokunmaz).
-// Veri: Open-Meteo (anahtarsız), WMO hava kodları. Konum gönderilmez: sabit İstanbul merkezi.
+// Veri: Open-Meteo (anahtarsız), WMO hava kodları. Konum ~1 km'ye yuvarlanarak gönderilir;
+// konum izni yoksa İstanbul merkezi kullanılır.
 
 export const WEATHER_KINDS = ["clear", "cloudy", "rain", "snow", "fog", "storm", "night"];
 
@@ -60,11 +61,21 @@ export const isLodos = (dir, gust) => Number(gust) >= 40 && Number(dir) >= 200 &
 /** Hava türü koyu arayüz gerektirir mi (gece, fırtına, gündüz olmayan saat). */
 export const weatherIsDark = (kind, isDay = true) => kind === "night" || kind === "storm" || !isDay;
 
-export const OPEN_METEO_URL =
-  "https://api.open-meteo.com/v1/forecast?latitude=41.015&longitude=28.979" +
-  "&current=temperature_2m,weather_code,is_day,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FIstanbul";
+// İstanbul merkezi: konum izni yokken kullanılır.
+export const ISTANBUL_CENTER = { lat: 41.015, lon: 28.979 };
 
-export const WEATHER_TTL_MS = 20 * 60 * 1000;
+// Konum ~1 km'ye yuvarlanır: hem önbellek anahtarı hem gizlilik için.
+export const roundCoord = (v) => Math.round(Number(v) * 100) / 100;
+
+export function openMeteoUrl({ lat, lon } = ISTANBUL_CENTER) {
+  return "https://api.open-meteo.com/v1/forecast" +
+    `?latitude=${roundCoord(lat)}&longitude=${roundCoord(lon)}` +
+    "&current=temperature_2m,weather_code,is_day,precipitation,rain,showers,snowfall,wind_gusts_10m,wind_direction_10m" +
+    "&timezone=Europe%2FIstanbul";
+}
+
+// Open-Meteo "current" değerleri 15 dakikada bir yenilenir; 10 dk önbellek yeterince güncel.
+export const WEATHER_TTL_MS = 10 * 60 * 1000;
 
 export function parseOpenMeteo(json) {
   const cur = json?.current;
@@ -72,8 +83,15 @@ export function parseOpenMeteo(json) {
   const isDay = cur.is_day !== 0;
   const gust = Number(cur.wind_gusts_10m) || 0;
   const dir = Number(cur.wind_direction_10m);
-  const kind = kindFromWmo({ code: cur.weather_code, isDay, gust });
+  let kind = kindFromWmo({ code: cur.weather_code, isDay, gust });
   if (!kind) return null;
+  // Hava kodu bazen gecikir: o an ölçülen yağış varsa onu esas al.
+  const snow = Number(cur.snowfall) || 0;
+  const wet = (Number(cur.rain) || 0) + (Number(cur.showers) || 0) || Number(cur.precipitation) || 0;
+  if (kind !== "storm") {
+    if (snow > 0) kind = "snow";
+    else if (wet >= 0.1 && kind !== "snow") kind = gust >= STORM_GUST_KMH ? "storm" : "rain";
+  }
   const temp = Number(cur.temperature_2m);
   return {
     kind,
@@ -84,24 +102,29 @@ export function parseOpenMeteo(json) {
   };
 }
 
-/** Önbellekli getirme. Hata/çevrimdışı → null (sessizce normal tema). */
-export async function fetchWeather({ fetchImpl = globalThis.fetch, storage = globalThis.localStorage, now = Date.now() } = {}) {
+/** Konuma göre önbellekli getirme. Hata/çevrimdışı → null (sessizce normal tema). */
+export async function fetchWeather({
+  fetchImpl = globalThis.fetch, storage = globalThis.localStorage, now = Date.now(), point = ISTANBUL_CENTER, force = false,
+} = {}) {
   const KEY = "havaDurumu";
-  try {
-    const cached = JSON.parse(storage?.getItem(KEY) || "null");
-    if (cached && now - cached.t < WEATHER_TTL_MS && cached.data) return cached.data;
-  } catch {
-    // bozuk önbellek: yeniden getir
+  const where = `${roundCoord(point.lat)},${roundCoord(point.lon)}`;
+  if (!force) {
+    try {
+      const cached = JSON.parse(storage?.getItem(KEY) || "null");
+      if (cached && cached.where === where && now - cached.t < WEATHER_TTL_MS && cached.data) return cached.data;
+    } catch {
+      // bozuk önbellek: yeniden getir
+    }
   }
   try {
     const ctrl = typeof AbortController === "function" ? new AbortController() : null;
     const timer = ctrl && setTimeout(() => ctrl.abort(), 6000);
-    const res = await fetchImpl(OPEN_METEO_URL, ctrl ? { signal: ctrl.signal } : undefined);
+    const res = await fetchImpl(openMeteoUrl(point), ctrl ? { signal: ctrl.signal } : undefined);
     if (timer) clearTimeout(timer);
     if (!res.ok) return null;
     const data = parseOpenMeteo(await res.json());
     if (data) {
-      try { storage?.setItem(KEY, JSON.stringify({ t: now, data })); } catch { /* depolama dolu */ }
+      try { storage?.setItem(KEY, JSON.stringify({ t: now, where, data })); } catch { /* depolama dolu */ }
     }
     return data;
   } catch {

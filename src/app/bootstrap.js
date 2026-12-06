@@ -172,6 +172,7 @@ export async function bootstrap() {
   // Hava teması en son ve ayrı parça olarak: veri gelmezse uygulama normal temada kalır.
   void import("./weatherTheme.js").then(({ createWeatherTheme }) => {
     weather = createWeatherTheme({
+      getLocation: () => S.ben,
       onChange() {
         appearance.refresh();
         const root = document.documentElement;
@@ -180,6 +181,12 @@ export async function bootstrap() {
     });
     callbacks.weatherTheme = weather;
     weather.start();
+    let lastBen = S.ben;
+    store.subscribe(() => {
+      if (S.ben === lastBen) return;
+      lastBen = S.ben;
+      weather.locationChanged();
+    });
   }).catch(() => {});
   warmUpViews(views);
 }
