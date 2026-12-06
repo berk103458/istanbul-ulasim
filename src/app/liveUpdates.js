@@ -1,12 +1,16 @@
 import { API } from "../core/api.js";
+import { nextLivePollDelayMs, runLimited } from "../core/liveError.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { parseIettGpsTimestamp } from "../engines/etaEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { formatGpsAge, FRESH_GPS_SEC, STALE_GPS_SEC } from "../ui/etaIndicators.js";
 
 // Delay before the next live poll: 5 s normally, then 10 → 20 → 60 s while every request of a
-// poll keeps failing. One successful poll returns to 5 s.
+// poll keeps failing. One successful poll returns to 5 s. A Retry-After from the server replaces
+// the guessed delay (never below 5 s, never above 60 s).
 export const LIVE_POLL_DELAYS_SN = [5, 10, 20, 60];
+// Stop watches on lines that are not on the map are fetched a few at a time.
+const WATCH_CONCURRENCY = 3;
 
 const defaultTimers = {
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
@@ -21,6 +25,7 @@ export function createLiveUpdates(S, mc, {
   let pollTimer = null;
   let pollRunning = false;
   let pollFailures = 0;
+  let watchRetryAfterSec = null;
   let started = false;
   const checkingLines = new Set();
   const isHidden = () => Boolean(doc?.hidden);
@@ -69,8 +74,9 @@ export function createLiveUpdates(S, mc, {
       }
       // Active lines are fetched by the map poll, which reports its own result.
       return active ? null : true;
-    } catch {
+    } catch (err) {
       // A failed refresh leaves the watch active for the next poll.
+      if (!active) noteRetryAfter(err?.retryAfter);
       return active ? null : false;
     } finally {
       checkingLines.delete(hat);
@@ -89,10 +95,16 @@ export function createLiveUpdates(S, mc, {
       if (!watchesByLine.has(watch.hat)) watchesByLine.set(watch.hat, []);
       watchesByLine.get(watch.hat).push(watch);
     }
-    const [, ...watchResults] = await Promise.allSettled([
+    watchRetryAfterSec = null;
+    const [, watchRun] = await Promise.allSettled([
       liveUpdate,
-      ...Array.from(watchesByLine, ([hat, watches]) => checkLineWatches(hat, watches, liveUpdate)),
+      runLimited(watchesByLine, WATCH_CONCURRENCY, ([hat, watches]) =>
+        checkLineWatches(hat, watches, liveUpdate).then(
+          (value) => ({ status: "fulfilled", value }),
+          () => ({ status: "rejected" }),
+        )),
     ]);
+    const watchResults = watchRun.status === "fulfilled" ? watchRun.value : [];
     // canliTur() swallows request errors and records them per line in S.canliHata.
     const results = [
       ...Array.from(S.aktifHatlar, (hat) => !S.canliHata?.[hat]),
@@ -102,9 +114,24 @@ export function createLiveUpdates(S, mc, {
     return results.some(Boolean);
   }
 
+  function noteRetryAfter(value) {
+    const sec = Number(value);
+    if (value == null || value === "" || !Number.isFinite(sec) || sec < 0) return;
+    watchRetryAfterSec = watchRetryAfterSec == null ? sec : Math.min(watchRetryAfterSec, sec);
+  }
+
+  // The soonest moment the server allows a retry, across the lines that failed in the last poll.
+  function retryAfterHintSec() {
+    let hint = watchRetryAfterSec;
+    for (const hat of S.aktifHatlar) {
+      const sec = S.canliHata?.[hat]?.retryAfter;
+      if (typeof sec === "number" && Number.isFinite(sec)) hint = hint == null ? sec : Math.min(hint, sec);
+    }
+    return hint;
+  }
+
   function nextPollDelayMs() {
-    const index = Math.min(pollFailures, LIVE_POLL_DELAYS_SN.length - 1);
-    return LIVE_POLL_DELAYS_SN[index] * 1000;
+    return nextLivePollDelayMs(pollFailures, LIVE_POLL_DELAYS_SN, pollFailures ? retryAfterHintSec() : null);
   }
 
   function schedulePoll() {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 
 import { searchAddresses, isIstanbulProvince } from "../../src/core/addressSearch.js";
-import { Bridge } from "../../src/core/bridge.js";
+import { Bridge, hostHealth } from "../../src/core/bridge.js";
 import { searchAreasAndStops } from "../../src/core/stopDiscovery.js";
 import { getLang, setLang, t } from "../../src/i18n/index.js";
 import {
@@ -13,7 +13,7 @@ import {
 } from "../../src/map/transitMap.js";
 import { createMapController, hataMesaji } from "../../src/map/mapController.js";
 import { ApiGateway } from "../../server/apiGateway.js";
-import { getStaleTtlSeconds, handleProxyRequest } from "../../server/proxyCore.js";
+import { getStaleTtlSeconds, handleProxyRequest, breakerKey } from "../../server/proxyCore.js";
 import { sharedCache } from "../../server/cacheLayer.js";
 import { gateway } from "../../server/apiGateway.js";
 import { onRequest as streamOnRequest } from "../../functions/api/stream.js";
@@ -142,7 +142,9 @@ describe("QA 1.4 — Devre kesici, Proxy 503 Retry-After ve Stale-TTL (C-01, X-0
     assert.equal(getStaleTtlSeconds("https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json"), 120);
     gateway.breakers.clear();
     sharedCache.mem.clear();
-    for (let i = 0; i < 4; i++) gateway.recordFailure("iett", 10);
+    // Devre kesici uç nokta başınadır (sağlayıcı + yol).
+    const key = breakerKey("iett", "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx");
+    for (let i = 0; i < 4; i++) gateway.recordFailure(key, 10);
 
     const res = await handleProxyRequest({
       url: "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx",
@@ -273,13 +275,17 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     };
   }
 
-  test("izlemede durak kümeleri ve diğer katmanlar gizlenir; çıkışta geri gelir ve zoom 13 kuralı hemen çalışır", (t) => {
+  test("hat odağında durak kümeleri ve diğer katmanlar gizlenir; çıkışta geri gelir ve zoom 13 kuralı hemen çalışır", (t) => {
     const { mc, layoutProps } = setupMapHarness(t);
     assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "visible");
     assert.equal(mc.map.hasLayer(mc.kesifKatmani), true);
     assert.equal(mc.map.hasLayer(mc.durakKatmani), false, "zoom 11'de durakKatmani gizli");
 
+    // Yeni sözleşme: katman izolasyonu kamera takibine değil hat odağına bağlıdır.
     mc.setTakipArac("34/A-101");
+    assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "visible", "setTakipArac tek başına katman gizlemez");
+    mc.enterLineFocus({ hat: "34", kapino: "A-101", yon: "G" });
+    assert.equal(mc.getTakipArac(), "34/A-101");
     assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "none");
     assert.equal(layoutProps.get(STOPS_COUNT_LAYER_ID), "none");
     assert.equal(layoutProps.get(STOPS_POINT_LAYER_ID), "none");
@@ -288,7 +294,8 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     assert.equal(mc.map.hasLayer(mc.isparkKatmani), false);
     assert.equal(mc.map.hasLayer(mc.durakKatmani), true, "izlemede hattın durakları görünür");
 
-    mc.setTakipArac(null);
+    mc.exitLineFocus();
+    assert.equal(mc.getTakipArac(), null);
     assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "visible");
     assert.equal(layoutProps.get(STOPS_COUNT_LAYER_ID), "visible");
     assert.equal(layoutProps.get(STOPS_POINT_LAYER_ID), "visible");
@@ -296,12 +303,13 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     assert.equal(mc.map.hasLayer(mc.durakKatmani), false, "X-08: zoom 11'de çıkışta zoomAyarla hemen çalışır");
   });
 
-  test("dragstart izlemeyi kapatınca düğme ve panel senkron güncellenir (X-04, C-07)", (t) => {
-    const { mc, followBtn, events, getPanelRefreshes } = setupMapHarness(t);
+  test("dragstart kamera takibini kapatır, düğme ve panel senkron güncellenir; hat odağı açık kalır (X-04, C-07)", (t) => {
+    const { mc, layoutProps, followBtn, events, getPanelRefreshes } = setupMapHarness(t);
     let eventCount = 0;
     mc.map.on("trackingchange", () => { eventCount++; });
 
-    mc.setTakipArac("34/A-101");
+    mc.enterLineFocus({ hat: "34", kapino: "A-101", yon: "G" });
+    assert.equal(mc.getTakipArac(), "34/A-101");
     assert.equal(followBtn.getAttribute("aria-pressed"), "true");
 
     for (const fn of events.get("dragstart") || []) fn({});
@@ -309,6 +317,14 @@ describe("QA 1.4 — Canlı takip, katman gizleme, sürükleme ve düşme tolera
     assert.equal(followBtn.getAttribute("aria-pressed"), "false");
     assert.equal(getPanelRefreshes(), 1);
     assert.equal(eventCount, 2);
+
+    // Yeni sözleşme: sürükleme yalnız kamerayı bırakır; hat izolasyonu bozulmaz.
+    assert.deepEqual(mc.getLineFocus(), { hat: "34", kapino: "A-101", yon: "G" });
+    assert.equal(layoutProps.get(STOPS_CLUSTER_LAYER_ID), "none");
+    assert.equal(layoutProps.get(STOPS_POINT_LAYER_ID), "none");
+    assert.equal(mc.map.hasLayer(mc.kesifKatmani), false);
+    assert.equal(mc.map.hasLayer(mc.filoKatmani), false);
+    assert.equal(mc.map.hasLayer(mc.durakKatmani), true);
   });
 
   test("tek eksik konum turunda araç ve izleme düşmez, son görülme durumunda korunur (X-05)", (t) => {
@@ -356,7 +372,8 @@ describe("QA 1.4 — SSE Pages fallback, Metro proxy, Discovery dedup & i18n (C-
   test("C-08: Metro Istanbul API web ortamında doğrudan CORS yerine ./api/proxy üzerinden gider", async (t) => {
     const origWin = globalThis.window;
     globalThis.window = {};
-    t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; });
+    t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; hostHealth(true); });
+    hostHealth(true);
 
     const seen = [];
     stubFetch(t, async (url, opt) => {
@@ -368,6 +385,65 @@ describe("QA 1.4 — SSE Pages fallback, Metro proxy, Discovery dedup & i18n (C-
     assert.equal(seen.length, 1);
     assert.equal(seen[0].url, "./api/proxy");
     assert.equal(seen[0].method, "POST");
+  });
+
+  test("sunucu sağlığı: proxy 522 bildirince sonraki istekler beklemeden hata verir, arka plan yoklaması toparlar", async (t) => {
+    const origWin = globalThis.window;
+    globalThis.window = {};
+    t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; hostHealth(true); t.mock.timers.reset(); });
+    hostHealth(true);
+    t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+    let reply = { status: 522, text: "error code: 522" };
+    const seen = [];
+    stubFetch(t, async (url, opt) => {
+      seen.push(JSON.parse(opt.body).url);
+      return { status: reply.status, headers: new Headers(), async text() { return reply.text; } };
+    });
+    const metro = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetLines";
+    const durak = "https://api.ibb.gov.tr/iett/ibb/ibb.asmx";
+
+    assert.equal((await Bridge.http({ url: durak, method: "POST", body: "<DurakDetay_GYY/>" })).status, 522);
+    assert.ok(hostHealth()["api.ibb.gov.tr/iett"], "servis (İETT) kapalı işaretlenir");
+    await assert.rejects(Bridge.http({ url: "https://api.ibb.gov.tr/iett/UlasimAnaVeri/HatDurakGuzergah.asmx", method: "POST", body: "<GetHat_json/>" }),
+      (e) => e.hostDown && e.status === 503 && e.code === "service_unavailable");
+    assert.equal(seen.length, 1, "kapalıyken aynı servise istek gönderilmez");
+
+    // Aynı alan adındaki başka servis (Metro) etkilenmez.
+    reply = { status: 200, text: "{}" };
+    assert.equal((await Bridge.http({ url: metro })).status, 200);
+    assert.equal(seen.length, 2);
+    reply = { status: 522, text: "error code: 522" };
+
+    // Canlı konum kapıya takılmaz.
+    await Bridge.http({ url: "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", method: "POST", body: "<GetHatOtoKonum_json/>" });
+    assert.equal(seen.length, 3);
+
+    // 30 sn sonra kullanıcı isteği yine beklemeden hata verir; arka planda hafif bir yoklama gider.
+    t.mock.timers.tick(30_000);
+    reply = { status: 200, text: "<ok/>" };
+    await assert.rejects(Bridge.http({ url: durak, method: "POST", body: "<x/>" }), (e) => e.hostDown);
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.equal(seen.at(-1), durak, "yoklama, kapıda bekletilen son isteğin arka planda tekrarıdır");
+    assert.deepEqual(hostHealth(), {}, "yoklama başarılı: sunucu yeniden açık");
+    assert.equal((await Bridge.http({ url: durak, method: "POST", body: "<x/>" })).status, 200);
+  });
+
+  test("sunucu sağlığı: Cloudflare bot koruması (403 Just a moment) uzun süre kapalı sayılır; diğer sunucular etkilenmez", async (t) => {
+    const origWin = globalThis.window;
+    globalThis.window = {};
+    t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; hostHealth(true); });
+    hostHealth(true);
+    stubFetch(t, async (url, opt) => {
+      const target = JSON.parse(opt.body).url;
+      if (target.includes("sehirhatlari")) return { status: 403, headers: new Headers(), async text() { return "<title>Just a moment...</title>"; } };
+      return { status: 200, headers: new Headers(), async text() { return "ok"; } };
+    });
+    await Bridge.http({ url: "https://sehirhatlari.istanbul/tr/seferler" });
+    const st = hostHealth()["sehirhatlari.istanbul/tr"];
+    assert.ok(st && st.probeEvery >= 20 * 60_000, "bot korumalı sunucu seyrek yoklanır");
+    await assert.rejects(Bridge.http({ url: "https://sehirhatlari.istanbul/tr/seferler/x" }), (e) => e.hostDown);
+    assert.equal((await Bridge.http({ url: "https://api.ibb.gov.tr/ispark/Park" })).status, 200);
   });
 
   test("C-11 & C-14: harita aramasında yinelenen bölge satırları birleşir ve EN'de yer türü çevrilir", () => {
@@ -398,4 +474,25 @@ describe("QA 1.4 — SSE Pages fallback, Metro proxy, Discovery dedup & i18n (C-
       setLang(prev);
     }
   });
+});
+
+test("sunucu sağlığı: süre geçse de yoklama başarılı olana kadar kapalı kalır (istek dalgası 20 sn beklemez)", async (t) => {
+  const origWin = globalThis.window;
+  globalThis.window = {};
+  t.after(() => { if (origWin === undefined) delete globalThis.window; else globalThis.window = origWin; hostHealth(true); t.mock.timers.reset(); });
+  hostHealth(true);
+  t.mock.timers.enable({ apis: ["Date"], now: 5_000_000 });
+  let sent = 0;
+  stubFetch(t, async () => {
+    sent++;
+    return { status: 522, headers: new Headers(), async text() { return "error code: 522"; } };
+  });
+  const url = "https://api.ibb.gov.tr/iett/UlasimAnaVeri/PlanlananSeferSaati.asmx";
+  await Bridge.http({ url, method: "POST", body: "<a/>" });
+  t.mock.timers.tick(5 * 60_000);
+  const before = sent;
+  const results = await Promise.allSettled([1, 2, 3].map(() => Bridge.http({ url, method: "POST", body: "<b/>" })));
+  assert.ok(results.every((r) => r.status === "rejected" && r.reason.hostDown), "hepsi beklemeden hata");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sent - before, 1, "yalnız tek arka plan yoklaması gider");
 });

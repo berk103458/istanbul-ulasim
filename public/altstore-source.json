@@ -3,9 +3,9 @@
   "identifier": "com.berk.istanbululasim.source",
   "subtitle": "İstanbul için canlı ulaşım ve akıllı rota",
   "description": "İstanbul Ulaşım’ın ücretsiz iOS test sürümleri için SideStore ve AltStore kaynağı.",
-  "iconURL": "https://istanbul-ulasim.pages.dev/icons/icon-512.png",
-  "website": "https://istanbul-ulasim.pages.dev",
-  "sourceURL": "https://istanbul-ulasim.pages.dev/altstore-source.json",
+  "iconURL": "https://istanbululasim.org/icons/icon-512.png",
+  "website": "https://istanbululasim.org",
+  "sourceURL": "https://istanbululasim.org/altstore-source.json",
   "tintColor": "#0F62FE",
   "featuredApps": [
     "com.berk.istanbululasim"
@@ -17,7 +17,7 @@
       "developerName": "İstanbul Ulaşım",
       "subtitle": "Canlı ulaşım ve akıllı rota",
       "localizedDescription": "Canlı İETT ve Metrobüs takibi, Metro, Marmaray ve Vapur seferleri, İSPARK doluluk bilgisi ve akıllı rota planlama.",
-      "iconURL": "https://istanbul-ulasim.pages.dev/icons/icon-512.png",
+      "iconURL": "https://istanbululasim.org/icons/icon-512.png",
       "tintColor": "#0F62FE",
       "category": "utilities",
       "versions": [
@@ -26,7 +26,7 @@
           "buildVersion": "5",
           "date": "2026-11-28T20:33:54Z",
           "localizedDescription": "Ferah düzen: tam ekran harita, üç durumlu alt panel, süzülen arama çubuğu ve sade harita kontrolleri.",
-          "downloadURL": "https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa",
+          "downloadURL": "https://istanbululasim.org/ios/IstanbulUlasim.ipa",
           "size": 4381539,
           "sha256": "f91b1c789d867b22adccecf054966e0ccf1fd6e51f7501f26cc1d5ab14c142dc",
           "minOSVersion": "15.0"
@@ -36,7 +36,7 @@
           "buildVersion": "4",
           "date": "2026-11-28T19:45:47Z",
           "localizedDescription": "Ana ekrandan profil ve hesap erişimi, kayıtlı yer yönetimi ve ortak uygulama sürümü.",
-          "downloadURL": "https://istanbul-ulasim.pages.dev/ios/IstanbulUlasim.ipa",
+          "downloadURL": "https://istanbululasim.org/ios/IstanbulUlasim.ipa",
           "size": 4378422,
           "sha256": "8a08f81610e9cc49460a53c537750f77407907056b2c64bfc11645aba005d9d4",
           "minOSVersion": "15.0"

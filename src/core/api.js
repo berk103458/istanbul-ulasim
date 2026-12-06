@@ -1,4 +1,6 @@
 import { Bridge } from "./bridge.js";
+import { FIRST_PAINT_BUDGET_MS, withinBudget } from "./budget.js";
+import { perfSpan } from "./perfMarks.js";
 import { KV } from "./storage.js";
 import { Zaman } from "./time.js";
 import { OpenData } from "./openData.js";
@@ -7,6 +9,13 @@ import { setActiveTarife } from "./fareEngine.js";
 import { isIstanbulProvince } from "./addressSearch.js";
 import { getLang, t } from "../i18n/index.js";
 import { MARMARAY_STATIONS, marmarayStationList } from "./marmaray.js";
+
+/** "14BK-1" / "18K-1" ya da D0 dışı güzergâh kodu ("14BK_G_D1") → varyant güzergâh. */
+export function isVariantRoute(hat, hatKodu, guzergahKodu) {
+  if (/-\d+$/.test(String(hatKodu || hat || "").trim())) return true;
+  const parca = String(guzergahKodu || "").split("_")[2];
+  return Boolean(parca) && /^D\d+$/i.test(parca) && parca.toUpperCase() !== "D0";
+}
 
 // Geriye dönük uyumluluk: liste artık core/marmaray.js içinde tutulur.
 export { MARMARAY_STATIONS };
@@ -18,6 +27,9 @@ const TKM = "https://tkmservices.ibb.gov.tr/web/api/";
 const TR = "https://api.transitous.org/api/v1/";
 const ISPARK_URL = "https://api.ibb.gov.tr/ispark/Park";
 const GUN = 864e5;
+// Proxy İETT'yi 20 sn bekler (server/proxyCore.js); istemci biraz daha uzun bekler ki proxy'nin
+// eski kopyası ya da yapılandırılmış hata yanıtı istemciye ulaşabilsin.
+export const LIVE_POSITION_TIMEOUT_MS = 25000;
 const mem = new Map();
 
 
@@ -27,9 +39,25 @@ async function http(url, { strict = false, ...opt } = {}) {
     const err = new Error(`Sunucu hatası (${r && r.status})`);
     err.status = r?.status ?? 0;
     err.retryAfter = r?.retryAfter ?? null;
+    err.code = httpErrorCode(r);
     throw err;
   }
   return r.text;
+}
+
+// Proxy hata gövdesi genel bir kod taşır ({ "error": "upstream_timeout" } gibi); ham hata metni taşımaz.
+function httpErrorCode(r) {
+  if (!r) return "network";
+  if (r.status === 503) return "service_unavailable";
+  if (r.status === 502 || r.status === 504) {
+    try {
+      if (JSON.parse(r.text)?.error === "upstream_timeout") return "timeout";
+    } catch {
+      // Gövde JSON değilse durum koduna göre sınıflandırılır.
+    }
+    return r.status === 504 ? "timeout" : "upstream";
+  }
+  return "http";
 }
 
 function extractTagText(xml, tag) {
@@ -38,7 +66,7 @@ function extractTagText(xml, tag) {
   return m ? m[1] : "";
 }
 
-async function soap(path, method, params = {}, strict = false) {
+async function soap(path, method, params = {}, strict = false, timeoutMs) {
   const inner = Object.entries(params)
     .map(([k, v]) => `<${k}>${String(v).replace(/[<>&]/g, "")}</${k}>`)
     .join("");
@@ -53,6 +81,7 @@ async function soap(path, method, params = {}, strict = false) {
     },
     body,
     strict,
+    ...(timeoutMs ? { timeoutMs } : {}),
   });
 
   if (typeof DOMParser !== "undefined") {
@@ -75,7 +104,8 @@ async function fetchStaticJson(relPath) {
   if (typeof fetch !== "function" || typeof window === "undefined") return null;
   if (staticMem.has(relPath)) return staticMem.get(relPath);
   const p = fetch("./data/" + relPath)
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => (r.ok ? r.text() : null))
+    .then((text) => (text == null ? null : perfSpan(`data:parse:${relPath}`, () => JSON.parse(text))))
     .catch(() => null);
   staticMem.set(relPath, p);
   return p;
@@ -93,6 +123,75 @@ async function cached(key, maxAge, fn) {
   return d;
 }
 
+/**
+ * Yerel veri önce (hız + İBB erişilemezken dayanıklılık): canlı veri önbellekte (bellek/KV) varsa
+ * o döner. Yoksa uygulamadaki yerel kopya hemen döner ve canlı veri arka planda alınıp önbelleğe
+ * yazılır; bir sonraki açılışta canlı veri kullanılır. Yerel kopya yoksa (Node testleri, bilinmeyen
+ * kayıt) eski davranış: canlı istek beklenir.
+ */
+const tazeleniyor = new Set();
+async function staticFirst(key, maxAge, live, fromStatic) {
+  const m = mem.get(key);
+  if (m && Date.now() - m.t < maxAge) return m.d;
+  const kv = await KV.get(key, maxAge);
+  if (kv != null) {
+    mem.set(key, { t: Date.now(), d: kv });
+    return kv;
+  }
+  const yerel = await Promise.resolve().then(fromStatic).catch(() => null);
+  if (yerel != null) {
+    if (!tazeleniyor.has(key)) {
+      tazeleniyor.add(key);
+      Promise.resolve()
+        .then(live)
+        .then((d) => {
+          if (d == null) return;
+          KV.set(key, d);
+          mem.set(key, { t: Date.now(), d });
+        })
+        .catch(() => {})
+        .finally(() => tazeleniyor.delete(key));
+    }
+    return yerel;
+  }
+  return cached(key, maxAge, live);
+}
+
+/**
+ * Uygulamadaki İETT ağı (public/data/iett-ag.json, ~1,7 MB): tek indirme, tek ayrıştırma; durak
+ * kataloğu, rota ağı ve hat durakları aynı nesneyi paylaşır. IndexedDB'ye kopyalanmaz: dosya
+ * service worker önbelleğinden gelir ve JSON.parse, büyük nesnenin IndexedDB'ye yazılıp
+ * okunmasından (yapılandırılmış kopyalama, ana iş parçacığında) çok daha ucuzdur.
+ */
+export function loadIettAg() {
+  return fetchStaticJson("iett-ag.json");
+}
+
+let eskiAgKopyalariSilindi = false;
+/** Eski sürümlerin IndexedDB'ye yazdığı iki büyük kopyayı bir kez siler (yer açar). */
+export function eskiIettAgKopyalariniSil() {
+  if (eskiAgKopyalariSilindi) return;
+  eskiAgKopyalariSilindi = true;
+  void KV.del?.("iett.ag.v1");
+  void KV.del?.("iett.ag.v2");
+}
+
+async function staticIettHatDuraklari(kod) {
+  const agData = await loadIettAg();
+  const h = agData?.hatlar?.find((x) => x.kod === kod);
+  if (!h || !agData.duraklar) return null;
+  const yon = {};
+  for (const [y, codes] of Object.entries(h.yon || {})) {
+    yon[y] = codes
+      .map((k, idx) => {
+        const info = agData.duraklar[k];
+        return info ? { sira: idx + 1, kod: k, ad: info[2], lat: info[0], lon: info[1] } : null;
+      })
+      .filter(Boolean);
+  }
+  return Object.keys(yon).length ? yon : null;
+}
+
 async function iettAnnouncements(strict = false) {
   const res = await soap("/UlasimDinamikVeri/Duyurular.asmx", "GetDuyurular_json", {}, strict);
   return JSON.parse(strict ? res.text : res.text || "[]").filter(Boolean).map((d) => ({
@@ -107,6 +206,12 @@ async function iettAnnouncements(strict = false) {
 
 const iett = {
   hatlar: () =>
+    staticFirst("iett.hatlar", GUN, () => iett.hatlarCanli(), async () => {
+      const st = await fetchStaticJson("iett-hatlar.json");
+      return Array.isArray(st) && st.length ? st : null;
+    }),
+
+  hatlarCanli: () =>
     cached("iett.hatlar", GUN, async () => {
       try {
         const res = await soap("/UlasimAnaVeri/HatDurakGuzergah.asmx", "GetHat_json", { HatKodu: "" });
@@ -128,14 +233,22 @@ const iett = {
     return (await iett.hatlar()).find((h) => h.kod === kod) || null;
   },
 
+  /**
+   * Varyant güzergâh: "14BK-1" gibi tire-rakamlı hat kodu ya da güzergâh kodunun son parçası
+   * "D0" dışında (ör. "14BK_G_D1"). Varyantın İETT'de ayrı durak dizisi yok; ETA ana hattın
+   * durak dizisiyle hesaplanır, bu yüzden uzaklık "güzergâh dışı" sayılmamalıdır.
+   */
   konum: async (kod) => {
-    const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod }, true);
+    const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod }, true, LIVE_POSITION_TIMEOUT_MS);
     return JSON.parse(res.text || "[]")
       .map((b) => ({
         kapino: b.kapino,
         lat: +b.enlem,
         lon: +b.boylam,
         yon: (b.guzergahkodu || "").split("_")[1] || "",
+        hatKodu: b.hatkodu || null,
+        guzergahKodu: b.guzergahkodu || null,
+        varyant: isVariantRoute(kod, b.hatkodu, b.guzergahkodu),
         yonAdi: b.yon,
         zaman: b.son_konum_zamani,
         yakinDurak: b.yakinDurakKodu,
@@ -143,7 +256,9 @@ const iett = {
       .filter((b) => isFinite(b.lat) && isFinite(b.lon));
   },
 
-  duraklar: (kod) =>
+  duraklar: (kod) => staticFirst("iett.durak." + kod, 7 * GUN, () => iett.duraklarCanli(kod), () => staticIettHatDuraklari(kod)),
+
+  duraklarCanli: (kod) =>
     cached("iett.durak." + kod, 7 * GUN, async () => {
       try {
         const res = await soap("/ibb/ibb.asmx", "DurakDetay_GYY", { hat_kodu: kod });
@@ -165,20 +280,8 @@ const iett = {
         Object.values(yon).forEach((l) => l.sort((a, b) => a.sira - b.sira));
         return yon;
       } catch (e) {
-        const agData = await fetchStaticJson("iett-ag.json");
-        const h = agData?.hatlar?.find((x) => x.kod === kod);
-        if (h && agData.duraklar) {
-          const yon = {};
-          for (const [y, codes] of Object.entries(h.yon || {})) {
-            yon[y] = codes
-              .map((k, idx) => {
-                const info = agData.duraklar[k];
-                return info ? { sira: idx + 1, kod: k, ad: info[2], lat: info[0], lon: info[1] } : null;
-              })
-              .filter(Boolean);
-          }
-          if (Object.keys(yon).length) return yon;
-        }
+        const yon = await staticIettHatDuraklari(kod);
+        if (yon) return yon;
         throw e;
       }
     }),
@@ -255,7 +358,25 @@ async function metroGet(p, strict = false) {
   return j.Data;
 }
 
+/**
+ * Metro İstanbul API'si erişilemezse (ör. Cloudflare'den 522, zaman aşımı) uygulama içindeki
+ * doğrulanmış statik envanter (public/data/metro-ag.json, API ile aynı biçim) kullanılır.
+ * Yedek KV'ye yazılmaz: servis dönünce canlı veri yeniden alınır.
+ */
+async function metroStatic(key) {
+  const data = await fetchStaticJson("metro-ag.json");
+  const list = Array.isArray(data?.[key]) ? data[key] : [];
+  if (!list.length) throw new Error(t("route.metroUnavailable"));
+  return list;
+}
+
 const metro = {
+  // Yerel envanter önce; canlı liste arka planda alınıp önbelleğe yazılır.
+  hatlar: () => staticFirst("metro.hatlar", GUN, () => metroLive.hatlar(), () => metroStatic("hatlar")),
+  istasyonlar: () => staticFirst("metro.istasyonlar.2", GUN, () => metroLive.istasyonlar(), () => metroStatic("istasyonlar")),
+};
+
+const metroLive = {
   hatlar: () =>
     cached("metro.hatlar", GUN, async () =>
       (await metroGet("GetLines"))
@@ -335,6 +456,8 @@ const metro = {
     }
   },
 };
+// Diğer Metro uçları (yönler, sefer saatleri…) canlıdır; yalnız hat ve istasyon listesinin yedeği var.
+for (const [key, fn] of Object.entries(metroLive)) if (!(key in metro)) metro[key] = fn;
 
 const marmaray = {
   hatBilgi() {
@@ -721,11 +844,13 @@ const transitous = {
 
 const ag = {
   async temel() {
+    // TKM iskele listesi (dış servis, 25 sn'ye kadar sürebilir) rota ağının kurulmasını en fazla
+    // bütçe kadar bekletir; önbelleğe girince sonraki kurulumda kullanılır.
     const [hatlar, istasyonlar, mb, isk] = await Promise.all([
       metro.hatlar(),
       metro.istasyonlar(),
       iett.duraklar("34G").catch(() => ({})),
-      iskeleler().catch(() => []),
+      withinBudget(iskeleler().catch(() => []), FIRST_PAINT_BUDGET_MS, []),
     ]);
     return { hatlar, istasyonlar, metrobus: mb, iskeleler: isk };
   },
@@ -733,13 +858,13 @@ const ag = {
   async otobus(ilerleme, zorla) {
     const ANAHTAR = "iett.ag.v1";
     if (!zorla) {
-      const c = await KV.get(ANAHTAR, 7 * GUN);
-      if (c && c.hatlar && c.hatlar.length > 100) return c;
-      const st = await fetchStaticJson("iett-ag.json");
+      const st = await loadIettAg();
       if (st && st.hatlar && st.hatlar.length > 100) {
-        KV.set(ANAHTAR, st);
+        eskiIettAgKopyalariniSil();
         return st;
       }
+      const c = await KV.get(ANAHTAR, 7 * GUN);
+      if (c && c.hatlar && c.hatlar.length > 100) return c;
     }
     const hatlar = await iett.hatlar();
     const ob = { duraklar: {}, hatlar: [], zaman: Date.now() };
@@ -812,4 +937,4 @@ const wifi = {
   yakinlar: (pt, opts) => OpenData.yakinWifi(pt, opts),
 };
 
-export const API = { iett, metro, marmaray, vapur, trafik, iskeleler, ispark, transitous, ag, tarife, dolum, wifi, http };
+export const API = { iett, metro, marmaray, vapur, trafik, iskeleler, ispark, transitous, ag, tarife, dolum, wifi, http, loadIettAg };

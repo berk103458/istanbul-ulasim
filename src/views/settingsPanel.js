@@ -2,7 +2,9 @@
  * Ayarlar modalı: görünüm, dil, harita stili/katmanları, sağlayıcı sağlığı, proxy, favori yedeği, önbellek.
  * stopModal.js kabuğu tarafından oluşturulur; modal kabuğu işlevleri açıkça verilir.
  */
-import appPackage from "../../package.json" with { type: "json" };
+// Sürüm derleme zamanında Vite `define` ile gelir (package.json pakete gömülmez); Node
+// testlerinde tanımsızdır.
+const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 import { KV } from "../core/storage.js";
 import { exportFavoriteBackup, importFavoriteBackup } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
@@ -281,7 +283,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
       </div>`)}
 
       <div class="u-mt-12 kart">
-        <div class="bas">${esc(t("settings.version", { version: appPackage.version.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
+        <div class="bas">${esc(t("settings.version", { version: APP_VERSION.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
         <div class="alt">İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
       </div>
     `,

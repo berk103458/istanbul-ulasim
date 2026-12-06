@@ -4,6 +4,9 @@
   "compatibility_date": "2025-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "pages_build_output_dir": "./dist",
+  // Smart Placement: proxy, kullanıcıya en yakın merkez yerine İBB sunucularına en hızlı ulaşan
+  // Cloudflare merkezinde çalışabilir (İBB bazı merkezlerden bağlantıyı zaman aşımına düşürüyor).
+  "placement": { "mode": "smart" },
   "d1_databases": [{
     "binding": "DB",
     "database_name": "istanbul-ulasim-db",

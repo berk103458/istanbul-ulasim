@@ -184,7 +184,7 @@ export function createServer() {
         );
       } catch (e) {
         res.writeHead(400, { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: String(e?.message || e) }));
+        res.end(JSON.stringify({ error: "invalid_request" }));
       }
       return;
     }

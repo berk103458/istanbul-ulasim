@@ -3,6 +3,7 @@
  * single clustered GeoJSON stop layer bootstrap, and debounced moveend/zoomend area search.
  */
 import { API } from "../core/api.js";
+import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { Core } from "../core/geo.js";
 import {
   collectAreaStops,
@@ -49,16 +50,19 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
 
   async function ensureRailData() {
     if (staticRailCache) return staticRailCache;
+    // TKM iskele listesi aramayı en fazla bütçe kadar bekletir; gelmezse önbelleğe alınmaz ve
+    // bir sonraki aramada yeniden denenir.
     const [metroIst, metroHat, mrIst, iskeleler] = await Promise.all([
       API.metro.istasyonlar().catch(() => []),
       API.metro.hatlar().catch(() => []),
       typeof API.marmaray?.istasyonlar === "function"
         ? API.marmaray.istasyonlar().catch(() => [])
         : Promise.resolve(API.marmaray?.istasyonlar || []),
-      API.iskeleler().catch(() => []),
+      withinBudget(API.iskeleler().catch(() => []), FIRST_PAINT_BUDGET_MS, null),
     ]);
-    staticRailCache = { metroIst, metroHat, mrIst, iskeleler };
-    return staticRailCache;
+    const data = { metroIst, metroHat, mrIst, iskeleler: iskeleler || [] };
+    if (iskeleler) staticRailCache = data;
+    return data;
   }
 
   function loadIstanbulStopLayer() {

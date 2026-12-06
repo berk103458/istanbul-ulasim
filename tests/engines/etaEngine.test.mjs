@@ -425,3 +425,37 @@ describe("EtaEngine.predict — boş/bozuk veri", () => {
     }
   });
 });
+
+// Ekran geri bildirimi Madde 4: "-1" varyant hatlar yanlışlıkla "Güzergâh Dışı" görünmez.
+import { isVariantRoute } from "../../src/core/api.js";
+import { describeEtaTrust as getEtaTrustInfo } from "../../src/ui/etaIndicators.js";
+
+describe("Varyant güzergâh (Madde 4)", () => {
+  test("varyant tespiti: tire-rakamlı hat kodu ya da D0 dışı güzergâh kodu", () => {
+    assert.equal(isVariantRoute("14BK", "14BK-1", "14BK_G_D0"), true);
+    assert.equal(isVariantRoute("18K-1", null, null), true);
+    assert.equal(isVariantRoute("14BK", "14BK", "14BK_G_D1"), true);
+    assert.equal(isVariantRoute("14BK", "14BK", "14BK_G_D0"), false);
+    assert.equal(isVariantRoute("500T", undefined, "500T_D"), false);
+  });
+
+  test("varyant araç ana hat duraklarından uzaksa OFF_ROUTE değil, dakika güvenilmez sayılır", (t) => {
+    freezeTime(t, FIXED_MS);
+    const r = EtaEngine.predict(STOPS, { lat: 41.5, lon: 29.5, varyant: true, zaman: FIXED_MS - 10_000 }, 2, {});
+    assert.notEqual(r.durumKod, "OFF_ROUTE");
+    assert.equal(r.guven, "medium");
+    assert.equal(r.dakikaGuvenilmez, true);
+    const info = getEtaTrustInfo(r);
+    assert.equal(info.isOffRoute, false);
+    assert.equal(info.pillText, "–", "100+ dk \"~\" tahmini yerine boş");
+    assert.match(info.notice, /Varyant güzergâh/);
+  });
+
+  test("normal araç 450 m üstünde hâlâ OFF_ROUTE; yakın varyant araç normal hesaplanır", (t) => {
+    freezeTime(t, FIXED_MS);
+    assert.equal(EtaEngine.predict(STOPS, { lat: 41.5, lon: 29.5 }, 2, {}).durumKod, "OFF_ROUTE");
+    const near = EtaEngine.predict(STOPS, { lat: 41.0, lon: 29.0, varyant: true, zaman: FIXED_MS - 10_000 }, 2, {});
+    assert.equal(near.dakikaGuvenilmez, false);
+    assert.equal(near.durumKod, "ON_TIME");
+  });
+});

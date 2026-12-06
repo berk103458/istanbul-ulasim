@@ -11,8 +11,8 @@ import { esc } from "../../ui/html.js";
 import { statusPill } from "../../ui/components/index.js";
 import { bas, metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
-import { renderFareDetailCardHTML } from "./fare.js";
-import { accessibilityHTML, bacakRozet, yerAdi, zincirHTML } from "./shared.js";
+import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
+import { accessibilityHTML, bacakDuraklari, bacakRozet, durakAdiHTML, hatSayfasiVar, yerAdi, zincirHTML } from "./shared.js";
 
 export function createRouteDetail({ S, mc, callbacks, routeFare }) {
   async function renderDetail(p, ilk) {
@@ -22,7 +22,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       return callbacks.ciz(true);
     }
     const otobusHatlari = [
-      ...new Set(r.bacaklar.filter((b) => (b.tur === "otobus" || b.iett) && b.hat && b.hat !== "Metrobüs").map((b) => b.hat)),
+      ...new Set(r.bacaklar.filter(hatSayfasiVar).map((b) => b.hat)),
     ];
 
     if (ilk) {
@@ -36,10 +36,24 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         } else {
           mapGraphics.polyline(yol, { color: "#fff", weight: 7, opacity: 0.9, interactive: false }).addTo(mc.katman);
           mapGraphics.polyline(yol, { color: b.renk || "#0a56e0", weight: 4, interactive: false }).addTo(mc.katman);
-          mapGraphics.circleMarker(yol[0], { radius: 5, color: b.renk || "#0a56e0", weight: 3, fillColor: "#fff", fillOpacity: 1 })
-            .bindTooltip(esc(b.from.ad))
-            .addTo(mc.katman);
         }
+      }
+      // Şehir durak kümeleri bu sayfada gizli (panelView → setLineView); yalnız rotanın
+      // durakları çizilir. Biniş/iniş büyük, ara duraklar küçük nokta; adı dokununca görünür.
+      for (const b of r.bacaklar) {
+        const duraklar = bacakDuraklari(b);
+        duraklar.forEach((d, k) => {
+          const uc = k === 0 || k === duraklar.length - 1;
+          mapGraphics.circleMarker([d.lat, d.lon], {
+            radius: uc ? 6 : 4,
+            color: b.renk || "#0a56e0",
+            weight: uc ? 3 : 2,
+            fillColor: "#fff",
+            fillOpacity: 1,
+          })
+            .bindTooltip(esc(d.ad || ""))
+            .addTo(mc.katman);
+        });
       }
       if (pts.length) {
         mc.ucIsaret(pts[0], "baslangic").addTo(mc.katman);
@@ -113,11 +127,11 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       html += `
         <div class="bacak u-border-l-var" style="--border-color:${esc(safeColor(b.renk))}">
           <time>${saat(b.kalkis)}</time>
-          <div class="bas">${bacakRozet(b)} <span>${esc(b.from.ad)}</span> ${canli} ${statusPill(b.kaynak === "canlı" ? { kind: "canli", text: t("common.live") } : { kind: "tarife", text: t("eta.sourceSchedule") })}</div>
+          <div class="bas">${bacakRozet(b)} ${durakAdiHTML(b, i, "from", 0, b.from.ad)} ${canli} ${statusPill(b.kaynak === "canlı" ? { kind: "canli", text: t("common.live") } : { kind: "tarife", text: t("eta.sourceSchedule") })}</div>
           <div class="alt">${esc(tur)}${b.yonAd ? " · " + esc(bas(b.yonAd)) : ""}${b.headsign ? " · " + esc(bas(b.headsign)) : ""}${b.bekleme ? ` · ${esc(t("route.waitMin", { min: Math.round(b.bekleme) }))}` : ""}</div>
-          <div class="alt">${b.durakSayisi ? `${esc(t("eta.stopsAway", { n: b.durakSayisi }))} · ` : ""}${Math.max(1, Math.round(b.varis - b.kalkis))} ${minUnit} → <b class="u-ink">${esc(b.to.ad)}</b> (${saat(b.varis)})</div>
+          <div class="alt">${b.durakSayisi ? `${esc(t("eta.stopsAway", { n: b.durakSayisi }))} · ` : ""}${Math.max(1, Math.round(b.varis - b.kalkis))} ${minUnit} → ${durakAdiHTML(b, i, "to", 0, b.to.ad, { strong: true })} (${saat(b.varis)})</div>
           ${ara.length ? `<button type="button" class="u-self-start u-mt-4 btn kucuk" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
-          ${acik && ara.length ? `<div class="u-col u-items-start u-gap-2 u-mt-4 alt">${ara.map((ad) => `<span>· ${esc(ad)}</span>`).join("")}</div>` : ""}
+          ${acik && ara.length ? `<div class="u-col u-items-start u-gap-2 u-mt-4 alt">${ara.map((ad, k) => `<span>· ${durakAdiHTML(b, i, "ara", k, ad)}</span>`).join("")}</div>` : ""}
         </div>`;
     });
 
@@ -129,7 +143,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       </div>
     </div>
     <div data-route-journey="detail"></div>
-    ${renderFareDetailCardHTML(fare)}`;
+    ${S.ucretOzetiGizli ? renderFareHiddenHTML() : renderFareDetailCardHTML(fare)}`;
 
     return html;
   }

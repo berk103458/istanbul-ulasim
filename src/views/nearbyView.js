@@ -4,6 +4,7 @@
 import { mapGraphics } from "../map/transitMap.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
+import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { createCurrentStopTracker } from "../core/currentStop.js";
 import { collectAreaStops, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
@@ -15,6 +16,7 @@ import { t } from "../i18n/index.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { esc } from "../ui/html.js";
 import { emptyState, button } from "../ui/components/index.js";
+import { liveErrorPill } from "../ui/liveStatus.js";
 import { groupNearbyStops } from "../core/stopGrouping.js";
 import { bas, metre, renkKod, hataMesaji } from "../ui/format.js";
 import {
@@ -418,32 +420,40 @@ export function createNearbyView(S, mc, callbacks) {
             return corridorCache;
           });
 
+    // İlk çizim yavaş ağ verisini (İBB/TKM 20 sn'ye kadar sürebilir) en fazla bütçe kadar bekler;
+    // geç gelen veri paneli bir kez yeniden çizer.
+    const geciken = () => {
+      if (no === callbacks.getCizimNo() && callbacks.sayfa().tur === "yakin") callbacks.ciz(false);
+    };
     const [duyurular, corridorRes, hatalarRaw] = await Promise.all([
-      duyuruPromise,
-      corridorPromise,
-      isRemote
+      withinBudget(duyuruPromise, FIRST_PAINT_BUDGET_MS, [], geciken),
+      withinBudget(corridorPromise, FIRST_PAINT_BUDGET_MS, corridorCache.data ? corridorCache : { data: [], incidents: [] }, geciken),
+      withinBudget(isRemote
         ? Promise.resolve([])
         : Promise.all(
             favs.map(async (h) => {
               try {
                 await mc.hatHazirla(h);
-                if (!S.hatVeri[h].otobusler) {
+                // Hatası kayıtlı hat burada yeniden istenmez: canlı yoklama (canliTur) onu Retry-After ve
+                // geri çekilmeyle zaten dener. Kullanıcı yenilerse (ilk) bir kez daha denenir.
+                if (!S.hatVeri[h].otobusler && (ilk || !S.canliHata?.[h])) {
                   try {
                     const l = await API.iett.konum(h);
                     mc.temizleCanliHata?.(h);
                     mc.konumIsle(h, l);
                   } catch (err) {
+                    // Konum listesi boş diziyle doldurulmaz: hata "araç yok" demek değildir ve
+                    // S.arac içindeki son başarılı konumlar haritada kalır.
                     mc.kaydetCanliHata?.(h, err);
-                    S.hatVeri[h].otobusler = [];
                   }
                 }
-                mc.aracCiz(h);
+                if (no === callbacks.getCizimNo()) mc.aracCiz(h);
                 return null;
               } catch (e) {
                 return `${h}: ${hataMesaji(e)}`;
               }
             })
-          ),
+          ), FIRST_PAINT_BUDGET_MS, [], geciken),
     ]);
 
     if (no !== callbacks.getCizimNo()) return null;
@@ -660,6 +670,11 @@ export function createNearbyView(S, mc, callbacks) {
           ? `<span class="rozet" style="${accessibleBadgeStyle("var(--uyari)")}" role="img" title="${esc(t("bus.hasAlert"))}" aria-label="${esc(t("bus.hasAlert"))}">${iconSvg("alert", 12)}</span>`
           : "";
         const lineFolderTags = !activeFolder ? buildFolderTagsHTML(folders.filter((f) => f.lines.includes(hat))) : "";
+        // Canlı konum hatası: elde son başarılı konumlar varsa "eski veri" + saat, hiç veri yoksa hata rozeti.
+        const liveStatusHTML = `${liveErrorPill(S.canliHata?.[hat], {
+          hasData: [...S.arac.values()].some((a) => a.hat === hat),
+          lastOkMs: v?.zaman ?? null,
+        })}`;
 
         if (!v?.duraklar || !Object.keys(v.duraklar).length) {
           favHTML += `
@@ -709,6 +724,7 @@ export function createNearbyView(S, mc, callbacks) {
                 ${iconSvg("chevronRight", 16)}
               </button>
               ${lineFolderTags}
+              ${liveStatusHTML ? `<div class="u-mt-4" data-live-status="${esc(hat)}">${liveStatusHTML}</div>` : ""}
               ${govde}
             </div>`;
         }

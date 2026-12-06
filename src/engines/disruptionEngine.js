@@ -1,3 +1,4 @@
+import { withinBudget } from "../core/budget.js";
 import { API } from "../core/api.js";
 
 export const FERRY_CANCELLATIONS_URL = "https://sehirhatlari.istanbul/tr/iptal-seferler/";
@@ -113,7 +114,11 @@ export function normalizeDisruptions(source, rows) {
 }
 
 /** Reads all three sources concurrently. Source status is "ok" or "error". */
-export async function loadDisruptions() {
+/** Bir kaynağın en uzun bekleme süresi: yanıt vermeyen kaynak diğerlerini bekletmez. */
+export const DISRUPTION_SOURCE_BUDGET_MS = 6000;
+const SOURCE_TIMEOUT = Symbol("timeout");
+
+export async function loadDisruptions({ budgetMs = DISRUPTION_SOURCE_BUDGET_MS } = {}) {
   const loaders = {
     iett: () => API.iett.duyurular({ liveOnly: true }),
     metro: () => API.metro.durum({ liveOnly: true }),
@@ -122,7 +127,9 @@ export async function loadDisruptions() {
   const sources = {};
   const results = await Promise.all(Object.entries(loaders).map(async ([source, load]) => {
     try {
-      const items = normalizeDisruptions(source, await load());
+      const raw = await withinBudget(Promise.resolve().then(load), budgetMs, SOURCE_TIMEOUT);
+      if (raw === SOURCE_TIMEOUT) throw new Error(`${source}: zaman aşımı`);
+      const items = normalizeDisruptions(source, raw);
       sources[source] = "ok";
       return items;
     } catch {

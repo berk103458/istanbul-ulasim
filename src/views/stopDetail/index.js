@@ -60,12 +60,12 @@ export function createStopDetail({
 
     renderBox(`
       <div class="modal-baslik">
-        <div class="u-min-w-0 u-grow">
-          <h2 id="modalBaslik">${baslikAd}</h2>
+        <div class="modal-baslik-metin">
+          <h2 id="modalBaslik" title="${baslikAd}">${baslikAd}</h2>
           <div id="modalDurakYon" class="stop-detail-dir"${initialDirLabel ? "" : " hidden"}>${initialDirLabel ? `<span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(initialDirLabel)}</span>` : ""}</div>
           <div class="alt">${esc(subtitle)}${mesafeYazi}</div>
         </div>
-        <div class="u-flex u-items-center u-gap-6">
+        <div class="modal-baslik-aksiyon">
           <button type="button" class="btn kucuk ${favStop ? "birincil" : ""}" id="favDurakBtn" title="${esc(favLabel)}" aria-label="${esc(favLabel)}" aria-pressed="${favStop ? "true" : "false"}">
             ${iconSvg(favStop ? "starFill" : "star", 15)}
           </button>

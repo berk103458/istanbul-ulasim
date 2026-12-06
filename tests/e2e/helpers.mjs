@@ -45,6 +45,9 @@ export async function mockNetwork(context, handlers = [], { log } = {}) {
     const url = new URL(request.url());
     const sameOrigin = url.protocol.startsWith("http") && url.host === new URL(contextOrigin(context)).host;
     const isApi = sameOrigin && url.pathname.startsWith("/api/");
+    // Browser → api.ibb.gov.tr directly (Bridge tries this before the proxy): İBB sends no CORS
+    // headers, so the browser rejects it and the app falls back to /api/proxy.
+    if (url.hostname === "api.ibb.gov.tr") return route.abort("failed");
     let upstream = url.href;
     let method = request.method();
     let soapMethod = "";

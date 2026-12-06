@@ -71,15 +71,34 @@ function setup({ replies = {}, ...options } = {}) {
   return { ...screen, root, requests, part: (name) => root.querySelector(`[data-rail-${name}]`) };
 }
 
+function fakeLayer() {
+  const calls = [];
+  const layer = {
+    calls,
+    tap: null,
+    show: (data) => calls.push(["show", data.nodes.length]),
+    select: (selection, { fit = null } = {}) => calls.push(["select", selection.lineCode, selection.nodeId, fit]),
+    clear: () => calls.push(["clear"]),
+    onStationTap: (handler) => { layer.tap = handler; },
+    destroy: () => calls.push(["destroy"]),
+    last: () => calls.at(-1),
+  };
+  return layer;
+}
+
 function change(select, value) {
   select.value = value;
   select.dispatchEvent(new Event("change"));
 }
 
 test("local responses alone support exact line filtering, station selection and TR/EN", { timeout: 5_000 }, async () => {
-  const screen = setup({ initialStation: 20 });
+  const mapLayer = fakeLayer();
+  const screen = setup({ initialStation: 20, mapLayer });
   await screen.ready;
   const { part, requests } = screen;
+  // Ana haritada çizim: şema yüklenince katman açılır, başlangıç istasyonuna uçulur.
+  assert.deepEqual(mapLayer.calls[0], ["show", fixtures["rail-schematic"].nodes.length]);
+  assert.deepEqual(mapLayer.last(), ["select", "", "node:yenikapi", "station"]);
   assert.deepEqual(requests.map(({ name }) => name).sort(), [...names].sort());
   assert.equal(part("status").textContent, "");
   assert.equal(part("station").value, "node:yenikapi");
@@ -88,26 +107,41 @@ test("local responses alone support exact line filtering, station selection and 
 
   change(part("line"), "M2");
   assert.equal(part("station").value, "node:yenikapi");
-  assert.deepEqual(new Set([...part("map").html.matchAll(/data-line="([^"]+)"/g)].map(([, code]) => code)), new Set(["M2"]));
+  assert.deepEqual(mapLayer.last(), ["select", "M2", "node:yenikapi", "station"]);
   assert.ok(part("station").children.slice(1).every(({ value }) =>
     fixtures["rail-schematic"].nodes.find(({ id }) => id === value).lines.includes("M2")));
 
   change(part("station"), "node:taksim");
   assert.match(part("guide").html, /data-station-node="node:taksim"/);
   assert.match(part("selection").textContent, /Taksim/);
+  assert.deepEqual(mapLayer.last(), ["select", "M2", "node:taksim", "station"]);
+
+  // Haritada istasyona dokunma seçim kutusunu ve rehberi günceller; kamera yerinde kalır.
+  mapLayer.tap("node:m2-sishane");
+  assert.equal(part("station").value, "node:m2-sishane");
+  assert.match(part("guide").html, /data-station-node="node:m2-sishane"/);
+  assert.deepEqual(mapLayer.last(), ["select", "M2", "node:m2-sishane", null]);
+  // Seçili hatta olmayan istasyona dokununca hat filtresi "Tüm hatlar"a döner.
+  mapLayer.tap("node:kadikoy");
+  assert.equal(part("line").value, "");
+  assert.equal(part("station").value, "node:kadikoy");
+  change(part("station"), "node:taksim");
+  change(part("line"), "M2");
 
   screen.setLanguage("en");
   assert.equal(screen.root.lang, "en");
   assert.equal(part("line").value, "M2");
   assert.equal(part("station").value, "node:taksim");
   assert.match(part("guide").html, /Official Transfers/);
-  assert.match(part("map").html, /Zoom in schematic/);
+  assert.doesNotMatch(part("coverage").textContent, /scale/);
   assert.equal(requests.length, 3);
 
   change(part("line"), "M4");
   assert.equal(part("station").value, "");
   assert.equal(part("guide").textContent, "Choose a station");
+  assert.deepEqual(mapLayer.last(), ["select", "M4", null, "line"]);
   screen.destroy();
+  assert.deepEqual(mapLayer.last(), ["destroy"]);
 });
 
 test("a 404 or unavailable network shows a retry state and can recover without remounting", { timeout: 5_000 }, async () => {

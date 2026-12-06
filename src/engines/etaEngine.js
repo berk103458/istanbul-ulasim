@@ -148,7 +148,14 @@ export const EtaEngine = (() => {
     let durumEtiket = "Zamanında";
     let guven = "high";
 
-    if (nearest.metre > OFF_ROUTE_M) {
+    // Varyant güzergâhtaki araç ana hattın durak dizisinden uzak olabilir: "güzergâh dışı"
+    // demek yanlış olur. Dakika bu uzaklıktan hesaplandığı için güvenilmez sayılır.
+    const varyantUzak = Boolean(bus.varyant || ctx.fleetItem?.varyant) && nearest.metre > OFF_ROUTE_M;
+    if (varyantUzak) {
+      durumKod = freshGps ? "ON_TIME" : "STALE";
+      durumEtiket = "Varyant Güzergâh";
+      guven = freshGps ? "medium" : "low";
+    } else if (nearest.metre > OFF_ROUTE_M) {
       durumKod = "OFF_ROUTE";
       durumEtiket = "Güzergâh Dışı / Sapma";
       guven = "low";
@@ -184,6 +191,8 @@ export const EtaEngine = (() => {
       durumEtiket,
       guven,
       sonGuncellemeSn,
+      varyant: Boolean(bus.varyant || ctx.fleetItem?.varyant),
+      dakikaGuvenilmez: varyantUzak,
       plaka: String(ctx.fleetItem?.plaka || bus.plaka || "").trim(),
       operator: String(ctx.fleetItem?.operator || bus.operator || "İETT").trim(),
     };

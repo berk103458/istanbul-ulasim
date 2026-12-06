@@ -26,6 +26,7 @@ export function bindHomeProfile(button, store, openAccount) {
 export function bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch }) {
   const S = store.get();
   const { sayfa, git, geri, aracAc, selectTab } = navigation;
+  let rotaDurakReveal = null;
   const { ciz, getNearbyStop } = panelView;
   const { modal, routeView, disruptionView } = views;
 
@@ -87,6 +88,14 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
 
+    const muteLine = e.target.closest("button[data-duyuru-sessiz], button[data-duyuru-sessiz-temizle]");
+    if (muteLine && sayfa().tur === "kesinti") {
+      const view = disruptionView.peek();
+      if ("duyuruSessiz" in muteLine.dataset) view?.toggleMute(muteLine.dataset.duyuruSessiz);
+      else view?.unmuteAll();
+      return ciz(false);
+    }
+
     const disruptionFilter = e.target.closest("button[data-disruption-filter]");
     if (disruptionFilter) {
       if (sayfa().tur !== "kesinti") return;
@@ -117,7 +126,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
 
     const el = e.target.closest(
-      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-bacak-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
+      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
     );
     if (!el) return;
     const d = el.dataset;
@@ -245,9 +254,39 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
     if (d.kartTipi && ["tam", "ogrenci", "ogrenci30", "sosyal"].includes(d.kartTipi)) {
-      store.set({ kartTipi: d.kartTipi });
-      KV.set("kartTipi", d.kartTipi);
+      // Etkin çipe yeniden basmak seçimi kaldırır.
+      const kartTipi = S.kartTipi === d.kartTipi ? null : d.kartTipi;
+      store.set({ kartTipi });
+      KV.set("kartTipi", kartTipi ?? "yok");
       return ciz(false);
+    }
+    if ("ucretGizle" in d || "ucretGoster" in d) {
+      const ucretOzetiGizli = "ucretGizle" in d;
+      store.set({ ucretOzetiGizli });
+      KV.set("ucretOzetiGizli", ucretOzetiGizli);
+      await ciz(false);
+      document.querySelector(ucretOzetiGizli ? "[data-ucret-goster]" : "[data-ucret-gizle]")?.focus({ preventScroll: true });
+      return;
+    }
+    if (d.rotaDurak) {
+      // Rota adımındaki durak adı: harita durağa gider; tam açık alt panel yarıya iner ve durak
+      // panelin altında kalıyorsa harita onu görünür banda kaydırır.
+      const p = sayfa();
+      const [i, kind, k] = d.rotaDurak.split(":");
+      const b = p.route?.bacaklar?.[+i];
+      const { bacakDurakKonumu } = await import("../views/route/shared.js");
+      const durak = b && bacakDurakKonumu(b, kind, +k);
+      if (!durak) return;
+      if (navigation.panelKonum?.() === "genis") navigation.panelAyarla?.("normal");
+      mc.rotaDurakGoster(durak, { hat: b.tur === "vapur" ? t("nav.vapur") : [b.hat, ...(b.ekHat || [])].filter(Boolean).join(" / "), renk: b.renk });
+      clearTimeout(rotaDurakReveal);
+      rotaDurakReveal = setTimeout(() => {
+        const panel = document.querySelector("#panel")?.getBoundingClientRect?.();
+        const H = window.innerHeight || 0;
+        if (panel && panel.width < (window.innerWidth || 0) * 0.9) return; // masaüstü yan panel
+        mc.map.revealPoint?.(durak, { bottom: panel ? Math.max(0, H - panel.top) : 0 });
+      }, 360);
+      return;
     }
     if (d.rota != null) return git({ tur: "rdetay", i: +d.rota });
     if (d.bacakDurak != null) {
@@ -269,8 +308,9 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
     if (d.bildirHat) {
-      toggleStopWatch(d);
-      return ciz(false);
+      // Yalnız düğme güncellenir; tam panel çizimi kaydırmayı ve odağı sıfırlıyordu.
+      toggleStopWatch(d, el);
+      return;
     }
     if (d.semt) {
       const hub = HIZLI_SEMTLER.find((s) => s.ad === d.semt);

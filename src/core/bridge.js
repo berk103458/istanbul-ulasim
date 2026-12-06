@@ -1,6 +1,81 @@
 // ---- Birleşik Platform Köprüsü: Capacitor Android / Web Proxy / Node ----
 let customProxyBase = "";
-let proxyMissing = false;
+// Yerel uygulama için varsayılan yedek proxy; hesap API'sinin CORS köken listesindeki adresle aynıdır.
+export const DEFAULT_PROXY_BASE = "https://istanbululasim.org";
+export const DEFAULT_HTTP_TIMEOUT_MS = 25000;
+
+/**
+ * Türkiye'deki proxy: İBB servisleri yurt dışı Cloudflare merkezlerinden gelen bağlantıları kabul
+ * etmediği için canlı veri önce buradan istenir. Bu sunucuya ulaşılamazsa (bağlantı hatası,
+ * zaman aşımı, sunucu kapalı) bir süre Cloudflare proxy'sine düşülür. Adres derleme zamanında
+ * gelir (vite.config.js); Node testlerinde tanımsızdır.
+ */
+let trProxyBase = typeof __TR_PROXY_BASE__ === "string" ? __TR_PROXY_BASE__.replace(/\/+$/, "") : "";
+let trProxyDownUntil = 0;
+export const TR_PROXY_RETRY_MS = 60_000;
+
+/** Testler ve tanı için: Türkiye proxy adresini ayarlar (boş: kullanma) ve durumu sıfırlar. */
+export function setTrProxyBase(base) {
+  trProxyBase = String(base || "").trim().replace(/\/+$/, "");
+  trProxyDownUntil = 0;
+}
+export function trProxyState() {
+  return { base: trProxyBase, down: Date.now() < trProxyDownUntil };
+}
+
+function trProxyUsable() {
+  return Boolean(trProxyBase) && Date.now() >= trProxyDownUntil;
+}
+
+/** Yanıt proxy sunucusunun kendisinin çalışmadığını mı gösteriyor (hedef servisin hatası değil)? */
+function proxyItselfFailed(res) {
+  if (!res || ![502, 503, 504].includes(res.status)) return false;
+  // proxyCore hataları JSON gövde taşır ({ error: "upstream_timeout" | "circuit_open" … }): bunlar
+  // hedef servisin sorunudur. Ön sunucunun (Caddy) "Bad Gateway" sayfası ise proxy'nin kapalı olduğunu gösterir.
+  try {
+    return !JSON.parse(res.text)?.error;
+  } catch {
+    return true;
+  }
+}
+// Proxy 404/405 verdikten sonra en çok bu kadar istek atlanır ya da bu süre beklenir, sonra yeniden denenir.
+export const PROXY_RETRY_AFTER_SKIPS = 2;
+export const PROXY_RETRY_AFTER_MS = 30000;
+let proxyMissing = null;
+
+function isProxyMissing() {
+  if (!proxyMissing) return false;
+  if (proxyMissing.skips >= PROXY_RETRY_AFTER_SKIPS || Date.now() - proxyMissing.at >= PROXY_RETRY_AFTER_MS) {
+    proxyMissing = null;
+    return false;
+  }
+  proxyMissing.skips++;
+  return true;
+}
+
+function noProxyError() {
+  const e = new Error("Static hosting (proxy yok)");
+  e.noProxy = true;
+  e.status = 0;
+  e.code = "no_proxy";
+  return e;
+}
+
+/**
+ * Ağ katmanı hatası: HTTP yanıtı hiç gelmedi. `status` her zaman 0'dır;
+ * `code`: "timeout" (süre doldu) | "offline" (cihaz çevrimdışı) | "abort" (istek iptal edildi) | "network".
+ */
+export function transportError(code, cause) {
+  const e = new Error(`İstek tamamlanamadı (${code})`, cause ? { cause } : undefined);
+  e.status = 0;
+  e.code = code;
+  e.retryAfter = null;
+  return e;
+}
+
+function isOffline() {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
 const unsupportedJourney = () => ({
   status: "unsupported",
   reason: "android-journey-unavailable",
@@ -47,11 +122,10 @@ try {
   }
 } catch {}
 
+// Tarayıcıdan doğrudan (CORS ile) çağrılabilen servisler. TKM artık bu kökene CORS izni
+// vermediği için proxy üzerinden gider (proxy izin listesinde).
 function isDirectCorsHost(url) {
-  return (
-    url.includes("tkmservices.ibb.gov.tr") ||
-    url.includes("api.transitous.org")
-  );
+  return url.includes("api.transitous.org");
 }
 
 // iOS native: FileExport eklentisi yokken içeriği sistem paylaşım sayfasıyla paylaş.
@@ -65,9 +139,13 @@ async function saveFileViaShare(share, { filename, content }) {
   }
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_HTTP_TIMEOUT_MS) {
   const ctrl = new AbortController();
-  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  let timedOut = false;
+  const id = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, timeoutMs);
   try {
     const r = await fetch(url, { ...options, signal: ctrl.signal });
     return {
@@ -76,8 +154,223 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
       proxyCache: r.headers?.get?.("X-Proxy-Cache") ?? null,
       retryAfter: r.headers?.get?.("Retry-After") ?? null,
     };
+  } catch (err) {
+    if (timedOut) throw transportError("timeout", err);
+    if (isOffline()) throw transportError("offline", err);
+    throw transportError(err?.name === "AbortError" ? "abort" : "network", err);
   } finally {
     clearTimeout(id);
+  }
+}
+
+/**
+ * Sunucu sağlığı (istemci tarafı): proxy bir hedef sunucuya ulaşamadığını bildirirse (Cloudflare
+ * 52x, upstream zaman aşımı, devre açık, bot koruması sayfası) o sunucu "kapalı" sayılır.
+ * Kapalıyken istekler 20 sn beklemeden hemen hata verir ve çağıranlar yerel yedeğe düşer.
+ * Sunucu, arka planda tekrarlanan bir istek (kullanıcının en son ihtiyaç duyduğu istek) ya da
+ * canlı konum isteği başarılı olunca yeniden açılır; kullanıcı hiçbir zaman yoklamayı beklemez.
+ * Durum sayfa yenilemesinde de korunur (localStorage, en çok PERSIST_MS). Canlı konum isteği
+ * kapıya takılmaz ve sunucuyu kapatmaz (yalnız başarılıysa açar).
+ */
+const PROBE_EVERY_MS = 30_000;
+const CHALLENGE_PROBE_EVERY_MS = 30 * 60_000;
+const PERSIST_MS = 10 * 60_000;
+const HOST_STATE_KEY = "ulasim.hostDown";
+const hostDown = new Map(); // hostname → { since, probeEvery, probeAt, probing, lastReq }
+
+function loadHostState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HOST_STATE_KEY) || "{}");
+    const now = Date.now();
+    for (const [host, v] of Object.entries(saved)) {
+      if (v && Number.isFinite(v.since) && now - v.since < PERSIST_MS) {
+        hostDown.set(host, { since: v.since, probeEvery: v.probeEvery || PROBE_EVERY_MS, probeAt: 0, probing: false, lastReq: null });
+      }
+    }
+  } catch {
+    // private mode / no storage
+  }
+}
+function saveHostState() {
+  try {
+    localStorage.setItem(HOST_STATE_KEY, JSON.stringify(Object.fromEntries(
+      [...hostDown].map(([h, v]) => [h, { since: v.since, probeEvery: v.probeEvery }]))));
+  } catch {
+    // private mode / no storage
+  }
+}
+loadHostState();
+
+/**
+ * Sağlık takibi servis bazında: alan adı + ilk yol parçası (ör. "api.ibb.gov.tr/iett",
+ * "api.ibb.gov.tr/MetroIstanbul"). Aynı alan adındaki farklı servisler birbirini kapatmaz:
+ * İETT reddedilince Metro da kesiliyordu.
+ */
+function serviceOf(url) {
+  try {
+    const u = new URL(url);
+    return `${u.hostname}/${u.pathname.split("/")[1] || ""}`;
+  } catch {
+    return "";
+  }
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+function isLivePositionRequest(body) {
+  return typeof body === "string" && body.includes("GetHatOtoKonum_json");
+}
+
+/** Proxy yanıtı hedef sunucunun erişilemez olduğunu mu söylüyor? "down" | "challenge" | null. */
+function unreachableKind(res) {
+  const status = res?.status;
+  if ([520, 521, 522, 523, 524, 525, 526, 530].includes(status)) return "down";
+  const text = typeof res?.text === "string" ? res.text.slice(0, 600) : "";
+  if (status === 504) return "down";
+  if (status === 502 && /upstream_(timeout|unreachable)/.test(text)) return "down";
+  if (status === 503 && /circuit_open/.test(text)) return "down";
+  // Cloudflare bot koruması (ör. sehirhatlari.istanbul): proxy hiç geçemez, seyrek dene.
+  if (status === 403 && /Just a moment|cf-chl|challenge-platform/i.test(text)) return "challenge";
+  return null;
+}
+
+function markDown(host, kind = "down") {
+  if (!host) return;
+  const now = Date.now();
+  const prev = hostDown.get(host);
+  const probeEvery = kind === "challenge" ? CHALLENGE_PROBE_EVERY_MS : PROBE_EVERY_MS;
+  hostDown.set(host, { since: prev?.since ?? now, probeEvery, probeAt: now, probing: false, lastReq: prev?.lastReq ?? null });
+  saveHostState();
+}
+
+function markUp(host) {
+  if (host && hostDown.delete(host)) saveHostState();
+}
+
+function hostDownError(host) {
+  const e = new Error(`Servis şu an yanıt vermiyor (${host})`);
+  e.status = 503;
+  e.code = "service_unavailable";
+  e.retryAfter = String(Math.ceil(PROBE_EVERY_MS / 1000));
+  e.hostDown = true;
+  return e;
+}
+
+let probeBase = "";
+
+// Yoklama: kullanıcının en son ihtiyaç duyduğu istek arka planda tekrarlanır (kimse beklemez).
+function probeHost(host, st) {
+  const req = st.lastReq;
+  if (!req || st.probing) return;
+  st.probing = true;
+  st.probeAt = Date.now();
+  proxyRequest(probeBase, req, DEFAULT_HTTP_TIMEOUT_MS)
+    .then((res) => {
+      const kind = unreachableKind(res);
+      if (kind) markDown(host, kind);
+      else if (res.status < 500) markUp(host);
+    }, () => {})
+    .finally(() => { st.probing = false; });
+}
+
+/** Kapı: sunucu kapalıysa hemen hata; yoklama sırası geldiyse bu isteği arka planda yoklar. */
+function gateHost(host, req) {
+  const st = hostDown.get(host);
+  if (!st) return;
+  st.lastReq = req;
+  if (Date.now() - st.probeAt >= st.probeEvery) probeHost(host, st);
+  throw hostDownError(host);
+}
+
+/** Testler ve tanı için: sunucu sağlık durumunu okur ya da sıfırlar. */
+export function hostHealth(reset = false) {
+  if (reset) {
+    hostDown.clear();
+    saveHostState();
+  }
+  return Object.fromEntries([...hostDown].map(([h, v]) => [h, { since: v.since, probeEvery: v.probeEvery }]));
+}
+
+/**
+ * Aynı anda en fazla PROXY_CONCURRENCY proxy isteği: HTTP/1.1 bağlantılarda tarayıcı aynı
+ * sunucuya en fazla 6 bağlantı açar. Yavaş dış servisi bekleyen istekler hepsini işgal edince
+ * uygulama kodunun (ör. durak detayı parçası) yüklenmesi bile 20 sn sıraya giriyordu.
+ * Zaman aşımı sırada beklemeyi değil, isteğin kendisini kapsar.
+ */
+export const PROXY_CONCURRENCY = 4;
+// Tek bir hedef sunucu yuvaların hepsini tutamaz: yavaş bir servis diğerlerini bekletmesin.
+export const PROXY_PER_HOST = 3;
+let proxyActive = 0;
+const activeByHost = new Map();
+const proxyQueue = []; // { host, resolve }
+
+function hostSlotFree(host) {
+  return (activeByHost.get(host) || 0) < PROXY_PER_HOST;
+}
+
+function takeSlot(host) {
+  proxyActive++;
+  activeByHost.set(host, (activeByHost.get(host) || 0) + 1);
+}
+
+function proxySlot(host) {
+  if (proxyActive < PROXY_CONCURRENCY && hostSlotFree(host)) {
+    takeSlot(host);
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => proxyQueue.push({ host, resolve }));
+}
+
+function releaseProxySlot(host) {
+  proxyActive--;
+  const n = (activeByHost.get(host) || 1) - 1;
+  if (n > 0) activeByHost.set(host, n);
+  else activeByHost.delete(host);
+  startQueued();
+}
+
+function startQueued() {
+  // Sıradaki ilk uygun istek (sunucusu yuva sınırında olmayan) başlar.
+  while (proxyActive < PROXY_CONCURRENCY) {
+    const i = proxyQueue.findIndex((q) => hostSlotFree(q.host));
+    if (i < 0) break;
+    const [next] = proxyQueue.splice(i, 1);
+    takeSlot(next.host);
+    next.resolve();
+  }
+}
+
+/**
+ * beforeSend: yuva alınınca, istek gönderilmeden çağrılır (sırada beklerken sunucu kapandıysa
+ * hata fırlatır). onSettled(res, err): yuva boşalmadan önce çağrılır; sunucu sağlığı burada
+ * güncellenir ki sıradaki istek gönderilmeden önce yeni durumu görsün.
+ */
+async function proxyRequest(base, { url, method, headers, body }, timeoutMs, { beforeSend, onSettled } = {}) {
+  const host = hostOf(url);
+  await proxySlot(host);
+  try {
+    beforeSend?.();
+    let res;
+    try {
+      res = await fetchWithTimeout(base ? `${base}/api/proxy` : "./api/proxy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, method, headers, body }),
+      }, timeoutMs);
+    } catch (err) {
+      onSettled?.(null, err);
+      throw err;
+    }
+    onSettled?.(res, null);
+    return res;
+  } finally {
+    releaseProxySlot(host);
   }
 }
 
@@ -90,14 +383,14 @@ export const Bridge = {
 
   setProxyUrl(url) {
     customProxyBase = String(url || "").trim().replace(/\/+$/, "");
-    proxyMissing = false;
+    proxyMissing = null;
   },
 
   getProxyUrl() {
     return customProxyBase;
   },
 
-  async http({ url, method = "GET", headers = {}, body = null, forceProxy = false }) {
+  async http({ url, method = "GET", headers = {}, body = null, forceProxy = false, timeoutMs = DEFAULT_HTTP_TIMEOUT_MS }) {
     const rt = Bridge.runtime;
 
     if (rt === "capacitor" && !forceProxy) {
@@ -113,22 +406,26 @@ export const Bridge = {
             },
             data: body != null ? body : undefined,
             responseType: "text",
-            connectTimeout: 20000,
-            readTimeout: 25000,
+            connectTimeout: Math.min(20000, timeoutMs),
+            readTimeout: timeoutMs,
           });
           return {
             status: r.status,
             text: typeof r.data === "string" ? r.data : JSON.stringify(r.data),
           };
-        } catch (err) {
-          if (customProxyBase) {
-            return fetchWithTimeout(`${customProxyBase}/api/proxy`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ url, method, headers, body }),
-            });
+        } catch {
+          // Doğrudan istek düştü: özel proxy, yoksa Türkiye proxy'si, o da yoksa varsayılan proxy.
+          const req = { url, method, headers, body };
+          if (!customProxyBase && trProxyUsable()) {
+            try {
+              const res = await proxyRequest(trProxyBase, req, timeoutMs);
+              if (!proxyItselfFailed(res)) return res;
+            } catch {
+              // Türkiye proxy'sine ulaşılamadı: varsayılan proxy denenir.
+            }
+            trProxyDownUntil = Date.now() + TR_PROXY_RETRY_MS;
           }
-          throw err;
+          return proxyRequest(customProxyBase || DEFAULT_PROXY_BASE, req, timeoutMs);
         }
       }
     }
@@ -139,30 +436,65 @@ export const Bridge = {
         method,
         headers: { "User-Agent": "IstanbulUlasim/5.0", ...headers },
         body: body != null ? body : undefined,
-      });
+      }, timeoutMs);
     }
     if (!forceProxy && isDirectCorsHost(url)) {
-      return fetchWithTimeout(url, { method, headers, body: body != null ? body : undefined });
+      return fetchWithTimeout(url, { method, headers, body: body != null ? body : undefined }, timeoutMs);
     }
 
-    const proxyBase = customProxyBase || (forceProxy && rt === "capacitor" ? "https://istanbul-ulasim.pages.dev" : "");
-    if (proxyMissing && !proxyBase) {
-      const e = new Error("Static hosting (proxy yok)");
-      e.noProxy = true;
-      throw e;
+    // Yerel uygulamada göreli "./api/proxy" yoktur (WebView yalnız paketlenmiş dosyaları sunar);
+    // CapacitorHttp eklentisi eksikse de varsayılan proxy kullanılır.
+    const proxyBase = customProxyBase || (rt === "capacitor" ? DEFAULT_PROXY_BASE : "");
+    if (!customProxyBase && isProxyMissing()) throw noProxyError();
+
+    const host = serviceOf(url);
+    const live = isLivePositionRequest(body);
+    const req = { url, method, headers, body };
+    probeBase = !customProxyBase && rt === "web" && trProxyUsable() ? trProxyBase : proxyBase;
+    if (!live) gateHost(host, req);
+
+    const settled = {
+      beforeSend: live ? null : () => gateHost(host, req),
+      onSettled: (r, err) => {
+        if (err) {
+          if (!live && err?.code === "timeout") markDown(host);
+          return;
+        }
+        const kind = unreachableKind(r);
+        if (kind && !live) {
+          markDown(host, kind);
+          const st = hostDown.get(host);
+          if (st) st.lastReq = req;
+        } else if (!kind && r.status < 500) {
+          markUp(host);
+        }
+      },
+    };
+
+    // Web: önce Türkiye proxy'si; sunucunun kendisine ulaşılamazsa Cloudflare proxy'si.
+    if (!customProxyBase && rt === "web" && trProxyUsable()) {
+      let viaTr = null;
+      try {
+        viaTr = await proxyRequest(trProxyBase, req, timeoutMs, {
+          beforeSend: settled.beforeSend,
+          onSettled: (r, err) => {
+            // Proxy'nin kendisi düştüyse hedef sunucunun sağlığı bu yanıttan değerlendirilmez.
+            if (err || proxyItselfFailed(r)) return;
+            settled.onSettled(r, null);
+          },
+        });
+      } catch (err) {
+        if (err?.hostDown || err?.code === "offline" || err?.code === "abort") throw err;
+      }
+      if (viaTr && !proxyItselfFailed(viaTr)) return viaTr;
+      trProxyDownUntil = Date.now() + TR_PROXY_RETRY_MS;
     }
 
-    const proxyEndpoint = proxyBase ? `${proxyBase}/api/proxy` : "./api/proxy";
-    const res = await fetchWithTimeout(proxyEndpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, method, headers, body }),
-    });
+    const res = await proxyRequest(proxyBase, req, timeoutMs, settled);
     if ((res.status === 404 || res.status === 405) && !customProxyBase) {
-      proxyMissing = true;
-      const e = new Error("Static hosting (proxy yok)");
-      e.noProxy = true;
-      throw e;
+      // Kalıcı mandal değil: birkaç istek ya da kısa bir süre sonra proxy yeniden denenir.
+      proxyMissing = { at: Date.now(), skips: 0 };
+      throw noProxyError();
     }
     return res;
   },

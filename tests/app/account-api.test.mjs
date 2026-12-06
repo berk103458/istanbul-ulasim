@@ -107,7 +107,7 @@ test("account APIs reject unauthorized reads and cross-origin writes and allow C
   const { api } = fixture(t);
   for (const path of ["/account", "/account/export", "/places"]) assert.equal((await api(path)).status, 401);
   assert.equal((await api("/places", { method: "PUT", origin: "https://elsewhere.example" })).status, 403);
-  for (const origin of ["https://istanbul-ulasim.pages.dev", "capacitor://localhost", "https://localhost"]) {
+  for (const origin of ["https://istanbululasim.org", "https://www.istanbululasim.org", "https://istanbul-ulasim.pages.dev", "capacitor://localhost", "https://localhost"]) {
     const response = await api("/places", { method: "OPTIONS", origin });
     assert.equal(response.status, 204);
     assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);

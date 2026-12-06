@@ -6,6 +6,7 @@ import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
 import { renkKod } from "../../ui/format.js";
 import { accessibleBadgeStyle } from "../a11y.js";
+import { parseNoticeTime } from "../../core/disruptionFormat.js";
 
 /**
  * Tamamı BÜYÜK HARF gelen API duyurularını cümle düzenine çevirir (Türkçe kurallarıyla).
@@ -34,8 +35,28 @@ function messageHTML(text) {
                   </details>`;
 }
 
+/** Aynı metin tekrarları tek; en yeni kayıt saati önce (saatsizler sonda, sırası korunur). */
+export function orderAnnouncements(items) {
+  const seen = new Set();
+  const order = (a) => {
+    const time = parseNoticeTime(a.saat);
+    return time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : -1;
+  };
+  return (items || [])
+    .filter((a) => {
+      const key = `${a.hat || ""}|${a.mesaj || ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((a, i) => ({ a, i, o: order(a) }))
+    .sort((x, y) => y.o - x.o || x.i - y.i)
+    .map(({ a }) => a);
+}
+
 export function renderAnnouncementsHTML(items) {
-  if (!items?.length) return "";
+  items = orderAnnouncements(items);
+  if (!items.length) return "";
   return `
         <div class="stop-section stop-announcements">
           <h4 class="departures-title">${esc(t("modal.stopAlerts"))}</h4>
@@ -49,7 +70,7 @@ export function renderAnnouncementsHTML(items) {
                 <div class="u-min-w-0 u-grow">
                   <div class="u-text-sm bas">
                     ${a.hat ? `<span class="rozet" style="${accessibleBadgeStyle(renkKod(a.hat))}">${esc(a.hat)}</span>` : ""}
-                    ${a.saat ? `<span class="alt">${esc(a.saat)}</span>` : ""}
+                    ${parseNoticeTime(a.saat) ? `<span class="alt">${esc(t("disruption.recordedAt", { time: parseNoticeTime(a.saat) }))}</span>` : ""}
                   </div>
                   ${messageHTML(a.mesaj)}
                 </div>

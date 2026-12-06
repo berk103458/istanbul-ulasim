@@ -2,6 +2,7 @@ import { setWorkerCount, setWorkerUrl } from "maplibre-gl";
 import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url&no-inline";
 import { API } from "../core/api.js";
 import { androidFavoriteWidget } from "../core/favoriteWidget.js";
+import { perfMark } from "../core/perfMarks.js";
 import { loadIettStopCatalog } from "../core/stopDiscovery.js";
 import { KV } from "../core/storage.js";
 import { createSavedPlaces } from "../core/savedPlaces.js";
@@ -18,6 +19,7 @@ import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
 import { createHomeSearch } from "./homeSearch.js";
 import { createLiveUpdates } from "./liveUpdates.js";
 import { createNavigation } from "./navigation.js";
+import { createLineFocusUi } from "./lineFocus.js";
 import { ensureToastContainer } from "./notifications.js";
 import { baslikHTML, createPanelView, onYukle } from "./panelView.js";
 import { bindPlatformEvents } from "./platformEvents.js";
@@ -28,6 +30,7 @@ import { createViews } from "./views.js";
 import { createWeatherTheme } from "./weatherTheme.js";
 
 export async function bootstrap() {
+  perfMark("app:bootstrap-start");
   setWorkerUrl(mapWorkerUrl);
   setWorkerCount(2);
   const store = createAppStore();
@@ -52,6 +55,7 @@ export async function bootstrap() {
     git: (s) => navigation.git(s),
     geri: (fromPop) => navigation.geri(fromPop),
     aracAc: (hat, kapino) => navigation.aracAc(hat, kapino),
+    odakKapat: () => navigation.odakKapat(),
     openStopBoard: async (stop) => (await views.modal.get()).openStopBoard(stop),
     openFavoriteFolders: async (options) => (await views.modal.get()).openFavoriteFolders(options),
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
@@ -72,6 +76,8 @@ export async function bootstrap() {
   };
 
   const mc = createMapController(S, callbacks);
+  mc.map.native?.once?.("render", () => perfMark("app:map-first-render"));
+  mc.map.native?.once?.("idle", () => perfMark("app:map-first-idle"));
   const widgetPlugin = androidFavoriteWidget();
   let weather = null;
   const appearance = createAppearance(store, {
@@ -109,7 +115,7 @@ export async function bootstrap() {
   }
   const views = createViews(S, mc, callbacks);
   const bottomSheet = createBottomSheet(mc, {
-    getFocus: () => S.bulundugumDurak || S.ben || null,
+    getFocus: () => mc.getRailFocusPoint() || S.bulundugumDurak || S.ben || null,
   });
   const navigation = createNavigation(store, mc, bottomSheet, ciz);
   const liveUpdates = createLiveUpdates(S, mc, {
@@ -130,6 +136,7 @@ export async function bootstrap() {
   settings.bind();
   bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch });
   bottomSheet.bind();
+  createLineFocusUi(S, mc, { odakKapat: navigation.odakKapat }).bind();
   bindPlatformEvents({
     getModalInstance: views.modal.peek,
     hasHistory: navigation.hasHistory,
@@ -163,6 +170,13 @@ export async function bootstrap() {
     container: document.querySelector("#pilotLayersControl"),
     statusContainer: document.querySelector("#pilotLayersStatus"),
   });
+  // Hat odağı veya çevrimdışı raylı sistem ekranı açıkken pilot katmanlar (minibüs, taksi…)
+  // da gizlenir; çıkışta geri gelir.
+  const pilotGizli = () => Boolean(mc.getLineFocus()) || mc.isRailMode() || Boolean(mc.isLineView?.());
+  pilotLayers.setSuppressed(pilotGizli());
+  mc.map.on("linefocuschange", () => pilotLayers.setSuppressed(pilotGizli()));
+  mc.map.on("railmodechange", () => pilotLayers.setSuppressed(pilotGizli()));
+  mc.map.on("lineviewchange", () => pilotLayers.setSuppressed(pilotGizli()));
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
@@ -176,4 +190,20 @@ export async function bootstrap() {
   });
   callbacks.weatherTheme = weather;
   weather.start();
+  warmUpViews(views);
+}
+
+/**
+ * İlk ekrandan sonra, tarayıcı boşta kalınca sık açılan ekranların kodunu önceden yükler: durağa,
+ * rotaya ya da hatta dokununca parça indirilmeyi beklemesin (yavaş ağda saniyeler sürüyordu).
+ * Görünüm nesneleri kurulmaz; yalnız modüller önbelleğe alınır.
+ */
+function warmUpViews(views) {
+  if (typeof window === "undefined") return;
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1));
+  setTimeout(() => idle(() => {
+    for (const name of ["modal", "busView", "routeView", "railView"]) {
+      void views[name]?.preload?.();
+    }
+  }, { timeout: 4000 }), 3000);
 }

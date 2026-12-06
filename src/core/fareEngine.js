@@ -302,7 +302,7 @@ export function hesaplaVapurUcreti(
  * @param {object} route
  * @param {{
  *   tarife?: object,
- *   kartTipi?: "tam"|"ogrenci"|"ogrenci30"|"sosyal",
+ *   kartTipi?: "tam"|"ogrenci"|"ogrenci30"|"sosyal"|null, // null → tam (seçim yok)
  *   kisisellestirilmis?: boolean,
  *   saatDk?: number | null,
  *   now?: number,

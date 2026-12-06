@@ -457,6 +457,7 @@ export class TransitMap extends Evented {
     this.pending = new Set();
     this.graphics = new GraphicsGroup().addTo(this);
     this.hits = new Map();
+    this.layerTaps = new Set();
     this.geometry = new Map();
     this.stopClustersVisible = true;
     this.online = navigator.onLine !== false;
@@ -828,9 +829,54 @@ export class TransitMap extends Evented {
     });
   }
 
+  /**
+   * Çevrimdışı uyarısını bastırır: yerel veriden çizilen bir katman (çevrimdışı raylı
+   * sistem) haritayı kullanılır kıldığında "harita kullanılamıyor" yazısı gösterilmez.
+   */
+  setOfflineNoticeHidden(hidden) {
+    this.offlineNoticeHidden = Boolean(hidden);
+    this.updateStatus();
+  }
+
+  /**
+   * GraphicsGroup dışındaki yerel (native) katmanlara dokunmayı dinler. En yakın nokta
+   * özelliği `handler(feature)` ile bildirilir; dönen işlev dinleyiciyi kaldırır.
+   * `tolerance` dokunma hedefini büyütür (px, yarıçap).
+   */
+  onLayerTap(layerIds, handler, { tolerance = 14 } = {}) {
+    const entry = { layerIds: [...layerIds], handler, tolerance };
+    this.layerTaps.add(entry);
+    return () => this.layerTaps.delete(entry);
+  }
+
+  layerTapAt(point) {
+    const map = this.native;
+    if (!map || !this.ready || !this.layerTaps.size) return null;
+    for (const entry of this.layerTaps) {
+      const layers = entry.layerIds.filter((id) => map.getLayer(id));
+      if (!layers.length) continue;
+      const r = entry.tolerance;
+      const found = map.queryRenderedFeatures([[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers });
+      let best = null;
+      let bestDistance = Infinity;
+      for (const feature of found || []) {
+        const coords = feature.geometry?.type === "Point" ? feature.geometry.coordinates : null;
+        const at = coords && typeof map.project === "function" ? map.project(coords) : null;
+        const distance = at ? Math.hypot(at.x - point.x, at.y - point.y) : 0;
+        if (distance < bestDistance) {
+          best = feature;
+          bestDistance = distance;
+        }
+      }
+      if (best) return { entry, feature: best };
+    }
+    return null;
+  }
+
   updateStatus() {
     const en = getLang() === "en";
-    this.status.textContent = !this.online ? (en ? "Map unavailable offline" : "Çevrimdışı · Harita kullanılamıyor")
+    this.status.textContent = this.offlineNoticeHidden && !this.unavailable ? ""
+      : !this.online ? (en ? "Map unavailable offline" : "Çevrimdışı · Harita kullanılamıyor")
       : this.unavailable ? (en ? "Map graphics unavailable" : "Harita grafikleri kullanılamıyor")
       : this.tileFailed ? (en ? "Map tiles could not be loaded" : "Harita karoları yüklenemedi") : "";
     this.status.hidden = !this.status.textContent;
@@ -858,6 +904,13 @@ export class TransitMap extends Evented {
       const item = hitAt(event.point);
       if (item) {
         item.activate(item.kind === "point" ? position(item.point) : event.lngLat.toArray());
+        this.fire("click", { latlng: event.lngLat });
+        return;
+      }
+      const tap = this.layerTapAt(event.point);
+      if (tap) {
+        this.closePopup();
+        tap.entry.handler(tap.feature);
         this.fire("click", { latlng: event.lngLat });
         return;
       }
@@ -894,7 +947,8 @@ export class TransitMap extends Evented {
         ) {
           const props = stopFeature.properties || {};
           const rawAci = Number(props.yonAci);
-          const stop = {
+          const full = this.stopClusterOptions.stops?.[Number(stopFeature.id) - 1];
+          const stop = full ? { ...full, lat: coords[1], lon: coords[0] } : {
             tur: props.tur || "otobus",
             ad: props.ad || "",
             kod: props.kod || "",
@@ -923,13 +977,17 @@ export class TransitMap extends Evented {
           return;
         }
       }
+      // Boş tıklama: hiçbir grafik/durak isabeti yok. Açık bir balonu kapatan tıklama
+      // "boş" sayılmaz (ilk dokunuş balonu kapatır, hat odağından çıkarmaz).
+      const closedPopup = Boolean(this.popup);
       this.closePopup();
-      this.fire("click", { latlng: event.lngLat });
+      this.fire("click", { latlng: event.lngLat, empty: !closedPopup });
     });
     map.on("mousemove", (event) => {
       const item = hitAt(event.point);
-      const stopFeature = item ? null : stopClusterFeatureAt(event.point);
-      map.getCanvas().style.cursor = item || stopFeature ? "pointer" : "";
+      const tap = item ? null : this.layerTapAt(event.point);
+      const stopFeature = item || tap ? null : stopClusterFeatureAt(event.point);
+      map.getCanvas().style.cursor = item || tap || stopFeature ? "pointer" : "";
       this.setFocusedCluster(stopFeature?.layer?.id === STOPS_CLUSTER_LAYER_ID ? stopFeature.properties?.cluster_id : null);
       if (this.hoverItem === item) return;
       this.hover?.remove();

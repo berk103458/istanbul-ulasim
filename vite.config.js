@@ -62,6 +62,9 @@ export default defineConfig({
   base: "./",
   define: {
     __APP_VERSION__: JSON.stringify(appPackage.version),
+    // Türkiye'deki proxy (İBB yurt dışı bağlantıları kabul etmiyor). Boş bırakılırsa yalnız
+    // Cloudflare proxy'si (./api/proxy) kullanılır. Gizli bilgi değildir.
+    __TR_PROXY_BASE__: JSON.stringify(process.env.VITE_TR_PROXY_BASE ?? "https://135-126-16-213.sslip.io"),
   },
   plugins: [appPackageInfo(), serviceWorkerBuildInfo()],
   server: {

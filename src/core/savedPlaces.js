@@ -48,7 +48,7 @@ export function routePlace(place, name = place.name) {
 }
 
 export async function accountRequest(path, { method = "GET", token, body } = {}) {
-  const base = globalThis.window?.Capacitor?.isNativePlatform?.() ? "https://istanbul-ulasim.pages.dev" : "";
+  const base = globalThis.window?.Capacitor?.isNativePlatform?.() ? "https://istanbululasim.org" : "";
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
