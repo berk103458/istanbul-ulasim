@@ -201,6 +201,20 @@ function saveHostState() {
 }
 loadHostState();
 
+/**
+ * Sağlık takibi servis bazında: alan adı + ilk yol parçası (ör. "api.ibb.gov.tr/iett",
+ * "api.ibb.gov.tr/MetroIstanbul"). Aynı alan adındaki farklı servisler birbirini kapatmaz:
+ * İETT reddedilince Metro da kesiliyordu.
+ */
+function serviceOf(url) {
+  try {
+    const u = new URL(url);
+    return `${u.hostname}/${u.pathname.split("/")[1] || ""}`;
+  } catch {
+    return "";
+  }
+}
+
 function hostOf(url) {
   try {
     return new URL(url).hostname;
@@ -433,7 +447,7 @@ export const Bridge = {
     const proxyBase = customProxyBase || (rt === "capacitor" ? DEFAULT_PROXY_BASE : "");
     if (!customProxyBase && isProxyMissing()) throw noProxyError();
 
-    const host = hostOf(url);
+    const host = serviceOf(url);
     const live = isLivePositionRequest(body);
     const req = { url, method, headers, body };
     probeBase = !customProxyBase && rt === "web" && trProxyUsable() ? trProxyBase : proxyBase;

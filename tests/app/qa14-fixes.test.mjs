@@ -402,15 +402,21 @@ describe("QA 1.4 — SSE Pages fallback, Metro proxy, Discovery dedup & i18n (C-
     const metro = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetLines";
     const durak = "https://api.ibb.gov.tr/iett/ibb/ibb.asmx";
 
-    assert.equal((await Bridge.http({ url: metro })).status, 522);
-    assert.ok(hostHealth()["api.ibb.gov.tr"], "sunucu kapalı işaretlenir");
-    await assert.rejects(Bridge.http({ url: durak, method: "POST", body: "<DurakDetay_GYY/>" }),
+    assert.equal((await Bridge.http({ url: durak, method: "POST", body: "<DurakDetay_GYY/>" })).status, 522);
+    assert.ok(hostHealth()["api.ibb.gov.tr/iett"], "servis (İETT) kapalı işaretlenir");
+    await assert.rejects(Bridge.http({ url: "https://api.ibb.gov.tr/iett/UlasimAnaVeri/HatDurakGuzergah.asmx", method: "POST", body: "<GetHat_json/>" }),
       (e) => e.hostDown && e.status === 503 && e.code === "service_unavailable");
-    assert.equal(seen.length, 1, "kapalıyken istek gönderilmez");
+    assert.equal(seen.length, 1, "kapalıyken aynı servise istek gönderilmez");
+
+    // Aynı alan adındaki başka servis (Metro) etkilenmez.
+    reply = { status: 200, text: "{}" };
+    assert.equal((await Bridge.http({ url: metro })).status, 200);
+    assert.equal(seen.length, 2);
+    reply = { status: 522, text: "error code: 522" };
 
     // Canlı konum kapıya takılmaz.
     await Bridge.http({ url: "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", method: "POST", body: "<GetHatOtoKonum_json/>" });
-    assert.equal(seen.length, 2);
+    assert.equal(seen.length, 3);
 
     // 30 sn sonra kullanıcı isteği yine beklemeden hata verir; arka planda hafif bir yoklama gider.
     t.mock.timers.tick(30_000);
@@ -434,7 +440,7 @@ describe("QA 1.4 — SSE Pages fallback, Metro proxy, Discovery dedup & i18n (C-
       return { status: 200, headers: new Headers(), async text() { return "ok"; } };
     });
     await Bridge.http({ url: "https://sehirhatlari.istanbul/tr/seferler" });
-    const st = hostHealth()["sehirhatlari.istanbul"];
+    const st = hostHealth()["sehirhatlari.istanbul/tr"];
     assert.ok(st && st.probeEvery >= 20 * 60_000, "bot korumalı sunucu seyrek yoklanır");
     await assert.rejects(Bridge.http({ url: "https://sehirhatlari.istanbul/tr/seferler/x" }), (e) => e.hostDown);
     assert.equal((await Bridge.http({ url: "https://api.ibb.gov.tr/ispark/Park" })).status, 200);
