@@ -78,9 +78,11 @@ export async function bootstrap() {
   mc.map.native?.once?.("render", () => perfMark("app:map-first-render"));
   mc.map.native?.once?.("idle", () => perfMark("app:map-first-idle"));
   const widgetPlugin = androidFavoriteWidget();
+  let weather = null;
   const appearance = createAppearance(store, {
     root: document.documentElement,
     systemDark: window.matchMedia("(prefers-color-scheme: dark)"),
+    forceDark: () => Boolean(weather?.isDark()),
     onChange(change) {
       mc.onThemeChange(change);
       syncThemeMeta({
@@ -177,6 +179,18 @@ export async function bootstrap() {
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
+  // Hava teması en son ve ayrı parça olarak: veri gelmezse uygulama normal temada kalır.
+  void import("./weatherTheme.js").then(({ createWeatherTheme }) => {
+    weather = createWeatherTheme({
+      onChange() {
+        appearance.refresh();
+        const root = document.documentElement;
+        mc.onThemeChange({ theme: root.dataset.theme, colorMode: root.dataset.colorMode });
+      },
+    });
+    callbacks.weatherTheme = weather;
+    weather.start();
+  }).catch(() => {});
   warmUpViews(views);
 }
 

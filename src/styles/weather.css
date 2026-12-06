@@ -1,0 +1,291 @@
+/* Hava durumuna göre tema — src/app/weatherTheme.js html[data-weather] ve html[data-wx] koyar.
+   Beş görünüm: tramvay (açık), afis (bulutlu), bilet (sis), standart (yağmur, kar), konsol (gece, fırtına).
+   Hat renkleri burada hiç değişmez. Yazı tipleri yalnız kullanıldığında indirilir. */
+
+@font-face {
+  font-family: "Bitter";
+  src: url("../assets/bitter-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Bitter";
+  src: url("../assets/bitter-latin-ext-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Josefin Sans";
+  src: url("../assets/josefin-sans-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Josefin Sans";
+  src: url("../assets/josefin-sans-latin-ext-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Archivo Narrow";
+  src: url("../assets/archivo-narrow-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Archivo Narrow";
+  src: url("../assets/archivo-narrow-latin-ext-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("../assets/red-hat-display-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("../assets/red-hat-display-latin-ext-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("../assets/public-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("../assets/public-sans-latin-ext-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("../assets/public-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("../assets/public-sans-latin-ext-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("../assets/public-sans-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("../assets/public-sans-latin-ext-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@layer utilities {
+  /* ---------- Renk tokenları: açık ---------- */
+  :root[data-wx="tramvay"] {
+    --color-bg: #f4ecdc; --color-surface: #fffaf0; --color-surface-2: #ece1c9;
+    --color-text: #2a1712; --color-muted: #6a5249; --color-border: #dccbaa;
+    --color-accent: #a3161a; --color-accent-ink: #fff6e6; --color-accent-soft: #f3d9cc;
+    --map-water: #a9c7c4; --wx-shell: #a3161a; --wx-shell-ink: #fff3dd;
+    --wx-head: "Bitter", Georgia, serif; --wx-head-weight: 700;
+  }
+  :root[data-wx="afis"] {
+    --color-bg: #efe6d2; --color-surface: #f8f2e4; --color-surface-2: #e5d9bd;
+    --color-text: #151515; --color-muted: #55504a; --color-border: #d2c4a3;
+    --color-accent: #c23a23; --color-accent-ink: #fff8ea; --color-accent-soft: #f2d2c4;
+    --map-water: #5f9a96; --wx-shell: #1f5c5a; --wx-shell-ink: #f8f2e4;
+    --wx-head: "Josefin Sans", system-ui, sans-serif; --wx-head-weight: 700;
+  }
+  :root[data-wx="bilet"] {
+    --color-bg: #e9ebef; --color-surface: #ffffff; --color-surface-2: #f1f2f5;
+    --color-text: #13204a; --color-muted: #556086; --color-border: #c9cede;
+    --color-accent: #c8102e; --color-accent-ink: #ffffff; --color-accent-soft: #fbe1e5;
+    --map-water: #a9bfdb; --wx-shell: #13204a; --wx-shell-ink: #ffffff;
+    --wx-head: "Archivo Narrow", system-ui, sans-serif; --wx-head-weight: 700;
+  }
+  :root[data-wx="standart"] {
+    --color-bg: #f2f2f7; --color-surface: #ffffff; --color-surface-2: #ececf1;
+    --color-text: #111114; --color-muted: #5f6068; --color-border: #dcdce2;
+    --color-accent: #0a56e0; --color-accent-ink: #ffffff; --color-accent-soft: #e3ecfc;
+    --map-water: #a9d0ea;
+    --wx-head: -apple-system, "SF Pro Display", "Segoe UI Variable", system-ui, sans-serif; --wx-head-weight: 700;
+  }
+  :root[data-wx="konsol"] {
+    --wx-head: "Red Hat Display", system-ui, sans-serif; --wx-head-weight: 600;
+  }
+
+  /* ---------- Renk tokenları: koyu (gece, fırtına ya da koyu mod) ---------- */
+  :root[data-wx="tramvay"][data-color-mode="dark"] {
+    --color-bg: #1a0f0d; --color-surface: #241714; --color-surface-2: #2f1f1b;
+    --color-text: #f6ead6; --color-muted: #c9b5a5; --color-border: #3e2a24;
+    --color-accent: #f08a7a; --color-accent-ink: #2a0c08; --color-accent-soft: #3a221d;
+    --map-water: #10222a; --wx-shell: #5e0d10;
+  }
+  :root[data-wx="afis"][data-color-mode="dark"] {
+    --color-bg: #10201f; --color-surface: #16302e; --color-surface-2: #1d3b39;
+    --color-text: #f6efdf; --color-muted: #c2c4b4; --color-border: #2b4a47;
+    --color-accent: #ff7d5e; --color-accent-ink: #2a0d05; --color-accent-soft: #3b2a22;
+    --map-water: #0a1817; --wx-shell: #0b1716; --wx-shell-ink: #f6efdf;
+  }
+  :root[data-wx="bilet"][data-color-mode="dark"] {
+    --color-bg: #0c1330; --color-surface: #131c40; --color-surface-2: #1b2652;
+    --color-text: #eef1fb; --color-muted: #aab3d4; --color-border: #283464;
+    --color-accent: #ff6b7f; --color-accent-ink: #2b0810; --color-accent-soft: #3a1d33;
+    --map-water: #0a1128; --wx-shell: #070c20;
+  }
+  :root[data-wx="standart"][data-color-mode="dark"] {
+    --color-bg: #000000; --color-surface: #1c1c1e; --color-surface-2: #2c2c2e;
+    --color-text: #f5f5f7; --color-muted: #a1a1a8; --color-border: #38383a;
+    --color-accent: #5d8fff; --color-accent-ink: #000000; --color-accent-soft: #1d2a45;
+    --map-water: #0c1a27;
+  }
+  :root[data-wx="konsol"] {
+    color-scheme: dark;
+    --color-bg: #15181b; --color-surface: #1b1f23; --color-surface-2: #22272c;
+    --color-text: #e9ecee; --color-muted: #9aa3ab; --color-border: #2c3237;
+    --color-accent: #e9ecee; --color-accent-ink: #15181b; --color-accent-soft: #2a3036;
+    --map-water: #0f1417;
+  }
+
+  /* ---------- Ortak kabuk: hap ve gölge yerine ince çizgi, küçük köşe ---------- */
+  [data-wx] body { font-family: var(--wx-body, "Public Sans", system-ui, sans-serif); }
+  [data-wx="standart"] body { --wx-body: -apple-system, "SF Pro Text", "Segoe UI Variable", system-ui, sans-serif; }
+  [data-wx] :is(h1, h2, .modal-baslik h2) { font-family: var(--wx-head); font-weight: var(--wx-head-weight); }
+  [data-wx] .home-search-row { border-radius: 8px; box-shadow: none; border: 1px solid var(--color-border); background: var(--color-surface); }
+  [data-wx] .home-search-row .home-search { border-radius: 6px; }
+  [data-wx] .home-search-row .home-profile { border-radius: 6px; box-shadow: none; background: var(--color-surface-2); border: 0; }
+  [data-wx] .harita-ust-sag { box-shadow: none; border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden; background: var(--color-surface); }
+  [data-wx] .harita-ust-sag button { border-radius: 0; box-shadow: none; }
+  [data-wx] :is(#konumBtn, .harita-konum button) { border-radius: 8px; box-shadow: none; border: 1px solid var(--color-border); }
+  [data-wx] #panel { border-radius: 10px 10px 0 0; box-shadow: none; border-top: 1px solid var(--color-border); background: var(--color-surface); }
+  [data-wx] nav#sekmeler { box-shadow: none; border-top: 1px solid var(--color-border); background: var(--color-surface); }
+  [data-wx] .cip { border-radius: 6px; }
+  [data-wx] .kart { box-shadow: none; }
+  [data-wx] :is(.alt-sekmeler, .alt-sekmeler button) { border-radius: 6px; }
+
+  /* Koyu kabuklu görünümlerde gezinme çubuğu */
+  :is([data-wx="tramvay"], [data-wx="afis"], [data-wx="bilet"]) nav#sekmeler { background: var(--wx-shell); border-top: 0; }
+  :is([data-wx="tramvay"], [data-wx="afis"], [data-wx="bilet"]) nav#sekmeler button { color: color-mix(in srgb, var(--wx-shell-ink) 72%, transparent); }
+  :is([data-wx="tramvay"], [data-wx="afis"], [data-wx="bilet"]) nav#sekmeler button.aktif { color: var(--wx-shell-ink); }
+
+  /* Açık hava — Taksim–Tünel tramvayı: kırmızı kabuk, krem iç */
+  [data-wx="tramvay"] nav#sekmeler button.aktif .nav-ikon { background: color-mix(in srgb, var(--wx-shell-ink) 18%, transparent); }
+  [data-wx="tramvay"] .home-search-row { background: var(--wx-shell); border-color: var(--wx-shell); }
+  [data-wx="tramvay"] .home-search-row .home-search { background: var(--color-surface); }
+
+  /* Bulutlu — Cumhuriyet afişi: petrol kabuk, renk bloğu başlık */
+  [data-wx="afis"] nav#sekmeler button.aktif .nav-ikon { background: var(--color-accent); color: var(--color-accent-ink); border-radius: 999px; }
+  [data-wx="afis"] h2 { padding-left: 14px; box-shadow: inset 6px 0 0 var(--color-accent); line-height: 1.1; }
+  [data-wx="afis"] #panel { border-radius: 0; }
+
+  /* Sis — bilet koçanı: lacivert kabuk, delik çizgisi */
+  [data-wx="bilet"] nav#sekmeler button.aktif .nav-ikon { background: var(--color-accent); color: #fff; border-radius: 3px; }
+  [data-wx="bilet"] #panel { border-radius: 0; border-top: 2px dashed var(--color-border); }
+  [data-wx="bilet"] .kart.satir { border-bottom: 1.5px dashed var(--color-border); }
+  [data-wx="bilet"] h2 { text-transform: uppercase; letter-spacing: 0.02em; }
+
+  /* Gece, fırtına — konsol: grafit, kıl çizgisi, altı çizili seçim */
+  [data-wx="konsol"] :is(.home-search-row, .harita-ust-sag, #konumBtn, .cip, .alt-sekmeler, .alt-sekmeler button) { border-radius: 4px; }
+  [data-wx="konsol"] #panel { border-radius: 0; }
+  [data-wx="konsol"] .alt-sekmeler button[aria-current="page"] { background: transparent; box-shadow: inset 0 -2px 0 var(--color-text); border-radius: 0; }
+  [data-wx="konsol"] nav#sekmeler button.aktif .nav-ikon { background: transparent; box-shadow: inset 0 -2px 0 var(--color-text); border-radius: 0; }
+
+  /* Yağmur, kar — standart: sade, sistem yazısı */
+  [data-wx="standart"] #panel { border-radius: 12px 12px 0 0; }
+  [data-wx="standart"] h2 { letter-spacing: -0.02em; }
+
+  /* ---------- Harita üstü hava bilgisi ---------- */
+  .hava-bilgi {
+    max-width: 236px;
+    padding: 7px 11px 8px 9px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    pointer-events: none;
+    font: 400 var(--fs-sm)/1.3 var(--wx-body, var(--font));
+  }
+  .hava-satir { display: flex; align-items: center; gap: 7px; }
+  .hava-derece { font: var(--wx-head-weight) 20px/1 var(--wx-head); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .hava-durum { font-weight: 600; }
+  .hava-not { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: var(--fs-xs); }
+  .hava-bilgi .wxi { flex: none; color: var(--color-accent); overflow: visible; }
+  [data-wx="konsol"] .hava-bilgi .wxi { color: #f2c46d; }
+  .hava-ayar-not { margin: 6px 0 2px; }
+
+  /* Hareketli simgeler: yalnız transform/opacity */
+  .wxi-rays { transform-origin: 12px 12px; animation: wxi-spin 24s linear infinite; }
+  .wxi-cloud { animation: wxi-drift 5s cubic-bezier(0.77, 0, 0.175, 1) infinite alternate; }
+  .wxi-cloud-back { animation: wxi-drift 7s cubic-bezier(0.77, 0, 0.175, 1) infinite alternate-reverse; }
+  .wxi-drops path { animation: wxi-fall 1.1s linear infinite; }
+  .wxi-drops .d2 { animation-delay: -0.37s; }
+  .wxi-drops .d3 { animation-delay: -0.74s; }
+  .wxi-flake { transform-origin: 12px 12px; animation: wxi-spin 14s linear infinite; }
+  .wxi-fog path { animation: wxi-slide 3.6s cubic-bezier(0.77, 0, 0.175, 1) infinite alternate; }
+  .wxi-fog .f2 { animation-delay: -1.2s; }
+  .wxi-fog .f3 { animation-delay: -2.4s; }
+  .wxi-bolt { animation: wxi-glow 2.8s ease-in-out infinite alternate; }
+  .wxi-star { transform-origin: 17.5px 4.7px; animation: wxi-twinkle 3.2s ease-in-out infinite alternate; }
+
+  @keyframes wxi-spin { to { transform: rotate(360deg); } }
+  @keyframes wxi-drift { from { transform: translateX(-1.2px); } to { transform: translateX(1.2px); } }
+  @keyframes wxi-fall { from { transform: translateY(-2px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(3px); opacity: 0; } }
+  @keyframes wxi-slide { from { transform: translateX(-1.8px); } to { transform: translateX(1.8px); } }
+  @keyframes wxi-glow { from { opacity: 0.55; } to { opacity: 1; } }
+  @keyframes wxi-twinkle { from { opacity: 0.35; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+
+  /* ---------- Harita efektleri ---------- */
+  .wx-perde, .wx-suruklenen, .wx-gok { position: absolute; inset: 0; pointer-events: none; }
+  .wx-perde { z-index: 5; }
+  .wx-suruklenen { z-index: 5; inset: -10% -30%; }
+  .wx-gok { z-index: 6; width: 100%; height: 100%; }
+  [data-weather="clear"] .wx-perde { background: radial-gradient(ellipse 55% 45% at 100% 0%, #ffd8a033, #ffd8a000 70%); }
+  [data-weather="rain"] .wx-perde { background: linear-gradient(to top, #12272c2e 0%, #12272c00 32%); }
+  [data-weather="storm"] .wx-perde { background: linear-gradient(to bottom, #05090b80 0%, #05090b00 55%); }
+  [data-weather="snow"] .wx-perde { background: linear-gradient(to bottom, #ffffff66 0%, #ffffff00 30%); }
+  [data-weather="fog"] .wx-perde { background: linear-gradient(to bottom, #eef0f299 0%, #eef0f240 16%, #eef0f200 38%); }
+  [data-weather="night"] .wx-perde { background: none; }
+  .wx-fog.wx-k1 { background: radial-gradient(ellipse 30% 18% at 22% 30%, #eef0f28c, #eef0f200 70%), radial-gradient(ellipse 26% 14% at 70% 62%, #eef0f273, #eef0f200 70%); animation: wx-akis 70s linear infinite alternate; }
+  .wx-fog.wx-k2 { background: radial-gradient(ellipse 34% 16% at 48% 80%, #eef0f266, #eef0f200 70%), radial-gradient(ellipse 22% 12% at 86% 18%, #eef0f259, #eef0f200 70%); animation: wx-akis 95s linear infinite alternate-reverse; }
+  .wx-cloudy.wx-k1 { background: radial-gradient(ellipse 22% 16% at 25% 35%, #1a201e14, #1a201e00 70%), radial-gradient(ellipse 18% 13% at 72% 70%, #1a201e12, #1a201e00 70%); animation: wx-akis 120s linear infinite alternate; }
+  .wx-cloudy.wx-k2 { background: radial-gradient(ellipse 26% 15% at 55% 15%, #1a201e10, #1a201e00 70%); animation: wx-akis 150s linear infinite alternate-reverse; }
+  @keyframes wx-akis { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hava-bilgi .wxi *, .wx-suruklenen { animation: none; }
+  }
+}

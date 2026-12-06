@@ -160,6 +160,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
 
   function openSettings(options = {}) {
     const tema = S.theme || "system";
+    const havaAcik = Boolean(callbacks.weatherTheme?.isEnabled());
     const stil = S.mapStyle || "standart";
     const proxy = S.proxyUrl || "";
     const lang = getLang();
@@ -193,6 +194,13 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         <button type="button" data-tema="light" class="${tema === "light" ? "aktif" : ""}" aria-pressed="${tema === "light" ? "true" : "false"}">${iconSvg("sun", 15)} ${esc(t("settings.themeLight"))}</button>
         <button type="button" data-tema="dark" class="${tema === "dark" ? "aktif" : ""}" aria-pressed="${tema === "dark" ? "true" : "false"}">${iconSvg("moon", 15)} ${esc(t("settings.themeDark"))}</button>
       </div>
+
+      ${callbacks.weatherTheme ? `${label("ayarHavaTema", t("settings.weatherTheme"))}
+      <div class="segment" id="havaTemaSegment" role="group" aria-labelledby="ayarHavaTema" aria-describedby="ayarHavaTemaAlt">
+        <button type="button" data-hava="1" class="${havaAcik ? "aktif" : ""}" aria-pressed="${havaAcik ? "true" : "false"}">${esc(t("settings.layerOn"))}</button>
+        <button type="button" data-hava="0" class="${havaAcik ? "" : "aktif"}" aria-pressed="${havaAcik ? "false" : "true"}">${esc(t("settings.layerOff"))}</button>
+      </div>
+      <p class="alt hava-ayar-not" id="ayarHavaTemaAlt">${esc(t("settings.weatherThemeDesc"))}</p>` : ""}
 
       ${label("ayarDil", t("settings.language"))}
       <div class="segment" id="langSegment" role="group" aria-labelledby="ayarDil">
@@ -311,6 +319,18 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         mc?.wifiBilgiYaz?.();
         openSettings({ focusSelector: `#langSegment button[data-lang="${nextLang}"]` });
         callbacks.ciz?.(false);
+      });
+    });
+
+    document.querySelectorAll("#havaTemaSegment button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const on = b.dataset.hava === "1";
+        callbacks.weatherTheme?.setEnabled(on);
+        document.querySelectorAll("#havaTemaSegment button").forEach((x) => {
+          const active = x === b;
+          x.classList.toggle("aktif", active);
+          x.setAttribute("aria-pressed", active ? "true" : "false");
+        });
       });
     });
 

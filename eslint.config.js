@@ -6,6 +6,8 @@ import globals from "globals";
 export default [
   {
     ignores: [
+      ".agents/**",
+      ".claude/**",
       "dist/**",
       "android/**",
       "ios/**",
