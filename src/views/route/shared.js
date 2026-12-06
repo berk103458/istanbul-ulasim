@@ -76,6 +76,17 @@ export function bacakDurakKonumu(b, kind, k = 0) {
   return nokta && Number.isFinite(nokta[0]) && Number.isFinite(nokta[1]) ? { ad: ara[k], lat: nokta[0], lon: nokta[1] } : null;
 }
 
+/**
+ * Bir toplu taşıma bacağının haritada gösterilecek durakları: biniş, konumu bilinen ara
+ * duraklar ve iniş (sırayla). Yürüme bacağında boş. Rota detayında şehir durakları yerine
+ * yalnız bunlar çizilir.
+ */
+export function bacakDuraklari(b) {
+  if (!b || b.tur === "yuru") return [];
+  const ara = (b.araDuraklar || []).map((_, k) => bacakDurakKonumu(b, "ara", k));
+  return [bacakDurakKonumu(b, "from"), ...ara, bacakDurakKonumu(b, "to")].filter(Boolean);
+}
+
 /** Durak adı: konumu biliniyorsa haritada gösteren düğme, değilse düz metin. */
 export function durakAdiHTML(b, i, kind, k, ad, { strong = false } = {}) {
   const metin = esc(ad);

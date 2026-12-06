@@ -90,3 +90,18 @@ test("gizli ücret özeti: detayda yalnız göster düğmesi, kartta tek toplam"
   if (ozet.isComplete) assert.match(rozet, /Ücret \d+\.\d{2} ₺/);
   assert.equal(renderFareTotalBadgeHTML({ isComplete: false, verifiedSelectedTL: 5 }), "");
 });
+
+test("bacakDuraklari: yalnız rotadaki biniş, ara ve iniş durakları sırayla döner", async () => {
+  const { bacakDuraklari } = await import("../../src/views/route/shared.js");
+  const b = {
+    tur: "otobus",
+    from: { ad: "A", lat: 41, lon: 29 },
+    to: { ad: "C", lat: 41.02, lon: 29.02 },
+    araDuraklar: ["B"],
+    yol: [[41, 29], [41.01, 29.01], [41.02, 29.02]],
+  };
+  assert.deepEqual(bacakDuraklari(b).map((d) => d.ad), ["A", "B", "C"]);
+  // Konumu bilinmeyen ara durak atlanır; yürüme bacağında durak yoktur.
+  assert.deepEqual(bacakDuraklari({ ...b, yol: [[41, 29], [41.02, 29.02]] }).map((d) => d.ad), ["A", "C"]);
+  assert.deepEqual(bacakDuraklari({ ...b, tur: "yuru" }), []);
+});
