@@ -59,7 +59,9 @@ export default defineConfig({
   webServer: {
     command: "npm run build && node tests/e2e/preview-server.mjs",
     url: BASE_URL,
-    env: { PORT: String(PORT) },
+    // Türkiye proxy'si olmadan derlenir: sahte ağ yalnız aynı kökendeki ./api/proxy'yi karşılar.
+    // (Türkiye proxy'si ve yedeğe düşme davranışı tests/core/bridge.test.mjs'te.)
+    env: { PORT: String(PORT), VITE_TR_PROXY_BASE: "" },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     stdout: "ignore",
