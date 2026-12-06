@@ -12,7 +12,7 @@ import { statusPill } from "../../ui/components/index.js";
 import { bas, metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
 import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
-import { accessibilityHTML, bacakRozet, durakAdiHTML, hatSayfasiVar, yerAdi, zincirHTML } from "./shared.js";
+import { accessibilityHTML, bacakDuraklari, bacakRozet, durakAdiHTML, hatSayfasiVar, yerAdi, zincirHTML } from "./shared.js";
 
 export function createRouteDetail({ S, mc, callbacks, routeFare }) {
   async function renderDetail(p, ilk) {
@@ -36,10 +36,24 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         } else {
           mapGraphics.polyline(yol, { color: "#fff", weight: 7, opacity: 0.9, interactive: false }).addTo(mc.katman);
           mapGraphics.polyline(yol, { color: b.renk || "#0a56e0", weight: 4, interactive: false }).addTo(mc.katman);
-          mapGraphics.circleMarker(yol[0], { radius: 5, color: b.renk || "#0a56e0", weight: 3, fillColor: "#fff", fillOpacity: 1 })
-            .bindTooltip(esc(b.from.ad))
-            .addTo(mc.katman);
         }
+      }
+      // Şehir durak kümeleri bu sayfada gizli (panelView → setLineView); yalnız rotanın
+      // durakları çizilir. Biniş/iniş büyük, ara duraklar küçük nokta; adı dokununca görünür.
+      for (const b of r.bacaklar) {
+        const duraklar = bacakDuraklari(b);
+        duraklar.forEach((d, k) => {
+          const uc = k === 0 || k === duraklar.length - 1;
+          mapGraphics.circleMarker([d.lat, d.lon], {
+            radius: uc ? 6 : 4,
+            color: b.renk || "#0a56e0",
+            weight: uc ? 3 : 2,
+            fillColor: "#fff",
+            fillOpacity: 1,
+          })
+            .bindTooltip(esc(d.ad || ""))
+            .addTo(mc.katman);
+        });
       }
       if (pts.length) {
         mc.ucIsaret(pts[0], "baslangic").addTo(mc.katman);

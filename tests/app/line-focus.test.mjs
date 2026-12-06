@@ -121,7 +121,7 @@ function setup(t, { favoriler = ["34", "500T"] } = {}) {
     if (degisti) {
       if (p.tur === "arac") mc.enterLineFocus({ hat: p.hat, kapino: p.kapino }, { takip: false });
       else mc.exitLineFocus();
-      mc.setLineView(p.tur === "hat");
+      mc.setLineView(p.tur === "hat" || p.tur === "rdetay");
       mc.haritaTemizle();
     }
     if (p.tur === "yakin") {
@@ -397,7 +397,7 @@ describe("Hat odağı — çıkış", () => {
     navigation.geri();
     assert.deepEqual(mc.getLineFocus(), { hat: "34", kapino: "A-1", yon: "G" });
     assert.equal(mc.getTakipArac(), null, "geri dönüş kamerayı kendiliğinden kilitlemez");
-    assert.match(read("src/app/panelView.js"), /p\.tur === "arac"\) mc\.enterLineFocus\([^)]*\{ takip: false \}\);\s*else mc\.exitLineFocus\(\);[\s\S]{0,160}mc\.haritaTemizle\(\);/);
+    assert.match(read("src/app/panelView.js"), /p\.tur === "arac"\) mc\.enterLineFocus\([^)]*\{ takip: false \}\);\s*else mc\.exitLineFocus\(\);[\s\S]{0,240}mc\.haritaTemizle\(\);/);
   });
 });
 
@@ -637,6 +637,16 @@ describe("Hat sayfası — yalnız o hattın güzergâhı ve durakları", () => 
 
   test("pilot katmanlar hat sayfasında da gizlenir (bootstrap bağı)", () => {
     assert.match(read("src/app/bootstrap.js"), /lineviewchange[\s\S]{0,80}pilotLayers\.setSuppressed/);
-    assert.match(read("src/app/panelView.js"), /setLineView\?\.\(p\.tur === "hat"\)/);
+    assert.match(read("src/app/panelView.js"), /setLineView\?\.\(p\.tur === "hat" \|\| p\.tur === "rdetay"\)/);
+  });
+
+  test("rota detayında şehir durak kümeleri gizlenir, çıkınca geri gelir", (t) => {
+    const { mc, navigation } = setup(t);
+    navigation.git({ tur: "rdetay", i: 0 });
+    assert.equal(mc.isLineView(), true);
+    assert.equal(mc.map.stopClustersVisible, false);
+    navigation.git({ tur: "yakin" });
+    assert.equal(mc.isLineView(), false);
+    assert.equal(mc.map.stopClustersVisible, true);
   });
 });
