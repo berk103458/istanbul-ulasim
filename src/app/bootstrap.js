@@ -25,6 +25,7 @@ import { createPwaInstall, syncThemeMeta } from "./pwa.js";
 import { createSettings } from "./settings.js";
 import { bindViewEvents } from "./viewEvents.js";
 import { createViews } from "./views.js";
+import { createWeatherTheme } from "./weatherTheme.js";
 
 export async function bootstrap() {
   setWorkerUrl(mapWorkerUrl);
@@ -72,9 +73,11 @@ export async function bootstrap() {
 
   const mc = createMapController(S, callbacks);
   const widgetPlugin = androidFavoriteWidget();
+  let weather = null;
   const appearance = createAppearance(store, {
     root: document.documentElement,
     systemDark: window.matchMedia("(prefers-color-scheme: dark)"),
+    forceDark: () => Boolean(weather?.isDark()),
     onChange(change) {
       mc.onThemeChange(change);
       syncThemeMeta({
@@ -163,4 +166,14 @@ export async function bootstrap() {
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
+  // Hava teması en son: veri gelmezse uygulama normal temada kalır.
+  weather = createWeatherTheme({
+    onChange() {
+      appearance.refresh();
+      const root = document.documentElement;
+      mc.onThemeChange({ theme: root.dataset.theme, colorMode: root.dataset.colorMode });
+    },
+  });
+  callbacks.weatherTheme = weather;
+  weather.start();
 }

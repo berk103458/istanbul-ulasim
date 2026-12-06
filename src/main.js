@@ -5,6 +5,7 @@ import "./styles/components.css";
 import "./styles/map.css";
 import "./styles/appearance.css";
 import "./styles/utilities.css";
+import "./styles/weather.css";
 // Static index.html markup depends on these; keep them in the render-blocking stylesheet
 // instead of the lazily loaded application chunk.
 import "./map/pilotLayersStyles.css";

@@ -1,0 +1,163 @@
+// Hava durumu → tema eşlemesi (saf fonksiyonlar; DOM'a dokunmaz).
+// Veri: Open-Meteo (anahtarsız), WMO hava kodları. Konum gönderilmez: sabit İstanbul merkezi.
+
+export const WEATHER_KINDS = ["clear", "cloudy", "rain", "snow", "fog", "storm", "night"];
+
+// Her havanın görsel dili (src/styles/weather.css içindeki [data-wx] blokları).
+export const WEATHER_LOOK = {
+  clear: "tramvay",
+  cloudy: "afis",
+  fog: "bilet",
+  rain: "standart",
+  snow: "standart",
+  storm: "konsol",
+  night: "konsol",
+};
+
+export const WEATHER_LABEL = {
+  tr: { clear: "Açık", cloudy: "Bulutlu", rain: "Yağmurlu", snow: "Karlı", fog: "Sisli", storm: "Fırtına", night: "Açık gece", lodos: "Lodos" },
+  en: { clear: "Clear", cloudy: "Cloudy", rain: "Rain", snow: "Snow", fog: "Fog", storm: "Storm", night: "Clear night", lodos: "Lodos wind" },
+};
+
+export const WEATHER_NOTE = {
+  tr: {
+    fog: "Boğaz'da sis olabilir; vapur seferleri gecikebilir.",
+    storm: "Kuvvetli rüzgâr; vapur seferleri iptal edilebilir.",
+    snow: "Karda yürüme süreleri uzayabilir.",
+  },
+  en: {
+    fog: "Fog on the Bosphorus may delay ferries.",
+    storm: "Strong wind; ferry services may be cancelled.",
+    snow: "Walking may take longer in snow.",
+  },
+};
+
+const RAIN = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82]);
+const SNOW = new Set([71, 73, 75, 77, 85, 86]);
+const STORM = new Set([95, 96, 99]);
+const FOG = new Set([45, 48]);
+export const STORM_GUST_KMH = 62;
+
+/** WMO kodu + gündüz/gece + rüzgâr → tema türü. Bilinmeyen kod null döner (normal tema). */
+export function kindFromWmo({ code, isDay = true, gust = 0 } = {}) {
+  const c = Number(code);
+  if (!Number.isFinite(c)) return null;
+  if (STORM.has(c)) return "storm";
+  if (Number(gust) >= STORM_GUST_KMH && (RAIN.has(c) || c === 3)) return "storm";
+  if (SNOW.has(c)) return "snow";
+  if (RAIN.has(c)) return "rain";
+  if (FOG.has(c)) return "fog";
+  if (c >= 0 && c <= 3) {
+    if (!isDay) return "night";
+    return c <= 1 ? "clear" : "cloudy";
+  }
+  return null;
+}
+
+/** Güneybatı (lodos) rüzgârı: 200–250°. */
+export const isLodos = (dir, gust) => Number(gust) >= 40 && Number(dir) >= 200 && Number(dir) <= 250;
+
+/** Hava türü koyu arayüz gerektirir mi (gece, fırtına, gündüz olmayan saat). */
+export const weatherIsDark = (kind, isDay = true) => kind === "night" || kind === "storm" || !isDay;
+
+export const OPEN_METEO_URL =
+  "https://api.open-meteo.com/v1/forecast?latitude=41.015&longitude=28.979" +
+  "&current=temperature_2m,weather_code,is_day,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FIstanbul";
+
+export const WEATHER_TTL_MS = 20 * 60 * 1000;
+
+export function parseOpenMeteo(json) {
+  const cur = json?.current;
+  if (!cur) return null;
+  const isDay = cur.is_day !== 0;
+  const gust = Number(cur.wind_gusts_10m) || 0;
+  const dir = Number(cur.wind_direction_10m);
+  const kind = kindFromWmo({ code: cur.weather_code, isDay, gust });
+  if (!kind) return null;
+  const temp = Number(cur.temperature_2m);
+  return {
+    kind,
+    isDay,
+    temp: Number.isFinite(temp) ? Math.round(temp) : null,
+    lodos: isLodos(dir, gust),
+    code: Number(cur.weather_code),
+  };
+}
+
+/** Önbellekli getirme. Hata/çevrimdışı → null (sessizce normal tema). */
+export async function fetchWeather({ fetchImpl = globalThis.fetch, storage = globalThis.localStorage, now = Date.now() } = {}) {
+  const KEY = "havaDurumu";
+  try {
+    const cached = JSON.parse(storage?.getItem(KEY) || "null");
+    if (cached && now - cached.t < WEATHER_TTL_MS && cached.data) return cached.data;
+  } catch {
+    // bozuk önbellek: yeniden getir
+  }
+  try {
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ctrl && setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetchImpl(OPEN_METEO_URL, ctrl ? { signal: ctrl.signal } : undefined);
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = parseOpenMeteo(await res.json());
+    if (data) {
+      try { storage?.setItem(KEY, JSON.stringify({ t: now, data })); } catch { /* depolama dolu */ }
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+// ---- Harita altlığı: her görünüm için açık/koyu taban + havaya göre ayar ----
+const MAP = {
+  tramvay: {
+    light: { land: "#efe3c8", park: "#dcd9b2", water: "#a9c7c4", street: "#fffaf0", edge: "#d4c19b", road: "#fff6e4", text: "#4a3a2f", nautical: "#2f5a5a" },
+    dark: { land: "#22191a", park: "#262620", water: "#10222a", street: "#33282a", edge: "#1b1414", road: "#4d3d3a", text: "#d9cbb8", nautical: "#9cc1c4" },
+  },
+  afis: {
+    light: { land: "#ebdfc2", park: "#d8d3a6", water: "#5f9a96", street: "#f8f2e4", edge: "#d0c09b", road: "#fbf5e8", text: "#2c2a26", nautical: "#f3ecda" },
+    dark: { land: "#172826", park: "#1c2f29", water: "#0a1817", street: "#233a37", edge: "#122120", road: "#3a504c", text: "#dcd6c5", nautical: "#9fd0cb" },
+  },
+  bilet: {
+    light: { land: "#e7e8ec", park: "#d5ddd2", water: "#a9bfdb", street: "#ffffff", edge: "#c6cad6", road: "#ffffff", text: "#2b3557", nautical: "#13204a" },
+    dark: { land: "#161d36", park: "#18262d", water: "#0a1128", street: "#232c4a", edge: "#121831", road: "#36406a", text: "#c9cfe6", nautical: "#9fb3e6" },
+  },
+  konsol: {
+    light: { land: "#1d2125", park: "#20282a", water: "#0f1417", street: "#2b3036", edge: "#181c20", road: "#3e454c", text: "#b9c0c6", nautical: "#7d8d97" },
+    dark: { land: "#15181b", park: "#182022", water: "#090c0e", street: "#23282d", edge: "#121518", road: "#363c42", text: "#aeb5bb", nautical: "#6f7f89" },
+  },
+  standart: {
+    light: { land: "#eef0ee", park: "#d6e8d0", water: "#a9d0ea", street: "#ffffff", edge: "#d5d9dc", road: "#ffffff", text: "#3c4448", nautical: "#2f5d7f" },
+    dark: { land: "#1c1f22", park: "#1d2a24", water: "#0c1a27", street: "#2c3034", edge: "#17191c", road: "#43484d", text: "#c8ccd0", nautical: "#86a9c6" },
+  },
+};
+
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const mix = (a, b, t) =>
+  "#" + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+
+/** Havaya göre altlık paleti. Hat renklerine dokunmaz (onlar transit katmanlarında sabittir). */
+export function weatherMapPalette(kind, dark) {
+  const look = WEATHER_LOOK[kind];
+  if (!look) return null;
+  const m = { ...MAP[look][dark ? "dark" : "light"] };
+  if (dark) return m;
+  if (kind === "rain") {
+    m.land = mix(m.land, "#56646a", 0.26);
+    m.park = mix(m.park, "#56646a", 0.22);
+    m.water = mix(m.water, "#284652", 0.4);
+    m.edge = mix(m.edge, "#56646a", 0.3);
+    m.road = "#ffffff";
+  } else if (kind === "snow") {
+    m.land = mix(m.land, "#f4f7f8", 0.7);
+    m.park = mix(m.park, "#eef2f2", 0.7);
+    m.water = mix(m.water, "#7d9fb0", 0.35);
+    m.edge = mix(m.edge, "#c7d3d9", 0.5);
+  } else if (kind === "fog") {
+    for (const k of ["land", "park", "water", "street", "edge", "road"]) m[k] = mix(m[k], "#e3e4e6", 0.45);
+  } else if (kind === "cloudy") {
+    for (const k of ["land", "park", "water", "street", "edge"]) m[k] = mix(m[k], "#d6d7d3", 0.15);
+  }
+  return m;
+}

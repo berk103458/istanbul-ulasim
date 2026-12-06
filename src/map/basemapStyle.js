@@ -1,4 +1,5 @@
 ﻿import { mapTokens } from "./mapTokens.js";
+import { weatherMapPalette } from "../core/weather.js";
 
 export const BASE_SOURCE = "openfreemap";
 export const BASE_URL = "https://tiles.openfreemap.org/backup_planet";
@@ -20,9 +21,15 @@ const classIn = (...classes) => ["match", ["get", "class"], classes, true, false
 const noTunnel = ["!=", ["get", "brunnel"], "tunnel"];
 const lineWidth = (low, high) => ["interpolate", ["linear"], ["zoom"], 9, low, 17, high];
 
+const activeWeather = () =>
+  (typeof document !== "undefined" && document.documentElement?.dataset?.weather) || "";
+
 export function mapPalette(theme, mode) {
   const base = palettes[`${theme}-${mode}`] || palettes["a-light"];
   const tokens = mapTokens(theme, mode);
+  // Hava teması açıksa altlık havaya göre boyanır; vurgu yine tokenlardan gelir.
+  const wx = weatherMapPalette(activeWeather(), mode === "dark");
+  if (wx) return { ...wx, accent: tokens.highlight || base.accent };
   return { ...base, water: tokens.water || base.water, accent: tokens.highlight || base.accent };
 }
 

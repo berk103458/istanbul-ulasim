@@ -1,14 +1,16 @@
 import { KV } from "../core/storage.js";
 import { selectAppearance } from "../state/store.js";
 
-export function createAppearance(store, { root, systemDark, onChange }) {
+export function createAppearance(store, { root, systemDark, onChange, forceDark = () => false }) {
   let previousMode;
   let previousTheme;
 
   function refresh() {
     const state = store.get();
     const theme = state.appearance.theme;
-    const colorMode = state.theme === "system" ? (systemDark.matches ? "dark" : "light") : state.theme;
+    const chosen = state.theme === "system" ? (systemDark.matches ? "dark" : "light") : state.theme;
+    // Hava teması gece/fırtınada koyu arayüz ister; kullanıcının seçimi saklı kalır.
+    const colorMode = forceDark() ? "dark" : chosen;
     if (previousTheme === theme && previousMode === colorMode) return;
     const modeChanged = previousMode !== colorMode;
     previousTheme = theme;
@@ -22,6 +24,7 @@ export function createAppearance(store, { root, systemDark, onChange }) {
   systemDark.addEventListener("change", refresh);
 
   return {
+    refresh,
     needsWelcome: () => !store.get().appearance.onboarded,
     select: (theme) => selectAppearance(store, theme),
     setColorMode(mode) {
