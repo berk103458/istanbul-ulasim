@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Gar tabelası — Yakınımda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Roboto+Mono:wght@500;700&display=swap">
+<style>
+body{margin:0;background:#cfccc4}
+.a,button,input{font-family:'Archivo Narrow',sans-serif}
+.m{font-family:'Roboto Mono',monospace;font-variant-numeric:tabular-nums}
+.f{display:inline-flex;gap:2px}
+.f i{position:relative;display:inline-flex;align-items:center;justify-content:center;width:13px;height:20px;background:#363c3f;border-radius:2px;font-style:normal;font-weight:600;font-size:14px;color:#f1f1ee;line-height:1}
+.f i::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#1b1f21;opacity:.85}
+.f.n i{font-family:'Roboto Mono',monospace;font-weight:500;font-size:13px;width:14px}
+.f.big i{width:17px;height:24px;font-size:16px}
+.f i.r{overflow:visible}
+.f i.r b{position:absolute;left:0;right:0;top:0;height:50%;overflow:hidden;display:flex;justify-content:center;padding-top:5px;box-sizing:border-box;background:#454c50;border-radius:2px 2px 0 0;transform:perspective(30px) rotateX(-48deg);transform-origin:50% 100%;font-weight:500}
+.row{display:grid;grid-template-columns:40px 148px 1fr 34px;align-items:center;gap:8px;height:27px}
+.bd{display:inline-flex;align-items:center;justify-content:center;height:20px;min-width:34px;padding:0 4px;box-sizing:border-box;border-radius:2px;color:#fff;font-weight:700;font-size:12px}
+.st{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;letter-spacing:.02em;color:#c9ccc8}
+.lv{flex:none;width:7px;height:7px;border-radius:50%;background:#1f8a4c;box-shadow:0 0 0 2px rgba(31,138,76,.3)}
+.tf{width:5px;height:5px;flex:none;border-radius:50%;border:1.5px solid #9aa09c}
+.sh{display:flex;align-items:center;gap:8px;height:28px;margin-top:4px;border-top:1px solid #3a4043;color:#f1f1ee;font-size:15px;font-weight:600}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding-top:9px;background:none;border:0;color:#5a5e5f;font-size:12px;font-weight:600;position:relative;cursor:pointer}
+.tab.on{color:#23272a}.tab.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;background:#23272a}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</helmet>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="ferry" viewBox="0 0 24 24"><path d="M4 15l1.5 4h13L20 15H4zM6 15v-4h12v4M9 11V7h6v4M12 7V4"/></symbol>
+<symbol id="metro" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 14h.01M15 14h.01M8 21l2-4M16 21l-2-4"/></symbol>
+<symbol id="bus" viewBox="0 0 24 24"><path d="M6 3h12a2 2 0 0 1 2 2v13H4V5a2 2 0 0 1 2-2zM4 11h16M8 15h.01M16 15h.01M7 18v3M17 18v3"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol>
+<symbol id="lines" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4zM12 10v4M12 17h.01"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+</svg>
+<div class="a" style="width:390px;height:844px;position:relative;overflow:hidden;background:#e4e2dc;color:#23272a">
+
+  <svg viewBox="88 200 225 150" width="390" height="260" preserveAspectRatio="xMidYMid slice" style="position:absolute;top:0;left:0" aria-hidden="true">
+    <rect width="390" height="560" fill="#b4c2c6"></rect>
+    <path d="M898.7,723.9L474.8,723.9L474.8,634L305.2,589L271.3,521.6L313.7,442.9L262.8,398L186.5,409.2L152.6,364.3L169.6,319.3L182.3,280L156.8,257.5L131.4,235.1L101.7,201.3L72.1,156.4L33.9,128.3L46.6,94.6L17,27.2L12.7,-40.3L42.4,-96.4L63.6,-141.4L101.7,-186.3L161.1,-231.3L245.9,-287.5L305.2,-332.4L394.2,-399.9L440.9,-512.2L491.7,-624.6L517.2,-737L542.6,-905.5L898.7,-905.5Z" fill="#eeece6"></path>
+    <g fill="none" stroke="#fbfaf7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M148.4,246.3L165.3,280L182.3,299.1"></path><path d="M169.6,257.5L220.4,249.7L284,240.7L347.6,235.1"></path><path d="M195,285.6L207.7,313.7L220.4,341.8L233.2,375.5"></path><path d="M182.3,280L186.5,319.3L186.5,353L182.3,381.1"></path><path d="M195,268.8L220.4,280L245.9,296.9L279.8,319.3"></path><path d="M122.9,190.1L220.4,150.8L347.6,117.1L474.8,122.7"></path><path d="M228.9,212.6L224.7,162L220.4,72.1"></path><path d="M203.5,369.9L262.8,353L322.2,336.2"></path>
+    </g>
+    <g fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M157.7,244Q-33.9,128.3 -233.2,-79.6" stroke="#0369a1" stroke-dasharray="4 3"></path>
+      <path d="M157.7,244Q-59.3,173.2 -258.6,-34.6" stroke="#0369a1" stroke-dasharray="4 3"></path>
+      <path d="M157.7,244Q67.8,-62.7 21.2,-298.7" stroke="#0369a1" stroke-dasharray="4 3"></path>
+      <path d="M152.7,267L221.7,159.8L343.4,135.8" stroke="#e91e76"></path>
+      <path d="M166.2,268.8L284,240.7L390,324.9" stroke="#b45309"></path>
+    </g>
+    <g stroke="#23272a" stroke-width=".8">
+      <rect x="154.2" y="240.5" width="7" height="7" fill="#f1f1ee"></rect>
+      <rect x="149.2" y="263.5" width="7" height="7" fill="#f1f1ee"></rect>
+      <rect x="163" y="265.6" width="6.4" height="6.4" fill="#f1f1ee"></rect>
+    </g>
+    <circle cx="188.2" cy="299.1" r="7" fill="#23272a" opacity=".14"></circle>
+    <circle cx="188.2" cy="299.1" r="3.4" fill="#23272a" stroke="#f1f1ee" stroke-width="1.2"></circle>
+    <g font-family="Archivo Narrow" font-weight="600" font-size="7.2" fill="#23272a" paint-order="stroke" stroke="#eeece6" stroke-width="2.4" stroke-linejoin="round">
+      <text x="164" y="243">Kadıköy İskelesi</text>
+      <text x="146" y="269.5" text-anchor="end">Kadıköy M4</text>
+      <text x="172" y="272">Rıhtım</text>
+      <text x="194" y="302">Konumun</text>
+    </g>
+  </svg>
+
+  <div style="position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;align-items:center;gap:8px;background:#23272a;color:#f1f1ee;padding:6px 10px;border-radius:3px;font-size:13px;font-weight:600">
+      <span class="m" style="font-size:13px">08:42</span><span style="color:#c9ccc8;font-weight:500">Salı · 11° parçalı bulutlu</span>
+    </div>
+    <button aria-label="Konumuma dön" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#f1f1ee;border:1px solid #b9b5ab;border-radius:3px;color:#23272a;box-shadow:0 2px 6px rgba(35,39,42,.18)"><svg class="ic" aria-hidden="true"><use href="#loc"></use></svg></button>
+  </div>
+
+  <section style="position:absolute;top:240px;left:0;right:0;bottom:82px;background:#e4e2dc;border-top:1px solid #c4c0b6;border-radius:6px 6px 0 0;box-shadow:0 -6px 18px rgba(35,39,42,.14);padding:6px 12px 0;display:flex;flex-direction:column;gap:9px">
+    <div style="width:36px;height:4px;border-radius:2px;background:#aaa69c;margin:0 auto"></div>
+    <label style="display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;background:#f6f5f1;border:1px solid #b3afa5;border-radius:3px">
+      <svg class="ic" aria-hidden="true" style="color:#55595a"><use href="#search"></use></svg>
+      <span class="sr">Varış noktası ara</span>
+      <input placeholder="Nereye gidiyorsun?" style="flex:1;border:0;background:none;font-size:17px;font-weight:500;color:#23272a;outline:none">
+    </label>
+
+    <div style="background:#23272a;border-radius:4px;padding:8px 10px 6px;color:#f1f1ee">
+      <div style="display:flex;align-items:center;justify-content:space-between;height:26px">
+        <h2 style="margin:0;font-size:17px;font-weight:700;letter-spacing:.01em">Yakındaki kalkışlar</h2>
+        <span class="f n big" aria-label="Saat 08:42"><i>0</i><i>8</i><i style="background:none;width:6px">:</i><i>4</i><i>2</i></span>
+      </div>
+      <div class="row" style="height:16px;font-size:10px;font-weight:600;color:#9ea39f;letter-spacing:.06em"><span>HAT</span><span>YÖN</span><span>DURUM</span><span style="text-align:right">DK</span></div>
+
+      <div class="sh"><svg class="ic" style="width:17px;height:17px;color:#9ec3dc" aria-hidden="true"><use href="#ferry"></use></svg>Kadıköy İskelesi<span style="margin-left:auto;font-size:12px;color:#9ea39f;font-weight:500">vapur · <span class="m">180 m</span></span></div>
+      <div class="row"><span class="bd" style="background:#0369a1">Vapur</span><span class="f"><i>K</i><i>A</i><i>R</i><i>A</i><i>K</i><i>Ö</i><i>Y</i><i></i><i></i><i></i></span><span class="st"><span class="tf"></span>TARİFE <span class="m">08:46</span></span><span class="f n" style="justify-self:end"><i>0</i><i>4</i></span></div>
+      <div class="row"><span class="bd" style="background:#0369a1">Vapur</span><span class="f"><i>E</i><i>M</i><i>İ</i><i>N</i><i>Ö</i><i>N</i><i>Ü</i><i></i><i></i><i></i></span><span class="st"><span class="tf"></span>TARİFE <span class="m">08:53</span></span><span class="f n" style="justify-self:end"><i>1</i><i>1</i></span></div>
+      <div class="row"><span class="bd" style="background:#0369a1">Vapur</span><span class="f"><i>B</i><i>E</i><i>Ş</i><i>İ</i><i>K</i><i>T</i><i>A</i><i>Ş</i><i></i><i></i></span><span class="st"><span class="tf"></span>TARİFE <span class="m">09:00</span></span><span class="f n" style="justify-self:end"><i>1</i><i>8</i></span></div>
+
+      <div class="sh"><svg class="ic" style="width:17px;height:17px;color:#f08bb5" aria-hidden="true"><use href="#metro"></use></svg>Kadıköy (M4)<span style="margin-left:auto;font-size:12px;color:#9ea39f;font-weight:500">metro · <span class="m">240 m</span></span></div>
+      <div class="row"><span class="bd" style="background:#e91e76">M4</span><span class="f"><i>T</i><i>A</i><i>V</i><i>Ş</i><i>A</i><i>N</i><i>T</i><i>E</i><i>P</i><i>E</i></span><span class="st" style="color:#f1f1ee"><span class="lv"></span>CANLI</span><span class="f n" style="justify-self:end"><i>0</i><i class="r">2<b>3</b></i></span></div>
+      <div class="row"><span class="bd" style="background:#e91e76">M4</span><span class="f"><i>S</i><i>O</i><i>N</i><i>R</i><i>A</i><i>K</i><i>İ</i><i></i><i></i><i></i></span><span class="st"><span class="tf"></span>TARİFE <span class="m">08:49</span></span><span class="f n" style="justify-self:end"><i>0</i><i>7</i></span></div>
+
+      <div class="sh"><svg class="ic" style="width:17px;height:17px;color:#e3a56b" aria-hidden="true"><use href="#bus"></use></svg>Rıhtım<span style="margin-left:auto;font-size:12px;color:#9ea39f;font-weight:500">otobüs · <span class="m">300 m</span></span></div>
+      <div class="row"><span class="bd" style="background:#b45309">GZ1</span><span class="f"><i>G</i><i>Ö</i><i>Z</i><i>T</i><i>E</i><i>P</i><i>E</i><i></i><i></i><i></i></span><span class="st" style="color:#f1f1ee"><span class="lv"></span>CANLI <span class="m" style="color:#b9bdb9;font-weight:500">20 sn</span></span><span class="f n" style="justify-self:end"><i>0</i><i>3</i></span></div>
+      <div class="row"><span class="bd" style="background:#b45309">FB1</span><span class="f"><i>F</i><i>E</i><i>N</i><i>E</i><i>R</i><i>B</i><i>A</i><i>H</i><i>Ç</i><i>E</i></span><span class="st" style="color:#f1f1ee"><span class="lv"></span>CANLI</span><span class="f n" style="justify-self:end"><i>0</i><i>6</i></span></div>
+      <div class="row"><span class="bd" style="background:#b45309">16D</span><span class="f"><i>P</i><i>E</i><i>N</i><i>D</i><i>İ</i><i>K</i><i></i><i></i><i></i><i></i></span><span class="st"><span class="tf"></span>TARİFE <span class="m">08:51</span></span><span class="f n" style="justify-self:end"><i>0</i><i>9</i></span></div>
+    </div>
+
+    <a href="#kesinti" style="display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px 0 12px;background:#f6f5f1;border:1px solid #c99a4f;border-radius:3px;color:#23272a;text-decoration:none;font-size:15px;font-weight:600">
+      <svg class="ic" aria-hidden="true" style="color:#c77700"><use href="#alert"></use></svg>Kesinti: 2 duyuru<span style="font-weight:500;color:#55595a;font-size:14px">· GZ1'de gecikme</span>
+      <svg class="ic" aria-hidden="true" style="margin-left:auto;color:#55595a"><use href="#chev"></use></svg>
+    </a>
+    <p style="margin:-3px 2px 0;font-size:11px;color:#5f6363;text-align:right">Örnek veri · dakikalar 08:42 itibarıyla</p>
+  </section>
+
+  <nav aria-label="Ana sekmeler" style="position:absolute;left:0;right:0;bottom:0;height:82px;display:flex;background:#ebe9e3;border-top:1px solid #c4c0b6">
+    <button class="tab on" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#pin"></use></svg>Yakınımda</button>
+    <button class="tab"><svg class="ic" aria-hidden="true"><use href="#route"></use></svg>Rota</button>
+    <button class="tab"><svg class="ic" aria-hidden="true"><use href="#lines"></use></svg>Hatlar</button>
+    <button class="tab"><span style="position:relative;display:flex"><svg class="ic" aria-hidden="true"><use href="#alert"></use></svg><span class="m" style="position:absolute;top:-5px;right:-11px;min-width:17px;height:17px;border-radius:9px;background:#23272a;color:#f1f1ee;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span></span>Kesinti</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

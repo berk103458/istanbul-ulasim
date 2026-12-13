@@ -24,3 +24,7 @@ playwright-report/
 .env
 .env.*
 !.env.example
+
+# Tasarım panolarının ekran görüntüleri (yeniden üretilebilir)
+design/konseptler/_shots/
+design/konseptler/_kit/maps/
