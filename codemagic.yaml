@@ -52,11 +52,13 @@ workflows:
         # Gizli değil; yalnızca log gürültüsünü azaltır.
         FASTLANE_DISABLE_COLORS: "1"
 
+    # Yalnız etiketle (ör. v2.0.1) tetiklenir: her main push'unda aynı CFBundleVersion ile
+    # yükleme App Store Connect'te reddediliyor ve mac dakikası harcıyordu.
     triggering:
       events:
-        - push
-      branch_patterns:
-        - pattern: main
+        - tag
+      tag_patterns:
+        - pattern: "v*"
           include: true
 
     scripts:
@@ -67,7 +69,8 @@ workflows:
         script: npm run build
 
       - name: Sync Capacitor iOS
-        script: npx cap sync ios
+        # public/ios altındaki imzasız IPA uygulama paketine girmesin.
+        script: rm -rf dist/ios && npx cap sync ios
 
       - name: Set up code signing settings on Xcode project (automatic signing)
         script: xcode-project use-profiles

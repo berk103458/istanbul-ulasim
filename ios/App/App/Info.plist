@@ -68,5 +68,9 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Konumunuzu, size en yakın durakları ve istasyonları göstermek ve rota planlamak için kullanıyoruz.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Konumunuzu, size en yakın durakları ve istasyonları göstermek ve rota planlamak için kullanıyoruz.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

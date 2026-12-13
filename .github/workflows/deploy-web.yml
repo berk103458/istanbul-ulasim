@@ -1,6 +1,7 @@
 name: Web yayını (Cloudflare Pages)
 
-# main'e her push'ta: testler → derleme → Cloudflare Pages'e yayın.
+# main'de CI (lint, birim, e2e, görsel) başarıyla bitince: testler → derleme → Cloudflare Pages'e yayın.
+# CI kırmızıyken yayın çıkmaz.
 # dist/ ve functions/ (proxy, hesap API'si) birlikte yayınlanır; D1 bağlantısı
 # wrangler.jsonc'den gelir.
 #
@@ -10,9 +11,10 @@ name: Web yayını (Cloudflare Pages)
 # Anahtarlar yalnız secret olarak tutulur; koda veya log'a yazılmaz.
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -27,10 +29,13 @@ jobs:
     name: Test, derle ve yayınla
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Node 22
         uses: actions/setup-node@v4
@@ -62,4 +67,4 @@ jobs:
           npx --yes wrangler@4.168.0 pages deploy dist
           --project-name istanbul-ulasim
           --branch main
-          --commit-hash "${{ github.sha }}"
+          --commit-hash "${{ github.event.workflow_run.head_sha || github.sha }}"

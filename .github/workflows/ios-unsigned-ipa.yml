@@ -3,15 +3,9 @@ name: iOS Unsigned IPA
 # İmzasız (Apple Developer hesabı gerektirmeyen) Release .ipa üretir.
 # Gizli bilgi (secret) kullanmaz. Yalnızca macos runner + Xcode 26 + Node 22.
 
+# Eskiden artık kullanılmayan bir özellik dalına bağlıydı; yalnız elle çalıştırılır.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - cez/818036d7
-    paths-ignore:
-      - public/ios/IstanbulUlasim.ipa
-      - public/altstore-source.json
-      - docs/ios-ucretsiz-kurulum.md
 
 permissions:
   contents: read

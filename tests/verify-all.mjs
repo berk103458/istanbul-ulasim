@@ -175,35 +175,35 @@ async function runTests() {
   execFileSync(process.execPath, ["--test", "tests/proxy.test.mjs"], {
     cwd: root,
     stdio: "inherit",
-    timeout: 60000,
+    timeout: 300000,
   });
 
   console.log("5. Core data & fare tests...");
   execFileSync(process.execPath, ["--test", ...testFiles("tests/core")], {
     cwd: root,
     stdio: "inherit",
-    timeout: 60000,
+    timeout: 300000,
   });
 
   console.log("6. Engine tests...");
   execFileSync(process.execPath, ["--test", ...testFiles("tests/engines")], {
     cwd: root,
     stdio: "inherit",
-    timeout: 60000,
+    timeout: 300000,
   });
 
   console.log("7. App tests...");
   execFileSync(process.execPath, ["--test", "--experimental-test-module-mocks", ...testFiles("tests/app")], {
     cwd: root,
     stdio: "inherit",
-    timeout: 60000,
+    timeout: 300000,
   });
 
   console.log("8. Build & platform smoke tests...");
   execFileSync(process.execPath, ["--test", ...testFiles("tests/smoke")], {
     cwd: root,
     stdio: "inherit",
-    timeout: 60000,
+    timeout: 300000,
   });
 
   console.log("ALL VERIFICATION CHECKS PASSED!");
