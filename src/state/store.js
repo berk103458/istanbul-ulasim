@@ -116,8 +116,9 @@ export async function restorePreferences(store) {
   if (Array.isArray(sonYerler)) patch.rota = { ...store.get().rota, son: sonYerler };
   if (savedPlaces && typeof savedPlaces === "object") patch.savedPlaces = savedPlaces;
   if (["light", "dark", "system"].includes(theme)) patch.theme = theme;
+  // Tek sabit tasarım var: eski sürümlerde seçilmiş "b" teması artık uygulanmaz (yeni tasarıma geçer).
   patch.appearance = {
-    theme: appearance?.onboarded === true && appearance.theme === "b" ? "b" : "a",
+    theme: "a",
     onboarded: appearance?.onboarded === true,
   };
   if (mapStyle) patch.mapStyle = mapStyle;
@@ -133,8 +134,8 @@ export async function restorePreferences(store) {
   return { trafik: Boolean(trafik), ispark: Boolean(ispark) };
 }
 
-export function selectAppearance(store, theme = "a") {
-  const appearance = { theme: theme === "b" ? "b" : "a", onboarded: true };
+export function selectAppearance(store) {
+  const appearance = { theme: "a", onboarded: true };
   store.set({ appearance });
   return KV.set("appearance", appearance);
 }
