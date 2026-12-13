@@ -10,7 +10,7 @@ import { esc as escHtml } from "./html.js";
 export { parseIettGpsTimestamp as parseGpsTimestampMs, STALE_GPS_SEC };
 export const FRESH_GPS_SEC = 60;
 
-const VALID_DURUM = new Set(["ON_TIME", "DELAYED", "OFF_ROUTE", "STALE", "AT_TERMINAL"]);
+const VALID_DURUM = new Set(["ON_TIME", "DELAYED", "OFF_ROUTE", "STALE", "AT_TERMINAL", "SIMULATED"]);
 const VALID_GUVEN = new Set(["high", "medium", "low"]);
 
 
@@ -131,6 +131,38 @@ export function describeEtaTrust(eta, opts = {}) {
       cardClass: "eksik-kart",
       canSurgicalUpdate: false,
       notice: eta?.dakikaGuvenilmez ? t("eta.variantNotice") : t("eta.dataMissing"),
+    };
+  }
+
+  // Canlı veri yokken simülasyon (src/engines/liveSim.js): asla canlı ya da kesin gösterilmez.
+  if (rawDurum === "SIMULATED") {
+    const alt = Number.isFinite(eta.altDk) ? eta.altDk : rawDakika;
+    const ust = Number.isFinite(eta.ustDk) ? eta.ustDk : rawDakika;
+    return {
+      mode: "simulated",
+      isLive: false,
+      isScheduled: false,
+      isStale: false,
+      isOffRoute: false,
+      isMissing: false,
+      isSimulated: true,
+      durumKod: "SIMULATED",
+      guven: "low",
+      sonGuncellemeSn: ageSec,
+      gpsTier,
+      dakika: rawDakika,
+      altDk: alt,
+      ustDk: ust,
+      pillClass: "sure tahmin",
+      pillText: alt === ust ? t("eta.approxMin", { n: Math.max(1, ust) }) : t("eta.simRange", { a: alt, b: ust }),
+      rowClass: "eta-tahmin",
+      cardClass: "eksik-kart",
+      canSurgicalUpdate: false,
+      notice: eta.guzergahUyarisi
+        ? t("eta.simRerouteNotice")
+        : eta.kaynak === "plan"
+        ? t("eta.simPlanNotice")
+        : t("eta.simNotice", { age: formatGpsAge(ageSec) }),
     };
   }
 
@@ -281,6 +313,11 @@ export function renderTrustBadgesHTML(info, { compact = false, showLive = true, 
 
   if (showLive && info.isLive) {
     out.push(`<span class="canli">${escHtml(t("common.live"))}</span>`);
+  }
+
+  if (info.durumKod === "SIMULATED") {
+    out.push(`<span class="durum-rozet tahmin">${escHtml(t("eta.status.SIMULATED"))}</span>`);
+    return out.join("");
   }
 
   if (info.durumKod === "STALE") {

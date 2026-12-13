@@ -170,7 +170,7 @@ test("Yakınımda: son başarılı konumlar hata sırasında kalır ve eski veri
   const clock = [when.getHours(), when.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
   const status = statusOf(second);
   assert.match(status, /class="durum-rozet eski"/);
-  assert.ok(status.includes(`Eski veri · son güncelleme ${clock}`), status);
+  assert.ok(status.includes(`Son veriden tahmin · son gerçek veri ${clock}`), status);
   assert.doesNotMatch(status, /durum-rozet hata/);
   assert.ok(ctx.drawn.length >= 2, "vehicles are still drawn from the kept positions");
 });

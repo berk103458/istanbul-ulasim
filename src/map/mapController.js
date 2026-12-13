@@ -9,7 +9,6 @@ import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
 import { classifyLiveError, runLimited } from "../core/liveError.js";
-import { Plan } from "../core/router.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
@@ -900,6 +899,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const v = S.hatVeri[hat];
     const liste = v?.duraklar?.[yon];
     if (!liste) return [];
+    if (vehicles === undefined && S.canliHata?.[hat] && simKoprusu) {
+      const sim = simKoprusu.yaklasan(hat, yon, hedefIndex);
+      if (sim) return sim;
+    }
     const now = Date.now();
     const ctx = {
       hatBilgi: v.bilgi,
@@ -943,17 +946,19 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       const liste = v.duraklar?.[a.yon] || [];
       const s = liste.length ? Core.siradakiDurak(liste, a.gor) : -1;
       const aci = s >= 0 ? Core.yonAcisi(a.gor, liste[s]) : null;
-      const ikon = aracIkon(v.mb ? "mb" : "otobus", v.renk, aci, hat, false, takipArac === hat + "/" + a.kapino);
+      const ikon = aracIkon(v.mb ? "mb" : "otobus", v.renk, aci, hat, Boolean(a.tahmini), takipArac === hat + "/" + a.kapino);
       if (!a.isaret) {
+        a.ikonTahmini = Boolean(a.tahmini);
         a.isaret = mapGraphics.marker([a.gor.lat, a.gor.lon], { icon: ikon, zIndexOffset: 500 })
           .on("click", () => callbacks.aracAc(a.hat, a.kapino))
           .addTo(aracKatmani);
         a.aci = aci;
       } else {
         a.isaret.setLatLng([a.gor.lat, a.gor.lon]);
-        if (aci == null || a.aci == null || Math.abs(aci - a.aci) > 12) {
+        if (aci == null || a.aci == null || Math.abs(aci - a.aci) > 12 || a.ikonTahmini !== Boolean(a.tahmini)) {
           a.isaret.setIcon(ikon);
           a.aci = aci;
+          a.ikonTahmini = Boolean(a.tahmini);
         }
       }
     }
@@ -1007,6 +1012,25 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
   }
 
+  // ---------------- Canlı veri yokken tahmin (simülasyon; src/map/simBridge.js, tembel) ----------------
+  let simKoprusu = null;
+  let simYukleniyor = null;
+  function simYukle() {
+    simYukleniyor ||= import("./simBridge.js").then(({ createSimBridge }) => {
+      simKoprusu = createSimBridge({ S, Trafik, TrafficEngine, konumIsle, hatHazirla, aracCiz, trafikVerisiHazirla });
+      return simKoprusu;
+    });
+    return simYukleniyor;
+  }
+  async function simHazirla(hat) {
+    try {
+      return await (await simYukle()).hazirla(hat);
+    } catch (err) {
+      console.error("[simHazirla]", hat, err);
+      return false;
+    }
+  }
+
   let canliCalisiyor = false;
   async function canliTur() {
     if (canliCalisiyor || document.hidden || !S.aktifHatlar.size) return;
@@ -1016,16 +1040,27 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       // Hatlar küçük bir havuzla sırayla istenir: çok favori hat varken onlarca SOAP isteği aynı anda gitmez.
       // Hata olan hattın son başarılı konumları silinmez; yalnız S.canliHata işaretlenir.
       await runLimited(S.aktifHatlar, CANLI_ESZAMANLI_ISTEK, async (hat) => {
-        if (canliBekliyor(hat)) return;
+        if (canliBekliyor(hat)) {
+          if (await simHazirla(hat)) degisti = true;
+          return;
+        }
         let l;
         try {
           await hatHazirla(hat);
           l = await API.iett.konum(hat);
         } catch (err) {
           if (kaydetCanliHata(hat, err)) degisti = true;
+          // Canlı veri yok: son gerçek veriden, trafik ve tarifeyle tahmin (src/engines/liveSim.js).
+          if (await simHazirla(hat)) degisti = true;
           return;
         }
         if (temizleCanliHata(hat)) degisti = true;
+        if (simKoprusu) {
+          if (simKoprusu.basarili(hat, l)) degisti = true;
+        } else {
+          // Tarifeyi canlı veri sağlıklıyken arka planda hazırlar (kesintide simülasyon hazır olsun).
+          void simYukle().then((b) => b.basarili(hat, l)).catch(() => {});
+        }
         try {
           if (S.aktifHatlar.has(hat) && konumIsle(hat, l)) {
             degisti = true;
@@ -1096,82 +1131,16 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
   }
 
+  // Resmî tarifeden tahmini tren seferleri (src/map/railEstimate.js, tembel).
   async function rayliTahminiHazirla(hat, istasyonlar) {
-    const ag = Plan.kur({ hatlar: [hat], istasyonlar, marmaray: false });
-    const yonler = await API.metro.yonler(hat.id).catch(() => []);
-    const seferler = [];
-    for (const p of ag.desenler) {
-      const d = p.d.map((i) => ag.duraklar[i]);
-      const toplam = p.t[p.t.length - 1];
-      const hedef = Plan.norm(d[d.length - 1].ad);
-      const bas0 = Plan.norm(d[0].ad);
-      const y = yonler.find((x) => {
-        const [a, b] = x.ad.split("->").map(Plan.norm);
-        return (
-          (b && (b.startsWith(hedef.slice(0, 5)) || hedef.startsWith(b.slice(0, 5)))) ||
-          (a && a.startsWith(bas0.slice(0, 5)))
-        );
-      });
-      let kalkislar = [];
-      if (y) {
-        try {
-          const geri = new Date(Date.now() - (toplam + 3) * 60000);
-          const p2 = (n) => String(n).padStart(2, "0");
-          const iso = `${geri.getFullYear()}-${p2(geri.getMonth() + 1)}-${p2(geri.getDate())}T${p2(geri.getHours())}:${p2(geri.getMinutes())}:00`;
-          const j = JSON.parse(
-            await API.http("https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetTimeTable", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ BoardingStationId: d[0].istId, LineId: hat.id, DirectionId: y.id, DateTime: iso }),
-            })
-          );
-          kalkislar = (j.Data?.[0]?.TimeInfos?.Times || []).map(Zaman.dk).filter((x) => x != null);
-        } catch {
-          // fallback below
-        }
-      }
-      if (!kalkislar.length) {
-        const s = Zaman.simdi();
-        for (let k = s - toplam - p.aralik; k <= s + 30; k += p.aralik) kalkislar.push(Math.round(k));
-      }
-      for (const k of kalkislar) {
-        seferler.push({
-          key: p.id + "@" + k,
-          hat: hat.ad,
-          renk: hat.renk,
-          tur: p.tur,
-          hedef: d[d.length - 1].ad,
-          d,
-          t: p.t.map((x) => k + x),
-        });
-      }
-    }
-    return seferler;
+    const { rayliTahminiHazirla: hazirla } = await import("./railEstimate.js");
+    return hazirla(hat, istasyonlar);
   }
 
+  // Marmaray için tren bazlı resmî kalkış saati yok; sabit aralıkla "06:00'dan itibaren" sefer
+  // üretmek kalkmamış treni yolda göstermek demekti. Tahmini tren çizilmez.
   function marmarayTahminiHazirla() {
-    const ag = Plan.kur({ hatlar: [], istasyonlar: [], marmaray: true });
-    const seferler = [];
-    const s = Zaman.simdi();
-    for (const p of ag.desenler) {
-      if (p.tur !== "marmaray") continue;
-      const d = p.d.map((i) => ag.duraklar[i]);
-      const toplam = p.t[p.t.length - 1];
-      const ilkKalkis = 360; // 06:00
-      for (let k = ilkKalkis; k <= 1440; k += p.aralik) {
-        if (k + toplam < s - 2 || k > s + 30) continue;
-        seferler.push({
-          key: p.id + "@" + k,
-          hat: "MR",
-          renk: p.renk || modeColor("marmaray"),
-          tur: "marmaray",
-          hedef: d[d.length - 1].ad,
-          d,
-          t: p.t.map((x) => k + x),
-        });
-      }
-    }
-    return seferler;
+    return [];
   }
 
   // ---------------- Traffic Overlay (Batched 5-Layer Canvas + Incidents) ----------------
@@ -1279,11 +1248,20 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     olayCiz();
   }
 
-  async function trafikYukle(zorla) {
-    if (Trafik.yukleniyor) return;
+  // Trafik verisi (çizimsiz): simülasyon koridor hızlarını trafik katmanı kapalıyken de kullanır.
+  async function trafikVerisiHazirla() {
+    if (Trafik.yukleniyor || (Trafik.zaman && Date.now() - Trafik.zaman <= 110e3)) return;
     Trafik.yukleniyor = true;
-    trafikBilgiYaz(t("traffic.loading"));
     try {
+      await trafikVeriCek(false);
+    } catch {
+      // Trafik yoksa simülasyon hattın tipik hızıyla devam eder.
+    } finally {
+      Trafik.yukleniyor = false;
+    }
+  }
+
+  async function trafikVeriCek(zorla) {
       if (!Trafik.geo) {
         const [g0, g4] = await Promise.all([API.trafik.geometri(0), API.trafik.geometri(4).catch(() => [])]);
         Trafik.geo = g0;
@@ -1304,6 +1282,14 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         Trafik.incidents = Array.isArray(incidents) ? incidents : [];
         Trafik.zaman = Date.now();
       }
+  }
+
+  async function trafikYukle(zorla) {
+    if (Trafik.yukleniyor) return;
+    Trafik.yukleniyor = true;
+    trafikBilgiYaz(t("traffic.loading"));
+    try {
+      await trafikVeriCek(zorla);
       trafikCiz();
       trafikBilgiYaz();
     } catch (e) {

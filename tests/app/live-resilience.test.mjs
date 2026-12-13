@@ -170,6 +170,10 @@ function setup(t, { lines = [LINE], mockApis = ["Date"] } = {}) {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const payload = JSON.parse(options.body);
+    // Simülasyonun tarife/duyuru/trafik istekleri bu testlerin konusu değil: sayılmaz, boş yanıt alır.
+    if (!/<HatKodu>/.test(payload.body || "") || /PlanlananSeferSaati|Duyurular|HatDurakGuzergah/.test(payload.body || "")) {
+      return new Response("<x>[]</x>", { status: 200, headers: { "Content-Type": "text/xml" } });
+    }
     requests.push({ url: String(url), line: /<HatKodu>([^<]*)</.exec(payload.body)?.[1], payload });
     inFlight++;
     maxInFlight = Math.max(maxInFlight, inFlight);
@@ -391,7 +395,7 @@ test("hata olsa da son başarılı konumlar haritada kalır; eski veri rozeti so
   const state = { hasData: true, lastOkMs: lastOk };
   const pill = String(liveErrorPill(ctx.S.canliHata[LINE], state));
   assert.match(pill, /class="durum-rozet eski"/);
-  assert.ok(pill.includes(`Eski veri · son güncelleme ${clock}`), pill);
+  assert.ok(pill.includes(`Son veriden tahmin · son gerçek veri ${clock}`), pill);
 
   const banner = String(liveErrorBanner(ctx.S.canliHata[LINE], state));
   assert.match(banner, /data-live-error="service_unavailable"/);

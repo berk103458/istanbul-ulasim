@@ -121,6 +121,10 @@ function etaStatusHTML(info, saatStr) {
   if (info.isScheduled && saatStr) {
     return `<span class="nearby-st is-sched">${iconSvg("clock", 16)}<span>${esc(saatStr)}</span></span>`;
   }
+  if (info.isSimulated) {
+    // Rozet ("Tahmini") metni taşır; aralık ("~44–57 dk") geniş olduğundan sütun boş kalır.
+    return `<span class="nearby-st is-sim" title="${esc(info.notice)}"><span class="sr-only">${esc(t("eta.simShort"))}</span></span>`;
+  }
   return `<span class="nearby-st" aria-hidden="true"></span>`;
 }
 
@@ -128,6 +132,9 @@ function etaStatusHTML(info, saatStr) {
 function etaMinuteHTML(info) {
   const text = String(info.pillText ?? "–");
   const titleAttr = info.notice ? ` title="${esc(info.notice)}"` : "";
+  // Tahmin aralığı "~6–10 dk": aralık iri, birim küçük.
+  const r = /^(~?)(\d+[–-]\d+)\s*(\D+)$/.exec(text);
+  if (r) return `<span class="${esc(info.pillClass)}"${titleAttr}>${esc(r[1])}<b>${esc(r[2])}</b> <small>${esc(r[3])}</small></span>`;
   const m = /^(\D*?)(\d+)\s*(\D*)$/.exec(text);
   const inner = m && m[3]
     ? `${esc(m[1])}<b>${esc(m[2])}</b> <small>${esc(m[3])}</small>`

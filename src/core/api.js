@@ -238,6 +238,26 @@ async function iettAnnouncements(strict = false) {
   }));
 }
 
+const SEFER_TTL_MS = 2 * 60 * 60e3;
+const SEFER_CANLI_TTL_MS = 20 * 60e3;
+
+/** GetPlanlananSeferSaati_json yanıtı → { [yön]: { [günTipi]: ["HH:MM", …] } }. */
+export function seferAyristir(text) {
+  const out = {};
+  for (const s of JSON.parse(text || "[]")) {
+    const y = s.SYON;
+    const g = s.SGUNTIPI;
+    if (!y || !g || !s.DT) continue;
+    ((out[y] ||= {})[g] ||= []).push(s.DT);
+  }
+  for (const y of Object.values(out)) {
+    for (const g of Object.keys(y)) {
+      y[g] = [...new Set(y[g])].sort(Zaman.siraKarsilastir);
+    }
+  }
+  return out;
+}
+
 const iett = {
   hatlar: () =>
     staticFirst("iett.hatlar", GUN, () => iett.hatlarCanli(), async () => {
@@ -307,25 +327,14 @@ const iett = {
       }
     }),
 
+  // Tarife gün içinde değişebilir (İETT sefer ekler/çıkarır): önbellek 2 saatte tazelenir.
   seferler: (kod) =>
-    cached("iett.sefer." + kod, GUN, async () => {
+    cached("iett.sefer." + kod, SEFER_TTL_MS, async () => {
       try {
         const res = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", {
           HatKodu: kod,
         });
-        const out = {};
-        for (const s of JSON.parse(res.text || "[]")) {
-          const y = s.SYON;
-          const g = s.SGUNTIPI;
-          if (!y || !g || !s.DT) continue;
-          ((out[y] ||= {})[g] ||= []).push(s.DT);
-        }
-        for (const y of Object.values(out)) {
-          for (const g of Object.keys(y)) {
-            y[g] = [...new Set(y[g])].sort(Zaman.siraKarsilastir);
-          }
-        }
-        return out;
+        return seferAyristir(res.text);
       } catch {
         const pop = await fetchStaticJson("iett-sefer-populer.json");
         if (pop && pop[kod]) return pop[kod];
@@ -353,6 +362,22 @@ const iett = {
         } catch {}
         return {};
       }
+    }),
+
+  /**
+   * Simülasyon için canlı tarife: İETT'den doğrudan (20 dk önbellek). Başarılı yanıt günlük tarife
+   * önbelleğini de günceller; böylece saat değişikliği tüm ekranlara yansır. Hata fırlatır —
+   * çağıran önbellekteki tarifeye düşer.
+   */
+  seferlerCanli: (kod) =>
+    cached("iett.seferCanli." + kod, SEFER_CANLI_TTL_MS, async () => {
+      const res = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", { HatKodu: kod }, true);
+      const out = seferAyristir(res.text);
+      if (Object.keys(out).length) {
+        mem.set("iett.sefer." + kod, { t: Date.now(), d: out });
+        KV.set("iett.sefer." + kod, out);
+      }
+      return out;
     }),
 
   duyurular: ({ liveOnly = false } = {}) =>
