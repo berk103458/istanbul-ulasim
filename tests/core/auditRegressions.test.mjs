@@ -88,6 +88,16 @@ describe("router: service-day weekday", () => {
   });
 });
 
+describe("router: ferry table day with starred footnote", () => {
+  test("yıldızlı 'yapılmaz' dipnotu tabloyu her gün geçerli yapmaz", () => {
+    const not = "Hafta İçi ve Cumartesi Günleri *CUMARTESİ günleri yapılmaz.";
+    assert.equal(Plan.tabloGunUygun(not, 0), false, "pazar");
+    assert.equal(Plan.tabloGunUygun(not, 3), true, "çarşamba");
+    assert.equal(Plan.tabloGunUygun(not, 6), true, "cumartesi: tablo geçerli, işaretli seferler ayrıca düşer");
+    assert.equal(Plan.tabloGunUygun("*PAZAR günleri yapılmaz", 0), true, "gün başlığı yoksa her gün");
+  });
+});
+
 describe("router: duzenle copies seed legs", () => {
   test("merging a walk after a seed walk does not mutate the seed", () => {
     const from = { ad: "O", lat: 41, lon: 29 };

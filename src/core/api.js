@@ -396,9 +396,25 @@ const iett = {
   },
 };
 
+// Metro İstanbul hata metni (ör. .NET "Index was out of range…") ekrana taşınmaz; konsola yazılır.
+function metroHatasi(j) {
+  if (j?.Error?.Message) console.warn("[Metro İstanbul]", j.Error.Message);
+  const err = new Error(t("rail.serviceNoData"));
+  err.code = "upstream";
+  return err;
+}
+
+// GetLines "FirstTime" bazı hatlarda gece yarısı sonrası saat döner (M4 "00:30"); İstanbul'da hiçbir
+// raylı hat 04:00'ten önce açılmaz. Bu değer ilk sefer değildir: 06:00 kabul edilir (router.js ile aynı).
+function ilkSeferDuzelt(s) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(s || ""));
+  if (!m) return s;
+  return Number(m[1]) < 4 ? "06:00" : s;
+}
+
 async function metroGet(p, strict = false) {
   const j = JSON.parse(await http(METRO + p, { strict }));
-  if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
+  if (!j.Success) throw metroHatasi(j);
   return j.Data;
 }
 
@@ -431,7 +447,7 @@ const metroLive = {
           uzun: (l.LongDescription || l.ShortDescription || "").trim(),
           sira: l.Order,
           renk: l.Color ? `rgb(${l.Color.Color_R},${l.Color.Color_G},${l.Color.Color_B})` : "#666",
-          ilk: l.FirstTime,
+          ilk: ilkSeferDuzelt(l.FirstTime),
           son: l.LastTime,
         }))
         .sort((a, b) => a.sira - b.sira)
@@ -479,7 +495,7 @@ const metroLive = {
         }),
       })
     );
-    if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
+    if (!j.Success) throw metroHatasi(j);
     const d = (j.Data || [])[0];
     return d ? { hedef: d.LastStation, saatler: d.TimeInfos?.Times || [] } : { hedef: "", saatler: [] };
   },

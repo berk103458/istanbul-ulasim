@@ -44,3 +44,15 @@ export const hataMesaji = (e) => {
   }
   return m;
 };
+
+/**
+ * Kalan süre metni, dile göre: "Şimdi" / "4 dk sonra" / "1 sa 5 dk sonra" ("Now" / "In 4 min" …).
+ * Eski kalıp kalanYazi() + "sonra" birleşince "şimdi sonra" oluyordu ve birimler hep Türkçeydi.
+ */
+export function kalanSonra(k) {
+  if (k == null || !Number.isFinite(k)) return "";
+  const n = Math.round(k);
+  if (n <= 0) return t("common.now");
+  if (n < 60) return t("bus.departureIn", { n });
+  return t("bus.departureInHours", { h: Math.floor(n / 60), m: n % 60 });
+}

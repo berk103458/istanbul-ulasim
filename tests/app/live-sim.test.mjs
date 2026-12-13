@@ -45,6 +45,7 @@ test("kalkış saati geçti ve veri hâlâ yoksa sefer o saatte kalkmış sayıl
   const [x] = sim(adaylar, 8, sonra);
   assert.equal(x.t.durumKod, "SIMULATED");
   assert.equal(x.t.kaynak, "plan");
+  assert.equal(x.t.sonGuncellemeSn, null, "planlı seferde GPS yaşı yok");
   assert.ok(x.bus.simKonum.lon > liste[0].lon, "ilk duraktan ayrılmış");
   // Trafik yavaşsa (koridor 10 km/sa) aynı sefer daha geç gelir.
   const yavas = yaklasanSimule({

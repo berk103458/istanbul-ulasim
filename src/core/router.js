@@ -148,12 +148,15 @@ export const Plan = (() => {
     return out;
   }
 
+  // Tablonun hangi günler geçerli olduğu notun yıldızsız gövdesinden okunur. Yıldızlı dipnotlar
+  // ("*CUMARTESİ günleri yapılmaz") yalnız işaretli seferler içindir (bugunYapilmayanIsaretler);
+  // eskiden "YAPILMAZ" görülünce tablo her gün geçerli sayılıyor, pazar günü hafta içi seferi çıkıyordu.
   function tabloGunUygun(not, gun = hizmetHaftaGunu()) {
-    const t = (not || "").toLocaleUpperCase("tr");
+    const t = (not || "").toLocaleUpperCase("tr").split("*")[0];
     const hi = /HAFTA ?İÇİ/.test(t);
     const ct = /CUMARTES|C\.?TES/.test(t);
     const pz = /PAZAR/.test(t);
-    if (/YAPILMAZ/.test(t) || (!hi && !ct && !pz) || /HER GÜN/.test(t)) return true;
+    if ((!hi && !ct && !pz) || /HER GÜN/.test(t)) return true;
     return (gun >= 1 && gun <= 5 && hi) || (gun === 6 && ct) || (gun === 0 && pz);
   }
 

@@ -560,6 +560,11 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const pts = odakDuraklari.map((d) => [d.lat, d.lon]);
     if (merkez && Core.gecerliKonum(merkez)) pts.push([merkez.lat, merkez.lon]);
     if (!pts.length) return;
+    map.fitPoints(pts, 17, panelPadding());
+  }
+
+  // Kadraj boşluğu panelin kapladığı alanı hesaba katar: telefonda alt panel, masaüstünde sol panel.
+  function panelPadding() {
     const pad = { top: 84, right: 56, bottom: 36, left: 36 };
     const mapRect = map.getContainer?.()?.getBoundingClientRect?.();
     const panelRect = globalThis.document?.querySelector?.("#panel")?.getBoundingClientRect?.();
@@ -571,13 +576,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         pad.left = Math.max(0, panelRect.right - mapRect.left) + 36;
       }
     }
-    map.fitPoints(pts, 17, pad);
+    return pad;
   }
 
   function sigdir(noktalar, zoom = 16, padding) {
     const valid = (noktalar || []).filter(Boolean);
     if (!valid.length) return;
-    map.fitPoints(valid, zoom, padding);
+    map.fitPoints(valid, zoom, padding ?? panelPadding());
   }
 
   function benCiz() {

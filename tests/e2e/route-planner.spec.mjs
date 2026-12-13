@@ -132,7 +132,7 @@ for (const lang of ["en", "tr"]) {
     const cards = page.locator("[data-rota]");
     expect((await cards.allTextContents()).join(" ")).not.toMatch(/T3/);
 
-    // "Cheapest" re-orders but keeps the same set of routes; the walk-only option costs nothing.
+    // "Cheapest" re-orders but keeps the same set of routes; the walk-only option comes first.
     // Option labels ("Fastest", "By ferry") come from the route data, so they move with their card.
     const cardTexts = () => cards.evaluateAll((els) => els.map((el) => el.textContent.replace(/\s+/g, " ").trim()).sort());
     const before = await cardTexts();
@@ -143,7 +143,9 @@ for (const lang of ["en", "tr"]) {
     expect(await cardTexts()).toEqual(before);
     // The first option is the selected one (light accent tint) after re-sorting too.
     await expect(card).toHaveClass(/\bsecili\b/);
-    await expect(card).toContainText(/\b0\.00\s*₺/);
+    // Yalnız yürüyüş seçeneği ücretsizdir: ücret satırı yerine "yalnız yürüyüş" yazar (0 ₺ gösterilmez).
+    await expect(card).toContainText(lang === "en" ? "walk only" : "yalnız yürüyüş");
+    await expect(card).not.toContainText("₺");
     expect((await cards.allTextContents()).join(" ")).toMatch(lang === "en" ? /Scheduled 12:10/ : /Tarife 12:10/);
     await expect(page.locator("[data-rota] .canli")).toHaveCount(0);
 
