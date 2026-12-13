@@ -69,9 +69,12 @@ export async function searchAddresses(query, geocode) {
     const exactTitle = Boolean(streetNorm && titleNorm === streetNorm);
     const typeRank = TYPE_PRIORITY[row.type] ?? 3;
     const tier = confirmed ? 0 : exactTitle ? 1 : typeRank <= 1 ? 2 : 3;
-    return { row, idx, confirmed, typeRank, tier };
+    // Aynı adlı yerler arasında, bulunduğu mahalle/ilçe de bu adı taşıyan öne gelir: "Levent" aranınca
+    // Fatih'teki "Levent" adlı işyeri değil, Levent Mahallesi (Beşiktaş) çıkar.
+    const areaMatch = Boolean(streetNorm) && (row.areas || []).some((a) => normText(a?.name).split(" ")[0] === streetNorm.split(" ")[0]);
+    return { row, idx, confirmed, typeRank, tier, areaMatch };
   });
-  merged.sort((a, b) => a.tier - b.tier || a.typeRank - b.typeRank || a.idx - b.idx);
+  merged.sort((a, b) => a.tier - b.tier || Number(b.areaMatch) - Number(a.areaMatch) || a.typeRank - b.typeRank || a.idx - b.idx);
 
   const keys = new Set();
   const results = [];

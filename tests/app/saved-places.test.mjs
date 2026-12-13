@@ -93,3 +93,14 @@ test("exact door number ranks first and does not trigger a street-level retry", 
   assert.equal(result[0].approximate, false);
   assert.equal(result[1].approximate, true);
 });
+
+test("adres arama: aynı adlı yerlerde mahallesi de o adı taşıyan önce (Levent → Beşiktaş)", async () => {
+  const { searchAddresses } = await import("../../src/core/addressSearch.js");
+  const area = (ilce, mah) => [{ adminLevel: 4, name: "İstanbul" }, { adminLevel: 6, name: ilce }, { adminLevel: 8, name: mah }];
+  const rows = [
+    { name: "Levent", type: "PLACE", lat: 41.01, lon: 28.96, areas: area("Fatih", "Hobyar Mahallesi") },
+    { name: "Levent", type: "PLACE", lat: 41.08, lon: 29.01, areas: area("Beşiktaş", "Levent Mahallesi") },
+  ];
+  const hits = await searchAddresses("Levent", async () => rows);
+  assert.match(hits[0].area, /Beşiktaş/);
+});

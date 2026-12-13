@@ -914,7 +914,8 @@ export const Plan = (() => {
       if (b.tur === "dis") {
         // Tohum bacakları (opt.tohumlar) her ara() çağrısında yeniden kullanılır: kopyala ki
         // aşağıdaki yürüme birleştirme ve yol ataması onları değiştirmesin.
-        l.push(...b.bacaklar.map((x) => ({ ...x })));
+        // Tohum yürüyüşlerinin metresi zaten yol metresidir (Transitous/önceki düzenleme): bir daha çarpılmaz.
+        l.push(...b.bacaklar.map((x) => (x.tur === "yuru" ? { ...x, yolTahmini: true } : { ...x })));
         continue;
       }
       const son = l[l.length - 1];
@@ -939,6 +940,12 @@ export const Plan = (() => {
         b.durakAdlari = s.d.slice(b.i, b.j + 1).map((k) => ag.duraklar[k].ad);
         b.durakSayisi = b.j - b.i;
       } else if (!b.yol && b.from && b.to) {
+        // Yürüyüş metresi kuş uçuşu değil, sokak üzerinden tahmini yol (süre hesabıyla aynı sapma payı).
+        // Bayrak, bacak bir kez daha düzenlenirse ikinci kez çarpılmasını önler.
+        if (b.tur === "yuru" && b.m && !b.yolTahmini) {
+          b.m = Math.round(b.m * YURUME_SAPMA);
+          b.yolTahmini = true;
+        }
         b.yol = [
           [b.from.lat, b.from.lon],
           [b.to.lat, b.to.lon],

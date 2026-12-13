@@ -61,6 +61,10 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
         return;
       }
 
+      // Geçmiş bir an seçildiyse (ör. dün, bu sabah 03:00) bugünkü tarifeyle o ana plan yapmak yanıltıcıdır:
+      // şimdiye göre aranır ve kullanıcıya söylenir.
+      const gecmisSecim = Boolean(R.zaman) && new Date(R.zaman).getTime() < Date.now() - 10 * 60e3;
+      if (gecmisSecim) R.zaman = null;
       const taban = R.zaman ? new Date(R.zaman) : new Date();
       const ileri = Boolean(R.zaman) && Math.abs(taban - Date.now()) > 20 * 60e3;
       // İstanbul hizmet günü ve dakikası (cihaz saat diliminden bağımsız; 04:00 öncesi +1440).
@@ -240,6 +244,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       R.durum = [
         geceMi ? t("route.nightNotice") : "",
         ileri ? t("route.futureNotice") : "",
+        gecmisSecim ? t("route.pastTimeNotice") : "",
         !AG.otobus ? t("route.busGraphDownloading") : "",
         !S.agVapur ? t("route.ferryLoading") : "",
       ]

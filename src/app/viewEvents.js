@@ -179,7 +179,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       if (hat && kapino) mc.aracOdakla(hat, kapino);
       return;
     }
-    if (d.rhat) return git({ tur: "rhat", id: d.rhat === "MR" ? "MR" : +d.rhat });
+    if (d.rhat) return git({ tur: "rhat", id: /^\d+$/.test(d.rhat) ? +d.rhat : d.rhat });
     if (d.ist) return git({ tur: "ist", id: String(d.ist).startsWith("mr:") ? d.ist : +d.ist });
     if (d.vhat) return git({ tur: "vhat", url: d.vhat });
     if (d.ac) {
