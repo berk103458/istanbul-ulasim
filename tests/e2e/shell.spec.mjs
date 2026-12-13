@@ -19,6 +19,9 @@ test("dört sekme, Hatlar alt sekmeleri ve her ekranda tek h1", async ({ page })
     await openTab(page, name);
     await expect(page.locator(`#sekmeler button[data-sekme="${name}"]`)).toHaveAttribute("aria-current", "page");
     await expect(visibleH1(page)).toHaveCount(1);
+    // Sekme verisi (ör. Hatlar listesi) gelene kadar h1 bir an önceki ekranın adında kalabilir:
+    // yavaş CI'da hemen okunan metin bir öncekiyle aynı çıkıyordu. Yeni ad beklenir.
+    await expect.poll(async () => titles.has(await visibleH1(page).innerText()), { timeout: 5000 }).toBe(false);
     titles.add(await visibleH1(page).innerText());
   }
   // Every screen names itself in the h1.
