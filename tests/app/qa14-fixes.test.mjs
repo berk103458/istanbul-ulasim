@@ -6,7 +6,6 @@ import { Bridge, hostHealth } from "../../src/core/bridge.js";
 import { searchAreasAndStops } from "../../src/core/stopDiscovery.js";
 import { getLang, setLang, t } from "../../src/i18n/index.js";
 import {
-  TransitMap,
   STOPS_CLUSTER_LAYER_ID,
   STOPS_COUNT_LAYER_ID,
   STOPS_POINT_LAYER_ID,
@@ -138,7 +137,7 @@ describe("QA 1.4 — Devre kesici, Proxy 503 Retry-After ve Stale-TTL (C-01, X-0
     assert.equal(gw.isCircuitOpen("iett"), false);
   });
 
-  test("proxyCore circuit open 503 yanıtına Retry-After başlığı ekler ve konum stale-TTL 120 sn", async (t) => {
+  test("proxyCore circuit open 503 yanıtına Retry-After başlığı ekler ve konum stale-TTL 120 sn", async () => {
     assert.equal(getStaleTtlSeconds("https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json"), 120);
     gateway.breakers.clear();
     sharedCache.mem.clear();

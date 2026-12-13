@@ -1,7 +1,7 @@
 import { Map as GLMap, Marker, Popup, Evented, LngLatBounds, AttributionControl } from "maplibre-gl";
 import { getLang } from "../i18n/index.js";
 import { ICONS } from "../ui/icons.js";
-import { BASE_SOURCE, BASE_URL, createBasemap } from "./basemapStyle.js";
+import { BASE_SOURCE, createBasemap } from "./basemapStyle.js";
 import {
   MAP_ZOOM, fallbackTokens, mapTokens, modeColorExpression, modePriorityExpression, toNativeZoom,
 } from "./mapTokens.js";

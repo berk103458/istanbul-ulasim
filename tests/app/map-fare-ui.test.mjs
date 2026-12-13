@@ -5,7 +5,6 @@ import test, { describe } from "node:test";
 
 import { setActiveTarife, resetActiveTarife } from "../../src/core/fareEngine.js";
 import { validateDolumDataset, validateWifiDataset } from "../../src/core/openData.js";
-import { KV } from "../../src/core/storage.js";
 import { getLang, setLang, t as translate } from "../../src/i18n/index.js";
 import { createAppStore, restorePreferences } from "../../src/state/store.js";
 import { stubFetch, stubLocalStorage } from "../fixtures/helpers.mjs";

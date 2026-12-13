@@ -2,7 +2,6 @@
  * İstanbul Ulaşım v5.0 — Yakınımda (Non-Blocking GPS, Smart Commute, Favorite Stops, Corridors & Fleet Radar)
  */
 import { mapGraphics } from "../map/transitMap.js";
-import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { createCurrentStopTracker } from "../core/currentStop.js";

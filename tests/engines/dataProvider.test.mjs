@@ -170,7 +170,7 @@ describe("DataProvider.hasBackendProxy → fetchFleetBbox", () => {
   test("proxy yok (fetch health !ok) → [] ; health sonucu cache'lenir", async (t) => {
     const P = await freshProvider();
     let healthCalls = 0;
-    stubFetch(t, async (url) => { healthCalls++; return fakeResponse("no", { status: 404 }); });
+    stubFetch(t, async () => { healthCalls++; return fakeResponse("no", { status: 404 }); });
     assert.deepEqual(await P.fetchFleetBbox(bbox), []);
     assert.deepEqual(await P.fetchFleetBbox(bbox), [], "proxyAvailable=false cache");
     assert.equal(healthCalls, 1, "proxy probe bir kez");
@@ -279,7 +279,7 @@ describe("DataProvider.hasBackendProxy → fetchFleetBbox", () => {
 });
 
 describe("DataProvider.connectStream", () => {
-  test("EventSource yok (Node) → sse down + noop unsubscribe + hata yok", (t) => {
+  test("EventSource yok (Node) → sse down + noop unsubscribe + hata yok", () => {
     assert.equal(typeof EventSource, "undefined");
     return (async () => {
       const P = await freshProvider();

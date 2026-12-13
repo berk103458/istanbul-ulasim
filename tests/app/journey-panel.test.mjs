@@ -344,7 +344,7 @@ function createMockBridge(initialState = null) {
   const listeners = new Set();
   const calls = { start: [], getState: 0, cancel: 0, addListener: 0, removeListener: 0 };
 
-  let startImpl = async ({ legs, alertStops }) => {
+  let startImpl = async ({ legs }) => {
     state = {
       journeyId: 1,
       status: "active",
