@@ -11,6 +11,7 @@ import {
   loadIettStopCatalog,
 } from "../../core/stopDiscovery.js";
 import { API } from "../../core/api.js";
+import { withinBudget } from "../../core/budget.js";
 import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../../core/favoriteWidget.js";
 import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
@@ -60,6 +61,11 @@ export function renderScheduleFallbackHTML(rows) {
           </div>`;
 }
 
+// Her veri adımının ilk çizimi en fazla ne kadar bekleteceği. Yerel uygulamada doğrudan istek
+// düşüp proxy'ye geçerken tek bir istek 25 sn+ sürebiliyor; pano bunları sırayla beklediği için
+// iskelette kalıyordu. Bütçe dolunca elde olanla çizilir, geç gelen veri sonra eklenir.
+export const BUS_BOARD_BUDGET = { catalog: 5000, schedule: 8000, line: 12000, fallback: 10000 };
+
 // widget: openStopBoard'un sahip olduğu { vehicles, gps, schedule } durumu (favori widget ETA'ları).
 export async function renderBusBoard({
   S,
@@ -72,6 +78,7 @@ export async function renderBusBoard({
   widget,
   publishWidgetEtas,
   bindModalNavigation,
+  budget = BUS_BOARD_BUDGET,
 }) {
   const kalkislar = [];
   const simdi = Zaman.simdi();
@@ -79,8 +86,8 @@ export async function renderBusBoard({
   // Ensure stop-to-line & direction catalog is loaded when needed
   let iettCatalog = null;
   if (stop.kod && ((!stop.hatlar?.length && !S.stopLinesIndex) || (!initialDirLabel && !S.stopDirectionsIndex))) {
-    iettCatalog = await loadIettStopCatalog(S);
-    if (!isStale()) {
+    iettCatalog = await withinBudget(loadIettStopCatalog(S).catch(() => null), budget.catalog, null);
+    if (!isStale() && iettCatalog) {
       const catalogDir = getDirectionForStop(stop, S, iettCatalog);
       if (catalogDir) updateModalDirection(catalogDir);
     }
@@ -91,10 +98,11 @@ export async function renderBusBoard({
 
   const [trTimes, duyurular] = await Promise.all([
     validTrId && typeof API.transitous?.durakSaatleri === "function"
-      ? API.transitous.durakSaatleri(validTrId).catch(() => [])
+      ? withinBudget(API.transitous.durakSaatleri(validTrId).catch(() => []), budget.schedule, [])
       : Promise.resolve([]),
-    API.iett?.duyurular ? API.iett.duyurular().catch(() => []) : Promise.resolve([]),
+    API.iett?.duyurular ? withinBudget(API.iett.duyurular().catch(() => []), budget.schedule, []) : Promise.resolve([]),
   ]);
+  if (isStale()) return;
 
   // 1) Transitous stop times if available (scheduled + RT)
   const hatlar = new Set(getLinesForStop(stop, S, iettCatalog));
@@ -126,81 +134,94 @@ export async function renderBusBoard({
     }
   }
 
-  // 2) Live IETT approaching buses (prioritize favorite lines first, query up to 6 lines)
   const favSet = new Set(S.favoriler || []);
   const allPassingLines = [...hatlar];
   const prioritizedLines = [
     ...allPassingLines.filter((h) => favSet.has(h)),
     ...allPassingLines.filter((h) => !favSet.has(h)),
   ].slice(0, 6);
+  const stopAlerts = filterStopAnnouncements(duyurular, stop, allPassingLines);
 
-  await Promise.all(
-    prioritizedLines.map(async (hat) => {
-      try {
-        const v = await mc.hatHazirla(hat);
-        if (!v.zaman || Date.now() - v.zaman > 20e3) {
-          mc.konumIsle(hat, await API.iett.konum(hat));
-        }
-        for (const [yon, liste] of Object.entries(v.duraklar || {})) {
-          const i = stop.kod
-            ? liste.findIndex((d) => String(d.kod) === String(stop.kod))
-            : Core.enYakinIndex(liste, stop).metre < 120
-            ? Core.enYakinIndex(liste, stop).index
-            : -1;
-          if (i < 0) continue;
-          const gel = mc.yaklasanOtobusler(hat, yon, i).slice(0, 2);
-          widget.vehicles?.push(...gel);
-          for (const g of gel) {
-            const dakika = Number.isFinite(g.t?.dakika) ? g.t.dakika : null;
-            kalkislar.push({
-              hat,
-              yon: bas(liste[liste.length - 1]?.ad || g.bus?.yonAdi || ""),
-              kalan: dakika,
-              saatStr: dakika != null ? saat(simdi + dakika) : "",
-              canli: false,
-              scheduled: false,
-              eta: g.t || null,
-              busZaman: g.bus?.zaman ?? null,
-              kapino: g.bus?.kapino || "",
-              renk: v.renk || renkKod(hat),
-            });
-          }
-        }
-      } catch {
-        // ignore line error
+  const tekilKalkislar = () => {
+    const sirali = [...kalkislar].sort((a, b) => (a.kalan ?? Infinity) - (b.kalan ?? Infinity));
+    const tekil = [];
+    const gor = new Set();
+    for (const k of sirali) {
+      const key = `${k.hat}|${k.kapino || k.saatStr}`;
+      if (gor.has(key)) continue;
+      gor.add(key);
+      tekil.push(k);
+    }
+    return tekil;
+  };
+  const departuresListHTML = (tekil) => `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
+            ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
+            ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
+  const paint = (departuresHTML) => {
+    if (isStale()) return;
+    govde.innerHTML = departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
+    bindModalNavigation(govde);
+  };
+
+  // İlk çizim: canlı konumlar gelmeden tarife/RT kalkışları ve geçen hatlar hemen görünür.
+  const liveLoadingHTML = `<div class="alt u-mb-8" role="status" data-canli-yukleniyor>${esc(t("modal.liveLoading"))}</div>`;
+  const ilk = tekilKalkislar();
+  paint((ilk.length ? departuresListHTML(ilk) : "") + (prioritizedLines.length ? liveLoadingHTML : ilk.length ? "" : emptyState({ message: t("modal.noDepartures") })));
+
+  // 2) Live IETT approaching buses (prioritize favorite lines first, query up to 6 lines).
+  // Her hat kendi bütçesiyle çalışır; gelen hat panoyu hemen günceller.
+  const satirDegisti = () => {
+    if (isStale()) return;
+    const tekil = tekilKalkislar();
+    if (tekil.length) paint(departuresListHTML(tekil) + liveLoadingHTML);
+  };
+  const hatCanli = async (hat) => {
+    const v = await mc.hatHazirla(hat);
+    if (!v.zaman || Date.now() - v.zaman > 20e3) {
+      mc.konumIsle(hat, await API.iett.konum(hat));
+    }
+    let eklendi = false;
+    for (const [yon, liste] of Object.entries(v.duraklar || {})) {
+      const i = stop.kod
+        ? liste.findIndex((d) => String(d.kod) === String(stop.kod))
+        : Core.enYakinIndex(liste, stop).metre < 120
+        ? Core.enYakinIndex(liste, stop).index
+        : -1;
+      if (i < 0) continue;
+      const gel = mc.yaklasanOtobusler(hat, yon, i).slice(0, 2);
+      widget.vehicles?.push(...gel);
+      for (const g of gel) {
+        const dakika = Number.isFinite(g.t?.dakika) ? g.t.dakika : null;
+        kalkislar.push({
+          hat,
+          yon: bas(liste[liste.length - 1]?.ad || g.bus?.yonAdi || ""),
+          kalan: dakika,
+          saatStr: dakika != null ? saat(simdi + dakika) : "",
+          canli: false,
+          scheduled: false,
+          eta: g.t || null,
+          busZaman: g.bus?.zaman ?? null,
+          kapino: g.bus?.kapino || "",
+          renk: v.renk || renkKod(hat),
+        });
+        eklendi = true;
       }
-    })
-  );
+    }
+    if (eklendi) satirDegisti();
+  };
+  await Promise.all(prioritizedLines.map((hat) => withinBudget(hatCanli(hat).catch(() => null), budget.line, null)));
 
   if (isStale()) return;
   if (widget.vehicles) widget.gps = nextWidgetGpsEta(widget.vehicles, Date.now());
   publishWidgetEtas();
 
-  kalkislar.sort((a, b) => (a.kalan ?? Infinity) - (b.kalan ?? Infinity));
-  const tekil = [];
-  const gor = new Set();
-  for (const k of kalkislar) {
-    const key = `${k.hat}|${k.kapino || k.saatStr}`;
-    if (gor.has(key)) continue;
-    gor.add(key);
-    tekil.push(k);
-  }
-
-  const stopAlerts = filterStopAnnouncements(duyurular, stop, allPassingLines);
-  let departuresHTML;
+  const tekil = tekilKalkislar();
   if (tekil.length) {
-    departuresHTML = `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
-            ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
-            ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
-  } else {
-    // Canlı/tarifeli kalkış yok: geçen hatların hat başından sıradaki kalkışları (tarife yedeği).
-    const fallback = await scheduleFallback(mc, prioritizedLines, simdi);
-    if (isStale()) return;
-    departuresHTML = fallback.length
-      ? renderScheduleFallbackHTML(fallback)
-      : `${emptyState({ message: t("modal.noDepartures") })}`;
+    paint(departuresListHTML(tekil));
+    return;
   }
-
-  govde.innerHTML = departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
-  bindModalNavigation(govde);
+  // Canlı/tarifeli kalkış yok: geçen hatların hat başından sıradaki kalkışları (tarife yedeği).
+  const fallback = await withinBudget(scheduleFallback(mc, prioritizedLines, simdi).catch(() => []), budget.fallback, []);
+  if (isStale()) return;
+  paint(fallback.length ? renderScheduleFallbackHTML(fallback) : `${emptyState({ message: t("modal.noDepartures") })}`);
 }
