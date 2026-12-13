@@ -184,6 +184,8 @@ test("?weather= test parametresi ve kalıcı ayar", () => {
   assert.equal(weatherOverride("?weather=yok"), null);
   assert.equal(weatherOverride(""), null);
   const storage = memoryStorage();
+  assert.equal(readWeatherPreference(storage), false, "sabit tasarım varsayılan");
+  storage.setItem("havaTema", "1");
   assert.equal(readWeatherPreference(storage), true);
   storage.setItem("havaTema", "0");
   assert.equal(readWeatherPreference(storage), false);

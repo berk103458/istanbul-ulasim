@@ -24,11 +24,12 @@ export const WEATHER_ICON = {
   night: `<path d="M18.5 14.6A7.2 7.2 0 0 1 9.4 5.5a7.2 7.2 0 1 0 9.1 9.1Z" ${attr}/><path class="wxi-star" d="M17.5 3.5v2.4M16.3 4.7h2.4" ${attr}/>`,
 };
 
+// Sabit tasarım varsayılandır; hava teması yalnız Ayarlar'dan açılınca devreye girer.
 export function readWeatherPreference(storage = globalThis.localStorage) {
   try {
-    return storage?.getItem(PREF_KEY) !== "0";
+    return storage?.getItem(PREF_KEY) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 

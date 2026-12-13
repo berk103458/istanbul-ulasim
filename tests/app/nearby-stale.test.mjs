@@ -116,7 +116,7 @@ function setup(t, { konum }) {
     setNearbyCache() {},
     ciz() {},
   });
-  return { S, hatVeri, view, konumCalls, drawn };
+  return { S, mc, hatVeri, view, konumCalls, drawn };
 }
 
 const statusOf = (html) => /<div class="u-mt-4" data-live-status="500T">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? null;
@@ -173,4 +173,47 @@ test("Yakınımda: son başarılı konumlar hata sırasında kalır ve eski veri
   assert.ok(status.includes(`Eski veri · son güncelleme ${clock}`), status);
   assert.doesNotMatch(status, /durum-rozet hata/);
   assert.ok(ctx.drawn.length >= 2, "vehicles are still drawn from the kept positions");
+});
+
+test("Yakınımda (final): Ev/İş kartları, durak başlığı mesafe · yürüme, kalkışlar durak listesinden önce", async (t) => {
+  const ctx = setup(t, { konum: () => [] });
+  ctx.S.savedPlaces = { ev: null, is: { ad: "Levent", lat: 41.08, lon: 29.01 } };
+  const fitted = [];
+  ctx.mc.odakaSigdir = (center) => fitted.push(center);
+  const html = await ctx.view.render({}, true, 1);
+
+  // İş kayıtlı: kartta yer adı; süre bilinmediği için uydurulmaz. Ev kayıtsız: "Adres ekle".
+  const work = /<button type="button" class="nearby-place" data-kayitli="is"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+  assert.ok(work, "İş kartı");
+  assert.match(work[1], /nearby-place-t">İş</);
+  assert.match(work[1], /nearby-place-s">Levent</);
+  assert.doesNotMatch(work[1], /\d+ dk/);
+  const home = /<button type="button" class="nearby-place is-empty" data-kayitli="ev"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+  assert.ok(home, "Ev kartı");
+  assert.match(home[1], /Adres ekle/);
+  assert.ok(html.indexOf('class="places-shortcuts nearby-places"') < html.indexOf("nearby-stops-head"), "kartlar en üstte");
+
+  // Favori hattın en yakın durağı grup başlığıdır: 80 m · 1 dk yürüme (80 m/dk, 1,25 sapma).
+  assert.match(html, /<h3 class="nearby-stop-head" data-mode="otobus">[\s\S]*?nearby-stop-ad">Kadıköy<[\s\S]*?nearby-stop-dist">80 m · 1 dk yürüme</);
+  assert.ok(html.indexOf('class="nearby-favs"') < html.indexOf("</section>"), "kalkışlar .nearby-stops içinde, durak listesinden önce");
+
+  // Kamera yalnız odak duraklarına oturur; favori durak/araçlarla sigdir çağrılmaz.
+  assert.deepEqual(fitted, [ctx.S.ben]);
+});
+
+test("Yakınımda (final): kalkış satırı durum ve dakika sütunu", async () => {
+  const { otobusSatiriHTML, walkMinutes } = await import("../../src/views/nearbyView.js");
+  const prev = getLang();
+  setLang("tr");
+  try {
+    const sched = otobusSatiriHTML("16D", { bus: { kapino: "" }, t: { dakika: 9, durakSayisi: 4 }, scheduled: true, saatStr: "08:51" });
+    assert.match(sched, /<span class="nearby-st is-sched"><svg[\s\S]*?<\/svg><span>08:51<\/span><\/span>/);
+    assert.match(sched, /<span class="kart-sag nearby-mn"><span class="sure tarife">~?<b>9<\/b> <small>dk<\/small><\/span><\/span>/);
+    assert.doesNotMatch(sched, /class="canli"/);
+  } finally {
+    setLang(prev);
+  }
+  assert.equal(walkMinutes(180), 3);
+  assert.equal(walkMinutes(10), 1);
+  assert.equal(walkMinutes(null), null);
 });

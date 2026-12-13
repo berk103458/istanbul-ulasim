@@ -133,6 +133,13 @@ export function createRouteView(S, mc, callbacks) {
     }).observe(panel, { childList: true });
   }
 
+  // Sonuçlardaki tek birincil "Başla": seçili (ilk) seçeneğin detayını açar. Kart kancası
+  // data-rota yalnız seçenek satırlarında kalsın diye düğme kendi kancasını taşır.
+  panel?.addEventListener?.("click", (event) => {
+    const start = event.target?.closest?.("[data-rota-basla]");
+    if (start) callbacks.git?.({ tur: "rdetay", i: Number(start.dataset.rotaBasla) || 0 });
+  });
+
   // Modüller bağımlılıklarını açıkça alır. rotaBul ↔ form/ağ hazırlığı döngüseldir; bu yüzden
   // form ve ağ modülleri aramayı geç bağlanan okla çağırır (kurulum sırasında çağrılmaz).
   // Form modülü erişilebilirlik tercihinin "change" dinleyicisini burada, eski sırasıyla kaydeder.

@@ -504,6 +504,8 @@ export class TransitMap extends Evented {
       this.native.addControl(new AttributionControl({ compact: true }), ATTRIBUTION_POSITION);
     }
     this.native?.once?.("load", () => collapseAttribution(this.container));
+    // MapLibre küçük ekranda ilk karolar gelince kaynakçayı yeniden açabiliyor; ilk boşta da kapat.
+    this.native?.once?.("idle", () => collapseAttribution(this.container));
     this.google = null;
     if (this.native && GOOGLE_TILES_ENABLED) this.loadGoogle();
     this.native?.on("style.load", () => {

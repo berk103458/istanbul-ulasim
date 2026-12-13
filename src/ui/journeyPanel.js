@@ -395,6 +395,17 @@ function formatRemainingStops(count, lang) {
   return getJourneyMessage("remainingStopsVal", { n }, lang);
 }
 
+/**
+ * Bacak içindeki ilerleme yüzdesi: yalnız gerçek veriden (kalan durak / bacağın durak aralığı).
+ * Bilinmiyorsa null; çubuk o zaman hiç çizilmez.
+ */
+function legProgressPct(remainingStops, stopNames) {
+  const spans = Array.isArray(stopNames) ? stopNames.length - 1 : 0;
+  if (spans < 1 || typeof remainingStops !== "number" || !Number.isFinite(remainingStops) || remainingStops < 0) return null;
+  const done = Math.min(1, Math.max(0, 1 - remainingStops / spans));
+  return Math.round(done * 100);
+}
+
 function resolveAlarmToShow(bridgeState) {
   if (!bridgeState) return null;
   if (bridgeState.alarm && typeof bridgeState.alarm === "object") {
@@ -527,6 +538,8 @@ export function createJourneyPanelModel({
       gpsStatus: bridgeState.gpsStatus || "waiting",
       gpsAgeLabel,
       remainingStopsText: p.remainingStops != null ? formatRemainingStops(p.remainingStops, code) : "–",
+      hasRemainingStops: typeof p.remainingStops === "number" && Number.isFinite(p.remainingStops) && p.remainingStops >= 0,
+      progressPct: legProgressPct(p.remainingStops, meta?.stopNames),
       remainingDistanceText: p.remainingMeters != null ? formatDistance(p.remainingMeters) : "–",
       nextStopName: p.nextStop?.name || null,
       destinationLabel:
@@ -631,6 +644,10 @@ export function createJourneyPanelModel({
   };
 }
 
+/** Zil ikonu (FINAL.md: 1.9 px çizgili satır içi SVG). */
+const BELL_SVG =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>';
+
 /** Panel durum tonu → ortak statusPill türü ("muted" için nötr .durum-rozet.soluk elle yazılır). */
 const TONE_PILL = Object.freeze({ good: "canli", estimated: "eski", warn: "uyari", error: "hata", info: "bilgi" });
 
@@ -661,24 +678,35 @@ export function renderJourneyPanelHTML(model) {
   if (!model.hydrated) {
     bodyHTML += `<div class="jp-loading" role="status" aria-live="polite"><span class="jp-hint">${escHtml(msg("loadingState"))}</span>${skeleton({ cards: 0, rows: 2 })}</div>`;
   } else {
-    if (!model.isUnsupported && !model.isActive) {
-      const segment = (value) =>
-        chip({
-          label: msg(`alertStops${value}`),
-          active: model.alertStops === value,
-          className: "jp-segment-btn",
-          attrs: { "data-jp-alert-stops": String(value), disabled: model.canConfigure ? null : true },
-        });
+    // Canlı ilerleme: koyu "şimdi" bloğu. Üstte küçük hat rozeti + bacak başlığı, en iri satır
+    // iniş durağı, altında "2 durak sonra · 1.3 km" ve (gerçek veriden hesaplanabiliyorsa) ilerleme çubuğu.
+    if (model.progressView) {
+      const pv = model.progressView;
+      const estClass = pv.source === "estimated" ? " jp-progress--estimated" : "";
+      const legTitleHTML = pv.legLine
+        ? `${lineBadge({ code: pv.legLine, color: pv.legColor })} ${escHtml(pv.legTitleBase)}`
+        : `${pv.legKind === "walk" ? iconSvg("walk", 16) : ""}${escHtml(pv.legTitle)}`;
+      const stopsHTML = `<span class="jp-metric-value" data-jp-remaining-stops>${escHtml(pv.remainingStopsText)}</span>${
+        pv.hasRemainingStops ? ` ${escHtml(msg("stopsAfter"))}` : ""
+      }`;
       bodyHTML += `
-        <div class="jp-threshold">
-          <div class="jp-threshold-row">
-            <span class="jp-threshold-label" id="jp-alert-stops-label">${escHtml(msg("alertStopsLabel"))}</span>
-            <div class="jp-segment" role="group" aria-labelledby="jp-alert-stops-label" data-jp-threshold-group>${segment(1)}${segment(2)}</div>
+        <div class="jp-progress${estClass}" data-jp-progress data-source="${escHtml(pv.source)}" data-gps-status="${escHtml(pv.gpsStatus)}">
+          <div class="jp-progress-top">
+            <span class="jp-leg-title" data-jp-leg-title>${legTitleHTML}</span>
+            ${pv.gpsAgeLabel ? `<span class="jp-gps-age" data-jp-gps-age>${escHtml(pv.gpsAgeLabel)}</span>` : ""}
           </div>
-          <details class="jp-help" data-jp-alert-help>
-            <summary>${escHtml(msg("alertStopsHelp"))}</summary>
-            <p class="jp-hint">${escHtml(msg("alertStopsHint"))}</p>
-          </details>
+          <p class="jp-answer"><span class="jp-answer-pre">${escHtml(pv.destinationLabel)}</span> <span class="jp-answer-stop" data-jp-destination>${escHtml(pv.destinationName)}</span></p>
+          <p class="jp-metrics" aria-label="${escHtml(`${msg("remainingStopsLabel")}, ${msg("remainingDistanceLabel")}`)}">
+            <span class="jp-metric">${stopsHTML}</span>
+            <span class="jp-metric-sep" aria-hidden="true">·</span>
+            <span class="jp-metric"><span class="jp-metric-value" data-jp-remaining-distance>${escHtml(pv.remainingDistanceText)}</span></span>
+          </p>
+          ${pv.progressPct != null ? `<div class="jp-bar" aria-hidden="true"><i style="--jp-pct:${pv.progressPct}%"></i></div>` : ""}
+          ${pv.nextStopName || pv.confirmedStopText ? `<div class="jp-stops">
+            ${pv.nextStopName ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("nextStopLabel"))}</span><span class="jp-stop-val" data-jp-next-stop>${escHtml(pv.nextStopName)}</span></div>` : ""}
+            ${pv.confirmedStopText ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("confirmedStopLabel"))}</span><span class="jp-stop-val" data-jp-confirmed-stop>${escHtml(pv.confirmedStopText)}</span></div>` : ""}
+          </div>` : ""}
+          ${pv.note ? `<div class="jp-hint" data-jp-progress-note>${escHtml(pv.note)}</div>` : ""}
         </div>`;
     }
 
@@ -693,34 +721,26 @@ export function renderJourneyPanelHTML(model) {
         </div>`;
     }
 
-    if (model.progressView) {
-      const pv = model.progressView;
-      const estClass = pv.source === "estimated" ? " jp-progress--estimated" : "";
-      const legTitleHTML = pv.legLine
-        ? `${escHtml(pv.legTitleBase)} ${lineBadge({ code: pv.legLine, color: pv.legColor })}`
-        : escHtml(pv.legTitle);
+    // İniş hatırlatması: "İnmeden önce haber ver" + iki açık seçenek (1 / 2 durak önce).
+    if (!model.isUnsupported && !model.isActive) {
+      const segment = (value) =>
+        chip({
+          label: msg(`alertStops${value}`),
+          active: model.alertStops === value,
+          className: "jp-segment-btn",
+          attrs: { "data-jp-alert-stops": String(value), disabled: model.canConfigure ? null : true },
+        });
       bodyHTML += `
-        <div class="jp-progress${estClass}" data-jp-progress data-source="${escHtml(pv.source)}" data-gps-status="${escHtml(pv.gpsStatus)}">
-          <div class="jp-progress-top">
-            <span class="jp-leg-title" data-jp-leg-title>${legTitleHTML}</span>
-            ${pv.gpsAgeLabel ? `<span class="jp-gps-age" data-jp-gps-age>${escHtml(pv.gpsAgeLabel)}</span>` : ""}
+        <div class="jp-threshold">
+          <div class="jp-threshold-row">
+            <span class="jp-threshold-icon" aria-hidden="true">${BELL_SVG}</span>
+            <span class="jp-threshold-label" id="jp-alert-stops-label">${escHtml(msg("alertStopsLabel"))}</span>
+            <div class="jp-segment" role="group" aria-labelledby="jp-alert-stops-label" data-jp-threshold-group>${segment(1)}${segment(2)}</div>
           </div>
-          <div class="jp-metrics">
-            <div class="jp-metric">
-              <span class="jp-metric-label">${escHtml(msg("remainingStopsLabel"))}</span>
-              <span class="jp-metric-value" data-jp-remaining-stops>${escHtml(pv.remainingStopsText)}</span>
-            </div>
-            <div class="jp-metric">
-              <span class="jp-metric-label">${escHtml(msg("remainingDistanceLabel"))}</span>
-              <span class="jp-metric-value" data-jp-remaining-distance>${escHtml(pv.remainingDistanceText)}</span>
-            </div>
-          </div>
-          <div class="jp-stops">
-            ${pv.nextStopName ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("nextStopLabel"))}</span><span class="jp-stop-val" data-jp-next-stop>${escHtml(pv.nextStopName)}</span></div>` : ""}
-            <div class="jp-stop-line"><span class="jp-stop-key">${escHtml(pv.destinationLabel)}</span><span class="jp-stop-val" data-jp-destination>${escHtml(pv.destinationName)}</span></div>
-            ${pv.confirmedStopText ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("confirmedStopLabel"))}</span><span class="jp-stop-val" data-jp-confirmed-stop>${escHtml(pv.confirmedStopText)}</span></div>` : ""}
-          </div>
-          ${pv.note ? `<div class="jp-hint" data-jp-progress-note>${escHtml(pv.note)}</div>` : ""}
+          <details class="jp-help" data-jp-alert-help>
+            <summary>${escHtml(msg("alertStopsHelp"))}</summary>
+            <p class="jp-hint">${escHtml(msg("alertStopsHint"))}</p>
+          </details>
         </div>`;
     }
 

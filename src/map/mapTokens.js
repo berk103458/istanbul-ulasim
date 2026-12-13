@@ -83,12 +83,12 @@ const SHARED_TOKENS = Object.freeze({
 
 const THEME_TOKENS = Object.freeze({
   "a-light": {
-    "--color-surface": "#fff", "--color-text": "#152132", "--color-muted": "#526476",
-    "--color-accent": "#2456ca", "--color-accent-ink": "#fff", "--map-water": "#a8cdea",
+    "--color-surface": "#ffffff", "--color-text": "#1f1f1f", "--color-muted": "#5e5e5e",
+    "--color-accent": "#1a73e8", "--color-accent-ink": "#ffffff", "--map-water": "#a9d2f3",
   },
   "a-dark": {
-    "--color-surface": "#1c2837", "--color-text": "#f3f7ff", "--color-muted": "#aebed1",
-    "--color-accent": "#9ebaff", "--color-accent-ink": "#131e33", "--map-water": "#304d6b",
+    "--color-surface": "#1e1f20", "--color-text": "#e3e3e3", "--color-muted": "#c4c7c5",
+    "--color-accent": "#8ab4f8", "--color-accent-ink": "#062e6f", "--map-water": "#17263c",
   },
   "b-light": {
     "--color-surface": "#fffbf0", "--color-text": "#19343a", "--color-muted": "#50635f",

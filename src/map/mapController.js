@@ -185,6 +185,21 @@ export function renderOpenDataPopupHTML(kind, point, summary) {
 /**
  * Create the interactive map, transit overlays and live vehicle animations.
  */
+// Haritada yalnız çevredeki duraklar: tüm İstanbul'un kümeleri göz yoruyordu.
+export const ODAK_YARICAP_M = 200;
+const ODAK_EN_AZ = 4;
+const ODAK_YEDEK = 6;
+
+/**
+ * Yakınımda listesinden haritaya basılacak durakları seçer (liste merkeze göre sıralı gelir).
+ * 200 m içindekiler gösterilir; orada 4'ten az durak varsa en yakın 6 durak gösterilir.
+ */
+export function odakDuraklariSec(stops) {
+  const valid = (Array.isArray(stops) ? stops : []).filter((d) => Core.gecerliKonum(d));
+  const yakin = valid.filter((d) => Number.isFinite(d.m) && d.m <= ODAK_YARICAP_M);
+  return yakin.length >= ODAK_EN_AZ ? yakin : valid.slice(0, ODAK_YEDEK);
+}
+
 export function createMapController(S, callbacks, mapOptions = {}) {
   const root = document.documentElement;
   let appearance = { theme: root.dataset.theme || "a", colorMode: root.dataset.colorMode || "light" };
@@ -478,13 +493,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     return el;
   }
 
-  function setIstanbulStops(stops, onSelect) {
+  // Durak katmanı yalnız odaktaki (çevredeki) durakları taşır; tüm katalog haritaya basılmaz.
+  function odakKatmaninaYaz(stops, onSelect) {
     const fc = buildStopsGeoJson(stops, { slim: true });
-    istanbulStopsLoaded = fc.features.length > 0;
-    if (istanbulStopsLoaded) kesifKatmani.clearLayers();
     // Zoom eşikleri MAP_ZOOM sabitlerinden gelir (src/map/mapTokens.js).
     map.setStopClusterData?.(fc, {
-      clusterRadius: 48,
+      // Birkaç durak için küme yalnız tam üst üste binenleri birleştirir.
+      clusterRadius: 14,
       // Tıklanan noktanın tam bilgisi: özellik kimliği - 1 bu dizideki sıradır.
       stops,
       onStopClick: (stop) => {
@@ -494,14 +509,26 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     return fc;
   }
 
+  // Katalog yüklendiğinde (arama için) durak katmanı ona geçer; harita yine yalnız odaktakileri gösterir.
+  let odakDuraklari = [];
+  let odakSecim = null;
+  function setIstanbulStops(stops, onSelect) {
+    istanbulStopsLoaded = Array.isArray(stops) && stops.length > 0;
+    if (!istanbulStopsLoaded || typeof map.setStopClusterData !== "function") return buildStopsGeoJson([], { slim: true });
+    kesifKatmani.clearLayers();
+    return odakKatmaninaYaz(odakDuraklari, odakSecim || onSelect);
+  }
+
   function kesifDuraklariCiz(stops, onSelect) {
-    // Once the single clustered Istanbul GeoJSON source is active, avoid duplicate overlay markers.
-    if (istanbulStopsLoaded) {
-      kesifKatmani.clearLayers();
+    odakDuraklari = odakDuraklariSec(stops);
+    odakSecim = onSelect;
+    kesifKatmani.clearLayers();
+    if (typeof map.setStopClusterData === "function") {
+      odakKatmaninaYaz(odakDuraklari, onSelect);
       return;
     }
-    kesifKatmani.clearLayers();
-    if (!Array.isArray(stops) || !stops.length) return;
+    stops = odakDuraklari;
+    if (!stops.length) return;
     const seen = new Set();
     for (const d of stops) {
       if (!Core.gecerliKonum(d)) continue;
@@ -524,6 +551,28 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         .bindPopup(() => stopMapPopup(d, onSelect));
       marker.addTo(kesifKatmani);
     }
+  }
+
+  /**
+   * Kamerayı kullanıcıya (ya da seçili bölgeye) ve haritadaki çevre duraklarına oturtur.
+   * Telefonda alttaki çekmecenin, masaüstünde soldaki panelin kapattığı alan dolgu olarak düşülür.
+   */
+  function odakaSigdir(merkez) {
+    const pts = odakDuraklari.map((d) => [d.lat, d.lon]);
+    if (merkez && Core.gecerliKonum(merkez)) pts.push([merkez.lat, merkez.lon]);
+    if (!pts.length) return;
+    const pad = { top: 84, right: 56, bottom: 36, left: 36 };
+    const mapRect = map.getContainer?.()?.getBoundingClientRect?.();
+    const panelRect = globalThis.document?.querySelector?.("#panel")?.getBoundingClientRect?.();
+    if (mapRect && panelRect && mapRect.height > 0 && panelRect.height > 0) {
+      if (panelRect.width >= mapRect.width * 0.9) {
+        const covered = Math.max(0, mapRect.bottom - Math.max(panelRect.top, mapRect.top));
+        pad.bottom = Math.min(covered, mapRect.height * 0.6) + 24;
+      } else {
+        pad.left = Math.max(0, panelRect.right - mapRect.left) + 36;
+      }
+    }
+    map.fitPoints(pts, 17, pad);
   }
 
   function sigdir(noktalar, zoom = 16, padding) {
@@ -1815,6 +1864,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     haritaTemizle,
     setIstanbulStops,
     kesifDuraklariCiz,
+    odakaSigdir,
     sigdir,
     benCiz,
     ucIsaret,
