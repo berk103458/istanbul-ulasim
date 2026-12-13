@@ -3,6 +3,7 @@ let customProxyBase = "";
 // Yerel uygulama için varsayılan yedek proxy; hesap API'sinin CORS köken listesindeki adresle aynıdır.
 export const DEFAULT_PROXY_BASE = "https://istanbululasim.org";
 export const DEFAULT_HTTP_TIMEOUT_MS = 25000;
+const NATIVE_CONNECT_TIMEOUT_MS = 6000;
 
 /**
  * Türkiye'deki proxy: İBB servisleri yurt dışı Cloudflare merkezlerinden gelen bağlantıları kabul
@@ -408,7 +409,8 @@ export const Bridge = {
             },
             data: body != null ? body : undefined,
             responseType: "text",
-            connectTimeout: Math.min(20000, timeoutMs),
+            // Doğrudan bağlantı kurulamıyorsa uzun beklemeden proxy yedeğine geçilsin.
+            connectTimeout: Math.min(NATIVE_CONNECT_TIMEOUT_MS, timeoutMs),
             readTimeout: timeoutMs,
           });
           return {
