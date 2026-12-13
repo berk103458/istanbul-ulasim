@@ -9,6 +9,13 @@ import { Plan } from "../../core/router.js";
 import { t } from "../../i18n/index.js";
 import { RouteEngine } from "../../engines/routeEngine.js";
 import { hataMesaji } from "../../ui/format.js";
+import { withinBudget } from "../../core/budget.js";
+
+// Dış servis (Transitous) ve canlı inceltme sonucu bekletmez: kendi ağımız rota bulduysa en çok
+// bu kadar beklenir. Hiç aday yoksa Transitous tek kaynak olduğundan daha uzun beklenir.
+export const TRANSITOUS_BUTCE_MS = 5000;
+export const TRANSITOUS_TEK_KAYNAK_MS = 15000;
+export const CANLI_INCELTME_BUTCE_MS = 6000;
 
 const accessibilityRank = { verified: 0, unknown: 1, blocked: 2 };
 
@@ -120,7 +127,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
             await Promise.all(
               adaylar3(a).map(async ([i]) => {
                 try {
-                  const en = (await API.transitous.plan(a, ag.duraklar[i], nowISO)).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
+                  const en = (await withinBudget(API.transitous.plan(a, ag.duraklar[i], nowISO), TRANSITOUS_BUTCE_MS, [])).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
                   return en ? { durak: i, t: en.varis + 1, bacaklar: en.bacaklar } : null;
                 } catch {
                   return null;
@@ -135,7 +142,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
             adaylar3(b, (i) => etiketler.en[i] < Infinity).map(async ([i]) => {
               try {
                 const zISO = new Date(Date.now() + (etiketler.zaman[i] - t0) * 60000).toISOString();
-                const en = (await API.transitous.plan(ag.duraklar[i], b, zISO)).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
+                const en = (await withinBudget(API.transitous.plan(ag.duraklar[i], b, zISO), TRANSITOUS_BUTCE_MS, [])).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
                 return en ? Plan.duzenle({ bacaklar: etiketler.zincir(i).concat(en.bacaklar) }, t0, ag) : null;
               } catch {
                 return null;
@@ -146,7 +153,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
         }
       }
 
-      adaylar.push(...(await trDirekt));
+      adaylar.push(...(await withinBudget(trDirekt, adaylar.length ? TRANSITOUS_BUTCE_MS : TRANSITOUS_TEK_KAYNAK_MS, [])));
       if (no !== rotaNo) return;
 
       adaylar = adaylar.filter((r) => r?.bacaklar.length && (!options.accessible || r.accessibility?.status !== "blocked"));
@@ -161,7 +168,8 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       R.durum = t("route.checkingLive");
       if (!sessiz) callbacks.ciz();
-      await Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {})));
+      // Canlı konum/tarife yavaşsa rota tarife tahminiyle gösterilir (inceltme arka planda biter).
+      await withinBudget(Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {}))), CANLI_INCELTME_BUTCE_MS, undefined);
       if (no !== rotaNo) return;
 
       for (const route of tekil0) {
