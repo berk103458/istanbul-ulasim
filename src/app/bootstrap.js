@@ -125,6 +125,7 @@ export async function bootstrap() {
   const homeSearch = createHomeSearch(store, mc, {
     ciz,
     openStopBoard: callbacks.openStopBoard,
+    openLine: (hat) => navigation.git({ tur: "hat", hat }),
     sayfa: navigation.sayfa,
   });
   homeSearch.bind();

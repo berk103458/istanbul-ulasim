@@ -196,6 +196,7 @@ const BASE_STRINGS = {
     // Remote Stop Discovery
     "discovery.searchThisArea": "Bu alanda ara",
     "discovery.areaStopsTitle": "Bu bölgedeki duraklar",
+    "discovery.lineTag": "Hat",
     "discovery.areaEmpty": "Bu bölgede durak bulunamadı. Haritayı kaydırıp başka bir alan seçin.",
     "nearby.noStopsAround": "Yakınında durak yok. Yukarıdan bir semt ya da durak ara veya haritayı kaydırıp \"Bu alanda ara\"ya dokun.",
     "discovery.noMatches": "Eşleşen semt veya durak bulunamadı.",
@@ -927,6 +928,7 @@ const BASE_STRINGS = {
     // Remote Stop Discovery
     "discovery.searchThisArea": "Search this area",
     "discovery.areaStopsTitle": "Stops in this area",
+    "discovery.lineTag": "Line",
     "discovery.areaEmpty": "No stops found in this area. Pan the map to explore another area.",
     "nearby.noStopsAround": "No stops near you. Search for an area or stop above, or pan the map and tap \"Search this area\".",
     "discovery.noMatches": "No matching district or stop found.",
