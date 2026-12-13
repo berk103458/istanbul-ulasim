@@ -9,7 +9,6 @@ import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
 import { classifyLiveError, runLimited } from "../core/liveError.js";
-import { Plan } from "../core/router.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
@@ -185,6 +184,21 @@ export function renderOpenDataPopupHTML(kind, point, summary) {
 /**
  * Create the interactive map, transit overlays and live vehicle animations.
  */
+// Haritada yalnız çevredeki duraklar: tüm İstanbul'un kümeleri göz yoruyordu.
+export const ODAK_YARICAP_M = 200;
+const ODAK_EN_AZ = 4;
+const ODAK_YEDEK = 6;
+
+/**
+ * Yakınımda listesinden haritaya basılacak durakları seçer (liste merkeze göre sıralı gelir).
+ * 200 m içindekiler gösterilir; orada 4'ten az durak varsa en yakın 6 durak gösterilir.
+ */
+export function odakDuraklariSec(stops) {
+  const valid = (Array.isArray(stops) ? stops : []).filter((d) => Core.gecerliKonum(d));
+  const yakin = valid.filter((d) => Number.isFinite(d.m) && d.m <= ODAK_YARICAP_M);
+  return yakin.length >= ODAK_EN_AZ ? yakin : valid.slice(0, ODAK_YEDEK);
+}
+
 export function createMapController(S, callbacks, mapOptions = {}) {
   const root = document.documentElement;
   let appearance = { theme: root.dataset.theme || "a", colorMode: root.dataset.colorMode || "light" };
@@ -478,13 +492,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     return el;
   }
 
-  function setIstanbulStops(stops, onSelect) {
+  // Durak katmanı yalnız odaktaki (çevredeki) durakları taşır; tüm katalog haritaya basılmaz.
+  function odakKatmaninaYaz(stops, onSelect) {
     const fc = buildStopsGeoJson(stops, { slim: true });
-    istanbulStopsLoaded = fc.features.length > 0;
-    if (istanbulStopsLoaded) kesifKatmani.clearLayers();
     // Zoom eşikleri MAP_ZOOM sabitlerinden gelir (src/map/mapTokens.js).
     map.setStopClusterData?.(fc, {
-      clusterRadius: 48,
+      // Birkaç durak için küme yalnız tam üst üste binenleri birleştirir.
+      clusterRadius: 14,
       // Tıklanan noktanın tam bilgisi: özellik kimliği - 1 bu dizideki sıradır.
       stops,
       onStopClick: (stop) => {
@@ -494,14 +508,26 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     return fc;
   }
 
+  // Katalog yüklendiğinde (arama için) durak katmanı ona geçer; harita yine yalnız odaktakileri gösterir.
+  let odakDuraklari = [];
+  let odakSecim = null;
+  function setIstanbulStops(stops, onSelect) {
+    istanbulStopsLoaded = Array.isArray(stops) && stops.length > 0;
+    if (!istanbulStopsLoaded || typeof map.setStopClusterData !== "function") return buildStopsGeoJson([], { slim: true });
+    kesifKatmani.clearLayers();
+    return odakKatmaninaYaz(odakDuraklari, odakSecim || onSelect);
+  }
+
   function kesifDuraklariCiz(stops, onSelect) {
-    // Once the single clustered Istanbul GeoJSON source is active, avoid duplicate overlay markers.
-    if (istanbulStopsLoaded) {
-      kesifKatmani.clearLayers();
+    odakDuraklari = odakDuraklariSec(stops);
+    odakSecim = onSelect;
+    kesifKatmani.clearLayers();
+    if (typeof map.setStopClusterData === "function") {
+      odakKatmaninaYaz(odakDuraklari, onSelect);
       return;
     }
-    kesifKatmani.clearLayers();
-    if (!Array.isArray(stops) || !stops.length) return;
+    stops = odakDuraklari;
+    if (!stops.length) return;
     const seen = new Set();
     for (const d of stops) {
       if (!Core.gecerliKonum(d)) continue;
@@ -526,10 +552,37 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
   }
 
+  /**
+   * Kamerayı kullanıcıya (ya da seçili bölgeye) ve haritadaki çevre duraklarına oturtur.
+   * Telefonda alttaki çekmecenin, masaüstünde soldaki panelin kapattığı alan dolgu olarak düşülür.
+   */
+  function odakaSigdir(merkez) {
+    const pts = odakDuraklari.map((d) => [d.lat, d.lon]);
+    if (merkez && Core.gecerliKonum(merkez)) pts.push([merkez.lat, merkez.lon]);
+    if (!pts.length) return;
+    map.fitPoints(pts, 17, panelPadding());
+  }
+
+  // Kadraj boşluğu panelin kapladığı alanı hesaba katar: telefonda alt panel, masaüstünde sol panel.
+  function panelPadding() {
+    const pad = { top: 84, right: 56, bottom: 36, left: 36 };
+    const mapRect = map.getContainer?.()?.getBoundingClientRect?.();
+    const panelRect = globalThis.document?.querySelector?.("#panel")?.getBoundingClientRect?.();
+    if (mapRect && panelRect && mapRect.height > 0 && panelRect.height > 0) {
+      if (panelRect.width >= mapRect.width * 0.9) {
+        const covered = Math.max(0, mapRect.bottom - Math.max(panelRect.top, mapRect.top));
+        pad.bottom = Math.min(covered, mapRect.height * 0.6) + 24;
+      } else {
+        pad.left = Math.max(0, panelRect.right - mapRect.left) + 36;
+      }
+    }
+    return pad;
+  }
+
   function sigdir(noktalar, zoom = 16, padding) {
     const valid = (noktalar || []).filter(Boolean);
     if (!valid.length) return;
-    map.fitPoints(valid, zoom, padding);
+    map.fitPoints(valid, zoom, padding ?? panelPadding());
   }
 
   function benCiz() {
@@ -851,6 +904,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const v = S.hatVeri[hat];
     const liste = v?.duraklar?.[yon];
     if (!liste) return [];
+    if (vehicles === undefined && S.canliHata?.[hat] && simKoprusu) {
+      const sim = simKoprusu.yaklasan(hat, yon, hedefIndex);
+      if (sim) return sim;
+    }
     const now = Date.now();
     const ctx = {
       hatBilgi: v.bilgi,
@@ -894,17 +951,19 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       const liste = v.duraklar?.[a.yon] || [];
       const s = liste.length ? Core.siradakiDurak(liste, a.gor) : -1;
       const aci = s >= 0 ? Core.yonAcisi(a.gor, liste[s]) : null;
-      const ikon = aracIkon(v.mb ? "mb" : "otobus", v.renk, aci, hat, false, takipArac === hat + "/" + a.kapino);
+      const ikon = aracIkon(v.mb ? "mb" : "otobus", v.renk, aci, hat, Boolean(a.tahmini), takipArac === hat + "/" + a.kapino);
       if (!a.isaret) {
+        a.ikonTahmini = Boolean(a.tahmini);
         a.isaret = mapGraphics.marker([a.gor.lat, a.gor.lon], { icon: ikon, zIndexOffset: 500 })
           .on("click", () => callbacks.aracAc(a.hat, a.kapino))
           .addTo(aracKatmani);
         a.aci = aci;
       } else {
         a.isaret.setLatLng([a.gor.lat, a.gor.lon]);
-        if (aci == null || a.aci == null || Math.abs(aci - a.aci) > 12) {
+        if (aci == null || a.aci == null || Math.abs(aci - a.aci) > 12 || a.ikonTahmini !== Boolean(a.tahmini)) {
           a.isaret.setIcon(ikon);
           a.aci = aci;
+          a.ikonTahmini = Boolean(a.tahmini);
         }
       }
     }
@@ -921,37 +980,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     S.aktifHatlar = yeni;
   }
 
-  // Smooth 1-second bus dead-reckoning + rAF interpolation
-  let rafId = null;
-  let lastRafMs = 0;
-
-  function stepRaf(ts) {
-    rafId = null;
-    if (document.hidden || !S.arac.size) return;
-    const dt = lastRafMs ? Math.min(0.1, (ts - lastRafMs) / 1000) : 0.016;
-    lastRafMs = ts;
-    if (typeof TrackingEngine?.stepAnimations === "function") {
-      const updated = TrackingEngine.stepAnimations(S.arac, dt);
-      if (updated) {
-        for (const a of S.arac.values()) {
-          if (a.isaret && a.animGor) {
-            a.isaret.setLatLng([a.animGor.lat, a.animGor.lon]);
-          }
-        }
-      }
-    }
-    if (S.arac.size && !document.hidden) {
-      rafId = requestAnimationFrame(stepRaf);
-    }
-  }
-
-  function ensureRaf() {
-    if (!rafId && typeof requestAnimationFrame === "function" && S.arac.size && !document.hidden) {
-      lastRafMs = 0;
-      rafId = requestAnimationFrame(stepRaf);
-    }
-  }
-
+  // Smooth 1-second bus dead-reckoning: oluHesap() moves the markers directly (driven by the
+  // 1 s timer in liveUpdates). There is no per-frame interpolation, so no rAF loop runs.
   function oluHesap() {
     for (const a of S.arac.values()) {
       if (!a.isaret) continue;
@@ -979,12 +1009,30 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         }
       }
       a.gor = p;
-      if (!a.animGor) a.isaret.setLatLng([p.lat, p.lon]);
+      a.isaret.setLatLng([p.lat, p.lon]);
     }
-    ensureRaf();
     if (takipArac) {
       const t = S.arac.get(takipArac);
       if (t?.isaret) map.panTo([t.gor.lat, t.gor.lon], { animate: true, duration: 0.8 });
+    }
+  }
+
+  // ---------------- Canlı veri yokken tahmin (simülasyon; src/map/simBridge.js, tembel) ----------------
+  let simKoprusu = null;
+  let simYukleniyor = null;
+  function simYukle() {
+    simYukleniyor ||= import("./simBridge.js").then(({ createSimBridge }) => {
+      simKoprusu = createSimBridge({ S, Trafik, TrafficEngine, konumIsle, hatHazirla, aracCiz, trafikVerisiHazirla });
+      return simKoprusu;
+    });
+    return simYukleniyor;
+  }
+  async function simHazirla(hat) {
+    try {
+      return await (await simYukle()).hazirla(hat);
+    } catch (err) {
+      console.error("[simHazirla]", hat, err);
+      return false;
     }
   }
 
@@ -997,16 +1045,27 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       // Hatlar küçük bir havuzla sırayla istenir: çok favori hat varken onlarca SOAP isteği aynı anda gitmez.
       // Hata olan hattın son başarılı konumları silinmez; yalnız S.canliHata işaretlenir.
       await runLimited(S.aktifHatlar, CANLI_ESZAMANLI_ISTEK, async (hat) => {
-        if (canliBekliyor(hat)) return;
+        if (canliBekliyor(hat)) {
+          if (await simHazirla(hat)) degisti = true;
+          return;
+        }
         let l;
         try {
           await hatHazirla(hat);
           l = await API.iett.konum(hat);
         } catch (err) {
           if (kaydetCanliHata(hat, err)) degisti = true;
+          // Canlı veri yok: son gerçek veriden, trafik ve tarifeyle tahmin (src/engines/liveSim.js).
+          if (await simHazirla(hat)) degisti = true;
           return;
         }
         if (temizleCanliHata(hat)) degisti = true;
+        if (simKoprusu) {
+          if (simKoprusu.basarili(hat, l)) degisti = true;
+        } else {
+          // Tarifeyi canlı veri sağlıklıyken arka planda hazırlar (kesintide simülasyon hazır olsun).
+          void simYukle().then((b) => b.basarili(hat, l)).catch(() => {});
+        }
         try {
           if (S.aktifHatlar.has(hat) && konumIsle(hat, l)) {
             degisti = true;
@@ -1077,82 +1136,16 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
   }
 
+  // Resmî tarifeden tahmini tren seferleri (src/map/railEstimate.js, tembel).
   async function rayliTahminiHazirla(hat, istasyonlar) {
-    const ag = Plan.kur({ hatlar: [hat], istasyonlar, marmaray: false });
-    const yonler = await API.metro.yonler(hat.id).catch(() => []);
-    const seferler = [];
-    for (const p of ag.desenler) {
-      const d = p.d.map((i) => ag.duraklar[i]);
-      const toplam = p.t[p.t.length - 1];
-      const hedef = Plan.norm(d[d.length - 1].ad);
-      const bas0 = Plan.norm(d[0].ad);
-      const y = yonler.find((x) => {
-        const [a, b] = x.ad.split("->").map(Plan.norm);
-        return (
-          (b && (b.startsWith(hedef.slice(0, 5)) || hedef.startsWith(b.slice(0, 5)))) ||
-          (a && a.startsWith(bas0.slice(0, 5)))
-        );
-      });
-      let kalkislar = [];
-      if (y) {
-        try {
-          const geri = new Date(Date.now() - (toplam + 3) * 60000);
-          const p2 = (n) => String(n).padStart(2, "0");
-          const iso = `${geri.getFullYear()}-${p2(geri.getMonth() + 1)}-${p2(geri.getDate())}T${p2(geri.getHours())}:${p2(geri.getMinutes())}:00`;
-          const j = JSON.parse(
-            await API.http("https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetTimeTable", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ BoardingStationId: d[0].istId, LineId: hat.id, DirectionId: y.id, DateTime: iso }),
-            })
-          );
-          kalkislar = (j.Data?.[0]?.TimeInfos?.Times || []).map(Zaman.dk).filter((x) => x != null);
-        } catch {
-          // fallback below
-        }
-      }
-      if (!kalkislar.length) {
-        const s = Zaman.simdi();
-        for (let k = s - toplam - p.aralik; k <= s + 30; k += p.aralik) kalkislar.push(Math.round(k));
-      }
-      for (const k of kalkislar) {
-        seferler.push({
-          key: p.id + "@" + k,
-          hat: hat.ad,
-          renk: hat.renk,
-          tur: p.tur,
-          hedef: d[d.length - 1].ad,
-          d,
-          t: p.t.map((x) => k + x),
-        });
-      }
-    }
-    return seferler;
+    const { rayliTahminiHazirla: hazirla } = await import("./railEstimate.js");
+    return hazirla(hat, istasyonlar);
   }
 
+  // Marmaray için tren bazlı resmî kalkış saati yok; sabit aralıkla "06:00'dan itibaren" sefer
+  // üretmek kalkmamış treni yolda göstermek demekti. Tahmini tren çizilmez.
   function marmarayTahminiHazirla() {
-    const ag = Plan.kur({ hatlar: [], istasyonlar: [], marmaray: true });
-    const seferler = [];
-    const s = Zaman.simdi();
-    for (const p of ag.desenler) {
-      if (p.tur !== "marmaray") continue;
-      const d = p.d.map((i) => ag.duraklar[i]);
-      const toplam = p.t[p.t.length - 1];
-      const ilkKalkis = 360; // 06:00
-      for (let k = ilkKalkis; k <= 1440; k += p.aralik) {
-        if (k + toplam < s - 2 || k > s + 30) continue;
-        seferler.push({
-          key: p.id + "@" + k,
-          hat: "MR",
-          renk: p.renk || modeColor("marmaray"),
-          tur: "marmaray",
-          hedef: d[d.length - 1].ad,
-          d,
-          t: p.t.map((x) => k + x),
-        });
-      }
-    }
-    return seferler;
+    return [];
   }
 
   // ---------------- Traffic Overlay (Batched 5-Layer Canvas + Incidents) ----------------
@@ -1260,11 +1253,20 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     olayCiz();
   }
 
-  async function trafikYukle(zorla) {
-    if (Trafik.yukleniyor) return;
+  // Trafik verisi (çizimsiz): simülasyon koridor hızlarını trafik katmanı kapalıyken de kullanır.
+  async function trafikVerisiHazirla() {
+    if (Trafik.yukleniyor || (Trafik.zaman && Date.now() - Trafik.zaman <= 110e3)) return;
     Trafik.yukleniyor = true;
-    trafikBilgiYaz(t("traffic.loading"));
     try {
+      await trafikVeriCek(false);
+    } catch {
+      // Trafik yoksa simülasyon hattın tipik hızıyla devam eder.
+    } finally {
+      Trafik.yukleniyor = false;
+    }
+  }
+
+  async function trafikVeriCek(zorla) {
       if (!Trafik.geo) {
         const [g0, g4] = await Promise.all([API.trafik.geometri(0), API.trafik.geometri(4).catch(() => [])]);
         Trafik.geo = g0;
@@ -1285,6 +1287,14 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         Trafik.incidents = Array.isArray(incidents) ? incidents : [];
         Trafik.zaman = Date.now();
       }
+  }
+
+  async function trafikYukle(zorla) {
+    if (Trafik.yukleniyor) return;
+    Trafik.yukleniyor = true;
+    trafikBilgiYaz(t("traffic.loading"));
+    try {
+      await trafikVeriCek(zorla);
       trafikCiz();
       trafikBilgiYaz();
     } catch (e) {
@@ -1845,6 +1855,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     haritaTemizle,
     setIstanbulStops,
     kesifDuraklariCiz,
+    odakaSigdir,
     sigdir,
     benCiz,
     ucIsaret,

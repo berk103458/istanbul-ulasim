@@ -344,7 +344,7 @@ function createMockBridge(initialState = null) {
   const listeners = new Set();
   const calls = { start: [], getState: 0, cancel: 0, addListener: 0, removeListener: 0 };
 
-  let startImpl = async ({ legs, alertStops }) => {
+  let startImpl = async ({ legs }) => {
     state = {
       journeyId: 1,
       status: "active",
@@ -774,7 +774,8 @@ describe("createJourneyPanel — GPS/estimated progress, no alarm duplication, a
 
       assert.equal(env.container.querySelector("[data-jp-source-badge]").textContent, "Canlı GPS");
       const legTitle = env.container.querySelector("[data-jp-leg-title]");
-      assert.match(legTitle.textContent, /· Metro M2$/);
+      // Hat rozeti başta, ardından bacak başlığı ("M2 Bacak 1/2 · Metro").
+      assert.match(legTitle.textContent, /^M2 .*· Metro$/);
       assert.equal(legTitle.querySelector(".rozet")?.textContent, "M2");
       assert.equal(env.container.querySelector("[data-jp-remaining-stops]").textContent, "2 durak");
       assert.equal(env.container.querySelector("[data-jp-remaining-distance]").textContent, "1.3 km");
@@ -1248,7 +1249,7 @@ describe("createJourneyPanel — TR/EN i18n, keyboard access & standalone styles
       { kind: "transit", mode: "vapur", line: "Kadıköy - Karaköy", color: null, toName: "Y", stopNames: [] },
     ];
     const bus = renderJourneyPanelHTML(createJourneyPanelModel({ state: state(0), legMeta, lang: "tr" }));
-    assert.match(bus, /data-jp-leg-title>Bacak 1\/2 · Otobüs <span class="rozet" style="--line-color:var\(--vurgu\);--line-ink:var\(--vurgu-yazi\)">500T<\/span><\/span>/);
+    assert.match(bus, /data-jp-leg-title><span class="rozet" style="--line-color:var\(--vurgu\);--line-ink:var\(--vurgu-yazi\)">500T<\/span> Bacak 1\/2 · Otobüs<\/span>/);
     const ferry = renderJourneyPanelHTML(createJourneyPanelModel({ state: state(1), legMeta, lang: "tr" }));
     assert.match(ferry, /data-jp-leg-title>Bacak 2\/2 · Vapur<\/span>/);
   });
@@ -1270,7 +1271,7 @@ describe("createJourneyPanel — TR/EN i18n, keyboard access & standalone styles
     const labelId = group.getAttribute("aria-labelledby");
     assert.ok(labelId);
     const label = env.container.querySelectorAll("span").find((el) => el.id === labelId);
-    assert.equal(label?.textContent, "İniş alarmı");
+    assert.equal(label?.textContent, "İnmeden önce haber ver");
 
     const segments = group.querySelectorAll("[data-jp-alert-stops]");
     assert.deepEqual(segments.map((el) => el.tagName), ["BUTTON", "BUTTON"]);

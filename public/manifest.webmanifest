@@ -9,8 +9,8 @@
   "orientation": "portrait-primary",
   "lang": "tr",
   "dir": "ltr",
-  "background_color": "#fcfdfd",
-  "theme_color": "#fcfdfd",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "categories": ["navigation", "travel", "utilities"],
   "icons": [
     {

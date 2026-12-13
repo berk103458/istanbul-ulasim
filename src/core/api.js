@@ -17,6 +17,25 @@ export function isVariantRoute(hat, hatKodu, guzergahKodu) {
   return Boolean(parca) && /^D\d+$/i.test(parca) && parca.toUpperCase() !== "D0";
 }
 
+/** İETT GetHatOtoKonum_json satırları (proxy SSE "vehicles" olayı da aynı biçimi taşır) → araç listesi. */
+export function normalizeIettKonum(rows, kod) {
+  return (Array.isArray(rows) ? rows : [])
+    .filter((b) => b && typeof b === "object")
+    .map((b) => ({
+      kapino: b.kapino,
+      lat: +b.enlem,
+      lon: +b.boylam,
+      yon: (b.guzergahkodu || "").split("_")[1] || "",
+      hatKodu: b.hatkodu || null,
+      guzergahKodu: b.guzergahkodu || null,
+      varyant: isVariantRoute(kod, b.hatkodu, b.guzergahkodu),
+      yonAdi: b.yon,
+      zaman: b.son_konum_zamani,
+      yakinDurak: b.yakinDurakKodu,
+    }))
+    .filter((b) => isFinite(b.lat) && isFinite(b.lon));
+}
+
 // Geriye dönük uyumluluk: liste artık core/marmaray.js içinde tutulur.
 export { MARMARAY_STATIONS };
 
@@ -111,12 +130,26 @@ async function fetchStaticJson(relPath) {
   return p;
 }
 
+const BOS_TTL_MS = 5 * 60e3;
+/** Boş canlı yanıt ({} / []) geçici bir hatadır; önbelleğe yazılırsa yerel kopyanın önüne geçer. */
+export function bosVeri(d) {
+  if (d == null) return true;
+  if (Array.isArray(d)) return d.length === 0;
+  if (d instanceof Map) return d.size === 0;
+  return typeof d === "object" && Object.keys(d).length === 0;
+}
+
 async function cached(key, maxAge, fn) {
   const m = mem.get(key);
   if (m && Date.now() - m.t < maxAge) return m.d;
   let d = await KV.get(key, maxAge);
-  if (d == null) {
+  if (bosVeri(d)) {
     d = await fn();
+    if (bosVeri(d)) {
+      // Yalnız bellekte ve kısa süre tutulur: her çağrıda yeniden istek atılmaz, KV'ye yazılmaz.
+      mem.set(key, { t: Date.now() - maxAge + Math.min(maxAge, BOS_TTL_MS), d });
+      return d;
+    }
     KV.set(key, d);
   }
   mem.set(key, { t: Date.now(), d });
@@ -132,9 +165,10 @@ async function cached(key, maxAge, fn) {
 const tazeleniyor = new Set();
 async function staticFirst(key, maxAge, live, fromStatic) {
   const m = mem.get(key);
-  if (m && Date.now() - m.t < maxAge) return m.d;
+  // Boş canlı yanıt bellekte kısa süre tutulur ama yerel kopyanın önüne geçmez.
+  if (m && Date.now() - m.t < maxAge && !bosVeri(m.d)) return m.d;
   const kv = await KV.get(key, maxAge);
-  if (kv != null) {
+  if (!bosVeri(kv)) {
     mem.set(key, { t: Date.now(), d: kv });
     return kv;
   }
@@ -145,7 +179,7 @@ async function staticFirst(key, maxAge, live, fromStatic) {
       Promise.resolve()
         .then(live)
         .then((d) => {
-          if (d == null) return;
+          if (bosVeri(d)) return;
           KV.set(key, d);
           mem.set(key, { t: Date.now(), d });
         })
@@ -204,6 +238,26 @@ async function iettAnnouncements(strict = false) {
   }));
 }
 
+const SEFER_TTL_MS = 2 * 60 * 60e3;
+const SEFER_CANLI_TTL_MS = 20 * 60e3;
+
+/** GetPlanlananSeferSaati_json yanıtı → { [yön]: { [günTipi]: ["HH:MM", …] } }. */
+export function seferAyristir(text) {
+  const out = {};
+  for (const s of JSON.parse(text || "[]")) {
+    const y = s.SYON;
+    const g = s.SGUNTIPI;
+    if (!y || !g || !s.DT) continue;
+    ((out[y] ||= {})[g] ||= []).push(s.DT);
+  }
+  for (const y of Object.values(out)) {
+    for (const g of Object.keys(y)) {
+      y[g] = [...new Set(y[g])].sort(Zaman.siraKarsilastir);
+    }
+  }
+  return out;
+}
+
 const iett = {
   hatlar: () =>
     staticFirst("iett.hatlar", GUN, () => iett.hatlarCanli(), async () => {
@@ -240,20 +294,7 @@ const iett = {
    */
   konum: async (kod) => {
     const res = await soap("/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", { HatKodu: kod }, true, LIVE_POSITION_TIMEOUT_MS);
-    return JSON.parse(res.text || "[]")
-      .map((b) => ({
-        kapino: b.kapino,
-        lat: +b.enlem,
-        lon: +b.boylam,
-        yon: (b.guzergahkodu || "").split("_")[1] || "",
-        hatKodu: b.hatkodu || null,
-        guzergahKodu: b.guzergahkodu || null,
-        varyant: isVariantRoute(kod, b.hatkodu, b.guzergahkodu),
-        yonAdi: b.yon,
-        zaman: b.son_konum_zamani,
-        yakinDurak: b.yakinDurakKodu,
-      }))
-      .filter((b) => isFinite(b.lat) && isFinite(b.lon));
+    return normalizeIettKonum(JSON.parse(res.text || "[]"), kod);
   },
 
   duraklar: (kod) => staticFirst("iett.durak." + kod, 7 * GUN, () => iett.duraklarCanli(kod), () => staticIettHatDuraklari(kod)),
@@ -286,25 +327,14 @@ const iett = {
       }
     }),
 
+  // Tarife gün içinde değişebilir (İETT sefer ekler/çıkarır): önbellek 2 saatte tazelenir.
   seferler: (kod) =>
-    cached("iett.sefer." + kod, GUN, async () => {
+    cached("iett.sefer." + kod, SEFER_TTL_MS, async () => {
       try {
         const res = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", {
           HatKodu: kod,
         });
-        const out = {};
-        for (const s of JSON.parse(res.text || "[]")) {
-          const y = s.SYON;
-          const g = s.SGUNTIPI;
-          if (!y || !g || !s.DT) continue;
-          ((out[y] ||= {})[g] ||= []).push(s.DT);
-        }
-        for (const y of Object.values(out)) {
-          for (const g of Object.keys(y)) {
-            y[g] = [...new Set(y[g])].sort(Zaman.siraKarsilastir);
-          }
-        }
-        return out;
+        return seferAyristir(res.text);
       } catch {
         const pop = await fetchStaticJson("iett-sefer-populer.json");
         if (pop && pop[kod]) return pop[kod];
@@ -320,10 +350,8 @@ const iett = {
               const st = await transitous.durakSaatleri(match.stopId, 40).catch(() => []);
               const times = st
                 .filter((x) => x.hat === kod && x.kalkisISO)
-                .map((x) => {
-                  const d = new Date(x.kalkisISO);
-                  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-                });
+                .map((x) => Zaman.saatDakika(new Date(x.kalkisISO)))
+                .filter(Boolean);
               if (times.length) {
                 const uniq = [...new Set(times)].sort(Zaman.siraKarsilastir);
                 out[y] = { I: uniq, C: uniq, P: uniq };
@@ -334,6 +362,22 @@ const iett = {
         } catch {}
         return {};
       }
+    }),
+
+  /**
+   * Simülasyon için canlı tarife: İETT'den doğrudan (20 dk önbellek). Başarılı yanıt günlük tarife
+   * önbelleğini de günceller; böylece saat değişikliği tüm ekranlara yansır. Hata fırlatır —
+   * çağıran önbellekteki tarifeye düşer.
+   */
+  seferlerCanli: (kod) =>
+    cached("iett.seferCanli." + kod, SEFER_CANLI_TTL_MS, async () => {
+      const res = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", { HatKodu: kod }, true);
+      const out = seferAyristir(res.text);
+      if (Object.keys(out).length) {
+        mem.set("iett.sefer." + kod, { t: Date.now(), d: out });
+        KV.set("iett.sefer." + kod, out);
+      }
+      return out;
     }),
 
   duyurular: ({ liveOnly = false } = {}) =>
@@ -352,9 +396,25 @@ const iett = {
   },
 };
 
+// Metro İstanbul hata metni (ör. .NET "Index was out of range…") ekrana taşınmaz; konsola yazılır.
+function metroHatasi(j) {
+  if (j?.Error?.Message) console.warn("[Metro İstanbul]", j.Error.Message);
+  const err = new Error(t("rail.serviceNoData"));
+  err.code = "upstream";
+  return err;
+}
+
+// GetLines "FirstTime" bazı hatlarda gece yarısı sonrası saat döner (M4 "00:30"); İstanbul'da hiçbir
+// raylı hat 04:00'ten önce açılmaz. Bu değer ilk sefer değildir: 06:00 kabul edilir (router.js ile aynı).
+function ilkSeferDuzelt(s) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(s || ""));
+  if (!m) return s;
+  return Number(m[1]) < 4 ? "06:00" : s;
+}
+
 async function metroGet(p, strict = false) {
   const j = JSON.parse(await http(METRO + p, { strict }));
-  if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
+  if (!j.Success) throw metroHatasi(j);
   return j.Data;
 }
 
@@ -387,7 +447,7 @@ const metroLive = {
           uzun: (l.LongDescription || l.ShortDescription || "").trim(),
           sira: l.Order,
           renk: l.Color ? `rgb(${l.Color.Color_R},${l.Color.Color_G},${l.Color.Color_B})` : "#666",
-          ilk: l.FirstTime,
+          ilk: ilkSeferDuzelt(l.FirstTime),
           son: l.LastTime,
         }))
         .sort((a, b) => a.sira - b.sira)
@@ -435,7 +495,7 @@ const metroLive = {
         }),
       })
     );
-    if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
+    if (!j.Success) throw metroHatasi(j);
     const d = (j.Data || [])[0];
     return d ? { hedef: d.LastStation, saatler: d.TimeInfos?.Times || [] } : { hedef: "", saatler: [] };
   },
@@ -643,12 +703,16 @@ const trafik = {
           } catch {
             return null;
           }
+          // Bozuk tek segment ("null", nesne) tüm geometri yüklemesini düşürmesin.
+          if (!Array.isArray(g)) return null;
           const duz = [];
           let a = 90;
           let b = 180;
           let c = -90;
           let d = -180;
-          for (const [la, lo] of g) {
+          for (const pt of g) {
+            if (!Array.isArray(pt)) continue;
+            const [la, lo] = pt;
             duz.push(Math.round(la * 1e5) / 1e5, Math.round(lo * 1e5) / 1e5);
             if (la < a) a = la;
             if (lo < b) b = lo;

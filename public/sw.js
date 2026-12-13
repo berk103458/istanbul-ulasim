@@ -17,6 +17,7 @@ const TILE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const TILE_TRIM_EVERY = 50;
 const TILE_STAMP_HEADER = "x-sw-cached-at";
 
+const NAVIGATION_TIMEOUT_MS = 4000;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -332,27 +333,44 @@ self.addEventListener("fetch", (event) => {
 
   // 4) Document navigations: network-first, fallback to cached app shell or offline page
   if (request.mode === "navigate") {
+    const cachedShell = async () => {
+      const cache = await caches.open(APP_CACHE);
+      return (
+        (await cache.match(request, { ignoreSearch: true, ignoreVary: true })) ||
+        (await cache.match("./index.html", { ignoreVary: true })) ||
+        (await cache.match("./", { ignoreVary: true })) ||
+        null
+      );
+    };
+    const network = fetch(request).then((res) => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(APP_CACHE).then((cache) => {
+          cache.put("./index.html", copy.clone());
+          cache.put("./", copy);
+        });
+      }
+      return res;
+    });
+    network.catch(() => {});
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(APP_CACHE).then((cache) => {
-              cache.put("./index.html", copy.clone());
-              cache.put("./", copy);
-            });
-          }
-          return res;
-        })
-        .catch(async () => {
-          const cache = await caches.open(APP_CACHE);
-          return (
-            (await cache.match(request, { ignoreSearch: true, ignoreVary: true })) ||
-            (await cache.match("./index.html", { ignoreVary: true })) ||
-            (await cache.match("./", { ignoreVary: true })) ||
-            offlineHtmlResponse()
-          );
-        })
+      (async () => {
+        // Zayıf bağlantıda açılış tarayıcının ağ zaman aşımına takılmasın: 4 sn içinde yanıt yoksa
+        // önbellekteki kabuk açılır (ağ yanıtı arka planda önbelleği yine tazeler).
+        let timer;
+        const timeout = new Promise((resolve) => {
+          timer = setTimeout(resolve, NAVIGATION_TIMEOUT_MS, null);
+        });
+        try {
+          const first = await Promise.race([network, timeout]);
+          if (first) return first;
+          return (await cachedShell()) || (await network);
+        } catch {
+          return (await cachedShell()) || offlineHtmlResponse();
+        } finally {
+          clearTimeout(timer);
+        }
+      })()
     );
     return;
   }

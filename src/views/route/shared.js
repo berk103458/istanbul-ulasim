@@ -24,6 +24,21 @@ export const TUR_IKON = {
   son: "clock",
 };
 
+/**
+ * Kullanıcının çıkması gereken an: ilk binişten ilk yürüyüş kadar önce (yürüyüş-only rotada kalkış).
+ * Gösterilen süre "çık → var" arasıdır; ilk aracı beklerken evde geçen süre yolculuğa sayılmaz.
+ */
+export function cikisAni(r) {
+  const ilkBinis = r.bacaklar.find((b) => b.tur !== "yuru");
+  const ilkYuru = r.bacaklar[0]?.tur === "yuru" ? r.bacaklar[0].varis - r.bacaklar[0].kalkis : 0;
+  return ilkBinis ? Math.max(r.kalkis, ilkBinis.kalkis - ilkYuru) : r.kalkis;
+}
+
+/** Yolculuk süresi (dk): çıkış anından varışa. */
+export function yolculukDk(r) {
+  return Math.max(0, Math.round(r.varis - cikisAni(r)));
+}
+
 export function yerAdi(y) {
   return !y ? "" : y.benim ? t("route.myLocation") : y.ad;
 }
@@ -105,9 +120,11 @@ export function zincirMetni(r) {
     .join(" › ");
 }
 
-export function zincirHTML(r) {
+/** Bacak zinciri. `kompakt`: yalnız binilen hatlar (sonuç satırı; yürüme özet satırında yazılı). */
+export function zincirHTML(r, { kompakt = false } = {}) {
   const p = [];
-  r.bacaklar.forEach((b, i) => {
+  const bacaklar = kompakt && r.bacaklar.some((b) => b.tur !== "yuru") ? r.bacaklar.filter((b) => b.tur !== "yuru") : r.bacaklar;
+  bacaklar.forEach((b, i) => {
     if (i) p.push('<span class="ok" aria-hidden="true">›</span>');
     p.push(
       b.tur === "yuru"
@@ -116,5 +133,41 @@ export function zincirHTML(r) {
     );
   });
   // Hat rozetleri düğme içerebilir: zincir bir <button> içine konmaz (kartta düğmenin kardeşidir).
-  return `<span class="zincir">${p.join("")}</span>`;
+  return `<span class="zincir${kompakt ? " kompakt" : ""}">${p.join("")}</span>`;
+}
+
+/* ---- Final tasarım yardımcıları (FINAL.md: inline stroke SVG, 1.9 px) ---- */
+const F_IKON = {
+  canli: '<circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/>',
+  saat: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  bayrak: '<path d="M6 21V4M6 4h11l-2 4 2 4H6"/>',
+  basla: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
+};
+
+/** Final tasarım ikonu: 1.9 px çizgili satır içi SVG. */
+export function fIkon(ad, boyut = 16) {
+  return `<svg class="f-ikon" width="${boyut}" height="${boyut}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${F_IKON[ad] || ""}</svg>`;
+}
+
+/** Canlı (yeşil yayın ikonu + "canlı") ya da tarife (gri saat + metin) durumu. */
+export function kaynakHTML(canliMi, tarifeMetni = t("route.statusSchedule")) {
+  return canliMi
+    ? `<span class="f-durum canli-durum">${fIkon("canli")}${esc(t("route.statusLive"))}</span>`
+    : `<span class="f-durum">${fIkon("saat")}${esc(tarifeMetni)}</span>`;
+}
+
+// Sayıların Türkçe okunuşunun son sözcüğüne göre bulunma eki: 3 "üç" → 'te, 40 "kırk" → 'ta.
+const BIRLER_EK = ["da", "de", "de", "te", "te", "te", "da", "de", "de", "da"];
+const ONLAR_EK = ["da", "da", "de", "da", "ta", "de", "ta", "te", "de", "da"];
+
+/**
+ * "HH:MM" saatine gelen bulunma eki ("08:43" → "'te", "09:40" → "'ta", "10:00" → "'da").
+ * Saat dakikayla okunur; dakika 00 ise saatin kendisi okunur. Sayılar düzenli olduğu için ek hep doğrudur.
+ */
+export function saatEki(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ""));
+  if (!m) return "";
+  const n = Number(m[2]) || Number(m[1]);
+  const ek = n % 10 ? BIRLER_EK[n % 10] : ONLAR_EK[Math.floor(n / 10) % 10];
+  return `'${ek}`;
 }

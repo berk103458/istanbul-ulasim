@@ -3,6 +3,9 @@ import { Core } from "../core/geo.js";
 const DAY_MS = 86_400_000;
 const TURKEY_OFFSET_MS = 3 * 3_600_000;
 export const STALE_GPS_SEC = 240;
+// Device clocks lag the feed by a few seconds: a timestamp this far ahead of "now" is accepted
+// and clamped to now instead of being discarded as invalid.
+export const CLOCK_SKEW_MS = 120_000;
 
 // İETT sends contemporary Türkiye wall time when the feed omits an offset.
 export function parseIettGpsTimestamp(value, now = Date.now()) {
@@ -26,7 +29,8 @@ export function parseIettGpsTimestamp(value, now = Date.now()) {
       timestamp = offset ? Date.parse(`${day}T${time}${offset}`) : localMs - TURKEY_OFFSET_MS;
     }
   }
-  return Number.isFinite(timestamp) && timestamp > 0 && timestamp <= now ? timestamp : null;
+  if (!Number.isFinite(timestamp) || timestamp <= 0 || timestamp > now + CLOCK_SKEW_MS) return null;
+  return Math.min(timestamp, now);
 }
 
 /**
@@ -104,7 +108,9 @@ export const EtaEngine = (() => {
       hizKmSa = fleetSpeed * 0.6 + schedSpeed * 0.4;
     }
 
-    // 3. Corridor traffic speed
+    // 3. Corridor traffic speed. The run time below uses the pre-traffic speed: the corridor
+    // slowdown enters once, as trafikEtkisiDk (the blended hizKmSa is reported only).
+    const runSpeed = hizKmSa;
     let trafikEtkisiDk = 0;
     const te = ctx.trafficEngine;
     const targetStop = duraklar[hedefIndex];
@@ -133,7 +139,7 @@ export const EtaEngine = (() => {
     const duraklamaDk = Math.round(durakSayisi * 0.35 * 10) / 10;
 
     // 6. Total dynamic ETA vs scheduled ETA
-    const baseRunDk = (metre / 1000 / Math.max(5, hizKmSa)) * 60;
+    const baseRunDk = (metre / 1000 / Math.max(5, runSpeed)) * 60;
     const offset = Number(ctx.scheduledOffsetMin);
     const schedOffset = Number.isFinite(offset) ? offset : 0;
     const totalDk = Math.max(0, baseRunDk + duraklamaDk + trafikEtkisiDk + kazaEtkisiDk + schedOffset);

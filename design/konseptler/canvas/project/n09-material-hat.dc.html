@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Android yerli — Hat GZ1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+body{margin:0;font-family:'Roboto',sans-serif;color:#191c1e;-webkit-font-smoothing:antialiased}
+button,input{font-family:inherit;color:inherit}
+.i{width:24px;height:24px;fill:currentColor;flex:none}
+.ib{width:48px;height:48px;border:0;border-radius:24px;background:none;display:flex;align-items:center;justify-content:center;color:#41484d;cursor:pointer;flex:none}
+.tl{position:relative;list-style:none;margin:0;padding:0}
+.tl::before{content:"";position:absolute;left:34px;top:8px;bottom:26px;width:4px;background:#b45309;border-radius:2px}
+.st{position:relative;display:grid;grid-template-columns:1fr 84px;align-items:center;height:50px;padding:0 16px 0 64px;border-top:1px solid #e0e3e6}
+.st::before{content:"";position:absolute;left:29px;top:19px;width:8px;height:8px;border:3px solid #b45309;border-radius:50%;background:#fff}
+.nm{font-size:16px;line-height:20px}
+.nm small{display:block;font-size:12px;line-height:16px;color:#41484d}
+.eta{text-align:right;font-variant-numeric:tabular-nums}
+.eta b{display:block;font-size:20px;line-height:22px;font-weight:400}
+.eta small{display:flex;justify-content:flex-end;align-items:center;gap:3px;font-size:11px;line-height:14px;font-weight:500;color:#41484d}
+.eta small .i,.bs .i.s{width:13px;height:13px}
+.live b{font-weight:700;color:#006d3c}.live small{color:#006d3c}
+.bs{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding-left:64px;font-size:13px;color:#41484d}
+.bs .bi{position:absolute;left:22px;top:3px;width:28px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.bs .bi .i{width:16px;height:16px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:12px;border:0;background:none;font-size:12px;font-weight:500;color:#41484d;cursor:pointer;position:relative}
+.pill{display:flex;align-items:center;justify-content:center;width:64px;height:32px;border-radius:16px}
+.on .pill{background:#d3e5f5;color:#0c1d29}.on{color:#191c1e;font-weight:700}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; overflow: hidden; position: relative; background: #f8f9fc;">
+  <svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+    <symbol id="bus" viewBox="0 0 24 24"><path d="M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z"></path></symbol>
+    <symbol id="live" viewBox="0 0 24 24"><path d="M7.76 16.24A5.98 5.98 0 0 1 6 12c0-1.66.67-3.16 1.76-4.24l1.42 1.42A3.98 3.98 0 0 0 8 12c0 1.1.45 2.1 1.17 2.83l-1.41 1.41zm8.48 0A5.98 5.98 0 0 0 18 12c0-1.66-.67-3.16-1.76-4.24l-1.42 1.42C15.55 9.9 16 10.9 16 12c0 1.1-.45 2.1-1.17 2.83l1.41 1.41zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm8 2c0 2.21-.9 4.21-2.35 5.65l1.42 1.42A9.97 9.97 0 0 0 22 12c0-2.76-1.12-5.26-2.93-7.07l-1.42 1.42A7.94 7.94 0 0 1 20 12zM6.35 6.35 4.93 4.93A9.97 9.97 0 0 0 2 12c0 2.76 1.12 5.26 2.93 7.07l1.42-1.42A7.94 7.94 0 0 1 4 12c0-2.21.9-4.21 2.35-5.65z"></path></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"></path></symbol>
+    <symbol id="warn" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"></path></symbol>
+    <symbol id="warnO" viewBox="0 0 24 24"><path d="M12 5.99 19.53 19H4.47L12 5.99M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"></path></symbol>
+    <symbol id="near" viewBox="0 0 24 24"><path d="M21 3 3 10.53v.98l6.84 2.65L12.48 21h.98L21 3z"></path></symbol>
+    <symbol id="route" viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 0 0-1.41 0l-9 9a1 1 0 0 0 0 1.41l9 9c.39.39 1.02.39 1.41 0l9-9a1 1 0 0 0 0-1.41zM14 14.5V12h-4v3H8v-4c0-.55.45-1 1-1h5V7.5l3.5 3.5-3.5 3.5z"></path></symbol>
+    <symbol id="lines" viewBox="0 0 24 24"><path d="M23 8c0 1.1-.9 2-2 2-.18 0-.35-.02-.51-.07l-3.56 3.55c.05.16.07.34.07.52 0 1.1-.9 2-2 2s-2-.9-2-2c0-.18.02-.36.07-.52l-2.55-2.55c-.16.05-.34.07-.52.07s-.36-.02-.52-.07l-4.55 4.56c.05.16.07.33.07.51 0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2c.18 0 .35.02.51.07l4.56-4.55C8.02 9.36 8 9.18 8 9c0-1.1.9-2 2-2s2 .9 2 2c0 .18-.02.36-.07.52l2.55 2.55c.16-.05.34-.07.52-.07s.36.02.52.07l3.55-3.56C19.02 8.35 19 8.18 19 8c0-1.1.9-2 2-2s2 .9 2 2z"></path></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"></path></symbol>
+    <symbol id="swap" viewBox="0 0 24 24"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z"></path></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"></path></symbol>
+  </svg>
+
+  <!-- Harita: GZ1 -->
+  <img src="./maps/line.png" width="390" height="520" alt="" style="position: absolute; left: 0; top: -80px;">
+  <svg viewBox="0 0 390 520" width="390" height="520" style="position: absolute; left: 0; top: -80px;" aria-hidden="true" font-family="Roboto, sans-serif">
+    <path d="M26.3,218.2L88,122.3L196.9,100.9L324.9,145.5L393.8,185.3" fill="none" stroke="#e91e76" stroke-width="4" stroke-opacity=".22" stroke-linejoin="round"></path>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path id="gz1" stroke="#ffffff" stroke-width="10" d="M37.9,220.5L39,221.2L43.4,223.8L44.4,223.6L45.9,220.9L47.2,218.7L48.4,218.4L51,219.8L53,216.3L55.6,215L57.3,214.3L57.5,214.3L57.6,213.8L57.6,213.5L59,213.8L60.2,214.1L62.5,214.7L62.8,214.7L69.8,216.4L74.5,217.4L78.9,218.5L79.8,218.3L80.9,218.1L88.7,214.2L92.7,212.2L96.4,210.3L101.6,208L108.4,205.8L109.8,205.3L111,204.6L114.6,202.7L115.1,202.5L118.5,200.9L119.2,200.5L119.5,200.4L121.8,198.6L123.1,197.7L123.4,198L123.8,198.5L124.5,199.1L125,199L125.3,199L125.5,199L125.5,198.5L125.5,198.1L125.7,197.6L125.8,197.4L126,197L126.3,196.7L126.4,196.5L127,195.9L128.5,194.6L129.5,193.7L130.4,193.2L131.2,193L131.7,193L132.1,193.1L132.4,193.2L132.6,193.3L132.9,193.5L133.1,193.7L134.8,195.6L135.3,195.1L135.8,194.7L136.1,195.2L136.5,195.7L137.1,196.4L137.4,196.8L137.8,197.2L138.1,197.5L138.4,197.8L138.8,198.1L139.1,198.3L139.5,198.5L139.8,198.7L140.2,198.9L140.5,199L140.8,199.1L141.3,199.2L142.7,199.5L143,199.5L143.3,199.5L143.5,199.5L143.7,199.5L143.9,199.4L144.2,199.3L144.5,199.1L145,198.8L145.5,198.5L146.4,197.8L145.6,196.9L144.7,195.8L144.7,195.8L145.6,196.9L146.4,197.8L147.1,197.3L147.5,197L147.8,196.7L148.1,197.1L148.4,197.4L148.6,197.6L148.6,197.6L148.6,197.7L148.6,197.7L148.6,197.8L148.7,197.8L148.7,197.9L148.7,198.3L148.7,198.7L149.1,198.7L149.6,198.7L149.9,198.8L150.3,198.8L150.8,199L151.3,199.2L151.6,199.4L151.9,199.7L152.1,199.9L152.4,200.1L152.7,200.5L152.8,200.8L153,201.1L153.4,201.7L153.7,202.5L154.1,203.1L154.3,203.5L154.6,204.3L157,209.7L157.5,209.5L158.2,209.1L158.8,208.8L159.1,209.5L159.4,209.7L159.5,209.8L159.7,209.9L160.1,210.2L160,210.4L160,210.8L160.1,211.2L160.6,212.5L161.5,214L161.8,214.6L162.1,214.9L162.4,215.2L162.9,215.5L163.4,215.6L163.4,216.1L163.2,216.8L163.3,217L164,218L167.2,221.6L168.1,222.6L168.4,222.6L168.8,222.7L169.3,222.8L169.4,223.2L169.7,223.5L170.6,224.7L171.5,225.8L174.7,229.3L176.4,230.7L176.6,231L177.2,231.4L178.8,232.8L179.5,233.4L181.5,235L181.2,235.4L182.4,236.5L186.1,239.2L186.6,238.4L189.8,233.5L195.7,237.8L204.4,243.4L212.4,248.8L219,253.2L215.5,258.4L219.7,261.2L219.4,261.7L223.9,264.8L224.7,265.6L225.5,266.4L225.9,267L226.1,267L226.3,266.9L226.6,267.1L226.9,267.2L227.2,267.4L227.5,267.5L227.7,267.5L227.7,267.7L230,269.1L230.7,268.4L235.8,270.9L239.1,272.3L243.9,274L247.7,275.4L248.2,275.5L248.5,274.7L252.4,275.6L253.6,275.6L254.2,275.7L255.2,275.7L255.7,275.7L256.1,275.5L256.8,275L256.8,274.3L256.9,273.5L256.9,273.4L251.5,272.8L251.4,272.8L250.9,272.7L250.9,272.4L249.8,272.3L249.5,272.3L248.7,272.1L248.2,272L248,272L245.8,271.2L245.4,271L244.1,270.5L243.9,270.5L243.9,270.8L242.6,270.4L240,269.5L239.5,269.3L239.5,269.5L238.9,269.3L239.5,269.5L239.5,269.3L240,269.5L242.6,270.4L243.9,270.8L243.9,270.5L244.1,270.5L245.4,271L245.8,271.2L248,272L248.2,272L248.7,272.1L249.5,272.3L249.8,272.3L250.9,272.4L250.9,272.7L251.4,272.8L251.5,272.8L256.9,273.4L257.9,273.4L257.9,273.6L258.4,273.6L258.7,273.7L258.6,274.5L258.4,275.3L258.4,275.6L258.4,275.9L258.6,276.2L258.8,276.4L259,276.5L259.3,276.6L262.6,277.2L263,277.3L263.4,277.5L263.5,277.6L263.7,277.7L263.8,277.8L263.9,278L263.9,278.8L262.4,285.1L268.7,287.3L275.7,289.4L274.4,297.6L273.8,301.3L273.7,302.8L274,303.5L275.3,304.2L279.8,305.6L278.1,312.6L278.1,312.6L278.1,312.6L278.2,312.7L278.2,312.7L278.3,312.8L278.3,312.9L278.4,313L278.4,313.1L278.5,313.1L278.7,313.1L278.8,313.1L278.9,313.2L279.1,313.2L279.2,313.3L283,315.8L284.4,316.6L284.9,317L285.4,317.2L285.7,317.4L286.1,317.5L286.4,317.5L286.8,317.6L287.1,317.5L287.5,317.5L287.8,317.3L290.9,319.1L290.7,319.5L292.1,320.4L292.7,320.8L294.8,321.9L298.6,324.1L300.6,325.2L302.5,326.3L303,326.5L303.9,327.1L305,327.7L305.9,328.2L306.6,328.5L307.1,328.8L313.2,332.1L316.7,334L316.9,333.5L320.2,335.2L324.1,334.4L324.9,334.3L325.9,334.1L326.3,334L326.8,333.8L328.1,333.6L328.7,333.4L328.9,333.4L329.4,333.3L329.9,333.2L330.3,333.1L330.7,333L331.1,333L331.5,332.9L331.8,332.8L332.9,332.6L333.8,332.4L334.3,332.4L334.5,333.2L334.5,333.5L334.9,334.9L335.1,334.9L336.4,334.6L337.1,334.4L337.2,334.8L337.4,334.8L337.5,334.8L337.7,334.8L337.9,334.7L338.2,334.6L338.3,334.5L338.4,334.4L338.5,334.4L338.7,334.4L338.8,334.3L338.9,334.3L342.6,333.4L343.8,333.2L344.3,333"></path>
+      <path stroke="#b45309" stroke-width="5" d="M37.9,220.5L39,221.2L43.4,223.8L44.4,223.6L45.9,220.9L47.2,218.7L48.4,218.4L51,219.8L53,216.3L55.6,215L57.3,214.3L57.5,214.3L57.6,213.8L57.6,213.5L59,213.8L60.2,214.1L62.5,214.7L62.8,214.7L69.8,216.4L74.5,217.4L78.9,218.5L79.8,218.3L80.9,218.1L88.7,214.2L92.7,212.2L96.4,210.3L101.6,208L108.4,205.8L109.8,205.3L111,204.6L114.6,202.7L115.1,202.5L118.5,200.9L119.2,200.5L119.5,200.4L121.8,198.6L123.1,197.7L123.4,198L123.8,198.5L124.5,199.1L125,199L125.3,199L125.5,199L125.5,198.5L125.5,198.1L125.7,197.6L125.8,197.4L126,197L126.3,196.7L126.4,196.5L127,195.9L128.5,194.6L129.5,193.7L130.4,193.2L131.2,193L131.7,193L132.1,193.1L132.4,193.2L132.6,193.3L132.9,193.5L133.1,193.7L134.8,195.6L135.3,195.1L135.8,194.7L136.1,195.2L136.5,195.7L137.1,196.4L137.4,196.8L137.8,197.2L138.1,197.5L138.4,197.8L138.8,198.1L139.1,198.3L139.5,198.5L139.8,198.7L140.2,198.9L140.5,199L140.8,199.1L141.3,199.2L142.7,199.5L143,199.5L143.3,199.5L143.5,199.5L143.7,199.5L143.9,199.4L144.2,199.3L144.5,199.1L145,198.8L145.5,198.5L146.4,197.8L145.6,196.9L144.7,195.8L144.7,195.8L145.6,196.9L146.4,197.8L147.1,197.3L147.5,197L147.8,196.7L148.1,197.1L148.4,197.4L148.6,197.6L148.6,197.6L148.6,197.7L148.6,197.7L148.6,197.8L148.7,197.8L148.7,197.9L148.7,198.3L148.7,198.7L149.1,198.7L149.6,198.7L149.9,198.8L150.3,198.8L150.8,199L151.3,199.2L151.6,199.4L151.9,199.7L152.1,199.9L152.4,200.1L152.7,200.5L152.8,200.8L153,201.1L153.4,201.7L153.7,202.5L154.1,203.1L154.3,203.5L154.6,204.3L157,209.7L157.5,209.5L158.2,209.1L158.8,208.8L159.1,209.5L159.4,209.7L159.5,209.8L159.7,209.9L160.1,210.2L160,210.4L160,210.8L160.1,211.2L160.6,212.5L161.5,214L161.8,214.6L162.1,214.9L162.4,215.2L162.9,215.5L163.4,215.6L163.4,216.1L163.2,216.8L163.3,217L164,218L167.2,221.6L168.1,222.6L168.4,222.6L168.8,222.7L169.3,222.8L169.4,223.2L169.7,223.5L170.6,224.7L171.5,225.8L174.7,229.3L176.4,230.7L176.6,231L177.2,231.4L178.8,232.8L179.5,233.4L181.5,235L181.2,235.4L182.4,236.5L186.1,239.2L186.6,238.4L189.8,233.5L195.7,237.8L204.4,243.4L212.4,248.8L219,253.2L215.5,258.4L219.7,261.2L219.4,261.7L223.9,264.8L224.7,265.6L225.5,266.4L225.9,267L226.1,267L226.3,266.9L226.6,267.1L226.9,267.2L227.2,267.4L227.5,267.5L227.7,267.5L227.7,267.7L230,269.1L230.7,268.4L235.8,270.9L239.1,272.3L243.9,274L247.7,275.4L248.2,275.5L248.5,274.7L252.4,275.6L253.6,275.6L254.2,275.7L255.2,275.7L255.7,275.7L256.1,275.5L256.8,275L256.8,274.3L256.9,273.5L256.9,273.4L251.5,272.8L251.4,272.8L250.9,272.7L250.9,272.4L249.8,272.3L249.5,272.3L248.7,272.1L248.2,272L248,272L245.8,271.2L245.4,271L244.1,270.5L243.9,270.5L243.9,270.8L242.6,270.4L240,269.5L239.5,269.3L239.5,269.5L238.9,269.3L239.5,269.5L239.5,269.3L240,269.5L242.6,270.4L243.9,270.8L243.9,270.5L244.1,270.5L245.4,271L245.8,271.2L248,272L248.2,272L248.7,272.1L249.5,272.3L249.8,272.3L250.9,272.4L250.9,272.7L251.4,272.8L251.5,272.8L256.9,273.4L257.9,273.4L257.9,273.6L258.4,273.6L258.7,273.7L258.6,274.5L258.4,275.3L258.4,275.6L258.4,275.9L258.6,276.2L258.8,276.4L259,276.5L259.3,276.6L262.6,277.2L263,277.3L263.4,277.5L263.5,277.6L263.7,277.7L263.8,277.8L263.9,278L263.9,278.8L262.4,285.1L268.7,287.3L275.7,289.4L274.4,297.6L273.8,301.3L273.7,302.8L274,303.5L275.3,304.2L279.8,305.6L278.1,312.6L278.1,312.6L278.1,312.6L278.2,312.7L278.2,312.7L278.3,312.8L278.3,312.9L278.4,313L278.4,313.1L278.5,313.1L278.7,313.1L278.8,313.1L278.9,313.2L279.1,313.2L279.2,313.3L283,315.8L284.4,316.6L284.9,317L285.4,317.2L285.7,317.4L286.1,317.5L286.4,317.5L286.8,317.6L287.1,317.5L287.5,317.5L287.8,317.3L290.9,319.1L290.7,319.5L292.1,320.4L292.7,320.8L294.8,321.9L298.6,324.1L300.6,325.2L302.5,326.3L303,326.5L303.9,327.1L305,327.7L305.9,328.2L306.6,328.5L307.1,328.8L313.2,332.1L316.7,334L316.9,333.5L320.2,335.2L324.1,334.4L324.9,334.3L325.9,334.1L326.3,334L326.8,333.8L328.1,333.6L328.7,333.4L328.9,333.4L329.4,333.3L329.9,333.2L330.3,333.1L330.7,333L331.1,333L331.5,332.9L331.8,332.8L332.9,332.6L333.8,332.4L334.3,332.4L334.5,333.2L334.5,333.5L334.9,334.9L335.1,334.9L336.4,334.6L337.1,334.4L337.2,334.8L337.4,334.8L337.5,334.8L337.7,334.8L337.9,334.7L338.2,334.6L338.3,334.5L338.4,334.4L338.5,334.4L338.7,334.4L338.8,334.3L338.9,334.3L342.6,333.4L343.8,333.2L344.3,333"></path>
+    </g>
+    <g fill="#ffffff" stroke="#b45309" stroke-width="3">
+      <circle cx="38.3" cy="219.8" r="7" fill="#b45309" stroke="#ffffff"></circle>
+      <circle cx="143.8" cy="194.7" r="5"></circle>
+      <circle cx="238.6" cy="270.1" r="5"></circle>
+      <circle cx="344.8" cy="335.4" r="5"></circle>
+    </g>
+    <path d="M238.6,244 L250,263 L227.2,263Z" fill="#ffb945" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"></path>
+    <path d="M238.6,250.5v6M238.6,258.6v1" stroke="#3d2b00" stroke-width="1.8" stroke-linecap="round"></path>
+    <g font-size="12" font-weight="500" stroke="#ffffff" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" fill="#191c1e">
+      <text x="50" y="239" font-weight="700" fill="#8a3f05">Rıhtım</text>
+      <text x="143.8" y="183" text-anchor="middle">Söğütlüçeşme</text>
+      <text x="252" y="268">Kızıltoprak</text>
+      <text x="352" y="354" text-anchor="middle">Göztepe</text>
+    </g>
+    <!-- Araçlar -->
+    <g style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.35));">
+      <rect x="18" y="182" width="28" height="26" rx="8" fill="#b45309" stroke="#ffffff" stroke-width="2"></rect>
+      <rect x="181.7" y="224.8" width="28" height="26" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="2" stroke-dasharray="4 3"></rect>
+      <rect x="286.6" y="312.2" width="28" height="26" rx="8" fill="#b45309" stroke="#ffffff" stroke-width="2"></rect>
+    </g>
+    <use href="#bus" x="24" y="187" width="16" height="16" fill="#ffffff"></use>
+    <use href="#bus" x="187.7" y="229.8" width="16" height="16" fill="#b45309" fill-opacity=".7"></use>
+    <use href="#bus" x="292.6" y="317.2" width="16" height="16" fill="#ffffff"></use>
+    <circle cx="45" cy="183" r="5" fill="#006d3c" stroke="#ffffff" stroke-width="2"></circle>
+    <circle cx="313.6" cy="313.2" r="5" fill="#006d3c" stroke="#ffffff" stroke-width="2"></circle>
+    <!-- Kullanıcı -->
+    <circle cx="58.1" cy="246.9" r="16" fill="#1b6ef3" fill-opacity=".14"></circle>
+    <circle cx="58.1" cy="246.9" r="9" fill="#ffffff" style="filter: drop-shadow(0 1px 2px rgba(0,0,0,.35));"></circle>
+    <circle cx="58.1" cy="246.9" r="6" fill="#1b6ef3"></circle>
+  </svg>
+
+  <!-- Üst uygulama çubuğu -->
+  <header style="position: absolute; left: 0; right: 0; top: 0; height: 64px; background: #f8f9fc; display: flex; align-items: center; gap: 4px; padding: 0 4px; box-shadow: 0 1px 2px rgba(0,0,0,.12);">
+    <button class="ib" aria-label="Geri"><svg class="i" aria-hidden="true" style="color: #191c1e;"><use href="#back"></use></svg></button>
+    <span style="display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 8px; border-radius: 6px; background: #b45309; color: #ffffff; font-size: 15px; font-weight: 700; flex: none;">GZ1</span>
+    <div style="flex: 1; min-width: 0; padding-left: 8px;">
+      <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 500;">Kadıköy – Göztepe</h1>
+      <div style="font-size: 13px; line-height: 18px; color: #41484d;">Göztepe yönü · her 8–12 dk</div>
+    </div>
+    <button class="ib" aria-label="Yönü değiştir"><svg class="i" aria-hidden="true"><use href="#swap"></use></svg></button>
+    <button class="ib" aria-label="Hatlarıma ekle"><svg class="i" aria-hidden="true"><use href="#star"></use></svg></button>
+  </header>
+
+  <div style="position: absolute; left: 8px; top: 302px; display: flex; gap: 6px; font-size: 10px; line-height: 16px; color: #41484d;">
+    <span style="padding: 0 5px; background: rgba(255,255,255,.75); border-radius: 3px;">© OpenStreetMap</span>
+    <span style="padding: 0 5px; background: rgba(255,255,255,.75); border-radius: 3px;">Örnek veri · Salı 08:42</span>
+  </div>
+
+  <!-- Alt sayfa -->
+  <section aria-label="GZ1 canlı durum" style="position: absolute; left: 0; right: 0; top: 326px; bottom: 80px; background: #f2f4f7; border-radius: 28px 28px 0 0; box-shadow: 0 -1px 3px rgba(0,0,0,.12); overflow: hidden;">
+    <div style="width: 32px; height: 4px; border-radius: 2px; background: #41484d; opacity: .4; margin: 6px auto 0;"></div>
+
+    <div style="display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 16px; padding: 8px 16px 12px;">
+      <div style="font-size: 44px; line-height: 48px; font-weight: 700; color: #006d3c; font-variant-numeric: tabular-nums;">3 dk</div>
+      <div>
+        <div style="font-size: 16px; line-height: 22px; font-weight: 500;">Rıhtım'a geliyor</div>
+        <div style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; font-weight: 500; color: #006d3c;"><svg class="i" aria-hidden="true" style="width: 15px; height: 15px;"><use href="#live"></use></svg>canlı · 34 KZ 1207 · 20 sn önce</div>
+        <div style="font-size: 13px; line-height: 18px; color: #41484d;">Durağın 300 m · 4 dk yürüme</div>
+      </div>
+    </div>
+
+    <div role="status" style="display: flex; align-items: center; gap: 12px; margin: 0 16px 12px; padding: 10px 14px; border-radius: 12px; background: #ffdeaa; color: #2a1800; font-size: 14px; line-height: 19px;">
+      <svg class="i" aria-hidden="true" style="width: 20px; height: 20px; color: #7d5700;"><use href="#warn"></use></svg>
+      <span>Kızıltoprak'ta yol çalışması: 5–10 dk gecikme</span>
+    </div>
+
+    <ol class="tl" aria-label="Duraklar ve araçlar">
+      <li class="bs"><span class="bi" style="background: #b45309; color: #ffffff;"><svg class="i" aria-hidden="true"><use href="#bus"></use></svg></span><b style="font-weight: 500; color: #191c1e;">34 KZ 1207</b><span style="display: inline-flex; align-items: center; gap: 3px; color: #006d3c; font-weight: 500;"><svg class="i s" aria-hidden="true"><use href="#live"></use></svg>canlı · 20 sn önce</span></li>
+      <li class="st" style="background: #e3eef7;"><span class="nm" style="font-weight: 500;">Rıhtım<small style="color: #00658f; font-weight: 500;">Senin durağın</small></span><span class="eta live"><b>3 dk</b><small><svg class="i" aria-hidden="true"><use href="#live"></use></svg>canlı</small></span></li>
+      <li class="st"><span class="nm">Söğütlüçeşme</span><span class="eta live"><b>9 dk</b><small><svg class="i" aria-hidden="true"><use href="#live"></use></svg>canlı</small></span></li>
+      <li class="bs"><span class="bi" style="background: #ffffff; border: 2px dashed #b45309; color: #b45309;"><svg class="i" aria-hidden="true"><use href="#bus"></use></svg></span><span style="display: inline-flex; align-items: center; gap: 4px;"><svg class="i s" aria-hidden="true"><use href="#clock"></use></svg>Tarifeden tahmini konum</span></li>
+      <li class="st"><span class="nm" style="display: flex; align-items: center; gap: 6px;">Kızıltoprak<svg class="i" aria-label="Gecikme" style="width: 16px; height: 16px; color: #7d5700;"><use href="#warn"></use></svg></span><span class="eta"><b>08:47</b><small><svg class="i" aria-hidden="true"><use href="#clock"></use></svg>tarife</small></span></li>
+      <li class="bs"><span class="bi" style="background: #b45309; color: #ffffff;"><svg class="i" aria-hidden="true"><use href="#bus"></use></svg></span><b style="font-weight: 500; color: #191c1e;">34 KZ 1188</b><span style="display: inline-flex; align-items: center; gap: 3px; color: #006d3c; font-weight: 500;"><svg class="i s" aria-hidden="true"><use href="#live"></use></svg>canlı · 35 sn önce</span></li>
+      <li class="st"><span class="nm">Göztepe</span><span class="eta live"><b>2 dk</b><small><svg class="i" aria-hidden="true"><use href="#live"></use></svg>canlı</small></span></li>
+    </ol>
+  </section>
+
+  <nav aria-label="Ana gezinme" style="position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: #eceef2; display: flex;">
+    <button class="tab"><span class="pill"><svg class="i" aria-hidden="true"><use href="#near"></use></svg></span>Yakınımda</button>
+    <button class="tab"><span class="pill"><svg class="i" aria-hidden="true"><use href="#route"></use></svg></span>Rota</button>
+    <button class="tab on" aria-current="page"><span class="pill"><svg class="i" aria-hidden="true"><use href="#lines"></use></svg></span>Hatlar</button>
+    <button class="tab"><span class="pill"><svg class="i" aria-hidden="true"><use href="#warnO"></use></svg></span>Kesinti<span aria-label="2 duyuru" style="position: absolute; top: 10px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #ba1a1a; color: #ffffff; font-size: 11px; font-weight: 500; line-height: 16px; text-align: center;">2</span></button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

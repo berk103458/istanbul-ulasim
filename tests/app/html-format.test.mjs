@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { esc, html, raw, SafeHtml } from "../../src/ui/html.js";
 import { bas, metre, saat, renkKod, metrobusMu } from "../../src/ui/format.js";
 import * as mapController from "../../src/map/mapController.js";
@@ -75,8 +76,8 @@ test("there is a single HTML escape implementation in src", () => {
       else if (p.endsWith(".js")) files.push(p);
     }
   };
-  walk(new URL("../../src", import.meta.url).pathname);
+  walk(fileURLToPath(new URL("../../src", import.meta.url)));
   const withEscapeTable = files.filter((f) => /"&":\s*"&amp;"/.test(readFileSync(f, "utf8")));
-  assert.deepEqual(withEscapeTable.map((f) => f.split("/src/")[1]), ["ui/html.js"]);
+  assert.deepEqual(withEscapeTable.map((f) => f.replaceAll("\\", "/").split("/src/")[1]), ["ui/html.js"]);
   for (const f of files) assert.doesNotMatch(readFileSync(f, "utf8"), /function escHtml/, f);
 });

@@ -1180,6 +1180,10 @@ export function filterStopAnnouncements(duyurular, stop, lines = []) {
   const lineSet = new Set((lines || []).map((h) => String(h || "").trim().toUpperCase()).filter(Boolean));
   const stopNameNorm = normalizeSearchText(stop?.ad || "");
   const stopKod = String(stop?.kod || "").trim();
+  // Durak kodu yalnız tam sayı olarak eşleşir: "100" kodu "1000" ya da "21004" içinde aranmaz.
+  const stopKodRe = stopKod
+    ? new RegExp(`(?<![\\p{L}\\p{N}])${stopKod.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u")
+    : null;
   const checkName = stopNameNorm.length >= 4;
 
   const out = [];
@@ -1192,7 +1196,7 @@ export function filterStopAnnouncements(duyurular, stop, lines = []) {
     const msgNorm = normalizeSearchText(mesaj);
     const matchesLine = Boolean(hatKod && lineSet.has(hatKod));
     const matchesStop =
-      (stopKod && mesaj.includes(stopKod)) ||
+      (stopKodRe && stopKodRe.test(mesaj)) ||
       (checkName && msgNorm.includes(stopNameNorm));
     if (!matchesLine && !matchesStop) continue;
     const key = `${hatKod}|${mesaj}`;

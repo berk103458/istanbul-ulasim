@@ -394,7 +394,7 @@ export function hesaplaRotaUcreti(
   const standartTaban = allCardsFromRow(active.standart || DEFAULT_TARIFE.standart);
 
   let chainStartDk = null;
-  let aktarmaZincirSira = 0; // number of eligible previous boardings in current 120-min transfer chain
+  let aktarmaZincirSira = 0; // previous boardings in the current 120-min chain (uncapped; > maxAktarma pays full fare)
   let aktarmaSayisi = 0;
   let aktarmaSuresiAsildi = false;
   let dogrulanmisGecis = 0;
@@ -506,7 +506,7 @@ export function hesaplaRotaUcreti(
       });
 
       if (active.metrobus?.aktarmaCikisIndirimi !== false) {
-        aktarmaZincirSira = Math.min(maxAktarma, aktarmaZincirSira + 1);
+        aktarmaZincirSira++;
       }
       continue;
     }
@@ -515,7 +515,8 @@ export function hesaplaRotaUcreti(
       const vp = hesaplaVapurUcreti(b, {
         tarife: active,
         kartTipi: card,
-        aktarmaSira: aktarmaZincirSira,
+        // Zincirdeki en çok maxAktarma aktarma indirimli; sonrası tam ücret.
+        aktarmaSira: aktarmaZincirSira <= maxAktarma ? aktarmaZincirSira : 0,
         kisisellestirilmis,
         saatDk: legSaat,
         aktarmaSuresiAsildi: gecenDk != null && gecenDk > (active.vapur?.aktarmaSuresiDk ?? transferWindowDk),
@@ -544,7 +545,7 @@ export function hesaplaRotaUcreti(
       });
 
       if (!vp.adalar) {
-        aktarmaZincirSira = Math.min(maxAktarma, aktarmaZincirSira + 1);
+        aktarmaZincirSira++;
       }
       continue;
     }
@@ -583,7 +584,7 @@ export function hesaplaRotaUcreti(
       abonmanGecis: active.abonman?.gecisLimitleri?.standart ?? 1,
     });
 
-    aktarmaZincirSira = Math.min(maxAktarma, aktarmaZincirSira + 1);
+    aktarmaZincirSira++;
   }
 
   for (const k of CARD_TYPES) {

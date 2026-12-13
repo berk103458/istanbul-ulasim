@@ -53,12 +53,12 @@ function createFakeDoc() {
   const lightThemeMeta = createFakeMeta({
     name: "theme-color",
     media: "(prefers-color-scheme: light)",
-    content: "#fcfdfd",
+    content: "#ffffff",
   });
   const darkThemeMeta = createFakeMeta({
     name: "theme-color",
     media: "(prefers-color-scheme: dark)",
-    content: "#111b27",
+    content: "#131314",
   });
   const statusBarMeta = createFakeMeta({
     name: "apple-mobile-web-app-status-bar-style",
@@ -195,8 +195,8 @@ test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced
   // System mode with Theme A light: each media tag holds Theme A's corresponding color
   const aLight = syncThemeMeta({ theme: "a", colorMode: "light", modePreference: "system", doc, getComputedStyleFn: null });
   assert.deepEqual(aLight, THEME_CHROME.a.light);
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#fcfdfd");
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#111b27");
+  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#ffffff");
+  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
   assert.equal(doc.statusBarMeta.getAttribute("content"), "default");
 
   // System mode with Theme B light: dark pier masthead uses black-translucent status bar and B colors
@@ -209,8 +209,8 @@ test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced
   // Explicit dark override sets both media tags to the active dark color
   const aDark = syncThemeMeta({ theme: "a", colorMode: "dark", modePreference: "dark", doc, getComputedStyleFn: null });
   assert.deepEqual(aDark, THEME_CHROME.a.dark);
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#111b27");
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#111b27");
+  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#131314");
+  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
   assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
 
   // Explicit Theme B dark
@@ -242,12 +242,12 @@ test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced
   assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
 
   appearance.select("a");
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#fcfdfd");
+  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#ffffff");
   assert.equal(doc.statusBarMeta.getAttribute("content"), "default");
 
   systemDark.matches = true;
   systemDark.dispatchEvent(new Event("change"));
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#111b27");
+  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
   assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
 });
 

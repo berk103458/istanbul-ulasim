@@ -5,6 +5,8 @@ import pilot from "../data/parkRidePilot.json" with { type: "json" };
 export const PARK_RIDE_MAX_AGE_MS = 15 * 60_000;
 
 const ISTANBUL_OFFSET_MS = 3 * 60 * 60_000;
+// Accept a source clock slightly ahead of the device clock; the age is clamped to zero.
+const CLOCK_SKEW_MS = 120_000;
 const availabilityOrder = { available: 0, unknown: 1, stale: 2, full: 3, closed: 4 };
 
 function sourceTimeMs(value) {
@@ -34,13 +36,13 @@ function uniqueRowsByParkId(rows) {
 function occupancyFor(detail, nowMs) {
   const { capacity, emptyCapacity, updateDate } = detail ?? {};
   const observedAtMs = sourceTimeMs(updateDate);
-  if (observedAtMs === null || observedAtMs > nowMs ||
+  if (observedAtMs === null || observedAtMs > nowMs + CLOCK_SKEW_MS ||
       !Number.isSafeInteger(capacity) || capacity <= 0 ||
       !Number.isSafeInteger(emptyCapacity) || emptyCapacity < 0 || emptyCapacity > capacity) {
     return { status: "unknown" };
   }
 
-  const ageMs = nowMs - observedAtMs;
+  const ageMs = Math.max(0, nowMs - observedAtMs);
   return {
     status: ageMs > PARK_RIDE_MAX_AGE_MS ? "stale" : "fresh",
     observedAt: new Date(observedAtMs).toISOString(),

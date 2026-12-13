@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { accessibleBadgeStyle, isSafeCssColor, safeColor } from "../../src/views/a11y.js";
 
-const ROOT = new URL("../../src/", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("../../src/", import.meta.url));
 const files = [];
 for (const dir of ["views", "ui", "map", "app"]) {
   const walk = (d) => {

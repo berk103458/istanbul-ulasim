@@ -9,7 +9,6 @@ import { setLang } from "../../src/i18n/index.js";
 import {
   PILOT_I18N_STRINGS,
   PILOT_IBB_LICENSE_URL,
-  tPilot,
 } from "../../src/map/pilotLayersI18n.js";
 import {
   PILOT_GEOMETRY_ONLY_CAPABILITIES,

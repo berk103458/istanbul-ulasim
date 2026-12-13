@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Zaman şeridi — Hat GZ1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<style>
+body{margin:0;font-family:'Red Hat Text',sans-serif;color:#1b1f24;-webkit-font-smoothing:antialiased}
+button,input{font-family:inherit;color:inherit;font-size:inherit}
+h1,h2{font-family:'Red Hat Display',sans-serif;font-weight:700;margin:0}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pi{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.bd{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:26px;padding:0 6px;box-sizing:border-box;border-radius:4px;color:#fff;font-weight:700;font-size:14px;line-height:1}
+.n{font-variant-numeric:tabular-nums}
+.sch{color:#5b636e}.live{color:#13804c}
+.st{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:13px}
+.st .ic{width:14px;height:14px}
+.tx{font-family:'Red Hat Text',sans-serif;font-variant-numeric:tabular-nums}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;background:none;border:0;height:64px;color:#5b636e;position:relative;cursor:pointer}
+.tab.on{color:#1b1f24;font-weight:700}
+.tab.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;background:#d63c2f}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #fff;">
+<svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+<defs>
+<symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"></circle><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"></path></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></symbol>
+<symbol id="i-ferry" viewBox="0 0 24 24"><path d="M3 18c2 1.5 4 1.5 6 0 2 1.5 4 1.5 6 0 2 1.5 4 1.5 6 0"></path><path d="M5 15l1-6h12l1 6"></path><path d="M9 9V6h6v3"></path></symbol>
+<symbol id="i-metro" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="14" rx="3"></rect><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4"></path></symbol>
+<symbol id="i-bus" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="2"></rect><path d="M5 11h14M8 21v-3M16 21v-3"></path></symbol>
+<symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"></circle><path d="M9 21l2.5-6.5L14 17v4M8 12.5l2.5-4.5h3.5l2 4M11.5 8l-1 6"></path></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"></path></symbol>
+<symbol id="i-work" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5h6v2M3 13h18"></path></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"></path></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"></path><path d="M12 10v4M12 17.5v.5"></path></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="6" r="2"></circle><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"></path></symbol>
+<symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"></path></symbol>
+<symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"></path></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4v16M4 7l3-3 3 3M17 20V4M14 17l3 3 3-3"></path></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 21h4"></path></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.9 4.9L7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"></path></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"></path></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"></path></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"></path></symbol>
+</defs>
+</svg>
+
+<div style="position: absolute; left: 0; top: 0; width: 390px; height: 256px; overflow: hidden;">
+<img src="./maps/line.png" width="390" height="520" alt="" style="position: absolute; left: 0; top: -112px;">
+<svg viewBox="0 0 390 520" width="390" height="520" style="position: absolute; left: 0; top: -112px;" aria-hidden="true">
+<path d="M37.9,220.5L39,221.2L43.4,223.8L44.4,223.6L45.9,220.9L47.2,218.7L48.4,218.4L51,219.8L53,216.3L55.6,215L57.3,214.3L57.5,214.3L57.6,213.8L57.6,213.5L59,213.8L60.2,214.1L62.5,214.7L62.8,214.7L69.8,216.4L74.5,217.4L78.9,218.5L79.8,218.3L80.9,218.1L88.7,214.2L92.7,212.2L96.4,210.3L101.6,208L108.4,205.8L109.8,205.3L111,204.6L114.6,202.7L115.1,202.5L118.5,200.9L119.2,200.5L119.5,200.4L121.8,198.6L123.1,197.7L123.4,198L123.8,198.5L124.5,199.1L125,199L125.3,199L125.5,199L125.5,198.5L125.5,198.1L125.7,197.6L125.8,197.4L126,197L126.3,196.7L126.4,196.5L127,195.9L128.5,194.6L129.5,193.7L130.4,193.2L131.2,193L131.7,193L132.1,193.1L132.4,193.2L132.6,193.3L132.9,193.5L133.1,193.7L134.8,195.6L135.3,195.1L135.8,194.7L136.1,195.2L136.5,195.7L137.1,196.4L137.4,196.8L137.8,197.2L138.1,197.5L138.4,197.8L138.8,198.1L139.1,198.3L139.5,198.5L139.8,198.7L140.2,198.9L140.5,199L140.8,199.1L141.3,199.2L142.7,199.5L143,199.5L143.3,199.5L143.5,199.5L143.7,199.5L143.9,199.4L144.2,199.3L144.5,199.1L145,198.8L145.5,198.5L146.4,197.8L145.6,196.9L144.7,195.8L144.7,195.8L145.6,196.9L146.4,197.8L147.1,197.3L147.5,197L147.8,196.7L148.1,197.1L148.4,197.4L148.6,197.6L148.6,197.6L148.6,197.7L148.6,197.7L148.6,197.8L148.7,197.8L148.7,197.9L148.7,198.3L148.7,198.7L149.1,198.7L149.6,198.7L149.9,198.8L150.3,198.8L150.8,199L151.3,199.2L151.6,199.4L151.9,199.7L152.1,199.9L152.4,200.1L152.7,200.5L152.8,200.8L153,201.1L153.4,201.7L153.7,202.5L154.1,203.1L154.3,203.5L154.6,204.3L157,209.7L157.5,209.5L158.2,209.1L158.8,208.8L159.1,209.5L159.4,209.7L159.5,209.8L159.7,209.9L160.1,210.2L160,210.4L160,210.8L160.1,211.2L160.6,212.5L161.5,214L161.8,214.6L162.1,214.9L162.4,215.2L162.9,215.5L163.4,215.6L163.4,216.1L163.2,216.8L163.3,217L164,218L167.2,221.6L168.1,222.6L168.4,222.6L168.8,222.7L169.3,222.8L169.4,223.2L169.7,223.5L170.6,224.7L171.5,225.8L174.7,229.3L176.4,230.7L176.6,231L177.2,231.4L178.8,232.8L179.5,233.4L181.5,235L181.2,235.4L182.4,236.5L186.1,239.2L186.6,238.4L189.8,233.5L195.7,237.8L204.4,243.4L212.4,248.8L219,253.2L215.5,258.4L219.7,261.2L219.4,261.7L223.9,264.8L224.7,265.6L225.5,266.4L225.9,267L226.1,267L226.3,266.9L226.6,267.1L226.9,267.2L227.2,267.4L227.5,267.5L227.7,267.5L227.7,267.7L230,269.1L230.7,268.4L235.8,270.9L239.1,272.3L243.9,274L247.7,275.4L248.2,275.5L248.5,274.7L252.4,275.6L253.6,275.6L254.2,275.7L255.2,275.7L255.7,275.7L256.1,275.5L256.8,275L256.8,274.3L256.9,273.5L256.9,273.4L251.5,272.8L251.4,272.8L250.9,272.7L250.9,272.4L249.8,272.3L249.5,272.3L248.7,272.1L248.2,272L248,272L245.8,271.2L245.4,271L244.1,270.5L243.9,270.5L243.9,270.8L242.6,270.4L240,269.5L239.5,269.3L239.5,269.5L238.9,269.3L239.5,269.5L239.5,269.3L240,269.5L242.6,270.4L243.9,270.8L243.9,270.5L244.1,270.5L245.4,271L245.8,271.2L248,272L248.2,272L248.7,272.1L249.5,272.3L249.8,272.3L250.9,272.4L250.9,272.7L251.4,272.8L251.5,272.8L256.9,273.4L257.9,273.4L257.9,273.6L258.4,273.6L258.7,273.7L258.6,274.5L258.4,275.3L258.4,275.6L258.4,275.9L258.6,276.2L258.8,276.4L259,276.5L259.3,276.6L262.6,277.2L263,277.3L263.4,277.5L263.5,277.6L263.7,277.7L263.8,277.8L263.9,278L263.9,278.8L262.4,285.1L268.7,287.3L275.7,289.4L274.4,297.6L273.8,301.3L273.7,302.8L274,303.5L275.3,304.2L279.8,305.6L278.1,312.6L278.1,312.6L278.1,312.6L278.2,312.7L278.2,312.7L278.3,312.8L278.3,312.9L278.4,313L278.4,313.1L278.5,313.1L278.7,313.1L278.8,313.1L278.9,313.2L279.1,313.2L279.2,313.3L283,315.8L284.4,316.6L284.9,317L285.4,317.2L285.7,317.4L286.1,317.5L286.4,317.5L286.8,317.6L287.1,317.5L287.5,317.5L287.8,317.3L290.9,319.1L290.7,319.5L292.1,320.4L292.7,320.8L294.8,321.9L298.6,324.1L300.6,325.2L302.5,326.3L303,326.5L303.9,327.1L305,327.7L305.9,328.2L306.6,328.5L307.1,328.8L313.2,332.1L316.7,334L316.9,333.5L320.2,335.2L324.1,334.4L324.9,334.3L325.9,334.1L326.3,334L326.8,333.8L328.1,333.6L328.7,333.4L328.9,333.4L329.4,333.3L329.9,333.2L330.3,333.1L330.7,333L331.1,333L331.5,332.9L331.8,332.8L332.9,332.6L333.8,332.4L334.3,332.4L334.5,333.2L334.5,333.5L334.9,334.9L335.1,334.9L336.4,334.6L337.1,334.4L337.2,334.8L337.4,334.8L337.5,334.8L337.7,334.8L337.9,334.7L338.2,334.6L338.3,334.5L338.4,334.4L338.5,334.4L338.7,334.4L338.8,334.3L338.9,334.3L342.6,333.4L343.8,333.2L344.3,333" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"></path>
+<path d="M37.9,220.5L39,221.2L43.4,223.8L44.4,223.6L45.9,220.9L47.2,218.7L48.4,218.4L51,219.8L53,216.3L55.6,215L57.3,214.3L57.5,214.3L57.6,213.8L57.6,213.5L59,213.8L60.2,214.1L62.5,214.7L62.8,214.7L69.8,216.4L74.5,217.4L78.9,218.5L79.8,218.3L80.9,218.1L88.7,214.2L92.7,212.2L96.4,210.3L101.6,208L108.4,205.8L109.8,205.3L111,204.6L114.6,202.7L115.1,202.5L118.5,200.9L119.2,200.5L119.5,200.4L121.8,198.6L123.1,197.7L123.4,198L123.8,198.5L124.5,199.1L125,199L125.3,199L125.5,199L125.5,198.5L125.5,198.1L125.7,197.6L125.8,197.4L126,197L126.3,196.7L126.4,196.5L127,195.9L128.5,194.6L129.5,193.7L130.4,193.2L131.2,193L131.7,193L132.1,193.1L132.4,193.2L132.6,193.3L132.9,193.5L133.1,193.7L134.8,195.6L135.3,195.1L135.8,194.7L136.1,195.2L136.5,195.7L137.1,196.4L137.4,196.8L137.8,197.2L138.1,197.5L138.4,197.8L138.8,198.1L139.1,198.3L139.5,198.5L139.8,198.7L140.2,198.9L140.5,199L140.8,199.1L141.3,199.2L142.7,199.5L143,199.5L143.3,199.5L143.5,199.5L143.7,199.5L143.9,199.4L144.2,199.3L144.5,199.1L145,198.8L145.5,198.5L146.4,197.8L145.6,196.9L144.7,195.8L144.7,195.8L145.6,196.9L146.4,197.8L147.1,197.3L147.5,197L147.8,196.7L148.1,197.1L148.4,197.4L148.6,197.6L148.6,197.6L148.6,197.7L148.6,197.7L148.6,197.8L148.7,197.8L148.7,197.9L148.7,198.3L148.7,198.7L149.1,198.7L149.6,198.7L149.9,198.8L150.3,198.8L150.8,199L151.3,199.2L151.6,199.4L151.9,199.7L152.1,199.9L152.4,200.1L152.7,200.5L152.8,200.8L153,201.1L153.4,201.7L153.7,202.5L154.1,203.1L154.3,203.5L154.6,204.3L157,209.7L157.5,209.5L158.2,209.1L158.8,208.8L159.1,209.5L159.4,209.7L159.5,209.8L159.7,209.9L160.1,210.2L160,210.4L160,210.8L160.1,211.2L160.6,212.5L161.5,214L161.8,214.6L162.1,214.9L162.4,215.2L162.9,215.5L163.4,215.6L163.4,216.1L163.2,216.8L163.3,217L164,218L167.2,221.6L168.1,222.6L168.4,222.6L168.8,222.7L169.3,222.8L169.4,223.2L169.7,223.5L170.6,224.7L171.5,225.8L174.7,229.3L176.4,230.7L176.6,231L177.2,231.4L178.8,232.8L179.5,233.4L181.5,235L181.2,235.4L182.4,236.5L186.1,239.2L186.6,238.4L189.8,233.5L195.7,237.8L204.4,243.4L212.4,248.8L219,253.2L215.5,258.4L219.7,261.2L219.4,261.7L223.9,264.8L224.7,265.6L225.5,266.4L225.9,267L226.1,267L226.3,266.9L226.6,267.1L226.9,267.2L227.2,267.4L227.5,267.5L227.7,267.5L227.7,267.7L230,269.1L230.7,268.4L235.8,270.9L239.1,272.3L243.9,274L247.7,275.4L248.2,275.5L248.5,274.7L252.4,275.6L253.6,275.6L254.2,275.7L255.2,275.7L255.7,275.7L256.1,275.5L256.8,275L256.8,274.3L256.9,273.5L256.9,273.4L251.5,272.8L251.4,272.8L250.9,272.7L250.9,272.4L249.8,272.3L249.5,272.3L248.7,272.1L248.2,272L248,272L245.8,271.2L245.4,271L244.1,270.5L243.9,270.5L243.9,270.8L242.6,270.4L240,269.5L239.5,269.3L239.5,269.5L238.9,269.3L239.5,269.5L239.5,269.3L240,269.5L242.6,270.4L243.9,270.8L243.9,270.5L244.1,270.5L245.4,271L245.8,271.2L248,272L248.2,272L248.7,272.1L249.5,272.3L249.8,272.3L250.9,272.4L250.9,272.7L251.4,272.8L251.5,272.8L256.9,273.4L257.9,273.4L257.9,273.6L258.4,273.6L258.7,273.7L258.6,274.5L258.4,275.3L258.4,275.6L258.4,275.9L258.6,276.2L258.8,276.4L259,276.5L259.3,276.6L262.6,277.2L263,277.3L263.4,277.5L263.5,277.6L263.7,277.7L263.8,277.8L263.9,278L263.9,278.8L262.4,285.1L268.7,287.3L275.7,289.4L274.4,297.6L273.8,301.3L273.7,302.8L274,303.5L275.3,304.2L279.8,305.6L278.1,312.6L278.1,312.6L278.1,312.6L278.2,312.7L278.2,312.7L278.3,312.8L278.3,312.9L278.4,313L278.4,313.1L278.5,313.1L278.7,313.1L278.8,313.1L278.9,313.2L279.1,313.2L279.2,313.3L283,315.8L284.4,316.6L284.9,317L285.4,317.2L285.7,317.4L286.1,317.5L286.4,317.5L286.8,317.6L287.1,317.5L287.5,317.5L287.8,317.3L290.9,319.1L290.7,319.5L292.1,320.4L292.7,320.8L294.8,321.9L298.6,324.1L300.6,325.2L302.5,326.3L303,326.5L303.9,327.1L305,327.7L305.9,328.2L306.6,328.5L307.1,328.8L313.2,332.1L316.7,334L316.9,333.5L320.2,335.2L324.1,334.4L324.9,334.3L325.9,334.1L326.3,334L326.8,333.8L328.1,333.6L328.7,333.4L328.9,333.4L329.4,333.3L329.9,333.2L330.3,333.1L330.7,333L331.1,333L331.5,332.9L331.8,332.8L332.9,332.6L333.8,332.4L334.3,332.4L334.5,333.2L334.5,333.5L334.9,334.9L335.1,334.9L336.4,334.6L337.1,334.4L337.2,334.8L337.4,334.8L337.5,334.8L337.7,334.8L337.9,334.7L338.2,334.6L338.3,334.5L338.4,334.4L338.5,334.4L338.7,334.4L338.8,334.3L338.9,334.3L342.6,333.4L343.8,333.2L344.3,333" fill="none" stroke="#b45309" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+<circle cx="143.8" cy="194.7" r="5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<circle cx="238.6" cy="270.1" r="5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<circle cx="344.8" cy="335.4" r="5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<circle cx="38.3" cy="219.8" r="7.5" fill="#fff" stroke="#1b1f24" stroke-width="3"></circle>
+<path d="M238.6 248l9 15h-18z" fill="#b54708" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"></path>
+<path d="M58.1,246.9L38.3,219.8" fill="none" stroke="#1a73e8" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 5"></path>
+<circle cx="58.1" cy="246.9" r="7" fill="#1a73e8" stroke="#fff" stroke-width="3"></circle>
+<g transform="translate(219 253)"><rect x="-12" y="-12" width="24" height="24" rx="6" fill="#fff" stroke="#b45309" stroke-width="2" stroke-dasharray="4 3"></rect><svg x="-8" y="-8" width="16" height="16" viewBox="0 0 24 24" class="pi" style="stroke: #b45309;"><use href="#i-bus"></use></svg></g>
+<g transform="translate(288 314)"><rect x="-13" y="-13" width="26" height="26" rx="7" fill="#b45309" stroke="#fff" stroke-width="2.5"></rect><svg x="-8" y="-8" width="16" height="16" viewBox="0 0 24 24" class="pi"><use href="#i-bus"></use></svg></g>
+<g transform="translate(24 196)"><rect x="-13" y="-13" width="26" height="26" rx="7" fill="#b45309" stroke="#fff" stroke-width="2.5"></rect><svg x="-8" y="-8" width="16" height="16" viewBox="0 0 24 24" class="pi"><use href="#i-bus"></use></svg></g>
+<g font-family="Red Hat Text, sans-serif" font-weight="700" font-size="12" stroke="#fff" stroke-width="3.5" paint-order="stroke" fill="#1b1f24">
+<text x="42" y="200">3 dk</text>
+<text x="150" y="186">Söğütlüçeşme</text>
+<text x="252" y="264">Kızıltoprak</text>
+<text x="376" y="320" text-anchor="end">Göztepe</text>
+</g>
+</svg>
+<div style="position: absolute; left: 12px; right: 12px; top: 12px; display: flex; gap: 8px; align-items: center;">
+<button aria-label="Geri" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); display: flex; align-items: center; justify-content: center;"><svg class="ic" aria-hidden="true"><use href="#i-back"></use></svg></button>
+<div style="height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 8px; background: #fff; border-radius: 22px; box-shadow: 0 1px 4px rgba(0,0,0,.2); font-weight: 700; font-size: 15px;"><span class="bd" style="background: #b45309;">GZ1</span>Kadıköy – Göztepe</div>
+</div>
+<div style="position: absolute; left: 8px; top: 224px; font-size: 10px; padding: 1px 4px; background: rgba(255,255,255,.75); color: #374151;">© OpenStreetMap · Örnek veri</div>
+</div>
+
+<main style="position: absolute; left: 0; right: 0; top: 242px; bottom: 64px; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -2px 10px rgba(27,31,36,.12); padding: 12px 16px 0;">
+<div style="display: flex; align-items: baseline; gap: 10px;">
+<span class="live n" style="font-family: 'Red Hat Display', sans-serif; font-size: 40px; font-weight: 700; line-height: 1;">3 dk</span>
+<span style="font-size: 15px; font-weight: 500;">Rıhtım'a, Göztepe yönü</span>
+</div>
+<div style="display: flex; gap: 12px; margin-top: 4px; align-items: center;">
+<span class="st live"><svg class="ic" aria-hidden="true"><use href="#i-live"></use></svg>canlı · 20 sn önce</span>
+<span class="sch" style="font-size: 13px;">Her 8–12 dk</span>
+</div>
+<div style="font-size: 14px; margin-top: 8px; display: flex; align-items: center; gap: 8px;"><span style="width: 10px; height: 10px; border-radius: 5px; background: #1a73e8; flex: none;"></span><span>Durağa 4 dk'da varırsın. Bunu kaçırırsan <b class="n">08:56</b> <span class="sch">(tarife)</span>.</span></div>
+
+<div style="display: flex; gap: 10px; align-items: center; margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #fdf4ea; font-size: 14px; color: #7a3a06;">
+<svg class="ic" style="color: #b54708;" aria-hidden="true"><use href="#i-warn"></use></svg>
+<span>Kızıltoprak'ta yol çalışması: 5–10 dk gecikme.</span>
+</div>
+
+<!-- Dikey zaman -->
+<div class="n" style="display: grid; grid-template-columns: 52px 1fr 1fr; font-size: 12px; margin-top: 12px; padding-bottom: 4px; border-bottom: 1px solid #e3e6ea;">
+<span></span>
+<span class="st live" style="font-weight: 700; font-size: 12px;"><svg class="ic" aria-hidden="true"><use href="#i-live"></use></svg>34 KZ 1207</span>
+<span class="st sch" style="font-weight: 700; font-size: 12px;"><svg class="ic" aria-hidden="true"><use href="#i-clock"></use></svg>Sonraki · tarife</span>
+</div>
+<svg viewBox="0 0 358 300" width="358" height="300" role="img" aria-label="GZ1 zaman çizelgesi: 34 KZ 1207 Rıhtım 08:45, Söğütlüçeşme 08:51, Kızıltoprak 08:58, Göztepe 09:06. Sonraki otobüs Rıhtım 08:56." style="display: block;">
+<g stroke="#e3e6ea" stroke-width="1">
+<line x1="44" y1="37" x2="358" y2="37"></line><line x1="44" y1="87" x2="358" y2="87"></line><line x1="44" y1="137" x2="358" y2="137"></line><line x1="44" y1="187" x2="358" y2="187"></line><line x1="44" y1="237" x2="358" y2="237"></line><line x1="44" y1="287" x2="358" y2="287"></line>
+</g>
+<g class="tx" font-size="11" fill="#5b636e" text-anchor="end">
+<text x="38" y="41">08:45</text><text x="38" y="91">08:50</text><text x="38" y="141">08:55</text><text x="38" y="191">09:00</text><text x="38" y="241">09:05</text><text x="38" y="291">09:10</text>
+</g>
+<line x1="0" y1="7" x2="358" y2="7" stroke="#d63c2f" stroke-width="2"></line>
+<text class="tx" x="38" y="11" font-size="11" font-weight="700" fill="#d63c2f" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">şimdi</text>
+<rect x="56" y="167" width="12" height="100" rx="3" fill="#fbe3c7"></rect>
+<line x1="62" y1="7" x2="62" y2="247" stroke="#b45309" stroke-width="4" stroke-linecap="round"></line>
+<line x1="214" y1="117" x2="214" y2="300" stroke="#b45309" stroke-width="3" stroke-dasharray="5 4"></line>
+<g transform="translate(62 7)"><rect x="-11" y="-11" width="22" height="22" rx="6" fill="#b45309" stroke="#fff" stroke-width="2"></rect><svg x="-7" y="-7" width="14" height="14" viewBox="0 0 24 24" class="pi"><use href="#i-bus"></use></svg></g>
+<circle cx="62" cy="37" r="7" fill="#fff" stroke="#1b1f24" stroke-width="3"></circle>
+<circle cx="62" cy="97" r="5.5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<circle cx="62" cy="167" r="5.5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<circle cx="62" cy="247" r="5.5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<circle cx="62" cy="47" r="5" fill="#1a73e8" stroke="#fff" stroke-width="2"></circle>
+<g class="tx" font-size="13" fill="#1b1f24">
+<text x="78" y="41" font-weight="700">Rıhtım <tspan fill="#13804c">08:45</tspan></text>
+<text x="78" y="57" font-size="11" fill="#1a73e8" font-weight="700">sen 08:46</text>
+<text x="78" y="101">Söğütlüçeşme <tspan fill="#5b636e">08:51</tspan></text>
+<text x="78" y="171">Kızıltoprak <tspan fill="#5b636e">08:58</tspan></text>
+<text x="78" y="187" font-size="11" fill="#7a3a06">+5–10 dk gecikme</text>
+<text x="78" y="251">Göztepe <tspan fill="#5b636e">09:06+</tspan></text>
+</g>
+<g transform="translate(214 117)"><rect x="-11" y="-11" width="22" height="22" rx="6" fill="#fff" stroke="#b45309" stroke-width="2" stroke-dasharray="4 3"></rect><svg x="-7" y="-7" width="14" height="14" viewBox="0 0 24 24" class="pi" style="stroke: #b45309;"><use href="#i-bus"></use></svg></g>
+<circle cx="214" cy="147" r="7" fill="#fff" stroke="#1b1f24" stroke-width="3"></circle>
+<circle cx="214" cy="207" r="5.5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<circle cx="214" cy="277" r="5.5" fill="#fff" stroke="#b45309" stroke-width="3"></circle>
+<g class="tx" font-size="13" fill="#1b1f24">
+<text x="230" y="121" font-size="11" fill="#5b636e">Kadıköy 08:53</text>
+<text x="230" y="151" font-weight="700">Rıhtım 08:56</text>
+<text x="230" y="211">Söğütlüçeşme 09:02</text>
+<text x="230" y="281">Kızıltoprak 09:09</text>
+</g>
+</svg>
+<div class="sch" style="display: flex; gap: 14px; font-size: 11px; margin-top: 6px; border-top: 1px solid #e3e6ea; padding-top: 8px;"><span>Düz çizgi: canlı</span><span>Kesik çizgi: tarife</span><span>Turuncu bant: gecikme</span></div>
+</main>
+
+<nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; background: #fff; border-top: 1px solid #e4e5e9;" aria-label="Ana menü">
+<button class="tab"><svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg>Yakınımda</button>
+<button class="tab"><svg class="ic" aria-hidden="true"><use href="#i-route"></use></svg>Rota</button>
+<button class="tab on" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-lines"></use></svg>Hatlar</button>
+<button class="tab"><span style="position: relative; display: inline-flex;"><svg class="ic" aria-hidden="true"><use href="#i-warn"></use></svg><span style="position: absolute; right: -10px; top: -6px; min-width: 16px; height: 16px; border-radius: 8px; background: #b42318; color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;">2</span></span>Kesinti</button>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

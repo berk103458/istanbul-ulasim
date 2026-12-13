@@ -1,4 +1,4 @@
-import { API } from "../core/api.js";
+import { API, normalizeIettKonum } from "../core/api.js";
 import { nextLivePollDelayMs, runLimited } from "../core/liveError.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { parseIettGpsTimestamp } from "../engines/etaEngine.js";
@@ -147,6 +147,7 @@ export function createLiveUpdates(S, mc, {
     pollTimer = null;
     if (pollRunning) return;
     pollRunning = true;
+    syncStream();
     try {
       const succeeded = await refreshLiveVehicles();
       if (succeeded === false) pollFailures++;
@@ -201,23 +202,45 @@ export function createLiveUpdates(S, mc, {
     }, 60e3);
   }
 
+  let streamOff = null;
+  let streamKey = null;
+  const streamKeyNow = () => [...S.aktifHatlar].sort().join(",") + "|" + Boolean(S.trafik);
+
+  // The proxy stream is subscribed per line: reconnect (closing the old one) when the set changes.
   function connectStream() {
-    if (typeof DataProvider?.connectStream === "function") {
-      DataProvider.connectStream({
-        onVehicles: (payload) => {
-          if (payload?.hat && Array.isArray(payload.vehicles) && S.aktifHatlar.has(payload.hat)) {
-            if (mc.konumIsle(payload.hat, payload.vehicles)) {
-              mc.aracCiz(payload.hat);
-              panelYenile();
-            }
+    if (typeof DataProvider?.connectStream !== "function") return;
+    streamOff?.();
+    streamKey = streamKeyNow();
+    const off = DataProvider.connectStream({
+      lines: [...S.aktifHatlar],
+      traffic: Boolean(S.trafik),
+      onVehicles: (data) => {
+        let changed = false;
+        for (const [hat, rows] of Object.entries(data?.lines || {})) {
+          if (!S.aktifHatlar.has(hat) || !Array.isArray(rows)) continue;
+          if (mc.konumIsle(hat, normalizeIettKonum(rows, hat))) {
+            mc.aracCiz(hat);
+            changed = true;
           }
-        },
-        onTraffic: () => {
-          if (S.trafik) mc.trafikYukle(true);
-        },
-      });
-    }
+        }
+        if (changed) panelYenile();
+      },
+      onTraffic: () => {
+        if (S.trafik) mc.trafikYukle(true);
+      },
+    });
+    streamOff = typeof off === "function" ? off : null;
   }
 
-  return { panelYenile, startTimers, connectStream, refreshLiveVehicles, pollNow };
+  function syncStream() {
+    if (streamKey != null && streamKey !== streamKeyNow()) connectStream();
+  }
+
+  function disconnectStream() {
+    streamOff?.();
+    streamOff = null;
+    streamKey = null;
+  }
+
+  return { panelYenile, startTimers, connectStream, disconnectStream, refreshLiveVehicles, pollNow };
 }

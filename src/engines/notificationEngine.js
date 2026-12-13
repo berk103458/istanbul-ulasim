@@ -4,7 +4,7 @@
  * - Favorite line disruption alerts
  * - Web Notification API + `#toastKutu` in-app toast banner
  */
-import { STALE_GPS_SEC } from "./etaEngine.js";
+import { CLOCK_SKEW_MS, STALE_GPS_SEC } from "./etaEngine.js";
 
 export const NotificationEngine = (() => {
   const watches = new Map();
@@ -116,7 +116,7 @@ export const NotificationEngine = (() => {
     for (const eta of etas) {
       if (!Number.isFinite(eta?.dakika) || eta.dakika < 0 || eta.dakika > watch.thresholdMin) continue;
       if (watch.durakKod) {
-        if (!Number.isFinite(eta.gpsMs) || eta.gpsMs <= 0 || eta.gpsMs > now ||
+        if (!Number.isFinite(eta.gpsMs) || eta.gpsMs <= 0 || eta.gpsMs > now + CLOCK_SKEW_MS ||
             Math.round((now - eta.gpsMs) / 1000) > STALE_GPS_SEC) continue;
         if (eta.durumKod !== "ON_TIME" && eta.durumKod !== "DELAYED") continue;
         if (!Number.isFinite(eta.saniye) || eta.saniye < 0 || eta.saniye > watch.thresholdMin * 60) continue;

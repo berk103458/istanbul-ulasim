@@ -7,10 +7,20 @@
  */
 import { hizmetGunu } from "./time.js";
 
+const ISTANBUL_HHMM = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
 /** "Kayit Saati: 16:07", "16:07" ya da ISO zaman damgası → "HH:MM"; okunamazsa null. */
 export function parseNoticeTime(value) {
   const text = String(value ?? "").trim();
   if (!text) return null;
+  // Bölge bilgisi taşıyan ISO zaman ("…Z", "…+00:00") İstanbul saatine çevrilir; bölgesiz ISO
+  // zaten yerel duvar saatidir ve olduğu gibi okunur.
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)) {
+    const ms = Date.parse(text);
+    if (Number.isFinite(ms)) return ISTANBUL_HHMM.format(new Date(ms));
+  }
   const iso = /^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})/.exec(text);
   const m = iso || /(?:^|\D)(\d{1,2})[:.](\d{2})(?!\d)/.exec(text);
   if (!m) return null;

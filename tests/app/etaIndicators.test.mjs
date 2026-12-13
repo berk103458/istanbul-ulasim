@@ -73,7 +73,9 @@ describe("etaIndicators — GPS zamanı & yaş hesaplama", () => {
     assert.equal(parseGpsAgeSec("2026-11-26 11:55:00", now), 300);
     assert.equal(parseGpsAgeSec("11:59:30", now), 30);
     assert.equal(parseGpsAgeSec("23:59:45", Date.parse("2026-11-26T21:00:00Z")), 15);
-    assert.equal(parseGpsAgeSec("12:00:01", now), null);
+    // A fix up to 2 min ahead is device clock skew and counts as age 0; further ahead is invalid.
+    assert.equal(parseGpsAgeSec("12:00:01", now), 0);
+    assert.equal(parseGpsAgeSec("12:02:01", now), null);
     assert.equal(parseGpsAgeSec("2026-02-30 11:55:00", now), null);
     assert.equal(parseGpsTimestampMs("", now), null);
     assert.equal(parseGpsTimestampMs(null, now), null);

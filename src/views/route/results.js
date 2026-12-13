@@ -1,16 +1,16 @@
 /**
- * Rota sonuçları: sıralama/filtre ölçütleri, kart tipi çipleri, karşılaştırma şeridi,
- * sonuç kartları (bacak zinciri, süre şeridi, ücret özeti) ve boş sonuç durumu.
+ * Rota sonuçları: seçili rotanın büyük cevabı ("08:43'te çık · varış 09:28"), sıralama ve kart
+ * tipi çipleri, gerçek veriden etiketlenen seçenekler (süre, bacak zinciri, varış), tek birincil
+ * "Başla" düğmesi ve boş sonuç durumu.
  */
 import { Plan } from "../../core/router.js";
 import { iconSvg } from "../../ui/icons.js";
-import { t } from "../../i18n/index.js";
+import { getLang, t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
-import { emptyState, statusPill } from "../../ui/components/index.js";
+import { emptyState } from "../../ui/components/index.js";
 import { metre, saat } from "../../ui/format.js";
-import { safeColor } from "../a11y.js";
 import { renderCardTypeSelectorHTML, renderFareSummaryInlineHTML, renderFareTotalBadgeHTML } from "./fare.js";
-import { accessibilityHTML, zincirHTML, zincirMetni } from "./shared.js";
+import { accessibilityHTML, cikisAni, fIkon, saatEki, yolculukDk, zincirHTML, zincirMetni } from "./shared.js";
 
 export function createRouteResults({ S, mc, routeFare }) {
   function filtreleSirala(sonuclar, filtre) {
@@ -47,67 +47,131 @@ export function createRouteResults({ S, mc, routeFare }) {
     else if (filtre === "traffic_resilient") kopya.sort((a, b) => roadShare(a) - roadShare(b) || a.sure - b.sure);
     return kopya.concat(gecersiz);
   }
-  /** Bacakların süresiyle orantılı, hat/tür renkli şerit (yürüme kesik çizgili). */
-  function bacakSeridiHTML(r) {
-    const toplam = r.bacaklar.reduce((s, b) => s + Math.max(0, b.varis - b.kalkis), 0);
-    if (!toplam) return "";
-    const parcalar = r.bacaklar
-      .map((b) => {
-        const pay = Math.max(3, Math.round(((b.varis - b.kalkis) / toplam) * 100));
-        return b.tur === "yuru"
-          ? `<span class="rota-serit-yuru" style="--w:${pay}"></span>`
-          : `<span style="--w:${pay};--bg:${esc(safeColor(b.renk))}"></span>`;
-      })
-      .join("");
-    return `<div class="rota-serit" aria-hidden="true">${parcalar}</div>`;
+  /** Kalkış anı: ilk binişe yürüme süresi düşülür. Gece (ilk sefer 40 dk'dan uzak) ayrıca işaretlenir. */
+  function cikisBilgisi(r) {
+    const ilkBinis = r.bacaklar.find((b) => b.tur !== "yuru");
+    const cikis = cikisAni(r);
+    const gece = Boolean(ilkBinis) && cikis - r.kalkis > 40;
+    return { ilkBinis, cikis, gece, yolculuk: r.varis - (gece ? cikis : r.kalkis) };
   }
 
-  function rotaKart(r, i) {
+  /**
+   * Seçenek etiketleri gerçek sonuçlardan türetilir: en kısa süre "En hızlı", en az aktarma
+   * (en hızlıdan azsa) "En az aktarma", vapur bacağı olan en hızlı seçenek "Vapurla".
+   * Tek seçenek varsa etiket yoktur.
+   */
+  function secenekEtiketleri(gecerliler) {
+    const etiket = new Map();
+    if (gecerliler.length < 2) return etiket;
+    const ekle = (r, k) => etiket.set(r, [...(etiket.get(r) || []), k]);
+    const enKisa = (liste, deger) => liste.reduce((a, b) => (deger(b) < deger(a) ? b : a));
+    const hizli = enKisa(gecerliler, (r) => r.sure);
+    ekle(hizli, "fastest");
+    const azAktarma = enKisa(gecerliler, (r) => (r.aktarma || 0) * 1e4 + r.sure);
+    if ((azAktarma.aktarma || 0) < (hizli.aktarma || 0)) ekle(azAktarma, "fewestTransfers");
+    const vapurlu = gecerliler.filter((r) => r.bacaklar.some((b) => b.tur === "vapur"));
+    if (vapurlu.length && vapurlu.length < gecerliler.length) ekle(enKisa(vapurlu, (r) => r.sure), "ferry");
+    return etiket;
+  }
+
+  /** Seçeneğin üst satırı: ilk binişin saati, hattı ve kaynağı (canlı / tarife). */
+  function ilkBinisMetaHTML(b) {
+    if (!b || !Number.isFinite(b.kalkis)) return "";
+    const ad = b.tur === "vapur" ? t("nav.vapur") : [b.hat, ...(b.ekHat || [])].filter(Boolean).join(" / ");
+    const metin = `${saat(b.kalkis)}${ad ? ` ${ad}` : ""}`;
+    return b.kaynak === "canlı"
+      ? `<span class="f-durum canli-durum">${fIkon("canli", 14)}${esc(metin)}</span>`
+      : `<span class="f-durum">${fIkon("saat", 14)}${esc(metin)}</span>`;
+  }
+
+  function rotaKart(r, i, etiketler = []) {
     if (r.gecersiz) {
       return `
-        <div class="u-o-55 kart">
+        <div class="u-o-55 kart rota-secenek">
           <div class="bas"><span class="sure tarife">${esc(t("route.noService"))}</span>${zincirHTML(r)}</div>
           <div class="alt">${esc(r.gecersiz)}</div>
         </div>`;
     }
-    const ilkBinis = r.bacaklar.find((b) => b.tur !== "yuru");
-    const ilkYuru = r.bacaklar[0]?.tur === "yuru" ? r.bacaklar[0].varis - r.bacaklar[0].kalkis : 0;
-    const cikis = ilkBinis ? ilkBinis.kalkis - ilkYuru : r.kalkis;
-    const gece = ilkBinis && cikis - r.kalkis > 40;
-    const yolculuk = r.varis - (gece ? cikis : r.kalkis);
-    const ilkB = r.bacaklar.find((x) => x.tur !== "yuru");
+    const { ilkBinis, cikis, gece, yolculuk } = cikisBilgisi(r);
     const fare = routeFare(r);
     const minUnit = esc(t("unit.minShort"));
     const canli = r.canli
-      ? `<div class="alt">${ilkB?.kaynak === "canlı" ? `<span class="canli">${esc(t("common.live"))}</span>` : iconSvg("clock", 13)} ${esc(r.canli)}</div>`
+      ? `<div class="alt">${ilkBinis?.kaynak === "canlı" ? `<span class="canli">${esc(t("common.live"))}</span>` : iconSvg("clock", 13)} ${esc(r.canli)}</div>`
       : "";
 
-    const enIyi = i === 0;
-    const sureMetni = gece ? saat(cikis) : `${Math.round(r.sure)} ${minUnit}`;
+    const secili = i === 0;
+    const sureMetni = gece ? saat(cikis) : `${yolculukDk(r)} ${minUnit}`;
+    const sureHTML = gece ? saat(cikis) : `${yolculukDk(r)} <small>${minUnit}</small>`;
+    const etiketHTML = etiketler.length
+      ? `<b class="rota-etiket">${etiketler.map((k) => esc(t(`route.label.${k}`))).join(" · ")}</b>`
+      : "";
+    const meta = ilkBinisMetaHTML(ilkBinis);
+    // Yalnız yürüyüş: "aktarmasız" rozeti ve 0 ₺ ücret anlamsız.
+    const yalnizYuru = !ilkBinis;
+    const aktarmaHTML = yalnizYuru
+      ? `<b class="u-text-ok">${esc(t("route.walkOnly"))}</b>`
+      : r.aktarma
+      ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma }))
+      : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`;
     return `
-      <div class="kart tik${enIyi ? " rota-kart-oneri" : ""}" data-rota="${i}">
-        ${enIyi ? `<div class="rota-oneri-etiket">${statusPill({ kind: "bilgi", text: t("route.recommended") })}</div>` : ""}
-        <div class="u-justify-between bas rota-kart-bas">
-          <span class="u-grow u-min-w-0">${zincirHTML(r)}</span>
+      <div class="kart tik rota-secenek${secili ? " secili" : ""}" data-rota="${i}">
+        ${etiketHTML || meta ? `<div class="rota-secenek-ust">${etiketHTML}${meta}</div>` : ""}
+        <div class="rota-kart-bas">
           <button type="button" class="kart-dugme rota-kart-ac" data-kart-ac="${i}" aria-label="${esc(t("route.cardOpenAria", { chain: zincirMetni(r), dur: sureMetni }))}" aria-describedby="rotaOzet${i}">
-            <span class="sure ${i === 0 && !gece ? "yakin" : ""}">${sureMetni}</span>
+            <span class="sure${secili && !gece ? " yakin" : ""}">${sureHTML}</span>
           </button>
+          <span class="rota-kart-zincir">${zincirHTML(r, { kompakt: true })}</span>
+          <time class="rota-kart-varis">${saat(r.varis)}</time>
         </div>
         <div class="alt" id="rotaOzet${i}">
-          ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : `${saat(r.kalkis)} → `}
-          <b class="u-ink">${saat(r.varis)}</b> ${esc(t("route.arrival"))} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))} · ${r.aktarma ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma })) : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`}
+          ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : ""}${aktarmaHTML} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))}
         </div>
-        ${bacakSeridiHTML(r)}
-        ${S.ucretOzetiGizli ? renderFareTotalBadgeHTML(fare) : renderFareSummaryInlineHTML(fare)}
+        ${yalnizYuru ? "" : S.ucretOzetiGizli ? renderFareTotalBadgeHTML(fare) : renderFareSummaryInlineHTML(fare)}
         ${accessibilityHTML(r, true)}
         ${canli}
       </div>`;
   }
 
-  /** Rota bul düğmesi, durum satırı, sıralama ve kart tipi çipleri, karşılaştırma şeridi ve sonuç kartları. */
+  /** Çeviri metnindeki {time} yer tutucusunu iri saatle değiştirir; çevresindeki sözcükler küçük kalır. */
+  function zamanliMetin(key, zaman, vars) {
+    return t(key, vars)
+      .split("{time}")
+      .map((parca) => (parca.trim() ? `<span>${esc(parca)}</span>` : esc(parca)))
+      .join(`<strong>${esc(zaman)}</strong>`);
+  }
+
+  /** Seçili seçeneğin büyük cevabı: "08:43'te çık · varış 09:28" ve ilk binişin durumu. */
+  function cevapHTML(r) {
+    const { ilkBinis, cikis } = cikisBilgisi(r);
+    const cikisSaat = saat(cikis);
+    const ek = getLang() === "tr" ? saatEki(cikisSaat) : "";
+    const minUnit = t("unit.minShort");
+    const ozet = [
+      ilkBinisMetaHTML(ilkBinis),
+      esc(`${yolculukDk(r)} ${minUnit}`),
+      !ilkBinis
+        ? esc(t("route.walkOnly"))
+        : r.aktarma
+        ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma }))
+        : esc(t("route.direct")),
+      r.yurumeM ? esc(t("route.walkM", { m: metre(r.yurumeM) })) : "",
+    ].filter(Boolean);
+    return `
+      <div class="rota-cevap">
+        <p class="rota-cevap-satir">
+          <span class="rota-cevap-cikis">${zamanliMetin("route.answerLeave", cikisSaat, { ek })}</span>
+          <span class="rota-cevap-varis">${zamanliMetin("route.answerArrive", saat(r.varis))}</span>
+        </p>
+        <p class="rota-cevap-ozet">${ozet.join('<span aria-hidden="true"> · </span>')}</p>
+      </div>`;
+  }
+
+  /** Rota bul düğmesi, sıralama ve kart tipi çipleri, seçili rotanın cevabı, etiketli seçenekler ve Başla. */
   function resultsHTML() {
     const R = S.rota;
-    let html = `<button type="button" class="u-w-full u-mb-10 btn birincil" data-rotabul>${iconSvg("rota", 18)} ${esc(t("route.findBtn"))}</button>`;
+    const sonucVar = Boolean(R.sonuclar?.some((x) => !x.gecersiz));
+    // Tek birincil düğme kuralı: sonuç varken birincil eylem alttaki "Başla"dır.
+    let html = `<button type="button" class="u-w-full u-mb-10 btn${sonucVar ? " rota-yeniden" : " birincil"}" data-rotabul>${iconSvg(sonucVar ? "refresh" : "rota", 18)} ${esc(t("route.findBtn"))}</button>`;
     if (R.durum) html += `<div class="u-mb-8 alt">${esc(R.durum)}</div>`;
     if (R.sonuclar) {
       const filtre = R.filtre || "onerilen";
@@ -120,6 +184,22 @@ export function createRouteResults({ S, mc, routeFare }) {
         "cheapest",
         "traffic_resilient",
       ];
+      const sirali = filtreleSirala(R.sonuclar, filtre);
+      R.gosterilenSonuclar = sirali;
+      const gecerliler = sirali.filter((x) => !x.gecersiz);
+
+      if (gecerliler.length && !sirali[0].gecersiz) html += cevapHTML(sirali[0]);
+
+      if (!sirali.length) {
+        html += `${emptyState({ message: t("route.noResults") })}`;
+      } else {
+        const etiketler = secenekEtiketleri(gecerliler);
+        html += `<div class="liste rota-secenekler">${sirali.map((r, i) => rotaKart(r, i, etiketler.get(r))).join("")}</div>`;
+        if (!sirali[0].gecersiz) {
+          html += `<div class="rota-basla-alan"><button type="button" class="btn birincil rota-basla" data-rota-basla="0">${fIkon("basla", 18)} ${esc(t("route.startBtn"))}</button></div>`;
+        }
+      }
+      // Sıralama, kart tipi ve karşılaştırma seçeneklerin altında: önce cevap ve seçenekler okunur.
       html += `
           <div class="cip-satir" role="group" aria-label="${esc(t("route.sortAria"))}">
             ${criteriaKeys
@@ -132,12 +212,8 @@ export function createRouteResults({ S, mc, routeFare }) {
 
       if (!S.ucretOzetiGizli) html += renderCardTypeSelectorHTML(S.kartTipi);
 
-      const sirali = filtreleSirala(R.sonuclar, filtre);
-      R.gosterilenSonuclar = sirali;
-
-      const gecerliler = sirali.filter((x) => !x.gecersiz);
       if (gecerliler.length > 1) {
-        const minDk = Math.round(Math.min(...gecerliler.map((x) => x.sure)));
+        const minDk = Math.min(...gecerliler.map((x) => yolculukDk(x)));
         const minTr = Math.min(...gecerliler.map((x) => x.aktarma || 0));
         const verifiedFares = gecerliler
           .map((x) => routeFare(x))
@@ -150,11 +226,6 @@ export function createRouteResults({ S, mc, routeFare }) {
         }
       }
 
-      if (!sirali.length) {
-        html += `${emptyState({ message: t("route.noResults") })}`;
-      } else {
-        html += `<div class="liste">${sirali.map((r, i) => rotaKart(r, i)).join("")}</div>`;
-      }
     }
     return html;
   }

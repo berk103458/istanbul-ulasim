@@ -1,0 +1,282 @@
+/* Final tasarım: route ekranı (design/konseptler/_kit/FINAL.md).
+   f-rota: büyük cevap, etiketli seçenekler, tek 48 px "Başla".
+   Rota detayı: saat sütunlu adım listesi (f-yolculuk / f-web). */
+@layer views {
+  /* ---------- Ortak: canlı / tarife durumu ---------- */
+  .f-durum {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    color: var(--soluk);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .f-durum.canli-durum,
+  .adim-alt.canli-durum {
+    color: var(--iyi);
+    font-weight: 500;
+  }
+
+  /* ---------- Sonuçlar: büyük cevap ---------- */
+  .rota-cevap {
+    margin: var(--sp-1) 0 var(--sp-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rota-cevap p { margin: 0; }
+
+  .rota-cevap-satir {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    flex-wrap: wrap;
+  }
+
+  .rota-cevap-cikis,
+  .rota-cevap-varis {
+    font-size: var(--fs-lg);
+    font-weight: 500;
+    color: var(--yazi);
+  }
+
+  .rota-cevap-cikis strong {
+    font-size: var(--fs-answer);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .rota-cevap-varis span { color: var(--soluk); font-size: var(--fs-md); }
+
+  .rota-cevap-varis strong {
+    font-size: var(--fs-2xl);
+    font-weight: 700;
+  }
+
+  .rota-cevap .rota-cevap-ozet {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 2px;
+    margin-top: var(--sp-1);
+    font-size: var(--fs-sm);
+    color: var(--soluk);
+  }
+
+  /* Rota bul sonuç varken ikincil kalır: birincil eylem alttaki "Başla". */
+  .btn.rota-yeniden {
+    min-height: var(--chip-h);
+    font-weight: 500;
+  }
+
+  /* ---------- Sonuçlar: seçenek satırları (kart değil, ince ayraç) ---------- */
+  .rota-secenekler {
+    gap: 0;
+    margin-bottom: var(--sp-3);
+  }
+
+  .rota-secenekler > .kart.rota-secenek {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px var(--sp-3);
+    border: 0;
+    border-bottom: 1px solid var(--cizgi);
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .rota-secenekler > .kart.rota-secenek.secili {
+    border-bottom-color: transparent;
+    border-radius: 12px;
+    background: var(--vurgu-yumusak);
+  }
+
+  .rota-secenekler > .kart.rota-secenek:last-child { border-bottom: 0; }
+
+  .rota-secenek-ust {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: 18px;
+    font-size: var(--fs-xs);
+  }
+
+  .rota-etiket {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--yazi);
+  }
+
+  .rota-secenek.secili .rota-etiket { color: var(--vurgu); }
+
+  .rota-secenek-ust .f-durum { font-size: var(--fs-xs); }
+
+  .rota-kart-bas {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--sp-3);
+    min-height: 40px;
+  }
+
+  .rota-kart-bas .rota-kart-ac { justify-self: start; }
+
+  .rota-secenek .rota-kart-ac .sure {
+    padding: 0;
+    background: transparent;
+    color: var(--yazi);
+    font-size: var(--fs-3xl);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .rota-secenek .rota-kart-ac .sure small {
+    margin-left: 1px;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  /* Kompakt zincir: ikonsuz hat rozetleri (yalnız kod), FINAL f-rota. */
+  :is(.zincir.kompakt, .adim-rozet) .rozet > svg { display: none; }
+
+  .rota-kart-zincir .zincir {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .rota-kart-varis {
+    min-width: var(--min-col);
+    text-align: end;
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--yazi);
+  }
+
+  .rota-secenek > .alt {
+    font-size: var(--fs-sm);
+    color: var(--soluk);
+  }
+
+  /* Hat rozetleri: 24 px, 4 px köşe, ok ile zincir. */
+  :is(.rota-secenek, .rota-adim, .route-result-summary) .rozet {
+    min-height: var(--badge-h);
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+  }
+
+  :is(.rota-secenek, .route-result-summary) .zincir .ok {
+    color: var(--soluk);
+    font-size: var(--fs-md);
+  }
+
+  /* ---------- Sonuçlar: tek birincil "Başla" ---------- */
+  .rota-basla-alan {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 var(--sp-4);
+  }
+
+  .btn.rota-basla {
+    min-width: 136px;
+    min-height: var(--btn-h);
+    padding: 0 var(--sp-6);
+    border-radius: calc(var(--btn-h) / 2);
+    font-size: var(--fs-row);
+    font-weight: 700;
+  }
+
+  /* ---------- Detay: özet ---------- */
+  .route-result-summary strong {
+    font-size: var(--fs-answer);
+    font-weight: 700;
+  }
+
+  .route-result-summary small {
+    font-size: var(--fs-md);
+    font-weight: 500;
+  }
+
+  /* ---------- Detay: saat sütunlu adım listesi ---------- */
+  .rota-adimlar {
+    display: flex;
+    flex-direction: column;
+    margin: 0 0 var(--sp-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  .rota-adim {
+    display: grid;
+    grid-template-columns: 48px 44px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--sp-2);
+    min-height: var(--row-2);
+    padding: var(--sp-2) 0;
+    border-top: 1px solid var(--cizgi);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rota-adim:first-child { border-top: 0; }
+
+  .adim-saat {
+    font-size: var(--fs-md);
+    font-weight: 700;
+    color: var(--yazi);
+  }
+
+  .adim-rozet {
+    display: inline-flex;
+    justify-content: flex-start;
+  }
+
+  .adim-yuru {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: var(--badge-h);
+    border-radius: 4px;
+    background: var(--kart-2);
+    color: var(--yazi);
+  }
+
+  .adim-govde {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .adim-bas {
+    font-size: var(--fs-row);
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--yazi);
+  }
+
+  .adim-alt {
+    font-size: var(--fs-sm);
+    line-height: 1.35;
+    color: var(--soluk);
+  }
+
+  :is(.adim-alt, .adim-bas) .durak-link { font: inherit; }
+
+  .adim-ara { margin-top: var(--sp-1); }
+
+  .adim-durum { justify-self: end; }
+
+  .rota-adim.varis .adim-bas { font-weight: 700; }
+}

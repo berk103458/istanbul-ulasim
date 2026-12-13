@@ -20,7 +20,8 @@ test("gruplanmış yakın durak satırından durak detayı açılır", async ({ 
   // The device stands on the Köyiçi stop: heading and grouped row come from the static network.
   await expect(page.locator(".current-stop-title")).toContainText("Köyiçi");
   const group = page.locator("details.durak-grup").first();
-  await expect(group.locator("summary .bas")).toHaveText("Köyiçi");
+  // Başlık durak adı + "10 m · 1 dk yürüme" mesafe satırını taşır.
+  await expect(group.locator("summary .bas")).toHaveText(/^Köyiçi/);
   await expect(group.locator("summary")).toContainText("4 durak");
   await expect(group).not.toHaveAttribute("open", "");
 

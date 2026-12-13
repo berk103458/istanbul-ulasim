@@ -334,13 +334,18 @@ describe("EtaEngine.predict — GPS tazeliği & durum kodları (zaman sabitlenmi
   test("eksik, geçersiz veya eski GPS canlı hız ve güven üretmez", (t) => {
     freezeTime(t, FIXED_MS);
     for (const zaman of [undefined, null, "", "garbage", "12:99", "24:00", "12:00:60",
-      "2026-02-30 12:00:00", "2026-11-26 12:00:01", "12:00:01", FIXED_MS + 5000,
+      "2026-02-30 12:00:00", "2026-11-26 12:02:01", "12:02:01", FIXED_MS + 121_000,
       "2026-11-26 11:55:59"]) {
       const r = EtaEngine.predict(STOPS, { ...STOPS[0], zaman, hiz: 25 }, 2, { observedSpeedKmH: 40 });
       assert.equal(r.sonGuncellemeSn, zaman === "2026-11-26 11:55:59" ? 241 : null, String(zaman));
       assert.equal(r.durumKod, "STALE");
       assert.equal(r.guven, "low");
       assert.equal(r.hizKmSa, 15);
+    }
+    // Up to 2 min ahead of the device clock is clock skew: accepted as "now", not rejected.
+    for (const zaman of ["2026-11-26 12:00:01", "12:00:01", FIXED_MS + 5000]) {
+      const r = EtaEngine.predict(STOPS, { ...STOPS[0], zaman }, 2);
+      assert.equal(r.sonGuncellemeSn, 0, String(zaman));
     }
   });
 

@@ -3,12 +3,20 @@
  * inceltir, tekilleştirip puanlar ve sonucu S.rota.sonuclar / S.rota.durum alanlarına yazar.
  * Arama sıra numarası (rotaNo) ve son arama seçenekleri (searchOptions) bu modülün durumudur.
  */
-import { Zaman } from "../../core/time.js";
+import { Zaman, hizmetGunu } from "../../core/time.js";
 import { API } from "../../core/api.js";
 import { Plan } from "../../core/router.js";
+import { Core } from "../../core/geo.js";
 import { t } from "../../i18n/index.js";
 import { RouteEngine } from "../../engines/routeEngine.js";
 import { hataMesaji } from "../../ui/format.js";
+import { withinBudget } from "../../core/budget.js";
+
+// Dış servis (Transitous) ve canlı inceltme sonucu bekletmez: kendi ağımız rota bulduysa en çok
+// bu kadar beklenir. Hiç aday yoksa Transitous tek kaynak olduğundan daha uzun beklenir.
+export const TRANSITOUS_BUTCE_MS = 5000;
+export const TRANSITOUS_TEK_KAYNAK_MS = 15000;
+export const CANLI_INCELTME_BUTCE_MS = 6000;
 
 const accessibilityRank = { verified: 0, unknown: 1, blocked: 2 };
 
@@ -46,9 +54,18 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
         b = { ...k, ad: t("route.myLocation") };
       }
 
+      if (Core.mesafe(a, b) < 60) {
+        R.sonuclar = [];
+        R.durum = t("route.samePlace");
+        callbacks.ciz();
+        return;
+      }
+
       const taban = R.zaman ? new Date(R.zaman) : new Date();
       const ileri = Boolean(R.zaman) && Math.abs(taban - Date.now()) > 20 * 60e3;
-      const tabanDk = taban.getHours() * 60 + taban.getMinutes() + (taban.getHours() < 4 ? 1440 : 0);
+      // İstanbul hizmet günü ve dakikası (cihaz saat diliminden bağımsız; 04:00 öncesi +1440).
+      const tabanGun = hizmetGunu(taban);
+      const tabanDk = tabanGun?.dakika ?? taban.getHours() * 60 + taban.getMinutes() + (taban.getHours() < 4 ? 1440 : 0);
       PLAN_ZAMAN.gunTipi = Zaman.gunTipi(taban);
       PLAN_ZAMAN.canli = !ileri;
       PLAN_ZAMAN.tabanMs = ileri ? taban.getTime() : Date.now();
@@ -56,7 +73,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       let ag = await agHazirla();
       if (ileri) {
-        ag = await agKur({ saat: tabanDk, gun: taban.getDay() });
+        ag = await agKur({ saat: tabanDk, gun: tabanGun?.haftaGunu ?? taban.getDay() });
         AG.saatDilimi = null;
       }
 
@@ -118,7 +135,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
             await Promise.all(
               adaylar3(a).map(async ([i]) => {
                 try {
-                  const en = (await API.transitous.plan(a, ag.duraklar[i], nowISO)).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
+                  const en = (await withinBudget(API.transitous.plan(a, ag.duraklar[i], nowISO), TRANSITOUS_BUTCE_MS, [])).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
                   return en ? { durak: i, t: en.varis + 1, bacaklar: en.bacaklar } : null;
                 } catch {
                   return null;
@@ -133,7 +150,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
             adaylar3(b, (i) => etiketler.en[i] < Infinity).map(async ([i]) => {
               try {
                 const zISO = new Date(Date.now() + (etiketler.zaman[i] - t0) * 60000).toISOString();
-                const en = (await API.transitous.plan(ag.duraklar[i], b, zISO)).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
+                const en = (await withinBudget(API.transitous.plan(ag.duraklar[i], b, zISO), TRANSITOUS_BUTCE_MS, [])).map(trDonustur).sort((x, y) => x.varis - y.varis)[0];
                 return en ? Plan.duzenle({ bacaklar: etiketler.zincir(i).concat(en.bacaklar) }, t0, ag) : null;
               } catch {
                 return null;
@@ -144,7 +161,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
         }
       }
 
-      adaylar.push(...(await trDirekt));
+      adaylar.push(...(await withinBudget(trDirekt, adaylar.length ? TRANSITOUS_BUTCE_MS : TRANSITOUS_TEK_KAYNAK_MS, [])));
       if (no !== rotaNo) return;
 
       adaylar = adaylar.filter((r) => r?.bacaklar.length && (!options.accessible || r.accessibility?.status !== "blocked"));
@@ -159,7 +176,8 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       R.durum = t("route.checkingLive");
       if (!sessiz) callbacks.ciz();
-      await Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {})));
+      // Canlı konum/tarife yavaşsa rota tarife tahminiyle gösterilir (inceltme arka planda biter).
+      await withinBudget(Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {}))), CANLI_INCELTME_BUTCE_MS, undefined);
       if (no !== rotaNo) return;
 
       for (const route of tekil0) {

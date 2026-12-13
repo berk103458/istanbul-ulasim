@@ -28,7 +28,8 @@ function proxyError(status, error) {
 export function isAllowedUrl(rawUrl) {
   try {
     const u = new URL(rawUrl);
-    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    // Yalnız varsayılan HTTPS portu: izinli hostlarda port taraması ve düz HTTP'den önbellek zehirlenmesi olmasın.
+    if (u.protocol !== "https:" || u.port !== "") return false;
     return ALLOWED_HOSTS.has(u.hostname.toLowerCase());
   } catch {
     return false;
@@ -140,7 +141,20 @@ export async function handleProxyRequest(
   // One breaker per upstream service (provider + path): a slow live-position endpoint must not
   // block stop lists, timetables or announcements of the same provider.
   const breaker = breakerKey(provider, url);
-  const cacheKey = `${upperMethod}:${url}:${body ? String(body) : ""}`;
+  const safeHeaders = { "User-Agent": DEFAULT_UA };
+  if (headers && typeof headers === "object") {
+    for (const [k, v] of Object.entries(headers)) {
+      const lk = k.toLowerCase();
+      if (["content-type", "soapaction", "accept"].includes(lk) && typeof v === "string") {
+        safeHeaders[lk] = v;
+      }
+    }
+  }
+
+  // Yanıt biçimini değiştiren başlıklar anahtara girer; aksi hâlde biri farklı Accept/SOAPAction ile
+  // ortak önbelleği zehirleyebilir.
+  const varyKey = ["accept", "content-type", "soapaction"].map((h) => safeHeaders[h] || "").join("|");
+  const cacheKey = `${upperMethod}:${url}:${varyKey}:${body ? String(body) : ""}`;
   const ttlSec = getCacheTtlSeconds(url, body);
   const staleSec = getStaleTtlSeconds(url, body);
 
@@ -179,16 +193,6 @@ export async function handleProxyRequest(
       },
       text: JSON.stringify({ error: "circuit_open", provider, retryAfter }),
     };
-  }
-
-  const safeHeaders = { "User-Agent": DEFAULT_UA };
-  if (headers && typeof headers === "object") {
-    for (const [k, v] of Object.entries(headers)) {
-      const lk = k.toLowerCase();
-      if (["content-type", "soapaction", "accept"].includes(lk) && typeof v === "string") {
-        safeHeaders[k] = v;
-      }
-    }
   }
 
   return gateway.coalesce(cacheKey, async () => {
@@ -249,7 +253,9 @@ export async function handleProxyRequest(
           }
         }
       } else {
-        gateway.recordFailure(breaker, ms);
+        // Yalnız servis tarafı arızaları (ağ geçidi/aşırı yük) devre kesiciyi besler. 4xx ve SOAP fault
+        // 500'leri isteğin kendisinden kaynaklanır; saldırgan bunlarla devreyi herkese kapatamasın.
+        if (res.status >= 502 || res.status === 429) gateway.recordFailure(breaker, ms);
         if (res.status >= 500 && hit) return staleFailover(hit);
       }
 
@@ -290,7 +296,14 @@ function proxyResponse({ status, headers, text }, colo = null) {
   return new Response([204, 205, 304].includes(status) ? null : text, {
     status,
     // X-Proxy-Colo: isteği karşılayan Cloudflare veri merkezi (İBB'ye erişim sorunlarının tanısı için).
-    headers: { ...CORS_HEADERS, ...headers, ...(colo ? { "X-Proxy-Colo": colo } : {}) },
+    headers: {
+      ...CORS_HEADERS,
+      ...headers,
+      // Üst sunucudan gelen HTML bizim kökenimizde çalışmasın (XSS).
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      ...(colo ? { "X-Proxy-Colo": colo } : {}),
+    },
   });
 }
 

@@ -12,6 +12,11 @@ const istanbulSaati = new Intl.DateTimeFormat("en-CA", {
   hourCycle: "h23",
 });
 
+function istanbulParcalari(d) {
+  if (!(d instanceof Date) || !Number.isFinite(d.getTime())) return null;
+  return Object.fromEntries(istanbulSaati.formatToParts(d).map(({ type, value }) => [type, value]));
+}
+
 function devirDogrula(devirDk) {
   if (!Number.isInteger(devirDk) || devirDk < 0 || devirDk >= GUN_DK) {
     throw new RangeError("Geçersiz hizmet günü geçiş dakikası");
@@ -22,7 +27,7 @@ function devirDogrula(devirDk) {
 export function hizmetGunu(d = new Date(), devirDk = DEVIR_DK) {
   devirDogrula(devirDk);
   if (!(d instanceof Date) || !Number.isFinite(d.getTime())) return null;
-  const p = Object.fromEntries(istanbulSaati.formatToParts(d).map(({ type, value }) => [type, value]));
+  const p = istanbulParcalari(d);
   const saatDk = Number(p.hour) * 60 + Number(p.minute);
   const oncekiGun = saatDk < devirDk;
   const tarih = new Date(`${p.year}-${p.month}-${p.day}T00:00:00Z`);
@@ -62,9 +67,15 @@ export const Zaman = {
   gunTipi(d = new Date()) {
     return hizmetGunu(d)?.gunTipi ?? null;
   },
+  /** İstanbul duvar saati (cihaz saat diliminden bağımsız), ör. "2026-12-13T08:05:00". */
   yerelISO(d = new Date()) {
-    const p = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00`;
+    const p = istanbulParcalari(d);
+    return p ? `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00` : "";
+  },
+  /** İstanbul duvar saati "HH:MM"; geçersiz tarihte "". */
+  saatDakika(d = new Date()) {
+    const p = istanbulParcalari(d);
+    return p ? `${p.hour}:${p.minute}` : "";
   },
   kalan(s, d = new Date()) {
     const v = Zaman.dk(s);

@@ -233,7 +233,7 @@ describe("createAppStore() varsayılanları", () => {
     assert.equal(s.sekme, "yakin");
     assert.equal(s.ben, null);
     assert.equal(s.semt, null);
-    assert.deepEqual(s.favoriler, ["18K", "14BK"]);
+    assert.deepEqual(s.favoriler, [], "varsayılan favori hat yok");
     assert.equal(s.theme, "system");
     assert.equal(s.mapStyle, "standart");
     assert.equal(s.rota.filtre, "onerilen");
@@ -285,7 +285,7 @@ describe("createAppStore() varsayılanları", () => {
     a.get().arac.set("18K/1", { kapino: "1" });
     a.get().aktifHatlar.add("18K");
 
-    assert.deepEqual(b.get().favoriler, ["18K", "14BK"]);
+    assert.deepEqual(b.get().favoriler, []);
     assert.deepEqual(b.get().savedPlaces, { ev: null, is: null });
     assert.equal(b.get().rota.filtre, "onerilen");
     assert.equal(b.get().arac.size, 0);
@@ -304,7 +304,7 @@ describe("restorePreferences(store)", () => {
     assert.deepEqual(flags, { trafik: false, ispark: false });
     assert.equal(notifications, 1);
     assert.equal(store.get().sekme, "yakin");
-    assert.deepEqual(store.get().favoriler, ["18K", "14BK"]);
+    assert.deepEqual(store.get().favoriler, []);
     assert.equal(store.get().theme, "system");
     assert.equal(store.get().mapStyle, "standart");
     assert.equal(store.get().rota.filtre, "onerilen");
@@ -349,7 +349,7 @@ describe("restorePreferences(store)", () => {
     putKv(ls, "savedPlaces", "bozuk");
     const store2 = createAppStore();
     await restorePreferences(store2);
-    assert.deepEqual(store2.get().favoriler, ["18K", "14BK"]);
+    assert.deepEqual(store2.get().favoriler, []);
     assert.deepEqual(store2.get().rota.son, []);
     assert.deepEqual(store2.get().savedPlaces, { ev: null, is: null });
   });

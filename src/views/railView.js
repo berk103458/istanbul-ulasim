@@ -17,7 +17,7 @@ import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { esc, raw } from "../ui/html.js";
 import { emptyState, errorState, lineBadge, listRow, sectionHeader, statusPill } from "../ui/components/index.js";
-import { metre, saat, hataMesaji } from "../ui/format.js";
+import { metre, saat, hataMesaji, kalanSonra } from "../ui/format.js";
 import { bindKeyboardActivators } from "./a11y.js";
 
 
@@ -327,7 +327,7 @@ export function createRailView(S, mc, callbacks) {
       } else if (!tt.saatler.length) {
         html += `<div class="alt">${esc(t("rail.noUpcoming"))}</div>`;
       } else {
-        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(tt.saatler[0])}</b> · ${Zaman.kalanYazi(Zaman.kalan(tt.saatler[0]))} ${esc(t("bus.later"))}</div>`;
+        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(tt.saatler[0])}</b> · ${esc(kalanSonra(Zaman.kalan(tt.saatler[0])))}</div>`;
         html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${tt.saatler
           .map((x, i) => `<span class="sure ${i === 0 ? "" : "tarife"}">${esc(x)}</span>`)
           .join("")}</div>`;
@@ -380,7 +380,7 @@ export function createRailView(S, mc, callbacks) {
       return `
         <div class="baslik-satir"><h2>→ ${esc(baslik)}</h2><span class="soluk">${esc(ilkK.tur)}</span></div>
         <div class="u-mb-10 kart">
-          <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${saat(ilkK.dk)}</b> · ${Zaman.kalanYazi(ilkK.dk - simdi)} ${esc(t("bus.later"))}</div>
+          <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${saat(ilkK.dk)}</b> · ${esc(kalanSonra(ilkK.dk - simdi))}</div>
           <div class="u-flex u-wrap u-gap-6 u-mt-4">
             ${liste.map((item, i) => `<span class="sure ${i === 0 ? "" : "tarife"}">${saat(item.dk)}</span>`).join("")}
           </div>

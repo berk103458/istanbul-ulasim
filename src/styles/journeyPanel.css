@@ -7,26 +7,11 @@
 .jp-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  margin-bottom: 10px;
-  border-radius: var(--radius, 16px);
-  background: var(--kart);
-  border: 1px solid var(--cizgi);
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  margin-bottom: var(--sp-2);
   color: var(--yazi);
-  box-shadow: var(--golge-hafif, 0 2px 10px rgba(15, 23, 42, 0.06));
-}
-
-.jp-panel[data-status="active"] {
-  border-color: color-mix(in srgb, var(--vurgu) 42%, var(--cizgi));
-}
-
-.jp-panel[data-status="completed"] {
-  border-color: color-mix(in srgb, var(--iyi) 42%, var(--cizgi));
-}
-
-.jp-panel[data-status="failed"] {
-  border-color: color-mix(in srgb, var(--hata) 40%, var(--cizgi));
+  font-variant-numeric: tabular-nums;
 }
 
 .jp-header {
@@ -40,12 +25,14 @@
 .jp-title {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--sp-2);
   margin: 0;
-  font-size: var(--fs-md);
-  font-weight: 700;
+  font-size: var(--fs-row);
+  font-weight: 500;
   color: var(--yazi);
 }
+
+.jp-title svg { color: var(--vurgu); }
 
 .jp-badges {
   display: inline-flex;
@@ -58,23 +45,148 @@
   display: inline-flex;
 }
 
+/* ---- Koyu "şimdi" bloğu (FINAL.md: #202124, 12 px köşe, ilerleme #8ab4f8) ---- */
+.jp-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px var(--sp-4) var(--sp-4);
+  border-radius: 12px;
+  background: var(--now-bg);
+  color: var(--now-ink);
+}
+
+.jp-progress--estimated {
+  outline: 2px dashed var(--now-muted);
+  outline-offset: -2px;
+}
+
+.jp-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--badge-h);
+}
+
+.jp-leg-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--now-muted);
+}
+
+.jp-leg-title .rozet {
+  min-height: var(--badge-h);
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: var(--fs-sm);
+}
+
+.jp-gps-age {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--now-muted);
+}
+
+/* En iri yazı: iniş durağı. */
+.jp-answer {
+  margin: 2px 0 0;
+  font-size: var(--fs-answer);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.jp-answer-pre {
+  display: block;
+  margin-bottom: 2px;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--now-muted);
+}
+
+.jp-metrics {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--now-muted);
+}
+
+.jp-metric-value {
+  font-weight: 700;
+  color: var(--now-ink);
+}
+
+.jp-bar {
+  height: 4px;
+  margin-top: var(--sp-2);
+  border-radius: 2px;
+  background: var(--now-track);
+  overflow: hidden;
+}
+
+.jp-bar > i {
+  display: block;
+  width: var(--jp-pct, 0%);
+  height: 100%;
+  border-radius: 2px;
+  background: var(--now-bar);
+}
+
+.jp-stops {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: var(--fs-sm);
+}
+
+.jp-stop-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.jp-stop-key { color: var(--now-muted); }
+.jp-stop-val { font-weight: 500; color: var(--now-ink); }
+.jp-progress .jp-hint { color: var(--now-muted); }
+
+/* ---- İniş hatırlatması: zil + "İnmeden önce haber ver" + iki seçenek ---- */
 .jp-threshold {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
+  padding: 10px var(--sp-3);
+  border-radius: 12px;
+  background: var(--vurgu-yumusak);
 }
 
 .jp-threshold-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+  gap: 10px;
   flex-wrap: wrap;
 }
 
+.jp-threshold-icon {
+  display: inline-flex;
+  color: var(--vurgu);
+}
+
 .jp-threshold-label {
-  font-size: var(--fs-sm);
-  font-weight: 700;
+  flex: 1 1 140px;
+  font-size: var(--fs-row);
+  font-weight: 500;
   color: var(--yazi);
 }
 
@@ -85,20 +197,23 @@
   padding: 2px;
   border-radius: 999px;
   border: 1px solid var(--cizgi);
-  background: var(--kart-2);
+  background: var(--kart);
 }
 
 .jp-segment-btn {
   justify-content: center;
-  min-height: var(--tap, 44px);
-  padding: 6px var(--sp-3);
+  min-height: var(--chip-h);
+  padding: 0 var(--sp-3);
   border-color: transparent;
   background: transparent;
-  font-size: var(--fs-xs);
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 
 .jp-segment-btn[aria-pressed="true"] {
   background: var(--vurgu);
+  border-color: var(--vurgu);
   color: var(--vurgu-yazi);
 }
 
@@ -108,14 +223,15 @@
 }
 
 .jp-help {
-  font-size: var(--fs-xs);
+  padding-left: 30px;
+  font-size: var(--fs-sm);
   color: var(--soluk);
 }
 
 /* display değiştirilmez: yerel açılır ok (disclosure marker) görünür kalmalı. */
 .jp-help > summary {
   padding: var(--sp-1) 0;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -124,7 +240,7 @@
 }
 
 .jp-hint {
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--soluk);
 }
@@ -135,129 +251,28 @@
   gap: var(--sp-2);
 }
 
-.jp-progress {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: 10px var(--sp-3);
-  border-radius: var(--radius-sm, 12px);
-  background: var(--kart-2);
-  border: 1px solid var(--cizgi);
-}
-
-.jp-progress--estimated {
-  background: var(--uyari-yumusak);
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--uyari) 50%, transparent);
-}
-
-.jp-progress-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-
-.jp-leg-title {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--yazi);
-}
-
-.jp-gps-age {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--soluk);
-  font-variant-numeric: tabular-nums;
-}
-
-.jp-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: var(--sp-2);
-}
-
-.jp-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--sp-2) 10px;
-  border-radius: 10px;
-  background: var(--kart);
-  border: 1px solid var(--cizgi);
-}
-
-.jp-metric-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--soluk);
-}
-
-.jp-metric-value {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--yazi);
-  font-variant-numeric: tabular-nums;
-}
-
-.jp-stops {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: var(--fs-xs);
-  color: var(--yazi);
-}
-
-.jp-stop-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-
-.jp-stop-key {
-  color: var(--soluk);
-  font-weight: 600;
-}
-
-.jp-stop-val {
-  font-weight: 700;
-  color: var(--yazi);
-}
-
 .jp-notice {
   display: flex;
   align-items: flex-start;
   gap: var(--sp-2);
-  padding: 9px 11px;
-  border-radius: var(--radius-sm, 12px);
-  font-size: var(--fs-xs);
-  line-height: 1.45;
+  padding: 10px var(--sp-3);
+  border-radius: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
   background: var(--kart-2);
   color: var(--yazi);
-  border: 1px solid var(--cizgi);
+  border: 0;
 }
 
-.jp-notice--good {
-  background: var(--iyi-yumusak);
-  border-color: color-mix(in srgb, var(--iyi) 42%, transparent);
-}
+.jp-notice--good { background: var(--iyi-yumusak); }
+.jp-notice--warn { background: var(--color-warning-soft); }
+.jp-notice--error { background: var(--hata-yumusak); }
 
-.jp-notice--warn {
-  background: var(--uyari-yumusak);
-  border-color: color-mix(in srgb, var(--uyari) 42%, transparent);
-}
-
-.jp-notice--error {
-  background: var(--hata-yumusak);
-  border-color: color-mix(in srgb, var(--hata) 42%, transparent);
-}
-
+/* Tetiklenen iniş alarmı: koyu blokla aynı dil, dikkat çekmek için kalın kenar. */
 .jp-notice--alarm {
-  background: var(--uyari-yumusak);
-  border: 1.5px solid var(--uyari);
+  background: var(--color-warning-soft);
+  box-shadow: inset 0 0 0 2px var(--uyari);
+  font-size: var(--fs-md);
 }
 
 .jp-notice-body {
@@ -279,9 +294,12 @@
   flex-wrap: wrap;
 }
 
-/* Görünüm ortak .btn / .btn.birincil / .btn.tehlike sınıflarından gelir; burada yalnız yerleşim. */
+/* Görünüm ortak .btn / .btn.birincil / .btn.tehlike sınıflarından gelir; FINAL.md: 48 px, 24 px yuvarlak. */
 .jp-btn {
   flex: 1 1 160px;
+  min-height: var(--btn-h);
+  border-radius: calc(var(--btn-h) / 2);
+  font-size: var(--fs-row);
   font-weight: 700;
 }
 
@@ -294,10 +312,6 @@
 }
 
 @media (max-width: 480px) {
-  .jp-panel {
-    padding: var(--sp-3);
-  }
-
   .jp-actions {
     flex-direction: column;
     align-items: stretch;
