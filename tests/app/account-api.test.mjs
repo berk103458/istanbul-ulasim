@@ -43,7 +43,7 @@ function fixture(t) {
     if (body) headers["Content-Type"] = "application/json";
     return onRequest({ request: new Request(`https://istanbul-ulasim.pages.dev/api${path}`, {
       method, headers, body: body && JSON.stringify(body),
-    }), env: { DB }, next: () => new Response(null, { status: 404 }) });
+    }), env: { DB, ACCOUNTS_WRITABLE: "1" }, next: () => new Response(null, { status: 404 }) });
   };
   return { api, sqlite };
 }
@@ -134,4 +134,15 @@ test("place replacements stay within the authenticated account, reject stale ver
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM places WHERE user_id = ?").get(a.user.id).count, 0);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM sessions WHERE user_id = ?").get(a.user.id).count, 0);
   assert.equal((await (await api("/places", { token: b.token })).json()).places[0].address, "Diğer Adres");
+});
+
+test("retired account writes answer 410 in production", async () => {
+  for (const [path, method] of [["/api/auth/register", "POST"], ["/api/auth/login", "POST"], ["/api/places", "PUT"]]) {
+    const res = await onRequest({
+      request: new Request(`https://istanbululasim.org${path}`, { method, body: "{}", headers: { "Content-Type": "application/json" } }),
+      env: {},
+      next: () => new Response(null, { status: 404 }),
+    });
+    assert.equal(res.status, 410, path);
+  }
 });

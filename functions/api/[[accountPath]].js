@@ -133,6 +133,11 @@ export async function onRequest({ request, env, next }) {
     return reply({ error: "method" }, 405);
   }
 
+  // Hesap sistemi kaldırıldı (#41). İstemci yalnız tek seferlik taşıma için GET /api/places ve çıkış
+  // çağırıyor; yeni kayıt, giriş ve yazma kapalı (kötüye kullanım ve D1/CPU maliyeti).
+  const retired = pathname === "/api/auth/register" || pathname === "/api/auth/login" || (pathname === "/api/places" && method === "PUT");
+  if (retired && env.ACCOUNTS_WRITABLE !== "1") return reply({ error: "gone" }, 410);
+
   const db = env.DB;
   const now = Math.floor(Date.now() / 1000);
   try {

@@ -33,8 +33,15 @@ export class ApiGateway {
   }
 
   checkRateLimit(ip) {
-    const key = ip || "unknown";
+    // IPv6 istemciler /64 içinde adres değiştirerek yeni kova açamasın.
+    const raw = String(ip || "unknown").replace(/^::ffff:/, "");
+    const key = raw.includes(":") ? raw.split(":").slice(0, 4).join(":") + "::/64" : raw;
     const now = Date.now();
+    // Bir dakikadır dolu (boşta) kovalar temizlenir: harita sonsuza dek büyümesin.
+    if (this.rateBuckets.size > 5000 && now - (this._lastSweep || 0) > 60000) {
+      this._lastSweep = now;
+      for (const [k, v] of this.rateBuckets) if (now - v.last > 60000) this.rateBuckets.delete(k);
+    }
     let b = this.rateBuckets.get(key);
     if (!b) {
       b = { tokens: this.rateLimitRpm, last: now };

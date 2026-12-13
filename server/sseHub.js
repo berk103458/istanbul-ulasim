@@ -86,11 +86,16 @@ async function fetchLineVehicles(hat) {
   return m ? JSON.parse(m[1]) : [];
 }
 
-function sendSse(res, event, data) {
+const MAX_SSE_CLIENTS = 500;
+const MAX_SSE_PER_IP = 6;
+const MAX_POLLED_LINES = 40;
+const LINE_FETCH_BATCH = 8;
+
+function sendSse(client, event, data) {
   try {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    client.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   } catch {
-    clients.delete(res);
+    clients.delete(client);
   }
 }
 
@@ -116,15 +121,19 @@ function startSseLoop() {
     for (const c of clients) for (const l of c.lines) neededLines.add(l);
     if (!neededLines.size) return;
 
+    // Tüm istemcilerin hatları, sekizli gruplar hâlinde (üst sınırla) çekilir; eskiden yalnız ilk 8
+    // farklı hat çekiliyor, 9. hatta abone olan hiç araç alamıyordu.
     const lineMap = new Map();
-    await Promise.all(
-      [...neededLines].slice(0, 8).map(async (hat) => {
-        try {
-          const list = await fetchLineVehicles(hat);
-          lineMap.set(hat, list);
-        } catch {}
-      })
-    );
+    const lines = [...neededLines].slice(0, MAX_POLLED_LINES);
+    for (let i = 0; i < lines.length; i += LINE_FETCH_BATCH) {
+      await Promise.all(
+        lines.slice(i, i + LINE_FETCH_BATCH).map(async (hat) => {
+          try {
+            lineMap.set(hat, await fetchLineVehicles(hat));
+          } catch {}
+        })
+      );
+    }
 
     for (const c of clients) {
       const payload = {};
@@ -132,7 +141,7 @@ function startSseLoop() {
         if (lineMap.has(l)) payload[l] = lineMap.get(l);
       }
       if (Object.keys(payload).length) {
-        sendSse(c.res, "vehicles", { ts: Date.now(), lines: payload });
+        sendSse(c, "vehicles", { ts: Date.now(), lines: payload });
       }
     }
   }, 6000);
@@ -149,13 +158,20 @@ function startSseLoop() {
       const index = JSON.parse(idxRes.text || "null");
       const incidents = JSON.parse(annRes.text || "[]");
       for (const c of subs) {
-        sendSse(c.res, "traffic", { ts: Date.now(), index, incidentCount: Array.isArray(incidents) ? incidents.length : 0 });
+        sendSse(c, "traffic", { ts: Date.now(), index, incidentCount: Array.isArray(incidents) ? incidents.length : 0 });
       }
     } catch {}
   }, 30000);
 }
 
-export function handleSseConnection(req, res, reqUrl) {
+export function handleSseConnection(req, res, reqUrl, ip = "unknown") {
+  let fromIp = 0;
+  for (const c of clients) if (c.ip === ip) fromIp++;
+  if (clients.size >= MAX_SSE_CLIENTS || fromIp >= MAX_SSE_PER_IP) {
+    res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Retry-After": "30" });
+    res.end(JSON.stringify({ error: "stream_capacity" }));
+    return;
+  }
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",
@@ -171,11 +187,11 @@ export function handleSseConnection(req, res, reqUrl) {
     .slice(0, 8);
   const traffic = reqUrl.searchParams.get("traffic") === "1";
 
-  const client = { res, lines, traffic };
+  const client = { res, lines, traffic, ip };
   clients.add(client);
   startSseLoop();
 
-  sendSse(res, "ready", { ok: true, ts: Date.now(), lines });
+  sendSse(client, "ready", { ok: true, ts: Date.now(), lines });
 
   req.on("close", () => {
     clients.delete(client);

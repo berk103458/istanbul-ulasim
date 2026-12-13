@@ -142,18 +142,20 @@ test("izinli host'lar geçer", async () => {
   }
 });
 
-test("http ve https protokolleri allowlisted host ile kabul edilir; diğer protokoller reddedilir", async () => {
+test("yalnız varsayılan portta https kabul edilir; http, özel port ve diğer protokoller reddedilir", async () => {
   resetProxyState();
   await withStubbedFetch(() => upstream("ok"), async (calls) => {
-    const httpResponse = await onRequest({ request: jsonPost({ url: "http://api.ibb.gov.tr/__proxy_test__/http", method: "GET" }) });
-    assert.equal(httpResponse.status, 200);
+    const httpsResponse = await onRequest({ request: jsonPost({ url: "https://api.ibb.gov.tr/__proxy_test__/https", method: "GET" }) });
+    assert.equal(httpsResponse.status, 200);
     assert.equal(calls.length, 1);
   });
 
   await withStubbedFetch(() => {
-    throw new Error("non-http(s) protocol must not call upstream");
+    throw new Error("rejected URL must not call upstream");
   }, async (calls) => {
     for (const url of [
+      "http://api.ibb.gov.tr/__proxy_test__/http",
+      "https://api.ibb.gov.tr:8080/__proxy_test__/port",
       "file:///etc/passwd",
       "file://api.ibb.gov.tr/etc/passwd",
       "data:text/plain,hello",
@@ -1078,4 +1080,31 @@ test("proxy yanıtı isteği karşılayan Cloudflare merkezini X-Proxy-Colo ile 
     assert.equal(response.headers.get("X-Proxy-Colo"), null);
   });
   resetProxyState();
+});
+
+test("istemci kaynaklı 4xx ve SOAP fault 500 devre kesiciyi açmaz", async () => {
+  resetProxyState();
+  const target = "https://api.ibb.gov.tr/__proxy_test__/breaker-client-error";
+  await withStubbedFetch(() => upstream("fault", { status: 500 }), async () => {
+    for (let i = 0; i < 6; i++) {
+      const res = await onRequest({ request: jsonPost({ url: target, method: "POST", body: `x${i}` }) });
+      assert.equal(res.status, 500);
+    }
+  });
+  await withStubbedFetch(() => upstream("ok"), async () => {
+    const res = await onRequest({ request: jsonPost({ url: target, method: "POST", body: "gercek" }) });
+    assert.equal(res.status, 200);
+  });
+});
+
+test("proxy yanıtı nosniff ve sandbox CSP taşır; Accept önbellek anahtarına girer", async () => {
+  resetProxyState();
+  const target = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/GetLines";
+  await withStubbedFetch(() => upstream("x"), async (calls) => {
+    const a = await onRequest({ request: jsonPost({ url: target, method: "GET", headers: { Accept: "application/xml" } }) });
+    assert.equal(a.headers.get("x-content-type-options"), "nosniff");
+    assert.match(a.headers.get("content-security-policy"), /sandbox/);
+    await onRequest({ request: jsonPost({ url: target, method: "GET" }) });
+    assert.equal(calls.length, 2, "farklı Accept ile gelen yanıt ortak önbellekten dönmemeli");
+  });
 });
