@@ -54,3 +54,19 @@ test("tarife gelmese de canlı otobüs gelince pano onu gösterir", async () => 
     assert.ok(govde.paints >= 2, "ilk çizim canlı veriyi beklemeden yapılmalı");
   } finally { restore(); }
 });
+
+test("Transitous kimliği olmayan durak koordinattan eşleşip tarife kalkışlarını gösterir", async () => {
+  const saved = { y: API.transitous.yakinDuraklar };
+  const { args, govde, restore } = setup({
+    konum: async () => [],
+    trTimes: async (id) => (id === "tr-kod" ? [{ hat: "131Y", yon: "YEŞİLTEPE", kalkisISO: new Date(Date.now() + 20 * 60000).toISOString(), canli: false }] : []),
+    hatHazirla: async () => ({ duraklar: {} }),
+  });
+  API.transitous.yakinDuraklar = async () => [{ stopId: "tr-yakin", kod: "999" }, { stopId: "tr-kod", kod: "214432" }];
+  args.stop = { kod: "214432", lat: 41.03446, lon: 29.17493, hatlar: ["131Y"] };
+  try {
+    await renderBusBoard(args);
+    assert.match(govde.innerHTML, /131Y/);
+    assert.match(govde.innerHTML, /YEŞİLTEPE/);
+  } finally { restore(); API.transitous.yakinDuraklar = saved.y; }
+});
