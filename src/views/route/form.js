@@ -59,7 +59,7 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
         const uzak = await API.transitous.yerAra(q, S.ben);
         if (no !== yerAramaNo || !R.aktif || R.metin.trim() !== q) return;
         const gor = new Set(yerel.map((x) => Plan.norm(x.ad)));
-        R.oneriler = yerel.concat(uzak.filter((x) => !gor.has(Plan.norm(x.ad))).slice(0, 8));
+        R.oneriler = oneriSirala(q, yerel.concat(uzak.filter((x) => !gor.has(Plan.norm(x.ad))).slice(0, 8)), Plan.norm);
         callbacks.ciz();
       } catch {
         // ignore
@@ -228,4 +228,15 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     accessibilityPreferenceHTML,
     isAccessibilityPreferred: () => accessibilityPreference,
   };
+}
+
+/**
+ * Adı sorguyla birebir aynı yer (semt, simge yapı: "Ayasofya", "Şile") öne alınır; sonra adı birebir
+ * tutan durak/istasyon, sonra geri kalanı geldiği sırayla. Eskiden Hadımköy'deki "Ayasofya Caddesi"
+ * otobüs durağı Ayasofya'nın önüne geçiyor, rota 3 saat çıkıyordu.
+ */
+export function oneriSirala(q, list, norm) {
+  const n = norm(q);
+  const puan = (x) => (norm(x.ad) === n ? (x.tur === "yer" ? 0 : 1) : 2);
+  return list.map((x, i) => [puan(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((e) => e[2]);
 }
