@@ -565,9 +565,16 @@ export function createMapController(S, callbacks, mapOptions = {}) {
 
   // Kadraj boşluğu panelin kapladığı alanı hesaba katar: telefonda alt panel, masaüstünde sol panel.
   function panelPadding() {
-    const pad = { top: 84, right: 56, bottom: 36, left: 36 };
+    // Sağda harita düğmeleri (≈56 px + kenar) var: iğneler altlarında kalmasın.
+    const pad = { top: 84, right: 76, bottom: 36, left: 36 };
     const mapRect = map.getContainer?.()?.getBoundingClientRect?.();
     const panelRect = globalThis.document?.querySelector?.("#panel")?.getBoundingClientRect?.();
+    // Rota detayı başlığı (geri/paylaş + "A → B") haritanın üstünü kaplar.
+    const mastRect = globalThis.document?.querySelector?.(".route-mast")?.getBoundingClientRect?.();
+    if (mapRect && mastRect && mastRect.height > 0 && mastRect.bottom > mapRect.top && mastRect.top < mapRect.top + 200
+      && mastRect.width >= mapRect.width * 0.9) {
+      pad.top = Math.max(pad.top, mastRect.bottom - mapRect.top + 28);
+    }
     if (mapRect && panelRect && mapRect.height > 0 && panelRect.height > 0) {
       if (panelRect.width >= mapRect.width * 0.9) {
         const covered = Math.max(0, mapRect.bottom - Math.max(panelRect.top, mapRect.top));

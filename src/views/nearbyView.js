@@ -149,8 +149,13 @@ export function walkMinutes(m) {
   return Number.isFinite(m) && m >= 0 ? Math.max(1, Math.round((m * WALK_DETOUR) / WALK_M_PER_MIN)) : null;
 }
 
+// Semt/alan aramasında mesafeler kullanıcıdan değil alan merkezinden ölçülür: "0 m · 1 dk yürüme"
+// yerine "Merkeze 120 m" yazılır. Konum modunda birkaç metre "Hemen burada" olur.
+let mesafeMerkezden = false;
 function distanceWalkText(m) {
   if (!Number.isFinite(m)) return "";
+  if (mesafeMerkezden) return t("nearby.distFromCenter", { m: metre(m) });
+  if (m < 15) return t("nearby.rightHere");
   return t("nearby.distWalk", { m: metre(m), min: walkMinutes(m) });
 }
 
@@ -609,6 +614,9 @@ export function createNearbyView(S, mc, callbacks) {
 
     const gosterilen = yakinDuraklar.slice(0, isRemote ? 12 : 8);
     callbacks.setNearbyCache(gosterilen);
+    mesafeMerkezden = Boolean(isRemote);
+    // Başlıktaki sayı listedeki satır sayısıdır (aynı adlı yakın duraklar tek satırda toplanır).
+    const groups = gosterilen.length ? groupNearbyStops(gosterilen, { maxDistanceM: STOP_GROUP_RADIUS_M }) : [];
 
     for (const d of gosterilen) {
       noktalar.push([d.lat, d.lon]);
@@ -624,7 +632,7 @@ export function createNearbyView(S, mc, callbacks) {
         <div class="baslik-satir nearby-stops-head">
           <div class="nearby-head-stack">
             <h2>${esc(t("discovery.areaStopsTitle"))}</h2>
-            <div class="alt nearby-area-meta">${iconSvg("konum", 13)} <b>${esc(areaLabel)}</b> · ${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</div>
+            <div class="alt nearby-area-meta">${iconSvg("konum", 13)} <b>${esc(areaLabel)}</b> · ${esc(t("nearby.pointsCount", { n: groups.length }))}</div>
           </div>
           <button type="button" class="btn kucuk" data-semt-temizle>${esc(S.ben ? t("nearby.backToLocation") : t("common.clear"))}</button>
         </div>`;
@@ -650,7 +658,7 @@ export function createNearbyView(S, mc, callbacks) {
       yakinHeaderHTML = `
         <div class="baslik-satir nearby-stops-head">
           <h2>${esc(t("nearby.title"))}</h2>
-          <span class="soluk">${esc(t("nearby.pointsCount", { n: gosterilen.length }))}</span>
+          <span class="soluk">${esc(t("nearby.pointsCount", { n: groups.length }))}</span>
         </div>`;
       if (currentState.status === "nearby" && currentState.nearestStop) {
         const ns = currentState.nearestStop;
@@ -671,7 +679,6 @@ export function createNearbyView(S, mc, callbacks) {
     const yakinTopHTML = `<section class="nearby-stops">${buildPlaceShortcutsHTML()}${yakinHeaderHTML}${locationNoticeHTML}`;
     let yakinHTML = "";
     if (gosterilen.length) {
-      const groups = groupNearbyStops(gosterilen, { maxDistanceM: STOP_GROUP_RADIUS_M });
       if (favs.length) yakinHTML += `<h3 class="nearby-list-title">${esc(t("nearby.stopsHeading"))}</h3>`;
       yakinHTML += `<div class="liste">${groups
         .map((g) => (g.members.length === 1 ? nearbyStopRowHTML(g.members[0].stop, g.members[0].index) : nearbyStopGroupHTML(g)))
@@ -712,6 +719,9 @@ export function createNearbyView(S, mc, callbacks) {
               button({ label: t("favorites.clearFilter"), size: "kucuk", attrs: { "data-fav-klasor": "" } }),
             ],
           })}`;
+      } else if (folders.length && !hasAnyFavStops) {
+        // Klasör oluşturulmuş ama içi boşsa bölüm kaybolmaz (yeniden yüklemede klasör yok sanılıyordu).
+        favHTML += `${emptyState({ message: t("favorites.noFavYet") })}`;
       } else {
         // Favori hat yoksa bölüm hiç gösterilmez; açılışta boş kutu ve öneri kalabalığı olmaz.
         favHTML = "";

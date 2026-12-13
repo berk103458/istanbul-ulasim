@@ -59,9 +59,9 @@ export function hatSayfasiVar(b) {
  * `data-hat` düğmesidir; yürüme, vapur ve raylı rozetleri düz metin kalır.
  * Rozet düğme içerdiğinden başka bir <button> içine konmamalıdır.
  */
-export function bacakRozet(b) {
+export function bacakRozet(b, { duz = false } = {}) {
   const ikon = TUR_IKON[b.tur] || "otobus";
-  if (hatSayfasiVar(b)) {
+  if (hatSayfasiVar(b) && !duz) {
     const hatlar = [...new Set([b.hat, ...(b.ekHat || [])].filter(Boolean))];
     const dugmeler = hatlar
       .map((h) => `<button type="button" class="rozet-tikla" data-hat="${esc(h)}" aria-label="${esc(t("route.lineInfoAria", { hat: h }))}">${esc(h)}</button>`)
@@ -129,10 +129,11 @@ export function zincirHTML(r, { kompakt = false } = {}) {
     p.push(
       b.tur === "yuru"
         ? `<span class="alt">${iconSvg("walk", 13)} ${Math.max(1, Math.round(b.varis - b.kalkis))}</span>`
-        : bacakRozet(b)
+        : bacakRozet(b, { duz: kompakt })
     );
   });
-  // Hat rozetleri düğme içerebilir: zincir bir <button> içine konmaz (kartta düğmenin kardeşidir).
+  // Sonuç kartındaki (kompakt) zincirde rozetler düz metindir: karta dokunan, ortadaki hat rozetine
+  // basıp rota yerine hat sayfasına gidiyordu. Hat sayfasına geçiş rota detayındaki rozetlerden.
   return `<span class="zincir${kompakt ? " kompakt" : ""}">${p.join("")}</span>`;
 }
 

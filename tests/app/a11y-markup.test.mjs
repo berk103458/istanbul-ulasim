@@ -133,8 +133,10 @@ test("rota kartı: asıl eylem gerçek düğme, kart data-rota kancasını taş�
   assert.ok(button, "kartın asıl eylemi gerçek <button>");
   assert.match(button[1], /500T/);
   assert.match(button[2], /<span class="sure yakin">40 <small>dk<\/small><\/span>/);
-  // Hat rozeti düğmesi kart düğmesinin kardeşidir (iç içe değil) ve hat sayfasını açar.
-  assert.match(card, /<span class="zincir[^"]*">[\s\S]*<button type="button" class="rozet-tikla" data-hat="500T"/);
+  // Karttaki zincir rozetleri düz metindir: karta dokunmak her zaman rotayı açar, hat sayfasını değil
+  // (hat sayfasına geçiş rota detayındaki rozet düğmelerinden).
+  assert.match(card, /<span class="zincir kompakt"><span class="rozet"[^>]*>[\s\S]*500T<\/span>/);
+  assert.doesNotMatch(card, /rozet-tikla/);
   // Düğme içinde yalnız ifade (phrasing) içeriği ve başka denetim yok.
   assert.doesNotMatch(button[2], /<div\b|<button\b/);
   assertNoNestedControls(html, "rota sonuçlarında iç içe denetim olmamalı");

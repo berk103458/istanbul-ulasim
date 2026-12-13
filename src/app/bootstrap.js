@@ -126,6 +126,7 @@ export async function bootstrap() {
     ciz,
     openStopBoard: callbacks.openStopBoard,
     openLine: (hat) => navigation.git({ tur: "hat", hat }),
+    openRail: (id) => navigation.git({ tur: "rhat", id }),
     sayfa: navigation.sayfa,
   });
   homeSearch.bind();

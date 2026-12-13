@@ -62,8 +62,11 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       if (pts.length) {
         mc.ucIsaret(pts[0], "baslangic").addTo(mc.katman);
         mc.ucIsaret(pts[pts.length - 1], "varis").addTo(mc.katman);
-        // Keep the route pins clear of the controls overlaid on the map.
-        mc.sigdir(pts, 16, { top: 64, right: 72, bottom: 28, left: 28 });
+        // Kadraj alt paneli, üst başlığı ve sağdaki harita düğmelerini hesaba katar
+        // (mapController.panelPadding). Başlık bu çizimden sonra DOM'a girer: bir kare sonra sığdırılır.
+        const sigdir = () => mc.sigdir(pts, 16);
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => requestAnimationFrame(sigdir));
+        else sigdir();
       }
       for (const h of otobusHatlari) {
         mc.hatHazirla(h).then(() => mc.aracCiz(h)).catch(() => {});

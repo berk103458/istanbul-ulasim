@@ -34,7 +34,16 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     clearTimeout(yerAramaZaman);
     if (q.length < 2) {
       R.oneriler = [];
+      R.oneriDurum = null;
       return callbacks.ciz();
+    }
+    R.oneriDurum = "araniyor";
+    // Yazarken eski liste (Konumum, son aramalar, önceki sorgunun sonuçları) tıklanabilir kalmasın:
+    // hızlı bir dokunuş yanlış yeri seçiyordu. Tam yeniden çizim yerine yalnız liste değişir (odak korunur).
+    const kutu = typeof document !== "undefined" ? document.querySelector(".oneriler") : null;
+    if (kutu && !(R.oneriler || []).length) {
+      R.gosterilen = [];
+      kutu.innerHTML = `<div class="u-p-12 alt" role="status">${esc(t("route.searching"))}</div>`;
     }
     yerAramaZaman = setTimeout(async () => {
       // Yerel öneriler rota ağından gelir: ağ henüz kuruluyorsa (ilk açılış, yavaş ağ) önce o
@@ -60,10 +69,12 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
         if (no !== yerAramaNo || !R.aktif || R.metin.trim() !== q) return;
         const gor = new Set(yerel.map((x) => Plan.norm(x.ad)));
         R.oneriler = oneriSirala(q, yerel.concat(uzak.filter((x) => !gor.has(Plan.norm(x.ad))).slice(0, 8)), Plan.norm);
-        callbacks.ciz();
       } catch {
-        // ignore
+        // Uzak arama düştü: yerel öneriler kalır.
       }
+      if (no !== yerAramaNo || !R.aktif || R.metin.trim() !== q) return;
+      R.oneriDurum = "bitti";
+      callbacks.ciz();
     }, 300);
   }
 
@@ -181,7 +192,10 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
         <button type="button" data-zaman="sec" class="${R.zaman ? "aktif" : ""}" aria-pressed="${R.zaman ? "true" : "false"}">${iconSvg("clock", 15)} ${esc(t("route.pickDate"))}</button>
       </div>`;
     if (R.zaman) {
-      html += `<input type="datetime-local" id="zamanSec" class="u-mb-10 giris" aria-label="${esc(t("route.pickDate"))}" value="${esc(zv)}">`;
+      const n = new Date();
+      const p2 = (x) => String(x).padStart(2, "0");
+      const enAz = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}T${p2(n.getHours())}:${p2(n.getMinutes())}`;
+      html += `<input type="datetime-local" id="zamanSec" class="u-mb-10 giris" aria-label="${esc(t("route.pickDate"))}" min="${enAz}" value="${esc(zv)}">`;
     }
 
     if (R.aktif) {
@@ -206,7 +220,13 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
           ? ozel.filter((x) => x.harita).concat(R.oneriler)
           : ozel.concat(R.son.map((x) => ({ ...x, tur: "son", alt: x.alt || t("route.recentSearch") })));
       R.gosterilen = liste;
-      html += `<div class="oneriler">${liste.map(satir).join("") || `<div class="u-p-12 alt">${esc(t("route.searching"))}</div>`}</div>`;
+      // Uzun sorguda sonuçlar gelene kadar "aranıyor", hiç sonuç yoksa "bulunamadı" satırı:
+      // eskiden yalnız "Haritadan seç" görünüyordu.
+      let durumSatiri = "";
+      if (R.metin.trim().length >= 2 && !R.oneriler.length) {
+        durumSatiri = `<div class="u-p-12 alt" role="status">${esc(t(R.oneriDurum === "bitti" ? "route.noSuggestions" : "route.searching"))}</div>`;
+      }
+      html += `<div class="oneriler">${durumSatiri}${liste.map(satir).join("") || (durumSatiri ? "" : `<div class="u-p-12 alt">${esc(t("route.searching"))}</div>`)}</div>`;
     }
     return html;
   }

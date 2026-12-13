@@ -103,13 +103,15 @@ export function createRailView(S, mc, callbacks) {
 
   async function renderList() {
     // Hizmet durumu (canlı) listeyi en fazla bütçe kadar bekletir; geç gelirse liste yeniden çizilir.
-    const [hatlar, durum, mrIst] = await Promise.all([
+    const [anaHatlar, durum, mrIst, ekHatlar] = await Promise.all([
       API.metro.hatlar(),
       withinBudget(API.metro.durum(), FIRST_PAINT_BUDGET_MS, [], () => {
         if (callbacks.sayfa()?.tur === "rayli") callbacks.panelYenile?.();
       }),
       getMarmarayStations(),
+      API.metro.ekHatlar?.() ?? [],
     ]);
+    const hatlar = anaHatlar.concat(ekHatlar.filter((e) => !anaHatlar.some((h) => h.ad === e.ad)));
 
     const q = (S.rayliArama || "").trim().toLocaleLowerCase("tr");
     const grup = (h) => ({ tram: "Tramvay", tf: "Teleferik", fun: "Füniküler", metro: "Metro" }[Plan.turOf(h.ad)]);
@@ -157,7 +159,7 @@ export function createRailView(S, mc, callbacks) {
       html += sectionHeader({ title: t(g.i18n), trailing: countNote(t("nearby.linesCount", { n: l.length })) });
       html += `<div class="liste">${l
         .map((h) => {
-          const hours = h.ilk && h.son ? esc(t("rail.firstLast", { first: h.ilk, last: h.son })) : "";
+          const hours = h.ek ? esc(t("rail.noTimetableShort")) : h.ilk && h.son ? esc(t("rail.firstLast", { first: h.ilk, last: h.son })) : "";
           const alert = durum.some((d) => d.hatId === h.id) ? `${statusPill({ kind: "uyari", text: t("rail.hasAlert") })}` : "";
           return listRow({
             title: raw(
@@ -184,6 +186,8 @@ export function createRailView(S, mc, callbacks) {
     const hatlar = await API.metro.hatlar();
     const hat = hatlar.find((h) => h.id === p.id);
     if (!hat) {
+      const ek = (await (API.metro.ekHatlar?.() ?? [])).find((h) => h.id === p.id);
+      if (ek) return renderEkLine(ek, ilk);
       return callbacks.baslikHTML(esc(t("rail.lineNotFound")), true) + `${emptyState({ message: t("rail.lineNotFoundDesc") })}`;
     }
     if (ilk) {
@@ -238,6 +242,38 @@ export function createRailView(S, mc, callbacks) {
     }</div>`;
     html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }), trailing: countNote(t("rail.tapForTimes")) });
     html += `<div class="kart"><ol class="duraklar">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
+    return html;
+  }
+
+  // Ek hat (M11, T6, F2, F3): istasyonlar ve harita; sefer saati verisi yok diye açıkça yazılır.
+  function renderEkLine(hat, ilk) {
+    const ist = [...hat.istasyonlar].sort((a, b) => a.sira - b.sira);
+    if (ilk) {
+      callbacks.onYukle(esc(hat.ad), true);
+      mc.aktifHatlarAyarla([]);
+      const ll = ist.map((s) => [s.lat, s.lon]);
+      mapGraphics.polyline(ll, { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
+      ist.forEach((s) => {
+        mapGraphics.circleMarker([s.lat, s.lon], { radius: 4.5, color: hat.renk, weight: 2, fillColor: "#fff", fillOpacity: 1 })
+          .bindTooltip(esc(s.ad))
+          .addTo(mc.katman);
+      });
+      mc.zoomAyarla();
+      mc.sigdir(ll);
+    }
+    let yakinId = null;
+    if (S.ben && ist.length) yakinId = ist[Core.enYakinIndex(ist, S.ben).index].id;
+    let html = callbacks.baslikHTML(`${lineBadge({ code: hat.ad, color: hat.renk })} <span class="u-text-md">${esc(hat.uzun)}</span>`, true);
+    html += `<div class="u-mb-8 alt">${esc(t("rail.noTimetableLong"))}</div>`;
+    html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }) });
+    html += `<div class="kart"><ol class="duraklar">${ist
+      .map((s) => {
+        const near = s.id === yakinId;
+        return `<li class="durak-satir${near ? " aktif" : ""}"><span class="durak-btn"><span>${esc(s.ad)}</span>${
+          near ? `<span class="sure yakin">${metre(Core.mesafe(S.ben, s))}</span>` : ""
+        }</span></li>`;
+      })
+      .join("")}</ol></div>`;
     return html;
   }
 

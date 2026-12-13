@@ -24,7 +24,7 @@ export const MAP_MOVE_DEBOUNCE_MS = 220;
 
 function resultIcon(item) {
   if (item.kind === "area") return iconSvg("konum", 16);
-  if (item.kind === "line") return iconSvg("otobus", 16);
+  if (item.kind === "line") return iconSvg(item.rayId != null ? "metro" : "otobus", 16);
   if (item.tur === "vapur") return iconSvg("vapur", 16);
   if (item.tur === "marmaray") return iconSvg("marmaray", 16);
   if (item.tur === "tram") return iconSvg("tram", 16);
@@ -44,14 +44,24 @@ export function lineMatches(query, lines, limit = 4) {
   for (const h of lines) {
     const kod = String(h?.kod || "").toLocaleUpperCase("tr");
     if (!kod.startsWith(q)) continue;
-    out.push({ kind: "line", hat: h.kod, ad: h.kod, alt: h.ad || "", tur: "otobus", exact: kod === q });
+    out.push({ kind: "line", hat: h.kod, ad: h.kod, alt: h.ad || "", tur: h.rayId != null ? "metro" : "otobus", rayId: h.rayId ?? null, exact: kod === q });
   }
   return out.sort((a, b) => Number(b.exact) - Number(a.exact) || a.ad.length - b.ad.length || a.ad.localeCompare(b.ad, "tr")).slice(0, limit);
 }
 
-export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
+export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, openRail, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
   let hatListesi = null;
-  const hatlariYukle = () => (hatListesi ||= API.iett.hatlar().catch(() => []));
+  // Otobüs hatları + raylı hatlar (M2, T1, M11…): raylı olanlar raylı hat sayfasına açılır.
+  const hatlariYukle = () =>
+    (hatListesi ||= Promise.all([
+      API.iett.hatlar().catch(() => []),
+      API.metro.hatlar().catch(() => []),
+      API.metro.ekHatlar?.().catch?.(() => []) ?? [],
+    ]).then(([otobus, ray, ek]) =>
+      [...ray, ...ek.filter((e) => !ray.some((r) => r.ad === e.ad))]
+        .map((r) => ({ kod: r.ad, ad: r.uzun, rayId: r.id }))
+        .concat(otobus)
+    ));
   const S = store.get();
   let currentResults = [];
   let activeIndex = -1;
@@ -243,7 +253,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, sayf
   }
 
   async function selectResult(item) {
-    if (item?.kind === "line" && openLine) {
+    if (item?.kind === "line" && (openLine || openRail)) {
       searchSeq++;
       clearTimeout(remoteTimer);
       closeDropdown();
@@ -253,7 +263,8 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, sayf
         inp.blur?.();
       }
       updateClearButton();
-      openLine(item.hat);
+      if (item.rayId != null && openRail) openRail(item.rayId);
+      else openLine?.(item.hat);
       return;
     }
     if (!item || !Core.gecerliKonum(item)) return;

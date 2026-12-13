@@ -219,7 +219,8 @@
 
   .rota-adim {
     display: grid;
-    grid-template-columns: 48px 44px minmax(0, 1fr) auto;
+    /* Rozet sütunu "Marmaray", "33TE" gibi uzun kodlara yeter; satırlar arası hiza sabit kalır. */
+    grid-template-columns: 48px 66px minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--sp-2);
     min-height: var(--row-2);
@@ -239,6 +240,18 @@
   .adim-rozet {
     display: inline-flex;
     justify-content: flex-start;
+    min-width: 0;
+    max-width: 66px;
+  }
+
+  /* Birden çok hat ("99A / 97A / 33TE") sütuna sığmazsa alt satıra geçer, kesilmez. */
+  .adim-rozet .rozet {
+    max-width: 100%;
+    flex-wrap: wrap;
+    white-space: normal;
+    row-gap: 2px;
+    line-height: 1.25;
+    padding-block: 2px;
   }
 
   .adim-yuru {

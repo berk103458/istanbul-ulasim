@@ -434,6 +434,18 @@ const metro = {
   // Yerel envanter önce; canlı liste arka planda alınıp önbelleğe yazılır.
   hatlar: () => staticFirst("metro.hatlar", GUN, () => metroLive.hatlar(), () => metroStatic("hatlar")),
   istasyonlar: () => staticFirst("metro.istasyonlar.2", GUN, () => metroLive.istasyonlar(), () => metroStatic("istasyonlar")),
+  // Metro İstanbul API'sinde olmayan hatlar (M11, T6, F2, F3): istasyonlar İBB Açık Veri'den.
+  // Sefer saati doğrulanmamıştır; uydurulmaz, yalnız istasyon listesi gösterilir. Marmaray ayrı ele alınır.
+  ekHatlar: async () => {
+    try {
+      const data = await fetchStaticJson("metro-ag.json");
+      return (Array.isArray(data?.ekHatlar) ? data.ekHatlar : [])
+        .filter((h) => h.id !== "MR" && Array.isArray(h.istasyonlar) && h.istasyonlar.length)
+        .map((h) => ({ ...h, ek: true }));
+    } catch {
+      return [];
+    }
+  },
 };
 
 const metroLive = {

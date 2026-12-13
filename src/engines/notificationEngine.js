@@ -6,6 +6,9 @@
  */
 import { CLOCK_SKEW_MS, STALE_GPS_SEC } from "./etaEngine.js";
 
+const BILDIRIM_KAPALI_BASLIK = "Bildirim izni kapalı";
+const BILDIRIM_KAPALI = "Sistem bildirimi gelmez; uyarı yalnız uygulama açıkken ekranda görünür.";
+
 export const NotificationEngine = (() => {
   const watches = new Map();
   const notifiedKeys = new Map();
@@ -78,13 +81,21 @@ export const NotificationEngine = (() => {
       createdAt: Date.now(),
     });
 
-    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+    // Sistem bildirimi izni yoksa alarm yine kurulur ama kullanıcı bunu bilmeli: uyarı yalnız uygulama
+    // açıkken ekranda çıkar. İzin sorulup reddedilirse ayrıca söylenir.
+    const izin = typeof Notification === "undefined" ? "yok" : Notification.permission;
+    if (izin === "default") {
       try {
-        Notification.requestPermission().catch(() => {});
+        Promise.resolve(Notification.requestPermission())
+          .then((r) => {
+            if (r === "denied") showToast(BILDIRIM_KAPALI_BASLIK, BILDIRIM_KAPALI, "warning");
+          })
+          .catch(() => {});
       } catch {}
     }
 
-    showToast("Alarm Kuruldu", `${hat} · ${ad || durakKod} (≤ ${alertThreshold} dk)`, "info");
+    const bilgi = `${hat} · ${ad || durakKod} (≤ ${alertThreshold} dk)`;
+    showToast("Alarm Kuruldu", izin === "denied" || izin === "yok" ? `${bilgi}. ${BILDIRIM_KAPALI}` : bilgi, izin === "denied" ? "warning" : "info");
     return id;
   }
 

@@ -98,6 +98,17 @@ describe("router: ferry table day with starred footnote", () => {
   });
 });
 
+describe("router: walk meters are street estimates", () => {
+  test("kuş uçuşu yürüyüş 1,25 ile yol metresine çevrilir, ikinci düzenlemede tekrar çarpılmaz", () => {
+    const from = { ad: "Kabataş", lat: 41.03419, lon: 28.99271 };
+    const to = { ad: "Taksim", lat: 41.0367, lon: 28.98682 };
+    const r = Plan.duzenle({ bacaklar: [{ tur: "yuru", m: 553, kalkis: 0, varis: 9, from, to }] }, 0, null);
+    assert.equal(r.bacaklar[0].m, 691);
+    const r2 = Plan.duzenle({ bacaklar: r.bacaklar }, 0, null);
+    assert.equal(r2.bacaklar[0].m, 691);
+  });
+});
+
 describe("router: duzenle copies seed legs", () => {
   test("merging a walk after a seed walk does not mutate the seed", () => {
     const from = { ad: "O", lat: 41, lon: 29 };
