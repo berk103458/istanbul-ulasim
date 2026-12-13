@@ -5,6 +5,16 @@ export const BASE_SOURCE = "openfreemap";
 export const BASE_URL = "https://tiles.openfreemap.org/backup_planet";
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 
+// Google Haritalar altlığı (Map Tiles API, 2D). Oturum işleri googleTiles.js'te, ayrı parçada.
+export const GOOGLE_SOURCE = "google";
+export const GOOGLE_HOST = "https://tile.googleapis.com";
+
+/** MapLibre raster kaynağı. 2x karolar 256'lık ızgarada çizilir (keskin, retina). */
+export function googleSource({ session, key }) {
+  const q = `session=${encodeURIComponent(session)}&key=${encodeURIComponent(key)}`;
+  return { type: "raster", tiles: [`${GOOGLE_HOST}/v1/2dtiles/{z}/{x}/{y}?${q}`], tileSize: 256, maxzoom: 22 };
+}
+
 // Altlık tonları (kara, park, yol, etiket) dört tema × mod için elle ayarlıdır ve
 // tokens.css'te karşılıkları yoktur. Su ve vurgu ise tokenlardan okunur
 // (--map-water, --color-accent); buradaki değerler yalnızca yedek/başvurudur.
@@ -33,8 +43,21 @@ export function mapPalette(theme, mode) {
   return { ...base, water: tokens.water || base.water, accent: tokens.highlight || base.accent };
 }
 
-export function createBasemap(theme, mode, detail, online) {
+export function createBasemap(theme, mode, detail, online, google = null) {
   const p = mapPalette(theme, mode);
+  // Google oturumu varsa altlık tek raster katmandır; hat/durak katmanlarımız üstüne biner.
+  if (online && google?.session) {
+    return {
+      version: 8,
+      transition: { duration: 0, delay: 0 },
+      glyphs: GLYPHS,
+      sources: { [GOOGLE_SOURCE]: googleSource(google) },
+      layers: [
+        { id: "land", type: "background", paint: { "background-color": p.land } },
+        { id: "google-base", type: "raster", source: GOOGLE_SOURCE, paint: { "raster-fade-duration": 0 } },
+      ],
+    };
+  }
   const vector = (id, type, sourceLayer, paint, extra) => ({
     id, type, source: BASE_SOURCE, "source-layer": sourceLayer, paint, ...extra,
   });

@@ -19,3 +19,8 @@ __pycache__/
 # Playwright çıktıları
 test-results/
 playwright-report/
+
+# Yerel ortam değişkenleri (anahtarlar) — asla commit edilmez
+.env
+.env.*
+!.env.example

@@ -31,6 +31,33 @@
   margin: 0 0 var(--sp-2) var(--sp-2);
 }
 
+/* Google altlığı açıkken "Google Maps" atfı her zaman görünür (Map Tiles API politikası);
+   veri atfı (copyright) yanında küçük yazılır. Kendi logomuz/simgemiz onunla çakışmaz. */
+.maplibregl-map .map-google-attrib {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2) var(--sp-2);
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #3c4043;
+  background: rgb(255 255 255 / 0.82);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.map-google-attrib__brand {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.map-google-attrib__data {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #harita .maplibregl-ctrl-bottom-left {
   top: var(--sheet-top);
   bottom: auto;

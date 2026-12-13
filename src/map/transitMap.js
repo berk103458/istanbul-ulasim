@@ -1,7 +1,19 @@
 import { Map as GLMap, Marker, Popup, Evented, LngLatBounds, AttributionControl } from "maplibre-gl";
 import { getLang } from "../i18n/index.js";
 import { ICONS } from "../ui/icons.js";
-import { BASE_SOURCE, createBasemap } from "./basemapStyle.js";
+import { BASE_SOURCE, GOOGLE_SOURCE, createBasemap } from "./basemapStyle.js";
+
+/** Google altlığı yalnız derlemede anahtar verildiyse açılır; modülü ayrı parçada yüklenir. */
+const GOOGLE_TILES_ENABLED = (() => {
+  try {
+    return Boolean(import.meta.env?.VITE_GOOGLE_MAPS_TILES_KEY);
+  } catch {
+    return false;
+  }
+})();
+
+/** Altlık kaynakları (OpenFreeMap vektör ya da Google raster); biri diğerinin yerine geçer. */
+const BASEMAP_SOURCES = [BASE_SOURCE, GOOGLE_SOURCE];
 import {
   MAP_ZOOM, fallbackTokens, mapTokens, modeColorExpression, modePriorityExpression, toNativeZoom,
 } from "./mapTokens.js";
@@ -492,6 +504,8 @@ export class TransitMap extends Evented {
       this.native.addControl(new AttributionControl({ compact: true }), ATTRIBUTION_POSITION);
     }
     this.native?.once?.("load", () => collapseAttribution(this.container));
+    this.google = null;
+    if (this.native && GOOGLE_TILES_ENABLED) this.loadGoogle();
     this.native?.on("style.load", () => {
       this.ready = true;
       this.syncBasemap();
@@ -499,13 +513,18 @@ export class TransitMap extends Evented {
       for (const group of this.groups) this.queueGeometry(group);
     });
     this.native?.on("error", (event) => {
+      // Google karoları hiç gelmediyse (anahtar kısıtı, kota) OpenFreeMap'e dönülür.
+      if (event.sourceId === GOOGLE_SOURCE && !this.tileReady) {
+        this.dropGoogle();
+        return;
+      }
       const networkError = event.error?.message?.includes("tiles.openfreemap.org") || event.sourceId === BASE_SOURCE;
       if (!networkError || !this.online || this.tileReady) return;
       this.tileFailed = true;
       this.updateStatus();
     });
     this.native?.on("sourcedata", (event) => {
-      if (event.sourceId !== BASE_SOURCE || event.sourceDataType !== "content" || !event.coord) return;
+      if (!BASEMAP_SOURCES.includes(event.sourceId) || event.sourceDataType !== "content" || !event.coord) return;
       this.tileReady = true;
       this.tileFailed = false;
       this.updateStatus();
@@ -532,11 +551,45 @@ export class TransitMap extends Evented {
 
   basemap() {
     const { theme, mode, detail } = this.appearance;
-    return createBasemap(theme, mode, detail, this.online);
+    return createBasemap(theme, mode, detail, this.online, this.google);
+  }
+
+  /** Google oturumunu açar; başarısızsa OpenFreeMap altlığı yerinde kalır. */
+  async loadGoogle() {
+    const mode = this.appearance.mode;
+    let tiles;
+    try {
+      tiles = await import("./googleTiles.js");
+    } catch {
+      return;
+    }
+    const credentials = await tiles.googleSession({ mode, language: getLang() });
+    if (!credentials || !this.native || mode !== this.appearance.mode) return;
+    this.google = credentials;
+    this.tileReady = false;
+    if (!this.googleAttribution && typeof this.native.addControl === "function") {
+      this.googleAttribution = new tiles.GoogleAttribution(credentials);
+      this.native.addControl(this.googleAttribution, ATTRIBUTION_POSITION);
+    }
+    this.syncBasemap();
+  }
+
+  dropGoogle() {
+    if (!this.google) return;
+    this.google = null;
+    if (this.googleAttribution) this.native?.removeControl?.(this.googleAttribution);
+    this.googleAttribution = null;
+    this.syncBasemap();
   }
 
   setAppearance(theme, mode, detail) {
+    const modeChanged = mode !== this.appearance.mode;
     this.appearance = { theme, mode, detail };
+    // Google stili (açık/koyu) oturuma bağlıdır; mod değişince yeni oturum alınır.
+    if (this.google && modeChanged) {
+      this.dropGoogle();
+      this.loadGoogle();
+    }
     this.syncBasemap();
     this.updateStatus();
   }
@@ -545,10 +598,14 @@ export class TransitMap extends Evented {
     if (!this.ready) return;
     const map = this.native;
     const { sources, layers } = this.basemap();
-    if (this.online && !map.getSource(BASE_SOURCE)) map.addSource(BASE_SOURCE, sources[BASE_SOURCE]);
-    if (!this.online && map.getSource(BASE_SOURCE)) {
-      for (const layer of map.getStyle().layers.filter((layer) => layer.source === BASE_SOURCE)) map.removeLayer(layer.id);
-      map.removeSource(BASE_SOURCE);
+    // İstenmeyen altlık kaynağını katmanlarıyla birlikte kaldır, eksik olanı ekle.
+    for (const id of BASEMAP_SOURCES) {
+      if (sources[id] || !map.getSource(id)) continue;
+      for (const layer of map.getStyle().layers.filter((layer) => layer.source === id)) map.removeLayer(layer.id);
+      map.removeSource(id);
+    }
+    for (const id of BASEMAP_SOURCES) {
+      if (sources[id] && !map.getSource(id)) map.addSource(id, sources[id]);
     }
     const before = map.getStyle().layers.find(
       (layer) => layer.source === STOPS_SOURCE_ID || layer.source?.startsWith("transit-")
@@ -558,7 +615,7 @@ export class TransitMap extends Evented {
         map.addLayer(layer, before);
         continue;
       }
-      for (const [key, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, key, value);
+      for (const [key, value] of Object.entries(layer.paint || {})) map.setPaintProperty(layer.id, key, value);
       if (layer.minzoom !== undefined) map.setLayerZoomRange(layer.id, layer.minzoom, 24);
     }
     this.syncStopClusterLayer();
