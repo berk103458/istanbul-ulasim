@@ -10,7 +10,7 @@ import { iconSvg } from "../../ui/icons.js";
 import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
 import { emptyState, errorState } from "../../ui/components/index.js";
-import { hataMesaji } from "../../ui/format.js";
+import { hataMesaji, kalanSonra } from "../../ui/format.js";
 import { accessibleBadgeStyle } from "../a11y.js";
 import { renderAnnouncementsHTML } from "./announcements.js";
 
@@ -68,7 +68,7 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
       } else {
         const first = res.saatler[0];
         const rem = Zaman.kalan(first);
-        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>`;
+        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(kalanSonra(rem))}` : ""}</div>`;
         html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${res.saatler
           .slice(0, 8)
           .map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`)
@@ -132,7 +132,7 @@ export async function renderMarmarayBoard({ stop, govde, updateModalDirection, b
     html += `
           <div class="kart">
             <div class="bas">→ ${esc(t("rail.dirTo", { dest: dir.hedef }))}</div>
-            <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(Zaman.kalanYazi(rem))} ${esc(t("bus.later"))}` : ""}</div>
+            <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(kalanSonra(rem))}` : ""}</div>
             <div class="u-flex u-wrap u-gap-6 u-mt-4">
               ${dir.saatler.slice(0, 8).map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`).join("")}
             </div>

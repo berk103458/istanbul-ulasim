@@ -24,10 +24,43 @@
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
+@font-face {
+  font-family: "Roboto Flex";
+  src: url("../assets/roboto-flex-latin-wght.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: "Roboto Flex";
+  src: url("../assets/roboto-flex-latin-ext-wght.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
 @layer tokens {
   :root {
     /* ---------- Tipografi ---------- */
-    --font: "Segoe UI Variable", "Segoe UI", Roboto, system-ui, sans-serif;
+    --font: "Roboto Flex", Roboto, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    /* Final tasarım ölçüleri (design/konseptler/_kit/FINAL.md) */
+    --fs-answer: 40px;      /* ana cevap rakamı: "4 dk", "Kızıltoprak'ta in" */
+    --fs-title: 22px;       /* ekran başlığı */
+    --fs-row: 16px;         /* satır başlığı */
+    --row-1: 32px;          /* tek satırlık liste satırı */
+    --row-2: 56px;          /* iki satırlık liste satırı */
+    --min-col: 56px;        /* sağdaki dakika sütunu */
+    --badge-h: 24px;        /* hat rozeti */
+    --chip-h: 36px;
+    --btn-h: 48px;
+    --sheet-radius: 16px;
+    /* "Şimdi" ve durak hatırlatma blokları: iki modda da koyu */
+    --now-bg: #202124;
+    --now-ink: #ffffff;
+    --now-muted: #bdc1c6;
+    --now-bar: #8ab4f8;
+    --now-track: #5f6368;
     /* Skala: 12 / 13 / 15 / 17 / 20 / 24 / 30. 12 px altı yazı yok. */
     --fs-xs: 12px;
     --fs-sm: 13px;
@@ -157,6 +190,7 @@
     --pin-yazi: var(--color-accent-ink);
     --iyi-yumusak: var(--rail-tint);
     --uyari-yumusak: color-mix(in srgb, var(--color-warning), transparent 87%);
+    --color-warning-soft: var(--uyari-yumusak);
     --uyari-cizgi: color-mix(in srgb, var(--color-warning), transparent 65%);
     --hata-yumusak: color-mix(in srgb, var(--color-danger), transparent 88%);
     --cam-bg: var(--color-surface);
@@ -178,25 +212,25 @@
     --rail-map-link: #334155;
     --rail-map-water: #dbeafe;
     --rail-map-water-line: #bfdbfe;
-    --color-bg: #fcfdfd;
-    --color-surface: #fff;
-    --color-surface-2: #edf2f6;
-    --color-text: #152132;
-    --color-muted: #526476;
-    --color-border: #dce4ea;
-    --color-accent: #2456ca;
-    --color-accent-ink: #fff;
-    --color-accent-soft: #eaf0ff;
-    --color-success: #166446;
-    --color-warning: #914903;
-    --color-danger: #b42225;
-    --rail-tint: #e6f3ee;
-    --water: #2456ca;
-    --water-tint: #eaf0ff;
-    --map-water: #a8cdea;
-    --shadow-md: 0 8px 28px #182c4524;
-    --shadow-sm: 0 3px 14px #182c451a;
-    --shadow-panel: 0 -4px 18px #1424361a;
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-2: #f1f3f4;
+    --color-text: #1f1f1f;
+    --color-muted: #5e5e5e;
+    --color-border: #e8eaed;
+    --color-accent: #1a73e8;
+    --color-accent-ink: #ffffff;
+    --color-accent-soft: #e8f0fe;
+    --color-success: #188038;
+    --color-warning: #8a5300;
+    --color-danger: #c5221f;
+    --rail-tint: #e6f4ea;
+    --water: #1a73e8;
+    --water-tint: #e8f0fe;
+    --map-water: #a9d2f3;
+    --shadow-md: 0 1px 3px #3c40434d, 0 4px 8px 3px #3c404326;
+    --shadow-sm: 0 1px 2px #3c40434d, 0 1px 3px 1px #3c404326;
+    --shadow-panel: 0 -1px 6px #3c404326;
     --backdrop: #16263573;
     --skeleton-glint: #ffffff59;
     --status-bg: var(--color-bg);
@@ -204,10 +238,11 @@
     --status-muted: var(--color-muted);
     --radius: 16px;
     --radius-sm: 12px;
-    --radius-lg: 25px;
+    --radius-lg: 24px;
     --nav-radius: 999px;
     --heading-font: var(--font);
     --heading-weight: 700;
+    --color-warning-soft: #fef7e0;
   }
 
   /* Tema B — açık */
@@ -257,27 +292,29 @@
   /* Tema A — koyu */
   :where([data-theme="a"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="a"]) {
     color-scheme: dark;
-    --color-bg: #111b27;
-    --color-surface: #1c2837;
-    --color-surface-2: #243246;
-    --color-text: #f3f7ff;
-    --color-muted: #aebed1;
-    --color-border: #334359;
-    --color-accent: #9ebaff;
-    --color-accent-ink: #131e33;
-    --color-accent-soft: #293b59;
-    --color-success: #8addb9;
-    --color-warning: #f7c269;
-    --color-danger: #ff9797;
-    --rail-tint: #244138;
-    --water: #a7c0ff;
-    --water-tint: #293b59;
-    --map-water: #304d6b;
+    --color-bg: #131314;
+    --color-surface: #1e1f20;
+    --color-surface-2: #2a2b2e;
+    --color-text: #e3e3e3;
+    --color-muted: #c4c7c5;
+    --color-border: #3c4043;
+    --color-accent: #8ab4f8;
+    --color-accent-ink: #062e6f;
+    --color-accent-soft: #1f3760;
+    --color-success: #81c995;
+    --color-warning: #fdd663;
+    --color-danger: #f28b82;
+    --rail-tint: #1e3a2a;
+    --water: #8ab4f8;
+    --water-tint: #1f3760;
+    --map-water: #17263c;
     --shadow-md: 0 8px 28px #0008;
     --shadow-sm: 0 3px 14px #0005;
     --shadow-panel: 0 -4px 18px #0005;
     --backdrop: #000a;
     --skeleton-glint: #ffffff14;
+    --color-warning-soft: #3a3020;
+    --now-bg: #303134;
   }
 
   /* Tema B — koyu */

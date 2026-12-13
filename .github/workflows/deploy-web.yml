@@ -47,6 +47,9 @@ jobs:
         run: npm ci
 
       - name: Testler (derlemeyi de çalıştırır)
+        env:
+          # Google Haritalar altlığı (Map Tiles API). Boşsa harita OpenFreeMap ile derlenir.
+          VITE_GOOGLE_MAPS_TILES_KEY: ${{ secrets.VITE_GOOGLE_MAPS_TILES_KEY }}
         run: npm test
 
       - name: Secret kontrolü

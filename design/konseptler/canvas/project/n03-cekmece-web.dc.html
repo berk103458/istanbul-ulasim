@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Harita ve çekmece — Web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,700&display=swap">
+<style>
+body{margin:0;font-family:'Roboto Flex',system-ui,sans-serif;color:#1f1f1f;-webkit-font-smoothing:antialiased}button,input{font-family:inherit;color:inherit;font-size:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bd{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:34px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:4px;color:#fff;font-weight:700;font-size:13px;line-height:1}.bd .ic{width:15px;height:15px;stroke-width:2.2}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:1px solid #dadce0;background:#fff;font-size:14px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgba(60,64,67,.2);cursor:pointer}.chip.on{background:#e8f0fe;border-color:#d2e3fc;color:#174ea6}
+.dep{display:grid;grid-template-columns:44px 1fr auto 58px;align-items:center;column-gap:10px;height:30px;font-size:15px}.st{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#5e5e5e;font-variant-numeric:tabular-nums}
+.st.live{color:#188038;font-weight:500}.st .ic{width:16px;height:16px}
+.mn{text-align:right;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.mn small{font-size:13px;font-weight:500;margin-left:2px}
+.mn.sc{font-weight:400;color:#3c3c3c}.sh{display:flex;align-items:center;gap:10px;height:38px}
+.mi{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;color:#fff;flex:none}.mi .ic{width:17px;height:17px;stroke-width:2.2}
+.mt{font-size:12.5px;font-weight:700;fill:#1f1f1f;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}.osm{position:absolute;left:8px;font-size:10px;line-height:14px;padding:0 5px;background:rgba(255,255,255,.75);color:#3c3c3c;border-radius:2px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:none;font-size:12px;font-weight:500;color:#444746;min-height:48px;position:relative;cursor:pointer}.tab .pl{display:flex;align-items:center;justify-content:center;width:56px;height:30px;border-radius:15px}
+.tab.on{color:#0b57d0;font-weight:700}.tab.on .pl{background:#d3e3fd}.fab{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#1a73e8;box-shadow:0 1px 4px rgba(60,64,67,.35);cursor:pointer}
+.sep{height:1px;background:#e8eaed;margin:0 16px}
+.wg{display:grid;grid-template-columns:88px 420px 1fr;height:800px}.wg .chip{padding:0 12px;box-shadow:none}
+@media (max-width:900px){.wg{grid-template-columns:1fr;height:auto}.wg>nav{flex-direction:row!important;justify-content:space-around;padding:6px 0!important}.wg>nav>.sp{display:none}.wmap{height:420px}}
+</style>
+</helmet>
+<div class="wg" style="width: 100%; max-width: 1600px; margin: 0 auto; background: #ffffff;">
+  <nav aria-label="Ana menü" style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0; border-right: 1px solid #e3e3e3;">
+    <span style="width: 44px; height: 44px; border-radius: 12px; background: #1a73e8; color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px;" aria-label="İstanbul Ulaşım"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/></svg></span>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; text-decoration: none; color: #0b57d0; font-size: 12px; font-weight: 700; position: relative;" aria-current="page"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 16px; background: #d3e3fd;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>Yakınımda</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; text-decoration: none; color: #444746; font-size: 12px; font-weight: 500; position: relative;"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 16px; background: transparent;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/></svg></span>Rota</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; text-decoration: none; color: #444746; font-size: 12px; font-weight: 500; position: relative;"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 16px; background: transparent;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></span>Hatlar</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; text-decoration: none; color: #444746; font-size: 12px; font-weight: 500; position: relative;"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 16px; background: transparent;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.2v.3"/></svg></span>Kesinti<span style="position: absolute; top: 2px; right: 10px; min-width: 18px; height: 18px; border-radius: 9px; background: #b3261e; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;">2</span></a>
+    <span class="sp" style="flex: 1;"></span>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; text-decoration: none; color: #444746; font-size: 12px; font-weight: 500; position: relative;"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 16px; background: transparent;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span>Ayarlar</a>
+  </nav>
+
+  <section aria-label="Yakınımda" style="display: flex; flex-direction: column; min-width: 0; border-right: 1px solid #e3e3e3; overflow: hidden;">
+    <div style="padding: 16px 16px 10px;">
+      <form role="search" style="display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 18px; border-radius: 25px; background: #f1f3f4;">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #444746;"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><label for="wq" class="sr">Nereye gidiyorsun?</label>
+        <input id="wq" type="search" placeholder="Nereye gidiyorsun?" style="flex: 1; border: 0; outline: 0; background: none; font-size: 16px; min-width: 0;">
+      </form>
+      <div role="group" aria-label="Ulaşım türü" style="display: flex; gap: 8px; margin-top: 12px; overflow: hidden;">
+        <button class="chip on" aria-pressed="true" style="box-shadow: none;">Tümü</button>
+        <button class="chip" aria-pressed="false" style="box-shadow: none;">Otobüs</button>
+        <button class="chip" aria-pressed="false" style="box-shadow: none;">Metro</button>
+        <button class="chip" aria-pressed="false" style="box-shadow: none;">Vapur</button>
+        <button class="chip" aria-pressed="false" style="box-shadow: none;">Marmaray</button>
+      </div>
+    </div>
+    <div style="display: flex; gap: 8px; padding: 0 16px 12px;">
+      <button style="flex: 1; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 12px; border: 1px solid #dadce0; border-radius: 12px; background: #fff; text-align: left; cursor: pointer;"><span class="mi" style="background: #1a73e8;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4.5l8 7M6 10v10h12V10"/><path d="M10 20v-5h4v5"/></svg></span><span><strong style="display: block; font-size: 16px;">Eve 32 dk</strong><span style="font-size: 12px; color: #5e5e5e;">Ev: Moda</span></span></button>
+      <button style="flex: 1; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 12px; border: 1px solid #dadce0; border-radius: 12px; background: #fff; text-align: left; cursor: pointer;"><span class="mi" style="background: #1a73e8;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5h6v2.5M3.5 13h17"/></svg></span><span><strong style="display: block; font-size: 16px;">İşe 46 dk</strong><span style="font-size: 12px; color: #5e5e5e;">Levent</span></span></button>
+    </div>
+    <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 6px 16px 2px;"><strong style="font-size: 18px;">Şimdi kalkanlar</strong><span style="font-size: 12px; color: #5e5e5e;">Kadıköy · 08:42 · Örnek veri</span></div>
+    
+<section aria-label="Kadıköy İskelesi" style="padding: 2px 16px 6px;">
+  <div class="sh"><span class="mi" style="background: #0369a1;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c2 1.4 4 1.4 6 0s4-1.4 6 0 4 1.4 6 0"/><path d="M5 15 4 10.5h16L19 15M8 10.5V7h8v3.5M12 7V4"/></svg></span><strong style="font-size: 16px;">Kadıköy İskelesi</strong><span style="font-size: 13px; color: #5e5e5e;">180 m · 2 dk yürüme</span></div>
+  <div class="dep"><span class="bd" style="background: #0369a1;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c2 1.4 4 1.4 6 0s4-1.4 6 0 4 1.4 6 0"/><path d="M5 15 4 10.5h16L19 15M8 10.5V7h8v3.5M12 7V4"/></svg></span><span>Karaköy</span><span class="st"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>08:46</span><span class="mn sc">4<small>dk</small></span></div>
+  <div class="dep"><span class="bd" style="background: #0369a1;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c2 1.4 4 1.4 6 0s4-1.4 6 0 4 1.4 6 0"/><path d="M5 15 4 10.5h16L19 15M8 10.5V7h8v3.5M12 7V4"/></svg></span><span>Eminönü</span><span class="st"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>08:53</span><span class="mn sc">11<small>dk</small></span></div>
+  <div class="dep"><span class="bd" style="background: #0369a1;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18c2 1.4 4 1.4 6 0s4-1.4 6 0 4 1.4 6 0"/><path d="M5 15 4 10.5h16L19 15M8 10.5V7h8v3.5M12 7V4"/></svg></span><span>Beşiktaş</span><span class="st"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>09:00</span><span class="mn sc">18<small>dk</small></span></div>
+</section>
+<div class="sep"></div>
+<section aria-label="Kadıköy M4" style="padding: 2px 16px 6px;">
+  <div class="sh"><span class="mi" style="background: #e91e76;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M8.5 16 7 20.5M15.5 16l1.5 4.5M9.5 13h.01M14.5 13h.01"/></svg></span><strong style="font-size: 16px;">Kadıköy (M4)</strong><span style="font-size: 13px; color: #5e5e5e;">240 m · 3 dk yürüme</span></div>
+  <div class="dep"><span class="bd" style="background: #e91e76;">M4</span><span>Tavşantepe</span><span class="st live"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>canlı</span><span class="mn">2<small>dk</small></span></div>
+  <div class="dep"><span class="bd" style="background: #e91e76;">M4</span><span>Tavşantepe, sonraki</span><span class="st live"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>canlı</span><span class="mn">7<small>dk</small></span></div>
+</section>
+<div class="sep"></div>
+<section aria-label="Rıhtım" style="padding: 2px 16px 6px;">
+  <div class="sh"><span class="mi" style="background: #b45309;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="14" rx="2.5"/><path d="M5 10.5h14M8 17.5v3M16 17.5v3M8.5 14h.01M15.5 14h.01"/></svg></span><strong style="font-size: 16px;">Rıhtım</strong><span style="font-size: 13px; color: #5e5e5e;">300 m · 4 dk yürüme</span></div>
+  <div class="dep"><span class="bd" style="background: #b45309;">GZ1</span><span>Göztepe</span><span class="st live"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>20 sn önce</span><span class="mn">3<small>dk</small></span></div>
+  <div class="dep"><span class="bd" style="background: #b45309;">FB1</span><span>Fenerbahçe</span><span class="st live"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>canlı</span><span class="mn">6<small>dk</small></span></div>
+  <div class="dep"><span class="bd" style="background: #b45309;">16D</span><span>Pendik</span><span class="st"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>08:51</span><span class="mn sc">9<small>dk</small></span></div>
+</section>
+    <span style="flex: 1;"></span>
+    <a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-top: 1px solid #e8eaed; text-decoration: none; color: #1f1f1f;"><span class="mi" style="background: #b25e00;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.2v.3"/></svg></span><span style="flex: 1; font-size: 14px; line-height: 1.35;"><strong>2 duyuru</strong> · Kızıltoprak'ta yol çalışması: GZ1 için 5–10 dk gecikme</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="color: #5e5e5e;"><path d="m9 5 7 7-7 7"/></svg></a>
+  </section>
+
+  <div class="wmap" style="position: relative; overflow: hidden; min-width: 0; background: #f2f2ef;">
+    <div style="position: absolute; left: -40px; top: 0; width: 1280px; height: 800px;">
+      <img src="./maps/desknear.png" width="1280" height="800" alt="" style="position: absolute; left: 0; top: 0;">
+      <svg viewBox="0 0 1280 800" width="1280" height="800" aria-hidden="true" style="position:absolute;left:0;top:0;overflow:visible"><defs><filter id="sh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="1" stdDeviation="1.4" flood-color="#000" flood-opacity=".3"/></filter></defs>
+        <circle cx="344.3" cy="419.9" r="34" fill="#1a73e8" fill-opacity=".13" stroke="#1a73e8" stroke-opacity=".28"/><circle cx="344.3" cy="419.9" r="8.5" fill="#1a73e8" stroke="#fff" stroke-width="3" filter="url(#sh)"/>
+        <g filter="url(#sh)"><circle cx="267.1" cy="280.8" r="15" fill="#fff" stroke="#0369a1" stroke-width="2.5"/></g><g transform="translate(257.7,271.4) scale(0.781)" fill="none" stroke="#0369a1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:#0369a1"><path d="M3 18c2 1.4 4 1.4 6 0s4-1.4 6 0 4 1.4 6 0"/><path d="M5 15 4 10.5h16L19 15M8 10.5V7h8v3.5M12 7V4"/></g>
+        <g filter="url(#sh)"><circle cx="254.5" cy="338.7" r="15" fill="#fff" stroke="#e91e76" stroke-width="2.5"/></g><g transform="translate(245.1,329.3) scale(0.781)" fill="none" stroke="#e91e76" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:#e91e76"><rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M8.5 16 7 20.5M15.5 16l1.5 4.5M9.5 13h.01M14.5 13h.01"/></g>
+        <circle cx="288.6" cy="343.3" r="24" fill="#b45309" fill-opacity=".18"/>
+        <g filter="url(#sh)"><circle cx="288.6" cy="343.3" r="17" fill="#b45309" stroke="#fff" stroke-width="2.5"/></g><g transform="translate(278.0,332.7) scale(0.885)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:#fff"><rect x="5" y="3.5" width="14" height="14" rx="2.5"/><path d="M5 10.5h14M8 17.5v3M16 17.5v3M8.5 14h.01M15.5 14h.01"/></g>
+        <text x="245.10000000000002" y="285.8" text-anchor="end" class="mt">Kadıköy İskelesi</text>
+        <text x="232.5" y="343.7" text-anchor="end" class="mt">Kadıköy M4</text>
+        <text x="364.3" y="453.9" text-anchor="start" class="mt">Konumun</text>
+      </svg>
+      <div role="dialog" aria-label="Rıhtım durağı" style="position: absolute; left: 318.6px; top: 165.3px; width: 268px; background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(60,64,67,.3); padding: 10px 14px 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; height: 30px;"><strong style="font-size: 16px;">Rıhtım</strong><span style="font-size: 13px; color: #5e5e5e;">300 m</span><button aria-label="Kapat" style="margin-left: auto; width: 32px; height: 32px; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #5e5e5e;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px;"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <div class="dep" style="grid-template-columns: 40px 1fr 50px;"><span class="bd" style="background: #b45309;">GZ1</span><span class="st live"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>Göztepe · canlı</span><span class="mn">3<small>dk</small></span></div>
+        <div class="dep" style="grid-template-columns: 40px 1fr 50px;"><span class="bd" style="background: #b45309;">FB1</span><span class="st live"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8.3 8.3a5.2 5.2 0 0 0 0 7.4M15.7 8.3a5.2 5.2 0 0 1 0 7.4M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>Fenerbahçe · canlı</span><span class="mn">6<small>dk</small></span></div>
+        <div class="dep" style="grid-template-columns: 40px 1fr 50px;"><span class="bd" style="background: #b45309;">16D</span><span class="st"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Pendik · 08:51</span><span class="mn sc">9<small>dk</small></span></div>
+      </div>
+    </div>
+    <div style="position: absolute; right: 16px; bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
+      <button class="fab" aria-label="Konumuma git"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5"/></svg></button>
+      <div style="display: flex; flex-direction: column; background: #fff; border-radius: 24px; box-shadow: 0 1px 4px rgba(60,64,67,.35);">
+        <button aria-label="Yakınlaştır" style="width: 48px; height: 46px; border: 0; background: none; color: #444746; cursor: pointer; display: flex; align-items: center; justify-content: center;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button aria-label="Uzaklaştır" style="width: 48px; height: 46px; border: 0; border-top: 1px solid #e8eaed; background: none; color: #444746; cursor: pointer; display: flex; align-items: center; justify-content: center;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      </div>
+    </div>
+    <span class="osm" style="bottom: 8px;">© OpenStreetMap</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

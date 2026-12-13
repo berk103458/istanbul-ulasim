@@ -90,11 +90,16 @@ export const Plan = (() => {
     return { sehir: 18, yol: 42 };
   }
 
+  // Metro İstanbul GetLines "FirstTime" alanı bazı hatlarda ilk sefer değil gece yarısı sonrası bir
+  // saat döner (M4 "00:30", M2 "00:20"); bu, hattı gece boyunca açık gösteriyordu. İstanbul'da hiçbir
+  // raylı hat 04:00'ten önce açılmaz: daha erken "ilk sefer" güvenilmez sayılır ve 06:00 kabul edilir.
+  const ILK_SEFER_VARSAYILAN = 6 * 60;
   function calismaSaatleri(ilk, son) {
-    const a = Zaman.dk(ilk);
+    let a = Zaman.dk(ilk);
     const b = Zaman.dk(son);
     if (a == null || b == null) return null;
-    const ia = a >= 1440 ? a - 1440 : a;
+    if (a >= 1440 || a < 4 * 60) a = ILK_SEFER_VARSAYILAN;
+    const ia = a;
     return [ia, b <= ia ? b + 1440 : b];
   }
 
@@ -102,7 +107,14 @@ export const Plan = (() => {
     const ozel = opt && opt.bekleme ? opt.bekleme(p, i, t) : undefined;
     if (ozel !== undefined) return ozel;
     const ort = p.aralik / 2;
-    if (!p.saatler) return ort;
+    if (!p.saatler) {
+      // Çalışma saati bilinmeyen hat gece (01:30–05:30) çalışıyor varsayılmaz; tarifeli gece seferleri
+      // opt.bekleme (İETT tarifesi) ve Transitous'tan gelir.
+      const bas = t - p.t[i];
+      const gunDk = ((bas % 1440) + 1440) % 1440;
+      if (gunDk >= 90 && gunDk < 330) return 330 - gunDk + ort;
+      return ort;
+    }
     const [ilk, son] = p.saatler;
     const bas0 = t - p.t[i];
     for (const g of [-1440, 0, 1440]) {
@@ -136,12 +148,15 @@ export const Plan = (() => {
     return out;
   }
 
+  // Tablonun hangi günler geçerli olduğu notun yıldızsız gövdesinden okunur. Yıldızlı dipnotlar
+  // ("*CUMARTESİ günleri yapılmaz") yalnız işaretli seferler içindir (bugunYapilmayanIsaretler);
+  // eskiden "YAPILMAZ" görülünce tablo her gün geçerli sayılıyor, pazar günü hafta içi seferi çıkıyordu.
   function tabloGunUygun(not, gun = hizmetHaftaGunu()) {
-    const t = (not || "").toLocaleUpperCase("tr");
+    const t = (not || "").toLocaleUpperCase("tr").split("*")[0];
     const hi = /HAFTA ?İÇİ/.test(t);
     const ct = /CUMARTES|C\.?TES/.test(t);
     const pz = /PAZAR/.test(t);
-    if (/YAPILMAZ/.test(t) || (!hi && !ct && !pz) || /HER GÜN/.test(t)) return true;
+    if ((!hi && !ct && !pz) || /HER GÜN/.test(t)) return true;
     return (gun >= 1 && gun <= 5 && hi) || (gun === 6 && ct) || (gun === 0 && pz);
   }
 

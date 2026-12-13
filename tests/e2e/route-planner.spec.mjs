@@ -132,21 +132,20 @@ for (const lang of ["en", "tr"]) {
     const cards = page.locator("[data-rota]");
     expect((await cards.allTextContents()).join(" ")).not.toMatch(/T3/);
 
-    // "Cheapest" re-orders but keeps the same set of routes; the walk-only option costs nothing.
-    // The "best match" label belongs to the first card, so it is left out of the comparison.
-    const cardTexts = () => cards.evaluateAll((els) => els.map((el) => {
-      const copy = el.cloneNode(true);
-      copy.querySelector(".rota-oneri-etiket")?.remove();
-      return copy.textContent.replace(/\s+/g, " ").trim();
-    }).sort());
+    // "Cheapest" re-orders but keeps the same set of routes; the walk-only option comes first.
+    // Option labels ("Fastest", "By ferry") come from the route data, so they move with their card.
+    const cardTexts = () => cards.evaluateAll((els) => els.map((el) => el.textContent.replace(/\s+/g, " ").trim()).sort());
     const before = await cardTexts();
     const cheapest = page.locator("[data-rfiltre=cheapest]");
     await cheapest.focus();
     await page.keyboard.press("Space");
     await expect(cheapest).toHaveAttribute("aria-pressed", "true");
     expect(await cardTexts()).toEqual(before);
-    await expect(card.locator(".rota-oneri-etiket")).toHaveCount(1);
-    await expect(card).toContainText(/\b0\.00\s*₺/);
+    // The first option is the selected one (light accent tint) after re-sorting too.
+    await expect(card).toHaveClass(/\bsecili\b/);
+    // Yalnız yürüyüş seçeneği ücretsizdir: ücret satırı yerine "yalnız yürüyüş" yazar (0 ₺ gösterilmez).
+    await expect(card).toContainText(lang === "en" ? "walk only" : "yalnız yürüyüş");
+    await expect(card).not.toContainText("₺");
     expect((await cards.allTextContents()).join(" ")).toMatch(lang === "en" ? /Scheduled 12:10/ : /Tarife 12:10/);
     await expect(page.locator("[data-rota] .canli")).toHaveCount(0);
 

@@ -6,8 +6,8 @@ export const IOS_INSTALL_DISMISSED_KEY = "istanbul-ulasim.iosInstallDismissed";
 
 export const THEME_CHROME = {
   a: {
-    light: { themeColor: "#fcfdfd", statusBarStyle: "default" },
-    dark: { themeColor: "#111b27", statusBarStyle: "black-translucent" },
+    light: { themeColor: "#ffffff", statusBarStyle: "default" },
+    dark: { themeColor: "#131314", statusBarStyle: "black-translucent" },
   },
   b: {
     light: { themeColor: "#123a47", statusBarStyle: "black-translucent" },

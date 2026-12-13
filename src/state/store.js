@@ -41,7 +41,8 @@ export function createAppStore() {
     enYakinDurak: null,
     enYakinMesafeM: null,
     haritaAlanDegisti: false,
-    favoriler: ["18K", "14BK"],
+    // Favori hat yok: kullanıcı eklemeden hiçbir hat (canlı araçları, önerileri) açılışta gelmez.
+    favoriler: [],
     favoriDuraklar: [],
     favoriteFolders: [],
     durak: {},

@@ -24,6 +24,7 @@ export const MAP_MOVE_DEBOUNCE_MS = 220;
 
 function resultIcon(item) {
   if (item.kind === "area") return iconSvg("konum", 16);
+  if (item.kind === "line") return iconSvg("otobus", 16);
   if (item.tur === "vapur") return iconSvg("vapur", 16);
   if (item.tur === "marmaray") return iconSvg("marmaray", 16);
   if (item.tur === "tram") return iconSvg("tram", 16);
@@ -32,7 +33,25 @@ function resultIcon(item) {
   return iconSvg("busStop", 16);
 }
 
-export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
+/**
+ * Hat kodu araması ("500T", "15f", "34as"): kod tam eşleşen önce, sonra kodla başlayanlar (en çok 4).
+ * Yalnız rakam içeren kısa sorgularda çalışır; semt/durak adlarını gölgelemez.
+ */
+export function lineMatches(query, lines, limit = 4) {
+  const q = String(query || "").trim().toLocaleUpperCase("tr").replace(/\s+/g, "");
+  if (!q || q.length > 7 || !/\d/.test(q) || !Array.isArray(lines)) return [];
+  const out = [];
+  for (const h of lines) {
+    const kod = String(h?.kod || "").toLocaleUpperCase("tr");
+    if (!kod.startsWith(q)) continue;
+    out.push({ kind: "line", hat: h.kod, ad: h.kod, alt: h.ad || "", tur: "otobus", exact: kod === q });
+  }
+  return out.sort((a, b) => Number(b.exact) - Number(a.exact) || a.ad.length - b.ad.length || a.ad.localeCompare(b.ad, "tr")).slice(0, limit);
+}
+
+export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
+  let hatListesi = null;
+  const hatlariYukle = () => (hatListesi ||= API.iett.hatlar().catch(() => []));
   const S = store.get();
   let currentResults = [];
   let activeIndex = -1;
@@ -121,6 +140,8 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
         const badge =
           item.kind === "area"
             ? `<span class="home-search-tag">${esc(t("discovery.areaTag"))}</span>`
+            : item.kind === "line"
+            ? `<span class="home-search-tag">${esc(t("discovery.lineTag"))}</span>`
             : "";
         const dirLabel = item.kind === "stop" ? formatStopDirection(item) : "";
         return `
@@ -160,12 +181,15 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
     }
 
     const seq = ++searchSeq;
-    const [iettCatalog, minibusCatalog, rail] = await Promise.all([
+    const [iettCatalog, minibusCatalog, rail, hatlar] = await Promise.all([
       loadIettStopCatalog(S),
       loadMinibusStopCatalog(),
       ensureRailData(),
+      openLine && /\d/.test(query) ? hatlariYukle() : [],
     ]);
     if (seq !== searchSeq) return currentResults;
+    const hatSonuclari = lineMatches(query, hatlar);
+    const birlestir = (results) => hatSonuclari.concat(results);
 
     const searchOpts = {
       iettCatalog,
@@ -180,12 +204,12 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
       const ref = S.kesifBolge || S.semt || S.ben || DEFAULT_HUB;
       const geocoderPlaces = await API.transitous.yerAra(query, ref).catch(() => []);
       if (seq !== searchSeq) return currentResults;
-      const { results } = searchAreasAndStops(query, { ...searchOpts, geocoderPlaces });
+      const results = birlestir(searchAreasAndStops(query, { ...searchOpts, geocoderPlaces }).results);
       renderDropdown(query, results);
       return results;
     }
 
-    const { results } = searchAreasAndStops(query, searchOpts);
+    const results = birlestir(searchAreasAndStops(query, searchOpts).results);
     renderDropdown(query, results);
 
     // Query Transitous geocoder across all 39 Istanbul districts, neighborhoods, and streets
@@ -197,7 +221,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
           if (seq !== searchSeq || !Array.isArray(geocoderPlaces) || !geocoderPlaces.length) return;
           const enriched = searchAreasAndStops(query, { ...searchOpts, geocoderPlaces });
           if (enriched.results.length) {
-            renderDropdown(query, enriched.results);
+            renderDropdown(query, birlestir(enriched.results));
           }
         } catch {
           // ignore transient geocode errors; local catalog results remain usable
@@ -219,7 +243,23 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
   }
 
   async function selectResult(item) {
+    if (item?.kind === "line" && openLine) {
+      searchSeq++;
+      clearTimeout(remoteTimer);
+      closeDropdown();
+      const inp = inputEl();
+      if (inp) {
+        inp.value = "";
+        inp.blur?.();
+      }
+      updateClearButton();
+      openLine(item.hat);
+      return;
+    }
     if (!item || !Core.gecerliKonum(item)) return;
+    // Bekleyen yerel/uzak arama yanıtı seçimden sonra listeyi yeniden açmasın.
+    searchSeq++;
+    clearTimeout(remoteTimer);
     closeDropdown();
     const inp = inputEl();
     if (inp) {
@@ -228,7 +268,8 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
     }
     updateClearButton();
 
-    const zoom = item.kind === "stop" ? 16 : item.zoom || 14;
+    // Semt seçiminde de durak düzeyine inilir; kamera sonra çevredeki durakları kadraja alır.
+    const zoom = item.kind === "stop" ? 16 : Math.max(16, item.zoom || 0);
     const areaName = item.ad;
     store.set({
       semt: null,
@@ -249,6 +290,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
       mc.map.setView([item.lat, item.lon], zoom, { animate: true });
     }
     await ciz(false);
+    if (item.kind !== "stop") mc.odakaSigdir?.({ lat: item.lat, lon: item.lon });
 
     if (item.kind === "stop") {
       await openStopBoard(item);

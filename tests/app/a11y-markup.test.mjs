@@ -125,15 +125,16 @@ test("rota kartı: asıl eylem gerçek düğme, kart data-rota kancasını taş�
   const html = createRouteResults({ S, mc: {}, routeFare: createRouteFare(S) }).resultsHTML();
   const card = html.slice(html.indexOf('<div class="kart tik'));
 
-  assert.match(card, /^<div class="kart tik rota-kart-oneri" data-rota="0">/);
+  // İlk (seçili) seçenek açık vurgu zeminli satır: kart data-rota kancasını taşır.
+  assert.match(card, /^<div class="kart tik rota-secenek secili" data-rota="0">/);
   assert.doesNotMatch(html, /role="button"|tabindex=/);
   // Kartın asıl eylemi gerçek <button>; erişilebilir adı bacak zincirini ve süreyi okur.
   const button = /<button type="button" class="kart-dugme rota-kart-ac" data-kart-ac="0" aria-label="([^"]*)" aria-describedby="rotaOzet0">([\s\S]*?)<\/button>/.exec(card);
   assert.ok(button, "kartın asıl eylemi gerçek <button>");
   assert.match(button[1], /500T/);
-  assert.match(button[2], /<span class="sure yakin">40 dk<\/span>/);
+  assert.match(button[2], /<span class="sure yakin">40 <small>dk<\/small><\/span>/);
   // Hat rozeti düğmesi kart düğmesinin kardeşidir (iç içe değil) ve hat sayfasını açar.
-  assert.match(card, /<span class="zincir">[\s\S]*<button type="button" class="rozet-tikla" data-hat="500T"/);
+  assert.match(card, /<span class="zincir[^"]*">[\s\S]*<button type="button" class="rozet-tikla" data-hat="500T"/);
   // Düğme içinde yalnız ifade (phrasing) içeriği ve başka denetim yok.
   assert.doesNotMatch(button[2], /<div\b|<button\b/);
   assertNoNestedControls(html, "rota sonuçlarında iç içe denetim olmamalı");

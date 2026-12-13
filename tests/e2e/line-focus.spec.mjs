@@ -86,7 +86,24 @@ test("otobüse basınca hat odağı açılır; sürükleme kapatmaz, Escape ve b
   await expect(markers).toHaveCount(4);
 
   // Haritadaki araç işaretinden gir; haritada boş bir yere dokunmak odaktan çıkarır.
-  await markers.filter({ hasText: "9ÇN" }).first().click();
+  // Kamera kullanıcının çevresine oturur (odakaSigdir): işaret panelin altındaysa harita sürüklenip
+  // işaret görünür alana getirilir, sonra işarete basılır.
+  const panel = await page.locator("#panel").boundingBox();
+  const hedef = markers.filter({ hasText: "9ÇN" }).first();
+  const mb = await hedef.boundingBox();
+  const dx = panel.x + panel.width + 260 - mb.x;
+  const dy = box.y + box.height / 2 - mb.y;
+  if (dx > 0) {
+    const sx = box.x + box.width - 120;
+    const sy = box.y + 120;
+    await page.mouse.move(sx, sy);
+    await page.mouse.down();
+    await page.mouse.move(sx + Math.min(dx, 100), sy + dy * 0.1, { steps: 4 });
+    await page.mouse.move(sx + dx, sy + dy, { steps: 8 });
+    await page.mouse.up();
+  }
+  const gorunen = hedef;
+  await gorunen.click();
   await expect(strip).toBeVisible();
   // Panelin sağında, güzergâhın ve harita düğmelerinin dışında bir nokta.
   await page.mouse.click(box.x + 640, box.y + 640);

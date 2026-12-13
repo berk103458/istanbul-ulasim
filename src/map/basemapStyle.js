@@ -5,12 +5,22 @@ export const BASE_SOURCE = "openfreemap";
 export const BASE_URL = "https://tiles.openfreemap.org/backup_planet";
 const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 
+// Google Haritalar altlığı (Map Tiles API, 2D). Oturum işleri googleTiles.js'te, ayrı parçada.
+export const GOOGLE_SOURCE = "google";
+export const GOOGLE_HOST = "https://tile.googleapis.com";
+
+/** MapLibre raster kaynağı. 2x karolar 256'lık ızgarada çizilir (keskin, retina). */
+export function googleSource({ session, key }) {
+  const q = `session=${encodeURIComponent(session)}&key=${encodeURIComponent(key)}`;
+  return { type: "raster", tiles: [`${GOOGLE_HOST}/v1/2dtiles/{z}/{x}/{y}?${q}`], tileSize: 256, maxzoom: 22 };
+}
+
 // Altlık tonları (kara, park, yol, etiket) dört tema × mod için elle ayarlıdır ve
 // tokens.css'te karşılıkları yoktur. Su ve vurgu ise tokenlardan okunur
 // (--map-water, --color-accent); buradaki değerler yalnızca yedek/başvurudur.
 const palettes = {
-  "a-light": { land: "#e5e9e5", park: "#c7ded0", water: "#a8cdea", street: "#f8faf9", edge: "#c9d2d5", road: "#ffffff", text: "#475e65", nautical: "#365e78", accent: "#2456ca" },
-  "a-dark": { land: "#24303a", park: "#263e3d", water: "#304d6b", street: "#37444e", edge: "#273741", road: "#465360", text: "#becbd0", nautical: "#c3d6e9", accent: "#9ebaff" },
+  "a-light": { land: "#f3f3f1", park: "#cfe8d2", water: "#a9d2f3", street: "#ffffff", edge: "#dcdcd8", road: "#ffffff", text: "#5d6064", nautical: "#4a7fae", accent: "#1a73e8" },
+  "a-dark": { land: "#1d1e20", park: "#1f3326", water: "#17263c", street: "#3a3b3e", edge: "#28292c", road: "#45464a", text: "#b5b8bc", nautical: "#9fc3ea", accent: "#8ab4f8" },
   "b-light": { land: "#ebe7d9", park: "#d7ddc3", water: "#adcbd0", street: "#fcf8ea", edge: "#d2c8b5", road: "#fff7e3", text: "#4c5447", nautical: "#36666f", accent: "#87362f" },
   "b-dark": { land: "#2b3738", park: "#344843", water: "#2d4d56", street: "#41504f", edge: "#2d4041", road: "#516260", text: "#dfd8c7", nautical: "#b6d6d8", accent: "#f3aa9d" },
 };
@@ -33,8 +43,21 @@ export function mapPalette(theme, mode) {
   return { ...base, water: tokens.water || base.water, accent: tokens.highlight || base.accent };
 }
 
-export function createBasemap(theme, mode, detail, online) {
+export function createBasemap(theme, mode, detail, online, google = null) {
   const p = mapPalette(theme, mode);
+  // Google oturumu varsa altlık tek raster katmandır; hat/durak katmanlarımız üstüne biner.
+  if (online && google?.session) {
+    return {
+      version: 8,
+      transition: { duration: 0, delay: 0 },
+      glyphs: GLYPHS,
+      sources: { [GOOGLE_SOURCE]: googleSource(google) },
+      layers: [
+        { id: "land", type: "background", paint: { "background-color": p.land } },
+        { id: "google-base", type: "raster", source: GOOGLE_SOURCE, paint: { "raster-fade-duration": 0 } },
+      ],
+    };
+  }
   const vector = (id, type, sourceLayer, paint, extra) => ({
     id, type, source: BASE_SOURCE, "source-layer": sourceLayer, paint, ...extra,
   });

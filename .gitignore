@@ -19,3 +19,12 @@ __pycache__/
 # Playwright çıktıları
 test-results/
 playwright-report/
+
+# Yerel ortam değişkenleri (anahtarlar) — asla commit edilmez
+.env
+.env.*
+!.env.example
+
+# Tasarım panolarının ekran görüntüleri (yeniden üretilebilir)
+design/konseptler/_shots/
+design/konseptler/_kit/maps/

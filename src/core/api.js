@@ -238,6 +238,26 @@ async function iettAnnouncements(strict = false) {
   }));
 }
 
+const SEFER_TTL_MS = 2 * 60 * 60e3;
+const SEFER_CANLI_TTL_MS = 20 * 60e3;
+
+/** GetPlanlananSeferSaati_json yanıtı → { [yön]: { [günTipi]: ["HH:MM", …] } }. */
+export function seferAyristir(text) {
+  const out = {};
+  for (const s of JSON.parse(text || "[]")) {
+    const y = s.SYON;
+    const g = s.SGUNTIPI;
+    if (!y || !g || !s.DT) continue;
+    ((out[y] ||= {})[g] ||= []).push(s.DT);
+  }
+  for (const y of Object.values(out)) {
+    for (const g of Object.keys(y)) {
+      y[g] = [...new Set(y[g])].sort(Zaman.siraKarsilastir);
+    }
+  }
+  return out;
+}
+
 const iett = {
   hatlar: () =>
     staticFirst("iett.hatlar", GUN, () => iett.hatlarCanli(), async () => {
@@ -307,25 +327,14 @@ const iett = {
       }
     }),
 
+  // Tarife gün içinde değişebilir (İETT sefer ekler/çıkarır): önbellek 2 saatte tazelenir.
   seferler: (kod) =>
-    cached("iett.sefer." + kod, GUN, async () => {
+    cached("iett.sefer." + kod, SEFER_TTL_MS, async () => {
       try {
         const res = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", {
           HatKodu: kod,
         });
-        const out = {};
-        for (const s of JSON.parse(res.text || "[]")) {
-          const y = s.SYON;
-          const g = s.SGUNTIPI;
-          if (!y || !g || !s.DT) continue;
-          ((out[y] ||= {})[g] ||= []).push(s.DT);
-        }
-        for (const y of Object.values(out)) {
-          for (const g of Object.keys(y)) {
-            y[g] = [...new Set(y[g])].sort(Zaman.siraKarsilastir);
-          }
-        }
-        return out;
+        return seferAyristir(res.text);
       } catch {
         const pop = await fetchStaticJson("iett-sefer-populer.json");
         if (pop && pop[kod]) return pop[kod];
@@ -355,6 +364,22 @@ const iett = {
       }
     }),
 
+  /**
+   * Simülasyon için canlı tarife: İETT'den doğrudan (20 dk önbellek). Başarılı yanıt günlük tarife
+   * önbelleğini de günceller; böylece saat değişikliği tüm ekranlara yansır. Hata fırlatır —
+   * çağıran önbellekteki tarifeye düşer.
+   */
+  seferlerCanli: (kod) =>
+    cached("iett.seferCanli." + kod, SEFER_CANLI_TTL_MS, async () => {
+      const res = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", { HatKodu: kod }, true);
+      const out = seferAyristir(res.text);
+      if (Object.keys(out).length) {
+        mem.set("iett.sefer." + kod, { t: Date.now(), d: out });
+        KV.set("iett.sefer." + kod, out);
+      }
+      return out;
+    }),
+
   duyurular: ({ liveOnly = false } = {}) =>
     liveOnly ? iettAnnouncements(true) : cached("iett.duyurular", 3 * 60e3, async () => {
       try {
@@ -371,9 +396,25 @@ const iett = {
   },
 };
 
+// Metro İstanbul hata metni (ör. .NET "Index was out of range…") ekrana taşınmaz; konsola yazılır.
+function metroHatasi(j) {
+  if (j?.Error?.Message) console.warn("[Metro İstanbul]", j.Error.Message);
+  const err = new Error(t("rail.serviceNoData"));
+  err.code = "upstream";
+  return err;
+}
+
+// GetLines "FirstTime" bazı hatlarda gece yarısı sonrası saat döner (M4 "00:30"); İstanbul'da hiçbir
+// raylı hat 04:00'ten önce açılmaz. Bu değer ilk sefer değildir: 06:00 kabul edilir (router.js ile aynı).
+function ilkSeferDuzelt(s) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(s || ""));
+  if (!m) return s;
+  return Number(m[1]) < 4 ? "06:00" : s;
+}
+
 async function metroGet(p, strict = false) {
   const j = JSON.parse(await http(METRO + p, { strict }));
-  if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
+  if (!j.Success) throw metroHatasi(j);
   return j.Data;
 }
 
@@ -406,7 +447,7 @@ const metroLive = {
           uzun: (l.LongDescription || l.ShortDescription || "").trim(),
           sira: l.Order,
           renk: l.Color ? `rgb(${l.Color.Color_R},${l.Color.Color_G},${l.Color.Color_B})` : "#666",
-          ilk: l.FirstTime,
+          ilk: ilkSeferDuzelt(l.FirstTime),
           son: l.LastTime,
         }))
         .sort((a, b) => a.sira - b.sira)
@@ -454,7 +495,7 @@ const metroLive = {
         }),
       })
     );
-    if (!j.Success) throw new Error("Metro İstanbul: " + (j.Error?.Message || "hata"));
+    if (!j.Success) throw metroHatasi(j);
     const d = (j.Data || [])[0];
     return d ? { hedef: d.LastStation, saatler: d.TimeInfos?.Times || [] } : { hedef: "", saatler: [] };
   },

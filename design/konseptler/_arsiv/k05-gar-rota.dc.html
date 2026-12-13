@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Gar tabelası — Rota</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Roboto+Mono:wght@500;700&display=swap">
+<style>
+body{margin:0;background:#cfccc4}
+.a,button,input{font-family:'Archivo Narrow',sans-serif}
+.m{font-family:'Roboto Mono',monospace;font-variant-numeric:tabular-nums}
+.f{display:inline-flex;gap:2px}
+.f i{position:relative;display:inline-flex;align-items:center;justify-content:center;width:15px;height:24px;background:#363c3f;border-radius:2px;font-style:normal;font-family:'Roboto Mono',monospace;font-weight:500;font-size:16px;color:#f1f1ee;line-height:1}
+.f i::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#1b1f21;opacity:.85}
+.f i.c{width:6px;background:none}.f i.c::after{display:none}
+.f i.r b{position:absolute;left:0;right:0;top:0;height:50%;overflow:hidden;display:flex;justify-content:center;padding-top:6px;box-sizing:border-box;background:#454c50;border-radius:2px 2px 0 0;transform:perspective(30px) rotateX(-48deg);transform-origin:50% 100%;font-weight:500}
+.op{display:grid;grid-template-columns:58px 1fr 84px;column-gap:10px;row-gap:3px;align-items:center;padding:7px 8px;border:1px solid transparent;border-radius:3px}
+.sub{grid-column:2/4;display:flex;align-items:center;gap:6px;font-size:12px;color:#b9bdb9;font-weight:500}
+.bd{display:inline-flex;align-items:center;justify-content:center;height:20px;min-width:26px;padding:0 5px;box-sizing:border-box;border-radius:2px;color:#fff;font-weight:700;font-size:12px}
+.ar{width:10px;height:10px;color:#8d928f}
+.lv{flex:none;width:7px;height:7px;border-radius:50%;background:#1f8a4c;box-shadow:0 0 0 2px rgba(31,138,76,.3)}
+.tf{flex:none;width:5px;height:5px;border-radius:50%;border:1.5px solid #9aa09c}
+.lg{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:8px;min-height:24px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding-top:9px;background:none;border:0;color:#5a5e5f;font-size:12px;font-weight:600;position:relative;cursor:pointer}
+.tab.on{color:#23272a}.tab.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;background:#23272a}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</helmet>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.5-6.5L15 17v4M12.5 14.5l-1-5.5-3.5 2v3.5M11.5 9l3.5 1.5 2.5 2.5"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+<symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol>
+<symbol id="lines" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4zM12 10v4M12 17h.01"/></symbol>
+<symbol id="swap" viewBox="0 0 24 24"><path d="M7 4v16M7 4L4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 14h4"/></symbol>
+<symbol id="arr" viewBox="0 0 10 10"><path d="M2 5h6M5.5 2.5L8 5 5.5 7.5" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+</svg>
+<div class="a" style="width:390px;height:844px;position:relative;overflow:hidden;background:#e4e2dc;color:#23272a">
+
+  <svg viewBox="-115 75 518 385" width="390" height="290" preserveAspectRatio="xMidYMid slice" style="position:absolute;top:0;left:0" aria-hidden="true">
+    <rect x="-300" y="0" width="900" height="700" fill="#b4c2c6"></rect>
+    <g fill="#eeece6">
+      <path d="M491.1,586.3L346.7,586.3L346.7,555.7L288.9,540.4L277.3,517.4L291.8,490.6L274.4,475.3L248.4,479.1L236.9,463.8L242.7,448.5L247,435.1L238.3,427.4L229.7,419.8L219.6,408.3L209.4,393L196.4,383.4L200.8,371.9L190.7,348.9L189.2,325.9L199.3,306.8L206.6,291.5L219.6,276.2L239.8,260.9L268.7,241.7L288.9,226.4L319.2,203.4L335.1,165.1L352.4,126.8L361.1,88.6L369.8,31.1L491.1,31.1Z"></path>
+      <path d="M-115.6,414L14.4,394.9L34.7,387.2L72.2,387.2L101.1,385.3L124.2,377.6L131.4,360.4L134.3,343.2L128.6,331.7L112.7,329.8L98.2,325.9L80.9,314.5L57.8,295.3L28.9,270.4L0,245.5L-23.1,224.5L-11.6,216.8L14.4,232.1L43.3,255.1L72.2,283.8L92.4,303.7L109.8,308.7L130,297.2L153.1,268.5L169,249.4L190.7,234.1L225.3,222.6L251.3,214.9L274.4,180.4L294.7,146L300.4,107.7L317.8,69.4L323.6,31.1L-115.6,31.1Z"></path>
+      <rect x="-300" y="0" width="680" height="32"></rect>
+    </g>
+    <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".28">
+      <path d="M260.4,394.1L301.9,385.9L350.6,402.9L376.9,418.1" stroke="#e91e76"></path>
+      <path d="M103.7,336.7L100.2,310.2L118,291.5L142.8,274.4L152.3,264" stroke="#004f7d"></path>
+      <path d="M152.3,264L132.3,247.5" stroke="#7c7358"></path>
+      <path d="M238.6,422.8Q173.3,383.4 105.4,312.5" stroke="#0369a1" stroke-dasharray="6 5"></path>
+      <path d="M238.6,422.8Q208,318.3 192.1,237.9" stroke="#0369a1" stroke-dasharray="6 5"></path>
+    </g>
+    <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M260.4,394.1L216.8,296.8L103.7,336.7L36.3,376.6" stroke="#1d4ed8"></path>
+      <path d="M36.3,376.6L59.8,351L76.3,308.9L94.9,286.5L132.3,247.5L136.9,192.1L152.2,147.9L204.9,130.7L212.9,100.9" stroke="#009944"></path>
+      <path d="M236.9,430.6L260.4,394.1" stroke="#e91e76"></path>
+    </g>
+    <g fill="#f1f1ee" stroke="#23272a" stroke-width="1.6">
+      <rect x="231" y="424.6" width="12" height="12"></rect><rect x="254.4" y="388.1" width="12" height="12"></rect><rect x="30.3" y="370.6" width="12" height="12"></rect><rect x="206.9" y="94.9" width="12" height="12"></rect>
+    </g>
+    <g font-family="Archivo Narrow" font-weight="600" font-size="16" fill="#23272a" paint-order="stroke" stroke="#eeece6" stroke-width="4" stroke-linejoin="round">
+      <text x="226" y="105">Levent</text>
+      <text x="25" y="402" text-anchor="end">Yenikapı</text>
+      <text x="272" y="390">Ayrılık Çeşmesi</text>
+      <text x="226" y="424" text-anchor="end">Kadıköy</text>
+    </g>
+  </svg>
+  <button aria-label="Geri" style="position:absolute;top:12px;left:12px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#f1f1ee;border:1px solid #b9b5ab;border-radius:3px;color:#23272a;box-shadow:0 2px 6px rgba(35,39,42,.18)"><svg class="ic" aria-hidden="true"><use href="#back"></use></svg></button>
+
+  <section style="position:absolute;top:270px;left:0;right:0;bottom:82px;background:#e4e2dc;border-top:1px solid #c4c0b6;border-radius:6px 6px 0 0;box-shadow:0 -6px 18px rgba(35,39,42,.14);padding:6px 12px 0;display:flex;flex-direction:column;gap:8px">
+    <div style="width:36px;height:4px;border-radius:2px;background:#aaa69c;margin:0 auto"></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;border:1px solid #b3afa5;border-radius:3px;background:#f6f5f1;height:44px">
+        <label style="display:flex;flex-direction:column;justify-content:center;padding:0 10px;border-right:1px solid #cdc9bf"><span style="font-size:11px;color:#5f6363;font-weight:500">Nereden</span><input value="Kadıköy · konumun" class="x" style="width:100%;border:0;background:none;padding:0;font-size:15px;font-weight:600;color:#23272a;outline:none"></label>
+        <label style="display:flex;flex-direction:column;justify-content:center;padding:0 10px"><span style="font-size:11px;color:#5f6363;font-weight:500">Nereye</span><input value="Levent" class="x" style="width:100%;border:0;background:none;padding:0;font-size:15px;font-weight:600;color:#23272a;outline:none"></label>
+      </div>
+      <button aria-label="Yönü değiştir" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#f6f5f1;border:1px solid #b3afa5;border-radius:3px;color:#23272a"><svg class="ic" aria-hidden="true" style="transform:rotate(90deg)"><use href="#swap"></use></svg></button>
+    </div>
+
+    <div style="background:#23272a;border-radius:4px;padding:6px 6px 6px;color:#f1f1ee">
+      <div style="display:grid;grid-template-columns:58px 1fr 84px;column-gap:10px;padding:2px 9px 4px;font-size:10px;font-weight:600;color:#9ea39f;letter-spacing:.06em"><span>SÜRE</span><span>HATLAR · şimdi kalkış, 08:42</span><span style="text-align:right">VARIŞ</span></div>
+      <button class="op" aria-pressed="true" style="width:100%;background:#2e3437;border-color:#8d928f;color:inherit;text-align:left;cursor:pointer">
+        <span style="display:flex;align-items:baseline;gap:3px"><span class="f"><i>4</i><i>6</i></span><span style="font-size:12px;color:#c9ccc8">dk</span></span>
+        <span style="display:flex;align-items:center;gap:4px"><span class="bd" style="background:#e91e76">M4</span><svg class="ar" aria-hidden="true"><use href="#arr"></use></svg><span class="bd" style="background:#1d4ed8">Marmaray</span><svg class="ar" aria-hidden="true"><use href="#arr"></use></svg><span class="bd" style="background:#009944">M2</span></span>
+        <span class="f" style="justify-self:end"><i>0</i><i>9</i><i class="c">:</i><i>2</i><i>8</i></span>
+        <span class="sub">2 aktarma · 6 dk yürüme<span style="margin-left:auto;display:flex;align-items:center;gap:5px;color:#f1f1ee"><span class="lv"></span>M4 <span class="m">08:47</span> canlı</span></span>
+      </button>
+      <button class="op" style="width:100%;background:none;color:inherit;text-align:left;cursor:pointer;border-top:1px solid #3a4043;border-radius:0">
+        <span style="display:flex;align-items:baseline;gap:3px"><span class="f"><i>5</i><i>2</i></span><span style="font-size:12px;color:#c9ccc8">dk</span></span>
+        <span style="display:flex;align-items:center;gap:4px"><span class="bd" style="background:#0369a1">Vapur</span><svg class="ar" aria-hidden="true"><use href="#arr"></use></svg><span class="bd" style="background:#004f7d">T1</span><svg class="ar" aria-hidden="true"><use href="#arr"></use></svg><span class="bd" style="background:#7c7358">F1</span><svg class="ar" aria-hidden="true"><use href="#arr"></use></svg><span class="bd" style="background:#009944">M2</span></span>
+        <span class="f" style="justify-self:end"><i>0</i><i>9</i><i class="c">:</i><i>3</i><i>4</i></span>
+        <span class="sub">3 aktarma<span style="margin-left:auto;display:flex;align-items:center;gap:5px"><span class="tf"></span>vapur <span class="m">08:46</span> tarife</span></span>
+      </button>
+      <button class="op" style="width:100%;background:none;color:inherit;text-align:left;cursor:pointer;border-top:1px solid #3a4043;border-radius:0">
+        <span style="display:flex;align-items:baseline;gap:3px"><span class="f"><i>5</i><i class="r">8<b>7</b></i></span><span style="font-size:12px;color:#c9ccc8">dk</span></span>
+        <span style="display:flex;align-items:center;gap:4px"><span class="bd" style="background:#0369a1">Vapur</span><span style="font-size:12px;color:#c9ccc8">Beşiktaş</span><svg class="ar" aria-hidden="true"><use href="#arr"></use></svg><span class="bd" style="background:#b45309">Otobüs</span></span>
+        <span class="f" style="justify-self:end"><i>0</i><i>9</i><i class="c">:</i><i>4</i><i>0</i></span>
+        <span class="sub">1 aktarma<span style="margin-left:auto;display:flex;align-items:center;gap:5px"><span class="tf"></span>otobüs verisi tarife</span></span>
+      </button>
+    </div>
+
+    <ol aria-label="46 dakikalık rotanın adımları" style="list-style:none;margin:0;padding:0 2px;display:flex;flex-direction:column;gap:4px">
+      <li class="lg" style="font-size:13px;color:#4b4f50"><span style="display:flex;justify-content:center"><svg class="ic" style="width:18px;height:18px" aria-hidden="true"><use href="#walk"></use></svg></span><span>Yürü · Kadıköy (M4) girişine</span><span class="m" style="font-size:12px">4 dk</span></li>
+      <li class="lg"><span class="bd" style="background:#e91e76;height:22px">M4</span><span style="display:flex;align-items:baseline;gap:8px;white-space:nowrap"><b style="font-size:15px">Kadıköy → Ayrılık Çeşmesi</b><span style="font-size:12px;color:#55595a">1 durak · <span class="m">3 dk</span></span></span><span style="display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600"><span class="lv"></span><span class="m">08:47</span></span></li>
+      <li class="lg"><span class="bd" style="background:#1d4ed8;height:22px;font-size:11px">Marmaray</span><span style="display:flex;align-items:baseline;gap:8px;white-space:nowrap"><b style="font-size:15px">Ayrılık Çeşmesi → Yenikapı</b><span style="font-size:12px;color:#55595a">3 durak · <span class="m">12 dk</span></span></span><span></span></li>
+      <li class="lg"><span class="bd" style="background:#009944;height:22px">M2</span><span style="display:flex;align-items:baseline;gap:8px;white-space:nowrap"><b style="font-size:15px">Yenikapı → Levent</b><span style="font-size:12px;color:#55595a">8 durak · <span class="m">24 dk</span></span></span><span></span></li>
+      <li class="lg" style="font-size:13px;color:#4b4f50"><span style="display:flex;justify-content:center"><svg class="ic" style="width:18px;height:18px" aria-hidden="true"><use href="#walk"></use></svg></span><span>Yürü · Levent çıkışından</span><span class="m" style="font-size:12px">2 dk</span></li>
+    </ol>
+
+    <div style="display:flex;align-items:center;gap:10px;margin-top:2px">
+      <span style="flex:1;display:flex;align-items:center;gap:8px;font-size:13px;color:#4b4f50"><svg class="ic" style="width:20px;height:20px" aria-hidden="true"><use href="#card"></use></svg>İstanbulkart · örnek ücret<br>Örnek veri</span>
+      <button style="height:44px;padding:0 22px;background:#23272a;color:#f1f1ee;border:0;border-radius:3px;font-size:16px;font-weight:700;cursor:pointer">Yola çık</button>
+    </div>
+  </section>
+
+  <nav aria-label="Ana sekmeler" style="position:absolute;left:0;right:0;bottom:0;height:82px;display:flex;background:#ebe9e3;border-top:1px solid #c4c0b6">
+    <button class="tab"><svg class="ic" aria-hidden="true"><use href="#pin"></use></svg>Yakınımda</button>
+    <button class="tab on" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#route"></use></svg>Rota</button>
+    <button class="tab"><svg class="ic" aria-hidden="true"><use href="#lines"></use></svg>Hatlar</button>
+    <button class="tab"><span style="position:relative;display:flex"><svg class="ic" aria-hidden="true"><use href="#alert"></use></svg><span class="m" style="position:absolute;top:-5px;right:-11px;min-width:17px;height:17px;border-radius:9px;background:#23272a;color:#f1f1ee;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span></span>Kesinti</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

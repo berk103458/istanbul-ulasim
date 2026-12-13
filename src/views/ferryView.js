@@ -10,7 +10,7 @@ import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { esc, raw } from "../ui/html.js";
 import { chip, emptyState, listRow, sectionHeader, statusPill } from "../ui/components/index.js";
-import { bas } from "../ui/format.js";
+import { bas, kalanSonra } from "../ui/format.js";
 import { bindKeyboardActivators } from "./a11y.js";
 
 const GROUP_I18N = {
@@ -189,7 +189,7 @@ export function createFerryView(S, mc, callbacks) {
       if (tbl.not) html += `<div class="alt">${esc(tbl.not)}</div>`;
       if (ilkSonraki) {
         const z = ilkSonraki.find((c) => Zaman.dk(c) != null);
-        html += `<div class="alt">${iconSvg("clock", 14)} ${esc(t("ferry.nextTrip"))} <b class="u-ink">${esc(z)}</b> · <span class="sure yakin">${Zaman.kalanYazi(Zaman.dk(z) - simdi)} ${esc(t("bus.later"))}</span></div>`;
+        html += `<div class="alt">${iconSvg("clock", 14)} ${esc(t("ferry.nextTrip"))} <b class="u-ink">${esc(z)}</b> · <span class="sure yakin">${esc(kalanSonra(Zaman.dk(z) - simdi))}</span></div>`;
       } else if (uygun && !sonrakiBulundu && !gizli) {
         html += `<div class="alt">${esc(t("ferry.noRemainingToday"))}</div>`;
       }
