@@ -52,6 +52,10 @@ export function createRouteRefiner({ S, mc, network }) {
     const uygun = adaylar.filter((x) => x.dk >= timeMin - 0.5).sort((x, y) => x.dk - y.dk);
     if (uygun.length) return uygun[0];
     if (tarifeVar || adaylar.length) return null;
+    // Tarifesi ve canlı aracı olmayan hat gece (01:30–05:30) çalışıyor varsayılmaz: tarifeli gece
+    // seferleri yukarıda zaten bulunur; tahmini aralık yalnız gündüz için anlamlıdır.
+    const gunDk = ((timeMin % 1440) + 1440) % 1440;
+    if (gunDk >= 90 && gunDk < 330) return null;
     return { dk: timeMin + Plan.otobusAralik(timeMin) / 2, kaynak: "tahmini" };
   }
 

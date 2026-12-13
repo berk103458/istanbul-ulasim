@@ -220,6 +220,9 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
 
   async function selectResult(item) {
     if (!item || !Core.gecerliKonum(item)) return;
+    // Bekleyen yerel/uzak arama yanıtı seçimden sonra listeyi yeniden açmasın.
+    searchSeq++;
+    clearTimeout(remoteTimer);
     closeDropdown();
     const inp = inputEl();
     if (inp) {
@@ -228,7 +231,8 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
     }
     updateClearButton();
 
-    const zoom = item.kind === "stop" ? 16 : item.zoom || 14;
+    // Semt seçiminde de durak düzeyine inilir; kamera sonra çevredeki durakları kadraja alır.
+    const zoom = item.kind === "stop" ? 16 : Math.max(16, item.zoom || 0);
     const areaName = item.ad;
     store.set({
       semt: null,
@@ -249,6 +253,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, sayfa, moveDeb
       mc.map.setView([item.lat, item.lon], zoom, { animate: true });
     }
     await ciz(false);
+    if (item.kind !== "stop") mc.odakaSigdir?.({ lat: item.lat, lon: item.lon });
 
     if (item.kind === "stop") {
       await openStopBoard(item);

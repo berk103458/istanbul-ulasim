@@ -6,6 +6,7 @@
 import { Zaman, hizmetGunu } from "../../core/time.js";
 import { API } from "../../core/api.js";
 import { Plan } from "../../core/router.js";
+import { Core } from "../../core/geo.js";
 import { t } from "../../i18n/index.js";
 import { RouteEngine } from "../../engines/routeEngine.js";
 import { hataMesaji } from "../../ui/format.js";
@@ -51,6 +52,13 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
         const k = S.ben || (await mc.benimKonum(false));
         if (!k) throw new Error(t("route.locationError"));
         b = { ...k, ad: t("route.myLocation") };
+      }
+
+      if (Core.mesafe(a, b) < 60) {
+        R.sonuclar = [];
+        R.durum = t("route.samePlace");
+        callbacks.ciz();
+        return;
       }
 
       const taban = R.zaman ? new Date(R.zaman) : new Date();

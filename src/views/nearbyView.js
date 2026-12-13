@@ -446,10 +446,15 @@ export function createNearbyView(S, mc, callbacks) {
       </div>`;
   }
 
+  // Kamera, tamamlanan ilk çizimde ve referans noktası değişince (varsayılan → GPS) oturtulur.
+  // Konum hatası ilk çizimi yarıda kesip yeni çizim başlattığında kamera hiç ayarlanmıyordu.
+  let kameraRef = null;
+
   async function render(p, ilk, no) {
     if (handleManifestShortcut()) return null;
 
     if (ilk) {
+      kameraRef = null;
       callbacks.onYukle(t("nearby.title"), false);
       mc.aktifHatlarAyarla(S.favoriler);
     }
@@ -671,8 +676,9 @@ export function createNearbyView(S, mc, callbacks) {
       yakinHTML += `<div class="liste">${groups
         .map((g) => (g.members.length === 1 ? nearbyStopRowHTML(g.members[0].stop, g.members[0].index) : nearbyStopGroupHTML(g)))
         .join("")}</div>`;
-    } else if (isRemote) {
-      yakinHTML += `${emptyState({ message: t("discovery.areaEmpty") })}`;
+    } else {
+      // Kullanıcının çevresinde de durak yoksa (deniz, kırsal) boş liste yerine yol gösterilir.
+      yakinHTML += `${emptyState({ message: t(isRemote ? "discovery.areaEmpty" : "nearby.noStopsAround") })}`;
     }
     yakinHTML += `</section>`;
 
@@ -804,7 +810,10 @@ export function createNearbyView(S, mc, callbacks) {
 
     if (no !== callbacks.getCizimNo()) return null;
 
-    if (ilk) {
+    // ~100 m kademesi: yürürken GPS titremesi kamerayı her çizimde yeniden oturtmaz.
+    const refKey = `${refPoint.lat.toFixed(3)},${refPoint.lon.toFixed(3)}`;
+    if (kameraRef !== refKey) {
+      kameraRef = refKey;
       // Kamera kullanıcının (ya da referans noktasının) çevresindeki odak duraklarına oturur;
       // favori duraklar ve araçlar sınırlara katılmaz. Eski denetleyicide noktalar çerçevelenir.
       if (typeof mc.odakaSigdir === "function") mc.odakaSigdir(refPoint);

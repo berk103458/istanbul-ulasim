@@ -1536,6 +1536,8 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
     left: var(--rail-w);
     right: auto;
     width: var(--side-w);
+    /* Sol panelin (z-side-panel) üstünde: geri/paylaş düğmeleri tıklanabilir kalır. */
+    z-index: calc(var(--z-side-panel) + 1);
   }
 
   body[data-page="rdetay"]:not(.genis, .tam) #panel { padding-top: 112px; }

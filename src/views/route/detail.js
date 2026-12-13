@@ -11,7 +11,7 @@ import { esc } from "../../ui/html.js";
 import { bas, metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
 import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
-import { accessibilityHTML, bacakDuraklari, bacakRozet, durakAdiHTML, fIkon, hatSayfasiVar, kaynakHTML, yerAdi, zincirHTML } from "./shared.js";
+import { accessibilityHTML, yolculukDk, bacakDuraklari, bacakRozet, durakAdiHTML, fIkon, hatSayfasiVar, kaynakHTML, yerAdi, zincirHTML } from "./shared.js";
 
 /** Çeviri metnini kaçışlar; {ad} yer tutucusunun yerine hazır HTML (ör. durak düğmesi) koyar. */
 function icindeHTML(key, ad, parcaHTML) {
@@ -97,7 +97,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
           `<button type="button" class="btn kucuk" data-rota-paylas="${p.i}">${iconSvg("share", 14)} ${esc(t("common.share"))}</button>`)}
       </div>
       <div class="route-result-summary">
-        <div><strong>${Math.round(r.sure)} <small>${minUnit}</small></strong>${zincirHTML(r)}</div>
+        <div><strong>${yolculukDk(r)} <small>${minUnit}</small></strong>${zincirHTML(r)}</div>
         <div><time>${saat(r.varis)}</time><span>${esc(t("route.arrival"))}</span></div>
       </div>`;
     html += delayBanner;
@@ -180,7 +180,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
           : `${b.hat || t("nav.vapur")} (${b.from.ad} → ${b.to.ad})`
       )
       .join(" > ");
-    const text = t("route.shareText", { min: Math.round(r.sure), arr: saat(r.varis), summary: ozet });
+    const text = t("route.shareText", { min: yolculukDk(r), arr: saat(r.varis), summary: ozet });
     try {
       if (navigator.share) await navigator.share({ title: t("route.shareTitle"), text });
       else if (navigator.clipboard) await navigator.clipboard.writeText(text);

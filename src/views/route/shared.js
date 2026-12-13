@@ -24,6 +24,21 @@ export const TUR_IKON = {
   son: "clock",
 };
 
+/**
+ * Kullanıcının çıkması gereken an: ilk binişten ilk yürüyüş kadar önce (yürüyüş-only rotada kalkış).
+ * Gösterilen süre "çık → var" arasıdır; ilk aracı beklerken evde geçen süre yolculuğa sayılmaz.
+ */
+export function cikisAni(r) {
+  const ilkBinis = r.bacaklar.find((b) => b.tur !== "yuru");
+  const ilkYuru = r.bacaklar[0]?.tur === "yuru" ? r.bacaklar[0].varis - r.bacaklar[0].kalkis : 0;
+  return ilkBinis ? Math.max(r.kalkis, ilkBinis.kalkis - ilkYuru) : r.kalkis;
+}
+
+/** Yolculuk süresi (dk): çıkış anından varışa. */
+export function yolculukDk(r) {
+  return Math.max(0, Math.round(r.varis - cikisAni(r)));
+}
+
 export function yerAdi(y) {
   return !y ? "" : y.benim ? t("route.myLocation") : y.ad;
 }

@@ -10,7 +10,7 @@ import { esc } from "../../ui/html.js";
 import { emptyState } from "../../ui/components/index.js";
 import { metre, saat } from "../../ui/format.js";
 import { renderCardTypeSelectorHTML, renderFareSummaryInlineHTML, renderFareTotalBadgeHTML } from "./fare.js";
-import { accessibilityHTML, fIkon, saatEki, zincirHTML, zincirMetni } from "./shared.js";
+import { accessibilityHTML, cikisAni, fIkon, saatEki, yolculukDk, zincirHTML, zincirMetni } from "./shared.js";
 
 export function createRouteResults({ S, mc, routeFare }) {
   function filtreleSirala(sonuclar, filtre) {
@@ -50,8 +50,7 @@ export function createRouteResults({ S, mc, routeFare }) {
   /** Kalkış anı: ilk binişe yürüme süresi düşülür. Gece (ilk sefer 40 dk'dan uzak) ayrıca işaretlenir. */
   function cikisBilgisi(r) {
     const ilkBinis = r.bacaklar.find((b) => b.tur !== "yuru");
-    const ilkYuru = r.bacaklar[0]?.tur === "yuru" ? r.bacaklar[0].varis - r.bacaklar[0].kalkis : 0;
-    const cikis = ilkBinis ? ilkBinis.kalkis - ilkYuru : r.kalkis;
+    const cikis = cikisAni(r);
     const gece = Boolean(ilkBinis) && cikis - r.kalkis > 40;
     return { ilkBinis, cikis, gece, yolculuk: r.varis - (gece ? cikis : r.kalkis) };
   }
@@ -101,13 +100,17 @@ export function createRouteResults({ S, mc, routeFare }) {
       : "";
 
     const secili = i === 0;
-    const sureMetni = gece ? saat(cikis) : `${Math.round(r.sure)} ${minUnit}`;
-    const sureHTML = gece ? saat(cikis) : `${Math.round(r.sure)} <small>${minUnit}</small>`;
+    const sureMetni = gece ? saat(cikis) : `${yolculukDk(r)} ${minUnit}`;
+    const sureHTML = gece ? saat(cikis) : `${yolculukDk(r)} <small>${minUnit}</small>`;
     const etiketHTML = etiketler.length
       ? `<b class="rota-etiket">${etiketler.map((k) => esc(t(`route.label.${k}`))).join(" · ")}</b>`
       : "";
     const meta = ilkBinisMetaHTML(ilkBinis);
-    const aktarmaHTML = r.aktarma
+    // Yalnız yürüyüş: "aktarmasız" rozeti ve 0 ₺ ücret anlamsız.
+    const yalnizYuru = !ilkBinis;
+    const aktarmaHTML = yalnizYuru
+      ? `<b class="u-text-ok">${esc(t("route.walkOnly"))}</b>`
+      : r.aktarma
       ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma }))
       : `<b class="u-text-ok">${esc(t("route.direct"))}</b>`;
     return `
@@ -123,7 +126,7 @@ export function createRouteResults({ S, mc, routeFare }) {
         <div class="alt" id="rotaOzet${i}">
           ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : ""}${aktarmaHTML} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))}
         </div>
-        ${S.ucretOzetiGizli ? renderFareTotalBadgeHTML(fare) : renderFareSummaryInlineHTML(fare)}
+        ${yalnizYuru ? "" : S.ucretOzetiGizli ? renderFareTotalBadgeHTML(fare) : renderFareSummaryInlineHTML(fare)}
         ${accessibilityHTML(r, true)}
         ${canli}
       </div>`;
@@ -145,8 +148,10 @@ export function createRouteResults({ S, mc, routeFare }) {
     const minUnit = t("unit.minShort");
     const ozet = [
       ilkBinisMetaHTML(ilkBinis),
-      esc(`${Math.round(r.sure)} ${minUnit}`),
-      r.aktarma
+      esc(`${yolculukDk(r)} ${minUnit}`),
+      !ilkBinis
+        ? esc(t("route.walkOnly"))
+        : r.aktarma
         ? esc(t(r.aktarma === 1 ? "route.transferOne" : "route.transfers", { n: r.aktarma }))
         : esc(t("route.direct")),
       r.yurumeM ? esc(t("route.walkM", { m: metre(r.yurumeM) })) : "",
@@ -208,7 +213,7 @@ export function createRouteResults({ S, mc, routeFare }) {
       if (!S.ucretOzetiGizli) html += renderCardTypeSelectorHTML(S.kartTipi);
 
       if (gecerliler.length > 1) {
-        const minDk = Math.round(Math.min(...gecerliler.map((x) => x.sure)));
+        const minDk = Math.min(...gecerliler.map((x) => yolculukDk(x)));
         const minTr = Math.min(...gecerliler.map((x) => x.aktarma || 0));
         const verifiedFares = gecerliler
           .map((x) => routeFare(x))
