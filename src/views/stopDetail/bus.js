@@ -96,10 +96,21 @@ export async function renderBusBoard({
   const trStopId = stop.stopId || stop.id;
   const validTrId = trStopId && !String(trStopId).startsWith("metro:") && !String(trStopId).startsWith("mr:") ? trStopId : "";
 
+  // Aramadan/haritadan açılan İETT durağında Transitous kimliği yok: koordinattan eşleştirilir
+  // (önce aynı durak kodu, yoksa 80 m içindeki en yakın durak). Eşleşme yoksa tarife yedeği çalışır.
+  const transitousSaatleri = async () => {
+    if (typeof API.transitous?.durakSaatleri !== "function") return [];
+    let id = validTrId;
+    if (!id && Number.isFinite(stop.lat) && Number.isFinite(stop.lon) && typeof API.transitous.yakinDuraklar === "function") {
+      const yakin = await API.transitous.yakinDuraklar(stop.lat, stop.lon, 80).catch(() => []);
+      const es = (stop.kod && yakin.find((d) => String(d.kod) === String(stop.kod))) || yakin[0];
+      id = es?.stopId || "";
+    }
+    return id ? API.transitous.durakSaatleri(id) : [];
+  };
+
   const [trTimes, duyurular] = await Promise.all([
-    validTrId && typeof API.transitous?.durakSaatleri === "function"
-      ? withinBudget(API.transitous.durakSaatleri(validTrId).catch(() => []), budget.schedule, [])
-      : Promise.resolve([]),
+    withinBudget(transitousSaatleri().catch(() => []), budget.schedule, []),
     API.iett?.duyurular ? withinBudget(API.iett.duyurular().catch(() => []), budget.schedule, []) : Promise.resolve([]),
   ]);
   if (isStale()) return;
