@@ -211,14 +211,17 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
           ${iconSvg("chevronRight", 16)}
         </button>`;
       const ozel = [];
-      if (R.aktif === "nereden") {
+      // Konum alınamadıysa "Konumum" yeniden önerilmez (aynı hataya döner); neden boş olduğu yazılır.
+      const konumYok = Boolean(R.konumYok && !S.ben);
+      if (konumYok) html += `<div class="u-mb-8 alt" role="status">${esc(t("route.needLocationOrPlace"))}</div>`;
+      if (R.aktif === "nereden" && !konumYok) {
         ozel.push({ tur: "benim", ad: t("route.myLocation"), alt: t("route.yourCurrentPos"), benim: true });
       }
       ozel.push({ tur: "harita", ad: t("route.tapMap"), alt: t("route.tapMapHint"), harita: true });
       const liste =
         R.metin.trim().length >= 2
           ? ozel.filter((x) => x.harita).concat(R.oneriler)
-          : ozel.concat(R.son.map((x) => ({ ...x, tur: "son", alt: x.alt || t("route.recentSearch") })));
+          : ozel.concat((R.son || []).map((x) => ({ ...x, tur: "son", alt: x.alt || t("route.recentSearch") })));
       R.gosterilen = liste;
       // Uzun sorguda sonuçlar gelene kadar "aranıyor", hiç sonuç yoksa "bulunamadı" satırı:
       // eskiden yalnız "Haritadan seç" görünüyordu.
