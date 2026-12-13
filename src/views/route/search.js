@@ -43,15 +43,34 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
     try {
       let a = R.nereden;
       let b = R.nereye;
-      if (a.benim) {
-        const k = S.ben || (await mc.benimKonum(false));
-        if (!k) throw new Error(t("route.locationError"));
-        a = { ...k, ad: t("route.myLocation") };
-      }
-      if (b.benim) {
-        const k = S.ben || (await mc.benimKonum(false));
-        if (!k) throw new Error(t("route.locationError"));
-        b = { ...k, ad: t("route.myLocation") };
+      // "Konumum" çözülemezse (izin yok, masaüstü, GPS kapalı) arama hatayla bitmez: o alan boşaltılır,
+      // kullanıcıya başlangıcı yazması/seçmesi söylenir. Eskiden her arama "User denied Geolocation" ile
+      // "Uygun rota bulunamadı"ya düşüyordu.
+      const konumCoz = async () => {
+        if (S.ben) return S.ben;
+        try {
+          return await mc.benimKonum(false);
+        } catch {
+          return null;
+        }
+      };
+      for (const alan of ["nereden", "nereye"]) {
+        if (!R[alan]?.benim) continue;
+        const k = await konumCoz();
+        if (no !== rotaNo) return;
+        if (!k) {
+          R[alan] = null;
+          R.aktif = alan;
+          R.metin = "";
+          R.sonuclar = null;
+          R.durum = t("route.needLocationOrPlace");
+          R.konumYok = true;
+          callbacks.ciz(true);
+          document.querySelector?.(`#yer_${alan}`)?.focus?.();
+          return;
+        }
+        if (alan === "nereden") a = { ...k, ad: t("route.myLocation") };
+        else b = { ...k, ad: t("route.myLocation") };
       }
 
       if (Core.mesafe(a, b) < 60) {

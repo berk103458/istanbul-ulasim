@@ -1,0 +1,33 @@
+name: GitHub Pages yönlendirmesi
+
+# Eski adres berk103458.github.io/istanbul-ulasim 26 Kasım sürümünde donmuştu (proxy'siz, rota bulmaz).
+# Uygulama Cloudflare Pages'ta yayınlanır (deploy-web.yml); bu iş eski adresi oraya yönlendirir.
+on:
+  push:
+    branches: [main]
+    paths: [pages-redirect/**, .github/workflows/github-pages-redirect.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-redirect
+      - id: deployment
+        uses: actions/deploy-pages@v4
