@@ -93,7 +93,7 @@ function loadServiceWorker({ build = DEFAULT_BUILD, respond } = {}) {
     skipWaiting: () => { state.skipWaiting++; },
     clients: { claim: async () => { state.claimed++; } },
   };
-  new Script(source, { filename: "sw.js" }).runInNewContext({ self, caches, fetch, Response, Headers, URL, console });
+  new Script(source, { filename: "sw.js" }).runInNewContext({ self, caches, fetch, Response, Headers, URL, console, setTimeout, clearTimeout });
 
   async function dispatch(type, init = {}) {
     const waits = [];
@@ -252,4 +252,18 @@ test("navigations stay network-first and fall back to the cached shell, then to 
 
   const api = await sw.fetch(`${SW_ORIGIN}/api/proxy`);
   assert.equal((await api.json()).offline, true);
+});
+
+test("slow navigation falls back to the cached shell after the timeout", async () => {
+  let hang = false;
+  const sw = loadServiceWorker({
+    respond: (url) => (hang && !url.includes("assets") ? new Promise(() => {}) : new Response('<script type="module" src="./assets/index-new.js"></script>')),
+  });
+  await sw.fetch(`${SW_ORIGIN}/`, { mode: "navigate" });
+  await new Promise((resolve) => setImmediate(resolve));
+  hang = true;
+  const started = Date.now();
+  const res = await sw.fetch(`${SW_ORIGIN}/`, { mode: "navigate" });
+  assert.match(await res.text(), /index-new\.js/);
+  assert.ok(Date.now() - started < 6000);
 });

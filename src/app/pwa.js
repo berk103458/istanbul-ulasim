@@ -284,7 +284,7 @@ export function createPwaInstall(
       });
 
       nav.serviceWorker
-        .register("/sw.js")
+        .register("./sw.js")
         .then((registration) => {
           if (!registration) return;
           if (registration.waiting && hadController) {
