@@ -12,6 +12,8 @@ const BASE_STRINGS = {
   tr: {
     // App & Shell
     "app.title": "İstanbul Ulaşım",
+    "settings.about": "Hakkında ve veri kaynakları",
+    "app.docTitle": "İstanbul Ulaşım: Canlı Otobüs, Metro, Vapur ve Rota",
     "appearance.title": "Uygulama teması",
     "appearance.a": "Harita öncelikli",
     "appearance.b": "İskele tabelası",
@@ -753,6 +755,8 @@ const BASE_STRINGS = {
   en: {
     // App & Shell
     "app.title": "Istanbul Transit",
+    "settings.about": "About and data sources",
+    "app.docTitle": "Istanbul Transit: Live Bus, Metro, Ferry and Route Planner",
     "appearance.title": "App theme",
     "appearance.a": "Map first",
     "appearance.b": "Pier sign",
@@ -1517,7 +1521,8 @@ function setLabel(selector, key, alsoTitle = true) {
 function syncDomLang() {
   if (typeof document === "undefined") return;
   document.documentElement.lang = currentLang;
-  document.title = t("app.title");
+  // Sekme/arama sonucu başlığı anahtar sözcükleri taşır; arayüzdeki marka adı app.title kalır.
+  document.title = t("app.docTitle");
 
 
   const navMap = {

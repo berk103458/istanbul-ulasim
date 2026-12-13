@@ -279,6 +279,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
       <div class="u-mt-12 kart">
         <div class="bas">${esc(t("settings.version", { version: APP_VERSION.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
         <div class="alt">İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
+        <div class="alt u-mt-8"><a href="./hakkinda/" target="_blank" rel="noopener">${esc(t("settings.about"))}</a></div>
       </div>
     `,
       { ...options, kind: "settings" }
