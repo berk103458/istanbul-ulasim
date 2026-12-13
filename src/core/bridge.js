@@ -118,7 +118,9 @@ try {
   const saved = localStorage.getItem("ulasim.proxyUrl");
   if (saved) {
     const parsed = JSON.parse(saved);
-    customProxyBase = (parsed && parsed.d) || parsed || "";
+    // KV kaydı { t, d } biçimindedir; boş d ("proxy temizlendi") nesnenin kendisine düşmemeli.
+    const value = typeof parsed === "string" ? parsed : parsed?.d;
+    customProxyBase = typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
   }
 } catch {}
 

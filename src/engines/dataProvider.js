@@ -23,6 +23,15 @@ export const DataProvider = (() => {
 
   let proxyProbePromise = null;
   let proxyAvailable = null;
+  let proxyCheckedAt = 0;
+  // A negative probe (offline start, transient error) is retried after this backoff.
+  const PROXY_RETRY_MS = 60_000;
+
+  function markProxy(ok) {
+    proxyAvailable = ok;
+    proxyCheckedAt = Date.now();
+    return ok;
+  }
 
   /**
    * Deduplicates concurrent in-flight async calls sharing the same key.
@@ -115,6 +124,10 @@ export const DataProvider = (() => {
    * @returns {Promise<boolean>}
    */
   async function hasBackendProxy() {
+    if (proxyAvailable === false && Date.now() - proxyCheckedAt >= PROXY_RETRY_MS) {
+      proxyAvailable = null;
+      proxyProbePromise = null;
+    }
     if (proxyAvailable !== null) return proxyAvailable;
     if (typeof fetch !== "function") {
       proxyAvailable = false;
@@ -126,13 +139,9 @@ export const DataProvider = (() => {
       proxyProbePromise = fetch(url, { method: "GET" })
         .then((r) => {
           const ct = r.headers?.get?.("content-type") || "";
-          proxyAvailable = Boolean(r.ok && !/text\/html/i.test(ct));
-          return proxyAvailable;
+          return markProxy(Boolean(r.ok && !/text\/html/i.test(ct)));
         })
-        .catch(() => {
-          proxyAvailable = false;
-          return false;
-        });
+        .catch(() => markProxy(false));
     }
     return proxyProbePromise;
   }
@@ -146,6 +155,22 @@ export const DataProvider = (() => {
    * @returns {() => void} Unsubscribe function
    */
   function connectStream(lines = [], traffic = false, onEvent = () => {}) {
+    // Also accepts one options object: { lines, traffic, onEvent, onVehicles, onTraffic }.
+    let onVehicles = null;
+    let onTraffic = null;
+    if (lines && typeof lines === "object" && !Array.isArray(lines)) {
+      const opts = lines;
+      lines = Array.isArray(opts.lines) ? opts.lines : [];
+      traffic = Boolean(opts.traffic);
+      onEvent = typeof opts.onEvent === "function" ? opts.onEvent : () => {};
+      onVehicles = typeof opts.onVehicles === "function" ? opts.onVehicles : null;
+      onTraffic = typeof opts.onTraffic === "function" ? opts.onTraffic : null;
+    }
+    const emit = (ev) => {
+      onEvent(ev);
+      if (ev.type === "vehicles") onVehicles?.(ev.data);
+      else if (ev.type === "traffic") onTraffic?.(ev.data);
+    };
     let closed = false;
     let es = null;
 
@@ -172,15 +197,18 @@ export const DataProvider = (() => {
         es.onopen = () => markHealth("sse", "ok");
 
         const handleTyped = (type) => (msg) => {
+          let data;
           try {
-            const data = JSON.parse(msg.data);
-            onEvent({ type, data });
+            data = JSON.parse(msg.data);
           } catch {
-            onEvent({ type, data: msg.data });
+            data = msg.data;
           }
+          emit({ type, data });
         };
 
         es.onmessage = handleTyped("message");
+        // The proxy hub (server/sseHub.js) pushes per-line positions as "vehicles".
+        es.addEventListener("vehicles", handleTyped("vehicles"));
         es.addEventListener("fleet", handleTyped("fleet"));
         es.addEventListener("traffic", handleTyped("traffic"));
         es.addEventListener("incident", handleTyped("incident"));
@@ -234,7 +262,7 @@ export const DataProvider = (() => {
       try {
         const res = await fetch(url);
         if (res.status === 404 || res.status === 405) {
-          proxyAvailable = false;
+          markProxy(false);
           return [];
         }
         if (!res.ok) return [];

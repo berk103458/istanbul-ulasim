@@ -921,37 +921,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     S.aktifHatlar = yeni;
   }
 
-  // Smooth 1-second bus dead-reckoning + rAF interpolation
-  let rafId = null;
-  let lastRafMs = 0;
-
-  function stepRaf(ts) {
-    rafId = null;
-    if (document.hidden || !S.arac.size) return;
-    const dt = lastRafMs ? Math.min(0.1, (ts - lastRafMs) / 1000) : 0.016;
-    lastRafMs = ts;
-    if (typeof TrackingEngine?.stepAnimations === "function") {
-      const updated = TrackingEngine.stepAnimations(S.arac, dt);
-      if (updated) {
-        for (const a of S.arac.values()) {
-          if (a.isaret && a.animGor) {
-            a.isaret.setLatLng([a.animGor.lat, a.animGor.lon]);
-          }
-        }
-      }
-    }
-    if (S.arac.size && !document.hidden) {
-      rafId = requestAnimationFrame(stepRaf);
-    }
-  }
-
-  function ensureRaf() {
-    if (!rafId && typeof requestAnimationFrame === "function" && S.arac.size && !document.hidden) {
-      lastRafMs = 0;
-      rafId = requestAnimationFrame(stepRaf);
-    }
-  }
-
+  // Smooth 1-second bus dead-reckoning: oluHesap() moves the markers directly (driven by the
+  // 1 s timer in liveUpdates). There is no per-frame interpolation, so no rAF loop runs.
   function oluHesap() {
     for (const a of S.arac.values()) {
       if (!a.isaret) continue;
@@ -979,9 +950,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         }
       }
       a.gor = p;
-      if (!a.animGor) a.isaret.setLatLng([p.lat, p.lon]);
+      a.isaret.setLatLng([p.lat, p.lon]);
     }
-    ensureRaf();
     if (takipArac) {
       const t = S.arac.get(takipArac);
       if (t?.isaret) map.panTo([t.gor.lat, t.gor.lon], { animate: true, duration: 0.8 });

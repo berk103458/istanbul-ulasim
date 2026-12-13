@@ -10,6 +10,8 @@ import { fetchTkmAnnouncements, normalizeTkmIncident } from "./disruptionEngine.
  */
 export const TrafficEngine = (() => {
   const CELL_DEG = 0.02;
+  const INCIDENT_TTL_MS = 60e3;
+  const INCIDENT_MAX_AGE_MS = 15 * 60e3;
 
   const CORRIDORS = [
     {
@@ -214,7 +216,8 @@ export const TrafficEngine = (() => {
    * @returns {Promise<Array<{ id: any, baslik: string, baslikEn: string, metin: string, metinEn: string, lat: number, lon: number, tur: string, oncelik: number, giris: string, bitis: string }>>}
    */
   async function fetchIncidents() {
-    if (Date.now() - incidentsFetchedAt < 60e3 && cachedIncidents.length) {
+    // An empty answer is still an answer: cache it for the same minute instead of refetching.
+    if (Date.now() - incidentsFetchedAt < INCIDENT_TTL_MS) {
       return cachedIncidents;
     }
     try {
@@ -228,11 +231,14 @@ export const TrafficEngine = (() => {
       incidentsFetchedAt = Date.now();
       return cachedIncidents;
     } catch {
+      // Failing source: keep the last list only while it is recent, then stop penalising ETAs.
+      if (Date.now() - incidentsFetchedAt > INCIDENT_MAX_AGE_MS) cachedIncidents = [];
       return cachedIncidents;
     }
   }
 
   function findNearbyIncident(a, b) {
+    if (Date.now() - incidentsFetchedAt > INCIDENT_MAX_AGE_MS) return null;
     if (!cachedIncidents.length || !a || !b) return null;
     const mid = { lat: (a.lat + b.lat) / 2, lon: (a.lon + b.lon) / 2 };
     const radius = Math.max(600, Core.mesafe(a, b) * 0.6);

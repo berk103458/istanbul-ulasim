@@ -1,5 +1,5 @@
 import { Core } from "./geo.js";
-import { Zaman } from "./time.js";
+import { Zaman, hizmetGunu } from "./time.js";
 import { MARMARAY_STATIONS } from "./marmaray.js";
 import { FareEngine } from "./fareEngine.js";
 import { stationAccessibility, vehicleAccessibility } from "./accessibilityData.js";
@@ -121,7 +121,10 @@ export const Plan = (() => {
     return s >= 23 || s < 6 ? 25 : s >= 21 ? 18 : 12;
   }
 
-  function bugunYapilmayanIsaretler(not, gun = new Date().getDay()) {
+  // Cihaz takvimi değil İstanbul hizmet günü: Cumartesi 01:30 hâlâ Cuma gecesinin seferleridir.
+  const hizmetHaftaGunu = () => hizmetGunu(new Date())?.haftaGunu ?? new Date().getDay();
+
+  function bugunYapilmayanIsaretler(not, gun = hizmetHaftaGunu()) {
     const out = new Set();
     const re = /(\*+)\s*([^*]+)/g;
     let m;
@@ -133,7 +136,7 @@ export const Plan = (() => {
     return out;
   }
 
-  function tabloGunUygun(not, gun = new Date().getDay()) {
+  function tabloGunUygun(not, gun = hizmetHaftaGunu()) {
     const t = (not || "").toLocaleUpperCase("tr");
     const hi = /HAFTA ?İÇİ/.test(t);
     const ct = /CUMARTES|C\.?TES/.test(t);
@@ -163,7 +166,7 @@ export const Plan = (() => {
       idx.set(key, i);
       return i;
     };
-    const gun = Number.isFinite(g.gun) ? g.gun : new Date().getDay();
+    const gun = Number.isFinite(g.gun) ? g.gun : hizmetHaftaGunu();
     const saat = Number.isFinite(g.saat) ? g.saat : Zaman.simdi();
 
     // Raylı sistem
@@ -568,7 +571,6 @@ export const Plan = (() => {
               ],
             });
           }
-          if (!opt.accessible) break;
         }
       }
     }
@@ -895,7 +897,9 @@ export const Plan = (() => {
     const l = [];
     for (const b of r.bacaklar) {
       if (b.tur === "dis") {
-        l.push(...b.bacaklar);
+        // Tohum bacakları (opt.tohumlar) her ara() çağrısında yeniden kullanılır: kopyala ki
+        // aşağıdaki yürüme birleştirme ve yol ataması onları değiştirmesin.
+        l.push(...b.bacaklar.map((x) => ({ ...x })));
         continue;
       }
       const son = l[l.length - 1];

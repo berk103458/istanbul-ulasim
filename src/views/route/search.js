@@ -3,7 +3,7 @@
  * inceltir, tekilleştirip puanlar ve sonucu S.rota.sonuclar / S.rota.durum alanlarına yazar.
  * Arama sıra numarası (rotaNo) ve son arama seçenekleri (searchOptions) bu modülün durumudur.
  */
-import { Zaman } from "../../core/time.js";
+import { Zaman, hizmetGunu } from "../../core/time.js";
 import { API } from "../../core/api.js";
 import { Plan } from "../../core/router.js";
 import { t } from "../../i18n/index.js";
@@ -48,7 +48,9 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       const taban = R.zaman ? new Date(R.zaman) : new Date();
       const ileri = Boolean(R.zaman) && Math.abs(taban - Date.now()) > 20 * 60e3;
-      const tabanDk = taban.getHours() * 60 + taban.getMinutes() + (taban.getHours() < 4 ? 1440 : 0);
+      // İstanbul hizmet günü ve dakikası (cihaz saat diliminden bağımsız; 04:00 öncesi +1440).
+      const tabanGun = hizmetGunu(taban);
+      const tabanDk = tabanGun?.dakika ?? taban.getHours() * 60 + taban.getMinutes() + (taban.getHours() < 4 ? 1440 : 0);
       PLAN_ZAMAN.gunTipi = Zaman.gunTipi(taban);
       PLAN_ZAMAN.canli = !ileri;
       PLAN_ZAMAN.tabanMs = ileri ? taban.getTime() : Date.now();
@@ -56,7 +58,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       let ag = await agHazirla();
       if (ileri) {
-        ag = await agKur({ saat: tabanDk, gun: taban.getDay() });
+        ag = await agKur({ saat: tabanDk, gun: tabanGun?.haftaGunu ?? taban.getDay() });
         AG.saatDilimi = null;
       }
 
