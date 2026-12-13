@@ -1,0 +1,6 @@
+# İstanbul Ulaşım
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://istanbululasim.org/sitemap.xml

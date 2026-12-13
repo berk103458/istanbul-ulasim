@@ -1,0 +1,10 @@
+# İstanbul Ulaşım
+
+> İstanbul toplu taşıması için ücretsiz web uygulaması: İETT otobüs ve metrobüslerin canlı konumu, Metro İstanbul, Marmaray ve Şehir Hatları vapur sefer saatleri, durak kalkış panosu, kesinti duyuruları ve aktarmalı rota planlayıcı. Türkçe ve İngilizce.
+
+Uygulama tek sayfalık, harita tabanlı ve JavaScript gerektirir; hat, durak ve sefer bilgisi canlı olarak resmi kaynaklardan çekilir. Resmi bir İBB/İETT uygulaması değildir.
+
+## Sayfalar
+
+- [Uygulama](https://istanbululasim.org/): Yakındaki duraklar, canlı otobüsler, hatlar, raylı sistem, vapur, rota ve kesintiler
+- [Hakkında ve veri kaynakları](https://istanbululasim.org/hakkinda/): Özellikler, veri kaynakları, sınırlar ve gizlilik

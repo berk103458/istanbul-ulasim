@@ -342,8 +342,13 @@ self.addEventListener("fetch", (event) => {
         null
       );
     };
+    // Yalnız uygulamanın kendisi (kök) kabuk olarak saklanır; /hakkinda/ gibi statik sayfalar
+    // index.html'in yerine geçip çevrimdışı açılışı bozmasın.
+    const scopePath = new URL(self.registration?.scope || "./", self.location.href).pathname;
+    const navPath = new URL(request.url).pathname;
+    const uygulamaKoku = navPath === scopePath || navPath === scopePath + "index.html";
     const network = fetch(request).then((res) => {
-      if (res && res.ok) {
+      if (res && res.ok && uygulamaKoku) {
         const copy = res.clone();
         caches.open(APP_CACHE).then((cache) => {
           cache.put("./index.html", copy.clone());

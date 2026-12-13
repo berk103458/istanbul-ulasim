@@ -18,10 +18,18 @@ test("pages.dev ana sayfası kalıcı olarak istanbululasim.org'a yönlenir (sor
 });
 
 test("yeni alan adı, deneme sürümü adresleri ve GET dışı istekler yönlenmez", async () => {
-  for (const url of ["https://istanbululasim.org/", "https://www.istanbululasim.org/", "https://abc123.istanbul-ulasim.pages.dev/"]) {
+  for (const url of ["https://istanbululasim.org/", "https://abc123.istanbul-ulasim.pages.dev/"]) {
     const { res, nextCalled } = await run(url);
     assert.equal(nextCalled, true, url);
     assert.equal(await res.text(), "static");
   }
   assert.equal((await run("https://istanbul-ulasim.pages.dev/", "POST")).nextCalled, true);
+});
+
+test("www alt alanı köke kalıcı yönlenir (yinelenen içerik olmasın)", async () => {
+  const { res, nextCalled } = await run("https://www.istanbululasim.org/?a=1");
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get("Location"), "https://istanbululasim.org/?a=1");
+  assert.equal(nextCalled, false);
+  assert.equal((await run("https://www.istanbululasim.org/", "POST")).nextCalled, true);
 });
