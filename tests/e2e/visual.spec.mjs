@@ -72,7 +72,7 @@ const VIEWPORTS = [
   { label: "390x844", width: 390, height: 844 },
   { label: "1280x800", width: 1280, height: 800 },
 ];
-const VARIANTS = [["a", "light"], ["a", "dark"], ["b", "light"], ["b", "dark"]];
+const VARIANTS = [["a", "light"], ["a", "dark"]];
 
 /** No request for `idle` ms, no skeleton, fonts loaded and two animation frames painted. */
 async function quiet(page, activity, idle = 700) {

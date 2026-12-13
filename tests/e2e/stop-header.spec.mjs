@@ -25,7 +25,7 @@ async function openStop(page) {
   await expect(page.locator('#altModal [data-modal-hat-chip="9ÇN"]')).toBeVisible();
 }
 
-for (const [width, height] of [[360, 640], [390, 844]]) for (const theme of ["a", "b"]) {
+for (const [width, height] of [[360, 640], [390, 844]]) for (const theme of ["a"]) {
   test(`durak başlığı ${width}x${height} tema ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openApp(page, { handlers: [liveBus], theme });

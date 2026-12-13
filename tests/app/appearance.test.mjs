@@ -37,22 +37,21 @@ test("theme switches immediately, persists across reload and cache clear, and le
   assert.equal(appearance.needsWelcome(), true);
 
   const saved = appearance.select("b");
-  assert.deepEqual(root.dataset, { theme: "b", colorMode: "dark" });
-  assert.deepEqual(notifications.at(-1), { theme: "b", colorMode: "dark", modeChanged: false });
+  assert.deepEqual(root.dataset, { theme: "a", colorMode: "dark" });
   assert.equal(await saved, true);
   await KV.clearCache();
 
   const restored = createAppStore();
   await restorePreferences(restored);
-  assert.deepEqual(restored.get().appearance, { theme: "b", onboarded: true });
+  assert.deepEqual(restored.get().appearance, { theme: "a", onboarded: true });
   assert.equal(restored.get().theme, "dark");
   assert.equal(setup(restored).appearance.needsWelcome(), false);
 
   await appearance.setColorMode("system");
-  assert.deepEqual(root.dataset, { theme: "b", colorMode: "light" });
+  assert.deepEqual(root.dataset, { theme: "a", colorMode: "light" });
   systemDark.matches = true;
   systemDark.dispatchEvent(new Event("change"));
-  assert.deepEqual(notifications.at(-1), { theme: "b", colorMode: "dark", modeChanged: true });
+  assert.deepEqual(notifications.at(-1), { theme: "a", colorMode: "dark", modeChanged: true });
   const count = notifications.length;
   store.set({ trafik: true });
   assert.equal(notifications.length, count);
@@ -65,4 +64,15 @@ test("ilk açılışta tema seçme penceresi yok; yalnız renk modu ayarlanır",
   const ui = await import("../../src/ui/appearance.js");
   assert.equal("showAppearanceWelcome" in ui, false);
   assert.equal("appearanceOptions" in ui, false);
+});
+
+test("eski sürümde seçilmiş b teması yeni sabit tasarıma geçer", async (t) => {
+  useLocalStorage(t);
+  await KV.set("appearance", { theme: "b", onboarded: true });
+  await KV.clearCache();
+  const store = createAppStore();
+  const { root } = setup(store);
+  await restorePreferences(store);
+  assert.equal(root.dataset.theme, "a");
+  assert.deepEqual(store.get().appearance, { theme: "a", onboarded: true });
 });

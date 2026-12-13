@@ -237,11 +237,8 @@ test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced
     },
   });
 
+  // Tek sabit tasarım: eski "b" seçimi de "a" olarak uygulanır.
   appearance.select("b");
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#123a47");
-  assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
-
-  appearance.select("a");
   assert.equal(doc.lightThemeMeta.getAttribute("content"), "#ffffff");
   assert.equal(doc.statusBarMeta.getAttribute("content"), "default");
 
