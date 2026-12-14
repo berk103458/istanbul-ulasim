@@ -8,6 +8,7 @@ import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
+import { busRouteLatLngs } from "../core/routeShapes.js";
 import { classifyLiveError, runLimited } from "../core/liveError.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
@@ -749,14 +750,16 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const yonler = Object.entries(v.duraklar).filter(([yon]) => !sadeceYon || yon === sadeceYon);
     // Güzergâh vurgusu: zemin renginde kılıf + hat renginde çizgi. Kılıflar önce
     // çizilir ki bir yönün kılıfı diğer yönün çizgisini örtmesin.
-    for (const [, liste] of yonler) {
-      mapGraphics.polyline(liste.map((d) => [d.lat, d.lon]), {
+    // Gerçek güzergâh (hatHazirla'da yola oturtulur); yoksa durak-durak.
+    const cizgi = (yon, liste) => v.sekil?.[yon] || liste.map((d) => [d.lat, d.lon]);
+    for (const [yon, liste] of yonler) {
+      mapGraphics.polyline(cizgi(yon, liste), {
         color: renkler.surface, weight: ROUTE_LINE_WEIGHT + ROUTE_CASING_EXTRA, opacity: 0.9, interactive: false,
       }).addTo(katman);
     }
-    for (const [, liste] of yonler) {
-      const ll = liste.map((d) => [d.lat, d.lon]);
-      pts.push(...ll);
+    for (const [yon, liste] of yonler) {
+      const ll = cizgi(yon, liste);
+      pts.push(...liste.map((d) => [d.lat, d.lon]));
       mapGraphics.polyline(ll, { color: v.renk, weight: ROUTE_LINE_WEIGHT, opacity: 0.95, interactive: false }).addTo(katman);
       for (const d of liste) {
         const sec = S.durak?.[hat] === d.kod;
@@ -794,6 +797,13 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       if (v.mb) v.renk = modeColor("mb");
       v.hiz = Core.ortalamaHiz({ uzunlukKm: bilgi?.km, seferSuresiDk: bilgi?.dk });
       if (v.mb) v.hiz = Math.max(v.hiz, 25);
+    }
+    if (!v.sekil && v.duraklar) {
+      const sekil = {};
+      await Promise.all(Object.entries(v.duraklar).map(async ([yon, liste]) => {
+        if (liste?.length >= 2) sekil[yon] = await busRouteLatLngs(hat, yon, liste).catch(() => null);
+      }));
+      v.sekil = sekil;
     }
     return v;
   }
