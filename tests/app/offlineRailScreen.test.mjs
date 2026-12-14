@@ -133,7 +133,6 @@ test("local responses alone support exact line filtering, station selection and 
   assert.equal(part("line").value, "M2");
   assert.equal(part("station").value, "node:taksim");
   assert.match(part("guide").html, /Official Transfers/);
-  assert.doesNotMatch(part("coverage").textContent, /scale/);
   assert.equal(requests.length, 3);
 
   change(part("line"), "M4");

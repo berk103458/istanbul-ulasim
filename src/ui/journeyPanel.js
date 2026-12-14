@@ -733,7 +733,6 @@ export function renderJourneyPanelHTML(model) {
             ${pv.nextStopName ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("nextStopLabel"))}</span><span class="jp-stop-val" data-jp-next-stop>${escHtml(pv.nextStopName)}</span></div>` : ""}
             ${pv.confirmedStopText ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("confirmedStopLabel"))}</span><span class="jp-stop-val" data-jp-confirmed-stop>${escHtml(pv.confirmedStopText)}</span></div>` : ""}
           </div>` : ""}
-          ${pv.note ? `<div class="jp-hint" data-jp-progress-note>${escHtml(pv.note)}</div>` : ""}
         </div>`;
     }
 
@@ -766,7 +765,6 @@ export function renderJourneyPanelHTML(model) {
       bodyHTML += `<div class="jp-steps" data-jp-steps>
           <div class="jp-steps-head">${escHtml(msg("stepsTitle"))}</div>
           <ol class="jp-step-list">${rows}</ol>
-          <div class="jp-hint">${escHtml(msg("stepsHint"))}</div>
         </div>`;
     }
 
@@ -797,10 +795,6 @@ export function renderJourneyPanelHTML(model) {
             <span class="jp-threshold-label" id="jp-alert-stops-label">${escHtml(msg("alertStopsLabel"))}</span>
             <div class="jp-segment" role="group" aria-labelledby="jp-alert-stops-label" data-jp-threshold-group>${segment(1)}${segment(2)}</div>
           </div>
-          <details class="jp-help" data-jp-alert-help>
-            <summary>${escHtml(msg("alertStopsHelp"))}</summary>
-            <p class="jp-hint">${escHtml(msg("alertStopsHint"))}</p>
-          </details>
         </div>`;
     }
 

@@ -7,7 +7,6 @@ import { formatStopDirection } from "../../core/stopDirection.js";
 import { iconSvg } from "../../ui/icons.js";
 import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
-import { emptyState } from "../../ui/components/index.js";
 import { metre } from "../../ui/format.js";
 import { accessibleBadgeStyle } from "../a11y.js";
 
@@ -27,8 +26,7 @@ export async function renderMinibusBoard({ S, stop, govde, isStale, openStopBoar
   let html = `
         <div class="u-mb-8 stop-passing-lines">
           <span class="rozet" style="${accessibleBadgeStyle("var(--mod-aktarma)")}">${iconSvg("otobus", 13)} ${esc(t("discovery.minibusLabel"))}</span>
-        </div>
-        ${emptyState({ message: t("modal.minibusNoLive") })}`;
+        </div>`;
 
   if (nearby.length) {
     html += `

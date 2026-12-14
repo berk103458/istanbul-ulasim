@@ -225,11 +225,11 @@ test("an unavailable web notification permission still shows the in-app alarm at
   assert.equal(ctx.notices.length, 0);
 });
 
-test("bildirim izni reddedilmişse alarm kurulur ama sistem bildirimi gelmeyeceği söylenir", (t) => {
+test("bildirim izni reddedilmişse alarm yine kurulur, uzun açıklama gösterilmez", (t) => {
   const ctx = setup(t, { permission: "denied" });
   toggleStopWatch(target);
   assert.equal(NotificationEngine.getWatches().length, 1);
-  assert.ok(ctx.shown.some((text) => /Sistem bildirimi gelmez/.test(text)), ctx.shown.join(" | "));
+  assert.ok(!ctx.shown.some((text) => /Sistem bildirimi gelmez/.test(text)), ctx.shown.join(" | "));
   assert.equal(ctx.permissionRequests, 0);
 });
 

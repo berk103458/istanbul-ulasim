@@ -83,7 +83,7 @@ export function createFerryView(S, mc, callbacks) {
       html += `${emptyState({ message: t("ferry.noMatch") })}`;
     }
 
-    return html + `<p class="u-mt-12 alt">${esc(t("ferry.listFootnote"))}</p>`;
+    return html;
   }
 
   async function renderLine(p, ilk) {

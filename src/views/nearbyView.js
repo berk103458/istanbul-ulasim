@@ -751,7 +751,7 @@ export function createNearbyView(S, mc, callbacks) {
           addBlock("", "", `
             <button type="button" class="kart satir tik nearby-line-err" data-hat="${esc(hat)}">
               <span class="kart-sol">
-                <span class="bas"><span class="rozet" style="${accessibleBadgeStyle(renkKod(hat))}">${esc(hat)}</span>${duyuruBadge}<span class="alt">${esc(t("nearby.lineFetchErr"))}</span></span>
+                <span class="bas"><span class="rozet" style="${accessibleBadgeStyle(renkKod(hat))}">${esc(hat)}</span>${duyuruBadge}</span>
                 ${lineFolderTags}
               </span>
               <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
@@ -842,7 +842,7 @@ export function createNearbyView(S, mc, callbacks) {
       html +
       (departuresFirst ? "" : favHTML) +
       corridorsHTML +
-      `<div class="nearby-foot">${fleetBtn}<p class="alt">${esc(t("nearby.etaFootnote"))}</p></div>`
+      `<div class="nearby-foot">${fleetBtn}</div>`
     );
   }
 

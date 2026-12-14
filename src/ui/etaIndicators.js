@@ -130,7 +130,7 @@ export function describeEtaTrust(eta, opts = {}) {
       rowClass: "eta-eksik",
       cardClass: "eksik-kart",
       canSurgicalUpdate: false,
-      notice: eta?.dakikaGuvenilmez ? t("eta.variantNotice") : t("eta.dataMissing"),
+      notice: "",
     };
   }
 
@@ -158,11 +158,7 @@ export function describeEtaTrust(eta, opts = {}) {
       rowClass: "eta-tahmin",
       cardClass: "eksik-kart",
       canSurgicalUpdate: false,
-      notice: eta.guzergahUyarisi
-        ? t("eta.simRerouteNotice")
-        : eta.kaynak === "plan"
-        ? t("eta.simPlanNotice")
-        : t("eta.simNotice", { age: formatGpsAge(ageSec) }),
+      notice: "",
     };
   }
 
@@ -185,7 +181,7 @@ export function describeEtaTrust(eta, opts = {}) {
       rowClass: "eta-uyari",
       cardClass: "uyari-kart",
       canSurgicalUpdate: false,
-      notice: t("eta.offRouteNotice"),
+      notice: "",
     };
   }
 
@@ -208,7 +204,7 @@ export function describeEtaTrust(eta, opts = {}) {
       rowClass: "eta-eski",
       cardClass: "eski-kart",
       canSurgicalUpdate: false,
-      notice: t("eta.staleNotice", { age: formatGpsAge(ageSec) }),
+      notice: "",
     };
   }
 
@@ -231,7 +227,7 @@ export function describeEtaTrust(eta, opts = {}) {
       rowClass: "",
       cardClass: "eksik-kart",
       canSurgicalUpdate: false,
-      notice: t("eta.missingGpsNotice"),
+      notice: "",
     };
   }
 
@@ -255,7 +251,7 @@ export function describeEtaTrust(eta, opts = {}) {
       rowClass: "eta-eksik",
       cardClass: "eksik-kart",
       canSurgicalUpdate: false,
-      notice: t("eta.missingGpsNotice"),
+      notice: "",
     };
   }
 
@@ -292,7 +288,7 @@ export function describeEtaTrust(eta, opts = {}) {
     rowClass: "",
     cardClass: "canli-kart",
     canSurgicalUpdate: allowArriving,
-    notice: rawDurum === "AT_TERMINAL" ? t("eta.terminalNotice") : "",
+    notice: "",
   };
 }
 

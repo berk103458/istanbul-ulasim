@@ -269,7 +269,6 @@ export function createRailView(S, mc, callbacks) {
     let yakinId = null;
     if (S.ben && ist.length) yakinId = ist[Core.enYakinIndex(ist, S.ben).index].id;
     let html = callbacks.baslikHTML(`${lineBadge({ code: hat.ad, color: hat.renk })} <span class="u-text-md">${esc(hat.uzun)}</span>`, true);
-    html += `<div class="u-mb-8 alt">${esc(t("rail.noTimetableLong"))}</div>`;
     html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }) });
     html += `<div class="kart"><ol class="duraklar">${ist
       .map((s) => {
@@ -438,7 +437,7 @@ export function createRailView(S, mc, callbacks) {
         .join("")}</div>`;
     }
 
-    return html + `<p class="u-mt-10 alt">${esc(t("rail.marmarayFootnote"))}</p>`;
+    return html;
   }
 
   return { renderList, renderLine, renderStation };

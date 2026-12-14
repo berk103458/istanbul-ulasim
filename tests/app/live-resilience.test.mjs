@@ -394,22 +394,13 @@ test("hata olsa da son başarılı konumlar haritada kalır; eski veri rozeti so
   const clock = [when.getHours(), when.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
   const state = { hasData: true, lastOkMs: lastOk };
   const pill = String(liveErrorPill(ctx.S.canliHata[LINE], state));
-  assert.match(pill, /class="durum-rozet eski"/);
-  assert.ok(pill.includes(`Son veriden tahmin · son gerçek veri ${clock}`), pill);
+  assert.equal(pill, "", "kesinti rozetle anlatılmaz; araçlar tahminle sürer");
+  void clock;
 
-  const banner = String(liveErrorBanner(ctx.S.canliHata[LINE], state));
-  assert.match(banner, /data-live-error="service_unavailable"/);
-  assert.match(banner, /data-live-stale="1"/);
-  assert.match(banner, /class="durum-rozet eski"/);
-  assert.match(banner, /<button type="button" class="btn kucuk" data-yenile>Tekrar Dene<\/button>/);
-  assert.doesNotMatch(banner, /class="duyuru hata"/, "with data on screen the banner is a warning, not an error");
-
-  // Without any data ever: an error state, no stale claim.
-  const empty = String(liveErrorBanner(ctx.S.canliHata[LINE], { hasData: false }));
-  assert.match(empty, /class="duyuru hata"/);
-  assert.match(empty, /data-live-stale="0"/);
-  assert.doesNotMatch(empty, /durum-rozet eski/);
-  assert.match(String(liveErrorPill(ctx.S.canliHata[LINE], { hasData: false })), /class="durum-rozet hata">Servis kapalı</);
+  // Kesinti bant ya da rozetle anlatılmaz; araçlar son konumdan tahminle sürer.
+  assert.equal(String(liveErrorBanner(ctx.S.canliHata[LINE], state)), "");
+  assert.equal(String(liveErrorBanner(ctx.S.canliHata[LINE], { hasData: false })), "");
+  assert.equal(String(liveErrorPill(ctx.S.canliHata[LINE], { hasData: false })), "");
   assert.equal(String(liveErrorPill(null, state)), "");
   assert.equal(String(liveErrorBanner(null, state)), "");
 });

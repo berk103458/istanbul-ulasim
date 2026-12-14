@@ -8,7 +8,6 @@ import { CLOCK_SKEW_MS, STALE_GPS_SEC } from "./etaEngine.js";
 import { bildirimKimligi, destekleniyor, goster, iptal, izinDurumu, izinIste, izinYenile, yerelMi, zamanla } from "../core/systemNotify.js";
 
 const BILDIRIM_KAPALI_BASLIK = "Bildirim izni kapalı";
-const BILDIRIM_KAPALI = "Sistem bildirimi gelmez; uyarı yalnız uygulama açıkken ekranda görünür.";
 
 export const NotificationEngine = (() => {
   const watches = new Map();
@@ -119,13 +118,13 @@ export const NotificationEngine = (() => {
       // Web'de izin penceresi kullanıcı eylemi içinde hemen açılır.
       Promise.resolve(yerelMi() ? izinYenile().then((d) => (d === "default" ? izinIste() : d)) : izinIste())
         .then((r) => {
-          if (r === "denied") showToast(BILDIRIM_KAPALI_BASLIK, BILDIRIM_KAPALI, "warning");
+          if (r === "denied") showToast(BILDIRIM_KAPALI_BASLIK, "", "warning");
         })
         .catch(() => {});
     }
 
     const bilgi = `${hat} · ${ad || durakKod} (≤ ${alertThreshold} dk)`;
-    showToast("Alarm Kuruldu", izin === "denied" || izin === "yok" ? `${bilgi}. ${BILDIRIM_KAPALI}` : bilgi, izin === "denied" ? "warning" : "info");
+    showToast("Alarm Kuruldu", bilgi, "info");
     return id;
   }
 

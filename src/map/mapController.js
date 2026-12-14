@@ -1219,7 +1219,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       if (!a || !b) continue;
       const yolda = noktaYolda(trenAraligi(tr.tur, String(tr.hat || ""), a, b), f) || vapurYolsuz(tr, a);
       const ll = yolda?.ll || [a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f];
-      const ip = `<b>${esc(tr.hat)}</b> → ${esc(tr.hedef)}<br>Sıradaki: ${esc(b.ad)} · ${saat(t[k + 1])}<br><span class="u-o-70 u-text-xs">Tarifeye göre tahmini konum</span>`;
+      const ip = `<b>${esc(tr.hat)}</b> → ${esc(tr.hedef)}<br>Sıradaki: ${esc(b.ad)} · ${saat(t[k + 1])}`;
       koy(tr.key, ll, tr.tur, tr.renk, yolda?.aci ?? Core.yonAcisi(a, b), tr.hat, ip);
     }
 
