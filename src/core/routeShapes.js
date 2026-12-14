@@ -298,9 +298,11 @@ export function buildRailGraph(data) {
 function yakinKoseler(g, p, maxM, hat = "") {
   const gy = Math.floor(p[0] / 0.00225);
   const gx = Math.floor(p[1] / 0.003);
+  // Hücre ~250 m; arama yarıçapı maxM'yi kapsayacak kadar hücre.
+  const r = Math.max(1, Math.ceil(maxM / 240));
   const out = [];
-  for (let y = gy - 1; y <= gy + 1; y++) {
-    for (let x = gx - 1; x <= gx + 1; x++) {
+  for (let y = gy - r; y <= gy + r; y++) {
+    for (let x = gx - r; x <= gx + r; x++) {
       for (const i of g.grid.get(`${y},${x}`) || []) {
         const d = metre(p, g.v[i]);
         if (d <= maxM) out.push([i, d]);
@@ -420,6 +422,26 @@ export function loadBusShapes() {
 export function loadRailGraph() {
   railP ||= getJson("rayli-ag.json").then((d) => (d ? buildRailGraph(d) : null));
   return railP;
+}
+
+let seaP = null;
+/** Deniz ağı (İBB deniz ulaşım hatları; scripts/build-sea-graph.mjs). */
+export function loadSeaGraph() {
+  seaP ||= getJson("deniz-ag.json").then((d) => (d ? buildRailGraph(d) : null));
+  return seaP;
+}
+
+/**
+ * İki iskele arası denizden giden yol. İskele koordinatı rotanın ucundan uzak olabilir (bazı
+ * iskeleler kayıtta kara tarafında); yol iskeleye yalnız yakınsa (≤300 m) uzatılır, yoksa
+ * denizdeki en yakın noktada başlar/biter — karadan düz çizgi çekilmez.
+ */
+export function seaPath(g, from, to) {
+  const yol = railPath(g, from, to, { maxSnap: 1500 });
+  if (!yol) return null;
+  const bas = metre(from, yol[0]) <= 300 ? [from] : [];
+  const son = metre(to, yol[yol.length - 1]) <= 300 ? [to] : [];
+  return [...bas, ...yol, ...son];
 }
 
 /** Hat + yön için çözülmüş güzergâh ([lat, lon][]) ya da null. */

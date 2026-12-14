@@ -4,7 +4,7 @@ import test from "node:test";
 
 import {
   buildRailGraph, decodePolyline, encodePolyline, followShape, ileriYolda, legLatLngs, metre, noktaYolda, project,
-  railLine, railPath, raydaNokta, simplify, zincirle,
+  railLine, railPath, raydaNokta, seaPath, simplify, zincirle,
 } from "../../src/core/routeShapes.js";
 import { buildRailGeoJSON } from "../../src/map/railOfflineGeo.js";
 
@@ -104,4 +104,16 @@ test("otobüs yol boyunca ilerletilir; istasyon raya oturtulur", () => {
   const g = buildRailGraph({ lines: [{ c: "M1", p: encodePolyline(KOSE) }] });
   assert.deepEqual(raydaNokta(g, [41.005, 29.0035], "M1"), [41.005, 29.002]);
   assert.deepEqual(raydaNokta(g, [41.3, 29.5], "M1"), [41.3, 29.5]);
+});
+
+test("vapur deniz ağından gider; kara tarafındaki iskeleye karadan çizgi çekilmez", () => {
+  const g = buildRailGraph({ lines: [{ c: "V", p: encodePolyline(KOSE) }] });
+  const yakin = seaPath(g, [41.0, 29.0001], [41.01, 29.002]);
+  assert.deepEqual(yakin[0], [41.0, 29.0001], "yakın iskeleye kadar uzar");
+  // İskele kayıtta ~800 m içeride: yol denizdeki en yakın noktada başlar.
+  const uzak = seaPath(g, [40.993, 29.0], [41.01, 29.002]);
+  assert.ok(uzak && metre(uzak[0], [40.993, 29.0]) > 300);
+  assert.equal(seaPath(g, [40.9, 28.8], [41.01, 29.002]), null);
+  const veri = JSON.parse(fs.readFileSync(new URL("../../public/data/deniz-ag.json", import.meta.url), "utf8"));
+  assert.ok(veri.lines.length > 60);
 });
