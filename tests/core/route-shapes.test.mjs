@@ -3,7 +3,8 @@ import fs from "node:fs";
 import test from "node:test";
 
 import {
-  buildRailGraph, decodePolyline, encodePolyline, followShape, legLatLngs, metre, railLine, railPath, simplify,
+  buildRailGraph, decodePolyline, encodePolyline, followShape, ileriYolda, legLatLngs, metre, noktaYolda, project,
+  railLine, railPath, raydaNokta, simplify, zincirle,
 } from "../../src/core/routeShapes.js";
 import { buildRailGeoJSON } from "../../src/map/railOfflineGeo.js";
 
@@ -57,8 +58,10 @@ test("şema çiziminde istasyon arası ray yolu kullanılır", () => {
   };
   const duz = buildRailGeoJSON(schematic);
   assert.equal(duz.lines.features[0].geometry.coordinates[0].length, 2);
-  const yollu = buildRailGeoJSON(schematic, {}, () => [[41.005, 29.002]]);
-  assert.deepEqual(yollu.lines.features[0].geometry.coordinates[0], [[29.0005, 41.0], [29.002, 41.005], [29.0035, 41.01]]);
+  // Ray yolu bulunan aralıkta istasyon noktası çizgiye eklenmez (raydan uzaksa çentik yapardı).
+  const yollu = buildRailGeoJSON(schematic, {}, () => [[41.0001, 29.0006], [41.005, 29.002], [41.0099, 29.0034]], () => [40.9, 29.9]);
+  assert.deepEqual(yollu.lines.features[0].geometry.coordinates[0], [[29.0006, 41.0001], [29.002, 41.005], [29.0034, 41.0099]]);
+  assert.deepEqual(yollu.stations.features[0].geometry.coordinates, [29.9, 40.9], "istasyon raya oturtulmuş konumda");
 });
 
 test("Transitous ve yürüyüş bacakları geometrisini korur", async () => {
@@ -75,4 +78,30 @@ test("üretilen veri dosyaları geçerli ve çözülebilir", () => {
   assert.ok(s.length > 50 && s.every(([la, lo]) => la > 40.7 && la < 41.4 && lo > 28 && lo < 29.9));
   const codes = new Set(rail.lines.map((l) => l.c));
   for (const c of ["M1A", "M2", "M4", "M5", "M11", "T1", "T5", "MR", "MB"]) assert.ok(codes.has(c), c);
+});
+
+test("yolu bulunan aralıkta istasyon noktası çizgiye girmez (çentik yok)", () => {
+  const pts = [[41.0, 29.0], [41.0, 29.01], [41.0, 29.02]];
+  // İstasyon 2 raydan ~200 m kuzeyde; ray yolları güneyden geçiyor.
+  pts[1] = [41.002, 29.01];
+  const ll = zincirle(pts, (k) => (k === 0 ? [[41.0, 29.0], [41.0, 29.01]] : [[41.0, 29.01], [41.0, 29.02]]));
+  assert.ok(!ll.some((p) => p[0] === 41.002), "raydan uzak istasyon noktası çizgide değil");
+  // Yolu olmayan aralıkta uçlar eklenir (düz çizgi).
+  assert.deepEqual(zincirle(pts, () => null), pts);
+});
+
+test("tahmini tren ray yolunda ilerler ve yönü yola göredir", () => {
+  const n = noktaYolda(KOSE, 0.5);
+  assert.ok(metre(n.ll, [41.005, 29.002]) < 60, "yolun ortası köşeden sonraki kuzey kesimde");
+  assert.ok(n.aci < 10 || n.aci > 350, "kuzeye gidiyor");
+  assert.equal(noktaYolda(KOSE, 0).ll[1], 29.0);
+});
+
+test("otobüs yol boyunca ilerletilir; istasyon raya oturtulur", () => {
+  const pr = project(KOSE, [41.0, 29.0019]);
+  const q = ileriYolda(KOSE, pr, 200);
+  assert.ok(q[0] > 41.0005 && Math.abs(q[1] - 29.002) < 1e-6, "köşeyi dönüp kuzeye gider");
+  const g = buildRailGraph({ lines: [{ c: "M1", p: encodePolyline(KOSE) }] });
+  assert.deepEqual(raydaNokta(g, [41.005, 29.0035], "M1"), [41.005, 29.002]);
+  assert.deepEqual(raydaNokta(g, [41.3, 29.5], "M1"), [41.3, 29.5]);
 });
