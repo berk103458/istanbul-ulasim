@@ -3,7 +3,7 @@
   /* Tema A'ya özgü; Tema B kendi kompozisyonunu korur (final-shell.css ile aynı kapsam). */
 
   /* ---------- Ev / İş kısayolları: iki kısa kart ---------- */
-  :root:not([data-theme="b"]) .nearby-stops .nearby-places {
+  :root[data-theme="a"] .nearby-stops .nearby-places {
     display: flex;
     flex-wrap: nowrap;
     gap: 8px;
@@ -14,7 +14,7 @@
     scroll-padding-inline: var(--edge);
   }
 
-  :root:not([data-theme="b"]) .nearby-place {
+  :root[data-theme="a"] .nearby-place {
     flex: 1 0 calc(50% - 4px);
     min-width: 150px;
     display: flex;
@@ -30,7 +30,7 @@
     cursor: pointer;
   }
 
-  :root:not([data-theme="b"]) .nearby-place-ic {
+  :root[data-theme="a"] .nearby-place-ic {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -42,24 +42,24 @@
     color: var(--color-accent-ink);
   }
 
-  :root:not([data-theme="b"]) .nearby-place.is-empty .nearby-place-ic {
+  :root[data-theme="a"] .nearby-place.is-empty .nearby-place-ic {
     background: var(--color-accent-soft);
     color: var(--color-accent);
   }
 
-  :root:not([data-theme="b"]) .nearby-place-txt {
+  :root[data-theme="a"] .nearby-place-txt {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
 
-  :root:not([data-theme="b"]) .nearby-place-t {
+  :root[data-theme="a"] .nearby-place-t {
     font-size: var(--fs-row);
     font-weight: 500;
     line-height: 20px;
   }
 
-  :root:not([data-theme="b"]) .nearby-place-s {
+  :root[data-theme="a"] .nearby-place-s {
     overflow: hidden;
     font-size: 12px;
     font-weight: 500;
@@ -69,16 +69,16 @@
     white-space: nowrap;
   }
 
-  :root:not([data-theme="b"]) .nearby-place.is-empty .nearby-place-s { color: var(--color-accent); }
+  :root[data-theme="a"] .nearby-place.is-empty .nearby-place-s { color: var(--color-accent); }
 
-  :root:not([data-theme="b"]) .nearby-places .cip {
+  :root[data-theme="a"] .nearby-places .cip {
     flex: none;
     min-height: var(--btn-h);
     border-radius: 12px;
   }
 
   /* ---------- Mod dairesi (durak başlığı ve durak satırı) ---------- */
-  :root:not([data-theme="b"]) :is(.nearby-stop, .nearby-stop-head) .nearby-mode {
+  :root[data-theme="a"] :is(.nearby-stop, .nearby-stop-head) .nearby-mode {
     --mode-bg: var(--mod-otobus);
     display: inline-flex;
     align-items: center;
@@ -92,14 +92,14 @@
     color: var(--simge-beyaz);
   }
 
-  :root:not([data-theme="b"]) [data-mode="vapur"] .nearby-mode { --mode-bg: var(--mod-vapur); }
-  :root:not([data-theme="b"]) [data-mode="rayli"] .nearby-mode { --mode-bg: var(--mod-metro); }
-  :root:not([data-theme="b"]) [data-mode="marmaray"] .nearby-mode { --mode-bg: var(--mod-marmaray); }
-  :root:not([data-theme="b"]) [data-mode="tram"] .nearby-mode { --mode-bg: var(--mod-tram); }
-  :root:not([data-theme="b"]) [data-mode="minibus"] .nearby-mode { --mode-bg: var(--mod-mb); }
+  :root[data-theme="a"] [data-mode="vapur"] .nearby-mode { --mode-bg: var(--mod-vapur); }
+  :root[data-theme="a"] [data-mode="rayli"] .nearby-mode { --mode-bg: var(--mod-metro); }
+  :root[data-theme="a"] [data-mode="marmaray"] .nearby-mode { --mode-bg: var(--mod-marmaray); }
+  :root[data-theme="a"] [data-mode="tram"] .nearby-mode { --mode-bg: var(--mod-tram); }
+  :root[data-theme="a"] [data-mode="minibus"] .nearby-mode { --mode-bg: var(--mod-mb); }
 
   /* ---------- Durak satırı: mod dairesi + ad + "180 m · 3 dk yürüme" ---------- */
-  :root:not([data-theme="b"]) .nearby-stops .kart.nearby-stop {
+  :root[data-theme="a"] .nearby-stops .kart.nearby-stop {
     min-height: var(--row-2);
     gap: 10px;
     padding: 8px 0;
@@ -110,9 +110,9 @@
     box-shadow: none;
   }
 
-  :root:not([data-theme="b"]) .nearby-stop .kart-sol { gap: 2px; }
+  :root[data-theme="a"] .nearby-stop .kart-sol { gap: 2px; }
 
-  :root:not([data-theme="b"]) .nearby-stop .bas {
+  :root[data-theme="a"] .nearby-stop .bas {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -120,7 +120,7 @@
     min-width: 0;
   }
 
-  :root:not([data-theme="b"]) :is(.nearby-stop, .nearby-stop-head) .nearby-stop-ad {
+  :root[data-theme="a"] :is(.nearby-stop, .nearby-stop-head) .nearby-stop-ad {
     min-width: 0;
     overflow: hidden;
     font-size: var(--fs-row);
@@ -131,7 +131,7 @@
     white-space: nowrap;
   }
 
-  :root:not([data-theme="b"]) :is(.nearby-stop, .nearby-stop-head) .nearby-stop-dist {
+  :root[data-theme="a"] :is(.nearby-stop, .nearby-stop-head) .nearby-stop-dist {
     font-size: 13px;
     font-weight: 400;
     line-height: 18px;
@@ -139,7 +139,7 @@
     white-space: nowrap;
   }
 
-  :root:not([data-theme="b"]) .nearby-stop :is(.stop-dir, .alt) {
+  :root[data-theme="a"] .nearby-stop :is(.stop-dir, .alt) {
     overflow: hidden;
     font-size: 13px;
     line-height: 18px;
@@ -147,10 +147,10 @@
     white-space: nowrap;
   }
 
-  :root:not([data-theme="b"]) .nearby-stop .alt { color: var(--color-muted); }
-  :root:not([data-theme="b"]) .nearby-stop .kart-sag { color: var(--color-muted); }
+  :root[data-theme="a"] .nearby-stop .alt { color: var(--color-muted); }
+  :root[data-theme="a"] .nearby-stop .kart-sag { color: var(--color-muted); }
 
-  :root:not([data-theme="b"]) .nearby-list-title {
+  :root[data-theme="a"] .nearby-list-title {
     margin: 16px 0 0;
     font-size: 12px;
     font-weight: 500;
@@ -159,12 +159,12 @@
   }
 
   /* ---------- Kalkış grupları (favori hatlar, en yakın durağa göre) ---------- */
-  :root:not([data-theme="b"]) .nearby-favs { margin-bottom: 4px; }
-  :root:not([data-theme="b"]) .nearby-group { padding-bottom: 4px; }
-  :root:not([data-theme="b"]) .nearby-group + .nearby-group { border-top: 1px solid var(--color-border); }
-  :root:not([data-theme="b"]) .nearby-group > .liste { gap: 0; }
+  :root[data-theme="a"] .nearby-favs { margin-bottom: 4px; }
+  :root[data-theme="a"] .nearby-group { padding-bottom: 4px; }
+  :root[data-theme="a"] .nearby-group + .nearby-group { border-top: 1px solid var(--color-border); }
+  :root[data-theme="a"] .nearby-group > .liste { gap: 0; }
 
-  :root:not([data-theme="b"]) .nearby-stop-head {
+  :root[data-theme="a"] .nearby-stop-head {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -173,12 +173,12 @@
     font-size: inherit;
   }
 
-  :root:not([data-theme="b"]) .nearby-stop-head .nearby-stop-dist {
+  :root[data-theme="a"] .nearby-stop-head .nearby-stop-dist {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  :root:not([data-theme="b"]) .nearby-stops .kart:is(.nearby-line, .nearby-line-err) {
+  :root[data-theme="a"] .nearby-stops .kart:is(.nearby-line, .nearby-line-err) {
     min-height: 0;
     gap: 0;
     padding: 0;
@@ -188,7 +188,7 @@
     box-shadow: none;
   }
 
-  :root:not([data-theme="b"]) .nearby-line > .kart-dugme[data-hat] {
+  :root[data-theme="a"] .nearby-line > .kart-dugme[data-hat] {
     min-height: 40px;
     padding: 0;
     gap: 8px;
@@ -197,10 +197,10 @@
     color: var(--color-text);
   }
 
-  :root:not([data-theme="b"]) .nearby-line > .kart-dugme[data-hat] > svg { color: var(--color-muted); }
+  :root[data-theme="a"] .nearby-line > .kart-dugme[data-hat] > svg { color: var(--color-muted); }
 
   /* Hat rozeti: 24 px, resmî hat rengi (--line-color) değişmez. */
-  :root:not([data-theme="b"]) :is(.nearby-line, .nearby-line-err) .rozet {
+  :root[data-theme="a"] :is(.nearby-line, .nearby-line-err) .rozet {
     min-width: 36px;
     height: var(--badge-h);
     padding: 0 6px;
@@ -212,11 +212,11 @@
   }
 
   /* Hat satırının altındaki her şey rozet sütununun (36 + 8 px) sağına hizalanır. */
-  :root:not([data-theme="b"]) .nearby-line > :is(.klasor-etiketler, [data-live-status]) { margin: 0 0 4px 44px; }
+  :root[data-theme="a"] .nearby-line > :is(.klasor-etiketler, [data-live-status]) { margin: 0 0 4px 44px; }
 
-  :root:not([data-theme="b"]) .nearby-deps { gap: 0; margin-top: 0; }
+  :root[data-theme="a"] .nearby-deps { gap: 0; margin-top: 0; }
 
-  :root:not([data-theme="b"]) .nearby-dep-empty {
+  :root[data-theme="a"] .nearby-dep-empty {
     display: flex;
     align-items: center;
     min-height: var(--row-1);
@@ -226,7 +226,7 @@
   }
 
   /* Kalkış satırı: [durum metni + ayrıntı] [canlı / tarife] [dakika sütunu] */
-  :root:not([data-theme="b"]) .nearby-stops .kart.nearby-dep {
+  :root[data-theme="a"] .nearby-stops .kart.nearby-dep {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto var(--min-col);
     align-items: center;
@@ -240,9 +240,9 @@
     text-align: left;
   }
 
-  :root:not([data-theme="b"]) .nearby-dep .kart-sol { gap: 0; }
+  :root[data-theme="a"] .nearby-dep .kart-sol { gap: 0; }
 
-  :root:not([data-theme="b"]) .nearby-dep .bas {
+  :root[data-theme="a"] .nearby-dep .bas {
     display: flex;
     flex-wrap: nowrap;
     overflow: hidden;
@@ -255,7 +255,7 @@
     color: var(--color-text);
   }
 
-  :root:not([data-theme="b"]) .nearby-dep .alt {
+  :root[data-theme="a"] .nearby-dep .alt {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -265,7 +265,7 @@
     color: var(--color-muted);
   }
 
-  :root:not([data-theme="b"]) .nearby-dep .durum-rozet {
+  :root[data-theme="a"] .nearby-dep .durum-rozet {
     padding: 0 6px;
     border-radius: 4px;
     font-size: 12px;
@@ -274,9 +274,9 @@
     flex: none;
   }
 
-  :root:not([data-theme="b"]) .nearby-dep .alt > * + * { margin-left: 4px; }
+  :root[data-theme="a"] .nearby-dep .alt > * + * { margin-left: 4px; }
 
-  :root:not([data-theme="b"]) .nearby-st {
+  :root[data-theme="a"] .nearby-st {
     display: inline-flex;
     align-items: center;
     justify-self: end;
@@ -287,10 +287,10 @@
     white-space: nowrap;
   }
 
-  :root:not([data-theme="b"]) .nearby-st.is-live { font-weight: 500; color: var(--color-success); }
+  :root[data-theme="a"] .nearby-st.is-live { font-weight: 500; color: var(--color-success); }
 
   /* "CANLI" rozeti burada yalın "canlı" yazısıdır (lang="tr" ile doğru küçük harf). */
-  :root:not([data-theme="b"]) .nearby-st .canli {
+  :root[data-theme="a"] .nearby-st .canli {
     display: inline;
     padding: 0;
     border-radius: 0;
@@ -301,16 +301,16 @@
     text-transform: lowercase;
   }
 
-  :root:not([data-theme="b"]) .nearby-st .canli::before { content: none; }
+  :root[data-theme="a"] .nearby-st .canli::before { content: none; }
 
-  :root:not([data-theme="b"]) .nearby-mn {
+  :root[data-theme="a"] .nearby-mn {
     justify-content: flex-end;
     justify-self: end;
     min-width: 0;
     text-align: right;
   }
 
-  :root:not([data-theme="b"]) .nearby-mn .sure {
+  :root[data-theme="a"] .nearby-mn .sure {
     display: inline;
     padding: 0;
     border-radius: 0;
@@ -322,12 +322,12 @@
     white-space: nowrap;
   }
 
-  :root:not([data-theme="b"]) .nearby-mn b { font-size: 22px; font-weight: 400; }
-  :root:not([data-theme="b"]) .nearby-mn small { font-size: 13px; font-weight: 500; }
-  :root:not([data-theme="b"]) .nearby-mn.is-live .sure { color: var(--color-success); }
-  :root:not([data-theme="b"]) .nearby-mn.is-live b { font-weight: 700; }
-  :root:not([data-theme="b"]) .nearby-mn .sure.eski { color: var(--color-warning); }
-  :root:not([data-theme="b"]) .nearby-mn .sure.eksik { color: var(--color-muted); }
+  :root[data-theme="a"] .nearby-mn b { font-size: 22px; font-weight: 400; }
+  :root[data-theme="a"] .nearby-mn small { font-size: 13px; font-weight: 500; }
+  :root[data-theme="a"] .nearby-mn.is-live .sure { color: var(--color-success); }
+  :root[data-theme="a"] .nearby-mn.is-live b { font-weight: 700; }
+  :root[data-theme="a"] .nearby-mn .sure.eski { color: var(--color-warning); }
+  :root[data-theme="a"] .nearby-mn .sure.eksik { color: var(--color-muted); }
 
   /* Alt bilgi: filo radarı düğmesi + ETA notu, sessiz ve tek blok */
   .nearby-foot {

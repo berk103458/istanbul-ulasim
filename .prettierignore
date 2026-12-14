@@ -1,10 +1,7 @@
 dist/
 android/
 ios/
-design/
-docs/qa/
 public/data/
-public/ios/
 package-lock.json
 playwright-report/
 test-results/

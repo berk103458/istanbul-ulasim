@@ -398,18 +398,6 @@ body.tam #panel {
   flex: 0 0 auto;
 }
 
-[data-theme="b"] .pwa-banner {
-  background: var(--kart);
-  border: 1px solid var(--cizgi);
-  border-left: 3px solid var(--vurgu);
-  box-shadow: var(--golge-hafif);
-}
-
-[data-theme="b"] .pwa-banner-ikon {
-  background: var(--vurgu-yumusak);
-  border-color: color-mix(in srgb, var(--vurgu) 30%, var(--cizgi));
-}
-
 /* ---------------- Bottom Tab Navigation ---------------- */
 nav#sekmeler {
   position: fixed;
@@ -671,9 +659,7 @@ body[data-page="rdetay"]:not(.genis, .tam) :is(.harita-ust-sag, .harita-ust-sol)
 @layer utilities {
 /* iOS Safari odakta yakınlaştırmasın diye form alanları en az 16 px.
    Bileşen stillerini de ezmesi gerektiği için utilities katmanında. */
-input:not([type="checkbox"], [type="radio"]),
-select,
-textarea {
+input:not([type="checkbox"], [type="radio"]), select, textarea {
   font-size: var(--fs-input);
 }
 

@@ -90,14 +90,6 @@ const THEME_TOKENS = Object.freeze({
     "--color-surface": "#1e1f20", "--color-text": "#e3e3e3", "--color-muted": "#c4c7c5",
     "--color-accent": "#8ab4f8", "--color-accent-ink": "#062e6f", "--map-water": "#17263c",
   },
-  "b-light": {
-    "--color-surface": "#fffbf0", "--color-text": "#19343a", "--color-muted": "#50635f",
-    "--color-accent": "#87362f", "--color-accent-ink": "#fff7e7", "--map-water": "#adcbd0",
-  },
-  "b-dark": {
-    "--color-surface": "#233435", "--color-text": "#f9efd9", "--color-muted": "#cccebd",
-    "--color-accent": "#f3aa9d", "--color-accent-ink": "#43211f", "--map-water": "#2d4d56",
-  },
 });
 
 /** Yedek token tablosu (tema × mod); tokens.css ile eşleşir. */

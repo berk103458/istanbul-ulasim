@@ -21,8 +21,6 @@ export function googleSource({ session, key }) {
 const palettes = {
   "a-light": { land: "#f3f3f1", park: "#cfe8d2", water: "#a9d2f3", street: "#ffffff", edge: "#dcdcd8", road: "#ffffff", text: "#5d6064", nautical: "#4a7fae", accent: "#1a73e8" },
   "a-dark": { land: "#1d1e20", park: "#1f3326", water: "#17263c", street: "#3a3b3e", edge: "#28292c", road: "#45464a", text: "#b5b8bc", nautical: "#9fc3ea", accent: "#8ab4f8" },
-  "b-light": { land: "#ebe7d9", park: "#d7ddc3", water: "#adcbd0", street: "#fcf8ea", edge: "#d2c8b5", road: "#fff7e3", text: "#4c5447", nautical: "#36666f", accent: "#87362f" },
-  "b-dark": { land: "#2b3738", park: "#344843", water: "#2d4d56", street: "#41504f", edge: "#2d4041", road: "#516260", text: "#dfd8c7", nautical: "#b6d6d8", accent: "#f3aa9d" },
 };
 
 const name = ["coalesce", ["get", "name:tr"], ["get", "name"]];

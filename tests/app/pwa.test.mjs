@@ -189,7 +189,7 @@ test("iOS Safari install hint banner renders in TR/EN, hides in standalone/non-i
   assert.equal(androidPwa.renderBanner(), "");
 });
 
-test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced for themes A/B and light/dark", () => {
+test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced for light/dark", () => {
   const doc = createFakeDoc();
 
   // System mode with Theme A light: each media tag holds Theme A's corresponding color
@@ -199,12 +199,6 @@ test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced
   assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
   assert.equal(doc.statusBarMeta.getAttribute("content"), "default");
 
-  // System mode with Theme B light: dark pier masthead uses black-translucent status bar and B colors
-  const bLight = syncThemeMeta({ theme: "b", colorMode: "light", modePreference: "system", doc, getComputedStyleFn: null });
-  assert.deepEqual(bLight, THEME_CHROME.b.light);
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#123a47");
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#0d2028");
-  assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
 
   // Explicit dark override sets both media tags to the active dark color
   const aDark = syncThemeMeta({ theme: "a", colorMode: "dark", modePreference: "dark", doc, getComputedStyleFn: null });
@@ -213,12 +207,6 @@ test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced
   assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
   assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
 
-  // Explicit Theme B dark
-  const bDark = syncThemeMeta({ theme: "b", colorMode: "dark", modePreference: "dark", doc, getComputedStyleFn: null });
-  assert.deepEqual(bDark, THEME_CHROME.b.dark);
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#0d2028");
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#0d2028");
-  assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
 
   // Integration with createAppearance store changes
   const store = createAppStore();

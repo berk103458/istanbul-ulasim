@@ -4,8 +4,8 @@ import { BASE_SOURCE, BASE_URL, createBasemap } from "../../src/map/basemapStyle
 import { createMapController } from "../../src/map/mapController.js";
 import { collapseAttribution, mapGraphics, TransitMap } from "../../src/map/transitMap.js";
 
-test("four appearances use distinct basemap palettes and the same OpenFreeMap source", () => {
-  const appearances = [["a", "light"], ["a", "dark"], ["b", "light"], ["b", "dark"]];
+test("light and dark use distinct basemap palettes and the same OpenFreeMap source", () => {
+  const appearances = [["a", "light"], ["a", "dark"]];
   const land = new Set();
   const water = new Set();
   for (const [theme, mode] of appearances) {
@@ -14,8 +14,8 @@ test("four appearances use distinct basemap palettes and the same OpenFreeMap so
     land.add(style.layers.find(({ id }) => id === "land").paint["background-color"]);
     water.add(style.layers.find(({ id }) => id === "water").paint["fill-color"]);
   }
-  assert.equal(land.size, 4);
-  assert.equal(water.size, 4);
+  assert.equal(land.size, 2);
+  assert.equal(water.size, 2);
 });
 
 test("fitting one point or coincident points uses the requested zoom", () => {

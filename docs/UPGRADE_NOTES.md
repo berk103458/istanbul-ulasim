@@ -26,20 +26,7 @@
 - Sonrakiler için `npm outdated` ile kontrol et; `npm test`, `npm run test:e2e` ve `npm run test:visual` ile doğrula.
 - `@playwright/test` sürümü sabittir (caret yok): temel görüntüler o sürümün Chromium'uyla üretilir. Yükseltirken `npm run test:visual:update` ile görüntüleri yenile ve farkları gözden geçir.
 
-## Depo temizliği önerisi
+## Depo temizliği (2026-12-14)
 
-Bu bölüm yalnızca öneridir; Faz 10'da hiçbir dosya silinmedi ve geçmiş yeniden yazılmadı.
+`design/` (faz ekran görüntüleri, maketler), `docs/qa/` (1.4 dönemi QA kanıtları), `public/ios/IstanbulUlasim.ipa`, `public/altstore-source.json` ve `docs/ios-ucretsiz-*.md` depodan kaldırıldı. Eski "b" teması (CSS, harita paletleri, tema seçici metinleri) koddan çıkarıldı; uygulama tek tasarımla çalışır. iOS iş akışı IPA'yı yalnızca Actions çıktısı olarak üretir. Geçmiş yeniden yazılmadı.
 
-| Yol | Boyut | Sorun | Öneri |
-| --- | --- | --- | --- |
-| `public/ios/IstanbulUlasim.ipa` | ≈4,2 MB | `public/` altında olduğu için her web yayınında herkese açık sunulur ve her yeni sürüm depoya bir ikili dosya daha ekler. | IPA'yı GitHub Releases varlığı olarak yayımla; `public/altstore-source.json` içindeki `downloadURL` alanını Release adresine çevir. |
-| `docs/qa/kanit/` | ≈50 MB | QA kanıt ekran görüntüleri ve kayıtları; kod incelemesinde kullanılmıyor, klonu büyütüyor. | İlgili sürümün Release'ine zip olarak ekle; depoda yalnız özet belgeyi bırak. |
-| `design/` | ≈38 MB | Faz önce/sonra ekran görüntüleri ve maketler (büyük PNG'ler). Görsel regresyonun temel görüntüleri artık `tests/e2e/__screenshots__/` altında. | Güncel maketleri sıkıştırıp tut, faz arşivlerini (`screens-*`) bir Release'e taşı. |
-
-Uygulama sırası:
-1. Dosyaları bir GitHub Release'e (ör. `v2.0.0-assets`) yükle ve bağlantıları doğrula.
-2. `altstore-source.json`, `docs/ios-*.md` ve README içindeki yolları yeni adreslere çevir.
-3. Dosyaları normal bir commit ile depodan kaldır; `.gitignore`'a `public/ios/*.ipa` ekle.
-4. iOS iş akışında (`.github/workflows/ios-unsigned-ipa.yml`, `codemagic.yaml`) IPA'nın depoya değil Release'e yüklenmesini sağla.
-
-Geçmişi yeniden yazma (`git filter-repo`, zorla push) önerilmez: açık dalları ve Cloudflare yayın geçmişindeki commit bağlantılarını bozar. Eski ikililer geçmişte kalır; kazanç yeni klonların çalışma kopyasında ve sonraki commit'lerde olur.

@@ -28,3 +28,6 @@ playwright-report/
 # Tasarım panolarının ekran görüntüleri (yeniden üretilebilir)
 design/konseptler/_shots/
 design/konseptler/_kit/maps/
+
+# Eski sideload paketleri depoya/yayına girmez
+public/ios/
