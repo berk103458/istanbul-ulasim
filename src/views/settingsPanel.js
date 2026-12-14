@@ -13,6 +13,7 @@ import { t, getLang, setLang } from "../i18n/index.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
+import { izinDurumu, izinIste, izinYenile } from "../core/systemNotify.js";
 import { esc, raw } from "../ui/html.js";
 import { sectionHeader, statusPill } from "../ui/components/index.js";
 import { summarizeOpenDataLayer } from "../map/mapController.js";
@@ -104,8 +105,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
   const label = (id, text) => `<p class="ayar-etiket" id="${id}">${esc(text)}</p>`;
 
   function notificationPermission() {
-    if (typeof Notification === "undefined") return "unsupported";
-    return ["granted", "denied"].includes(Notification.permission) ? Notification.permission : "default";
+    return izinDurumu();
   }
 
   function renderNotificationsHTML() {
@@ -134,20 +134,23 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
       </div>`;
   }
 
-  function bindNotifications() {
+  function bindNotifications({ yenile = false } = {}) {
     const box = document.querySelector("#bildirimKart");
     const redraw = () => {
       const current = document.querySelector("#bildirimKart");
       if (!current) return;
       current.innerHTML = renderNotificationsHTML();
-      bindNotifications();
+      bindNotifications({ yenile: true });
     };
+    // Android'de izin durumu eşzamansız okunur: değiştiyse kart yeniden yazılır.
+    if (yenile) {
+      const once = notificationPermission();
+      void izinYenile().then((d) => {
+        if (d !== once) redraw();
+      });
+    }
     box?.querySelector?.("#bildirimIzinBtn")?.addEventListener("click", async () => {
-      try {
-        await Notification.requestPermission();
-      } catch {
-        // izin penceresi açılamadı: durum olduğu gibi yeniden yazılır
-      }
+      await izinIste();
       redraw();
     });
     box?.querySelector?.("#bildirimTemizleBtn")?.addEventListener("click", () => {

@@ -161,6 +161,72 @@
 .jp-stop-val { font-weight: 500; color: var(--now-ink); }
 .jp-progress .jp-hint { color: var(--now-muted); }
 
+/* ---- Yolculuk adımları: her hat için "Bindim" ---- */
+.jp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 10px var(--sp-3);
+  border-radius: 12px;
+  background: var(--vurgu-yumusak);
+}
+
+.jp-steps-head {
+  font-weight: 700;
+  color: var(--yazi);
+}
+
+.jp-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.jp-step {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.jp-step-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.jp-step-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--yazi);
+}
+
+.jp-step-route {
+  font-size: var(--fs-sm);
+  color: var(--soluk);
+  overflow-wrap: anywhere;
+}
+
+.jp-step--done .jp-step-main { opacity: 0.6; }
+
+.jp-step-side { flex: 0 0 auto; }
+
+.jp-board-btn { min-height: 40px; }
+
+.jp-step-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.jp-step-state--boarded { color: var(--iyi); }
+.jp-step-state--done { color: var(--soluk); }
+
 /* ---- İniş hatırlatması: zil + "İnmeden önce haber ver" + iki seçenek ---- */
 .jp-threshold {
   display: flex;

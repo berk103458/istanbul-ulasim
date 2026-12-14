@@ -121,6 +121,10 @@ final class JourneyTracker {
     private boolean alerted;
     private String status = "active";
     private String reason;
+    private final java.util.TreeSet<Integer> boarded = new java.util.TreeSet<>();
+    // "Bindim" sonrası henüz GPS eşleşmesi yok: ilerleme tarifeden tahmin edilir.
+    private boolean fromBoard;
+    private long boardedAt = -1;
 
     JourneyTracker(JSONArray input, Object alertStops) throws JSONException {
         double count = number(alertStops);
@@ -144,7 +148,15 @@ final class JourneyTracker {
         Leg leg = legs[legIndex];
         double matched = leg.match(lat, lon, Double.isNaN(confirmed) ? 0 : confirmed);
         onRoute = !Double.isNaN(matched);
-        if (!onRoute) return tick(now);
+        if (!onRoute) {
+            // Bindim işaretinden sonra GPS henüz hatta oturmadıysa tahmin sürer.
+            if (fromBoard) {
+                onRoute = true;
+                fixTimestamp = boardedAt;
+            }
+            return tick(now);
+        }
+        fromBoard = false;
         confirmed = Double.isNaN(confirmed) ? matched : Math.max(confirmed, matched);
         Stop destination = leg.stops[leg.end];
         double arrivalDistance = Math.min(ARRIVAL_RADIUS_M, leg.lengths[leg.end - 1] / 2);
@@ -159,10 +171,30 @@ final class JourneyTracker {
         } else {
             legIndex++;
             fixTimestamp = -1;
+            fromBoard = false;
             confirmed = Double.NaN;
             alerted = false;
         }
         return snapshot(now).put("alarm", alarm);
+    }
+
+    /**
+     * Kullanıcı bu toplu taşıma bacağına bindiğini işaretledi: takip o bacağın ilk durağından sürer.
+     * GPS eşleşmesi gelene kadar ilerleme tarifedeki süreyle tahmin edilir.
+     */
+    JSONObject board(int index, long now) throws JSONException {
+        if (!status.equals("active") || index < 0 || index >= legs.length || !legs[index].kind.equals("transit")) {
+            throw new JSONException("invalid-leg");
+        }
+        legIndex = index;
+        confirmed = 0;
+        onRoute = true;
+        fixTimestamp = now;
+        alerted = false;
+        fromBoard = true;
+        boardedAt = now;
+        boarded.add(index);
+        return tick(now);
     }
 
     JSONObject tick(long now) throws JSONException {
@@ -187,6 +219,7 @@ final class JourneyTracker {
         JSONObject state = new JSONObject().put("status", status).put("gpsStatus", JSONObject.NULL)
             .put("gpsAgeMs", JSONObject.NULL).put("progress", JSONObject.NULL).put("alarm", JSONObject.NULL);
         if (reason != null) state.put("reason", reason);
+        state.put("boardedLegs", new org.json.JSONArray(boarded));
         if (!status.equals("active")) return state;
         Leg leg = legs[legIndex];
         String source = "unavailable";
@@ -201,6 +234,10 @@ final class JourneyTracker {
                     progress = leg.estimate(confirmed, age);
                     source = "estimated";
                 }
+            } else if (fromBoard) {
+                state.put("gpsStatus", "waiting");
+                progress = leg.durations != null ? leg.estimate(confirmed, age) : confirmed;
+                source = "estimated";
             } else {
                 state.put("gpsStatus", onRoute ? "fresh" : "off-route");
                 if (onRoute) {

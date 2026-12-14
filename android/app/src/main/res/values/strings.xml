@@ -5,6 +5,7 @@
     <string name="package_name">com.berk.istanbululasim</string>
     <string name="custom_url_scheme">com.berk.istanbululasim</string>
     <string name="journey_tracking_channel">Yolculuk takibi</string>
+    <string name="alerts_channel">Otobüs yaklaşıyor uyarıları</string>
     <string name="journey_alarm_channel">İniş alarmı</string>
     <string name="journey_tracking_title">Yolculuk takibi açık</string>
     <string name="journey_tracking_text">Konumunuz yolculuk boyunca takip ediliyor.</string>

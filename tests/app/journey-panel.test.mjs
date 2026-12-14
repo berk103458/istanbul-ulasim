@@ -1376,3 +1376,61 @@ describe("createJourneyPanel — TR/EN i18n, keyboard access & standalone styles
     assert.ok(css.includes("prefers-reduced-motion"));
   });
 });
+
+test("Bindim: etkin yolculukta her hat için adım; binilen işaretli, sıradaki bindim düğmeli", async () => {
+  const { createJourneyPanelModel, renderJourneyPanelHTML } = await import("../../src/ui/journeyPanel.js");
+  const legMeta = [
+    { kind: "walk", mode: "yuru", line: "", fromName: "Ev", toName: "Durak A", stopNames: ["Ev", "Durak A"] },
+    { kind: "transit", mode: "otobus", line: "14ŞB", color: "#c00", fromName: "Durak A", toName: "Durak C", stopNames: ["A", "B", "C"] },
+    { kind: "transit", mode: "otobus", line: "15F", color: "#00c", fromName: "Durak C", toName: "Durak D", stopNames: ["C", "D"] },
+  ];
+  const state = {
+    status: "active",
+    gpsStatus: "waiting",
+    gpsAgeMs: 1000,
+    progress: { legIndex: 1, legKind: "transit", source: "estimated", remainingStops: 2, remainingMeters: 1600, destination: { name: "Durak C" } },
+    boardedLegs: [1],
+  };
+  const model = createJourneyPanelModel({ state, legMeta, lang: "tr" });
+  assert.deepEqual(model.legSteps.map((s) => [s.line, s.state]), [["14ŞB", "boarded"], ["15F", "pending"]]);
+  const html = renderJourneyPanelHTML(model);
+  assert.match(html, /data-jp-steps/);
+  assert.match(html, /Bindin/);
+  assert.match(html, /data-jp-board="2"/, "ikinci otobüs için Bindim düğmesi");
+  assert.doesNotMatch(html, /data-jp-board="1"/, "binilen hat için düğme yok");
+
+  const sonra = createJourneyPanelModel({
+    state: { ...state, progress: { ...state.progress, legIndex: 2 }, boardedLegs: [1, 2] },
+    legMeta,
+    lang: "tr",
+  });
+  assert.deepEqual(sonra.legSteps.map((s) => s.state), ["done", "boarded"]);
+  // Etkin değilken adım listesi yok.
+  assert.equal(createJourneyPanelModel({ state: { status: "idle" }, legMeta, lang: "tr" }).legSteps, null);
+});
+
+test("Bindim düğmesi köprüdeki boardJourneyLeg'i çağırır ve binilen hattı işaretler", async () => {
+  const env = createFakeEnv();
+  const bridge = createMockBridge();
+  const boardCalls = [];
+  bridge.boardJourneyLeg = async (legIndex) => {
+    boardCalls.push(legIndex);
+    const st = await bridge.getJourneyState();
+    return { ...st, status: "active", progress: { ...st.progress, legIndex, legKind: "transit" }, boardedLegs: [legIndex] };
+  };
+  const panel = createJourneyPanel({ route: createSampleRoute(), bridge, document: env.fakeDocument, window: env.fakeWindow, lang: "tr" });
+  await panel.mount(env.container);
+  await panel.refresh();
+  env.fakeDocument.setVisibility("visible");
+  env.container.querySelector('[data-jp-action="start"]').click();
+  await new Promise((r) => setTimeout(r, 0));
+  const btn = env.container.querySelector("[data-jp-board]");
+  assert.ok(btn, "etkin yolculukta Bindim düğmesi var");
+  const legIndex = Number(btn.getAttribute("data-jp-board"));
+  btn.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(boardCalls, [legIndex]);
+  assert.ok(env.container.querySelector(`[data-jp-step="${legIndex}"]`), "adım satırı");
+  assert.equal(env.container.querySelector(`[data-jp-board="${legIndex}"]`), null, "binilen hattın düğmesi kalktı");
+  panel.destroy();
+});

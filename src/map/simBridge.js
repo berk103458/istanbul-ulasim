@@ -20,8 +20,10 @@ const ILK_TARIFE_BEKLEME_MS = 4000;
  * @param {(hat: string) => Promise<void>} d.hatHazirla
  * @param {(hat: string) => void} d.aracCiz
  * @param {() => Promise<void>} d.trafikVerisiHazirla
+ * @param {(v: object, yon: string, p: {lat:number, lon:number}) => {lat:number, lon:number}} [d.yolaOturt]
+ *   durak-durak tahmini konumu güzergâh çizgisine oturtur
  */
-export function createSimBridge({ S, Trafik, TrafficEngine, konumIsle, hatHazirla, aracCiz, trafikVerisiHazirla }) {
+export function createSimBridge({ S, Trafik, TrafficEngine, konumIsle, hatHazirla, aracCiz, trafikVerisiHazirla, yolaOturt = (v, yon, p) => p }) {
   const sonKonumYazim = new Map();
   const kaynaklar = new Map();
 
@@ -121,7 +123,7 @@ export function createSimBridge({ S, Trafik, TrafficEngine, konumIsle, hatHazirl
         if (!a) continue;
         const st = adaySimule(v.duraklar[yon], aday, { nowMs, hizFn: hf });
         if (!st || st.bekliyor) continue;
-        a.gor = { lat: st.konum.lat, lon: st.konum.lon };
+        a.gor = yolaOturt(v, yon, { lat: st.konum.lat, lon: st.konum.lon });
         a.tahmini = true;
       }
     }

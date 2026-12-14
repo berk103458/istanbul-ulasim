@@ -98,7 +98,7 @@ test("bildirim bölümü izin durumunu ve aktif alarmları gösterir", async (t)
 
   const denied = render(t, { permission: "denied" });
   assert.match(denied, /durum-rozet hata">Engellendi</);
-  assert.match(denied, /tarayıcı ayarlarından engellenmiş/);
+  assert.match(denied, /Bildirimler engellenmiş/);
   assert.doesNotMatch(denied, /id="bildirimIzinBtn"/);
 
   const unsupported = render(t, {});

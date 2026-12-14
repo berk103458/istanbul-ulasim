@@ -129,6 +129,18 @@ public class JourneyPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void board(PluginCall call) {
+        Integer legIndex = call.getInt("legIndex");
+        getActivity().runOnUiThread(() -> {
+            if (legIndex == null) {
+                failure(call, "invalid-leg");
+                return;
+            }
+            call.resolve(asResult(JourneyService.board(legIndex)));
+        });
+    }
+
+    @PluginMethod
     public void cancel(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             if (pendingStart != null) {
