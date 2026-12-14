@@ -166,7 +166,7 @@ describe("describeEtaTrust — taze / eski / tarife / eksik veri sözleşmesi", 
     assert.equal(info.pillClass, "sure eski");
     assert.equal(info.pillText, "~1 dk?", "eski sinyalde 'geliyor' kesinliği gösterilmemeli");
     assert.equal(info.canSurgicalUpdate, false);
-    assert.match(info.notice, /6 dk önce/);
+    assert.equal(info.notice, "", "açıklama metni gösterilmez");
 
     const badges = renderTrustBadgesHTML(info);
     assert.doesNotMatch(badges, /class="canli"/);
@@ -271,7 +271,7 @@ describe("describeEtaTrust — taze / eski / tarife / eksik veri sözleşmesi", 
     // Tamamen boş ETA
     const empty = describeEtaTrust(null);
     assert.equal(empty.isMissing, true);
-    assert.equal(renderEtaPillHTML(empty), '<span class="sure eksik" title="Veri eksik">–</span>');
+    assert.equal(renderEtaPillHTML(empty), '<span class="sure eksik">–</span>');
   });
 });
 
@@ -523,7 +523,7 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
     assert.match(staleHtml, /Eski Sinyal/);
     assert.match(staleHtml, /Düşük güven/);
     assert.match(staleHtml, /6 dk önce/);
-    assert.match(staleHtml, /güncel olmayabilir/);
+    assert.doesNotMatch(staleHtml, /güncel olmayabilir/);
     assert.doesNotMatch(staleHtml, /class="canli"/);
     assert.doesNotMatch(staleHtml, /geliyor/);
 
@@ -540,7 +540,7 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
     assert.match(missingHtml, /eksik-kart/);
     assert.match(missingHtml, /Kısıtlı veri/);
     assert.match(missingHtml, /GPS zamanı yok/);
-    assert.match(missingHtml, /yaklaşık tahmindir/);
+    assert.doesNotMatch(missingHtml, /yaklaşık tahmindir/);
     assert.doesNotMatch(missingHtml, /class="canli"/);
     assert.doesNotMatch(missingHtml, /Yüksek güven/);
     assert.doesNotMatch(missingHtml, /data-live-age=/);

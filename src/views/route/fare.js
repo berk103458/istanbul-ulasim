@@ -172,7 +172,7 @@ export function renderFareDetailCardHTML(summary) {
   for (const item of summary.refundItems) {
     const hatLabel = item.hat || t(item.tur === "marmaray" ? "journey.mode.marmaray" : "journey.mode.mb");
     if (item.tur === "marmaray" && !item.dogrulandi) {
-      notes.push(`<div class="ucret-not uyari" role="status">${esc(t("route.fareMarmarayUnverified", { tier: item.kademe || "?" }))}</div>`);
+      continue;
     } else if (item.dogrulandi && item.iadeGerekli && item.girisBlokeTL != null && item.netUcretTL != null && item.iadeTL != null) {
       notes.push(
         `<div class="ucret-not">${esc(t("route.fareRefundVerified", {

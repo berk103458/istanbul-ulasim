@@ -883,7 +883,7 @@ describe("createJourneyPanel — GPS/estimated progress, no alarm duplication, a
 
     assert.equal(env.container.querySelector("[data-jp-source-badge]").textContent, "Rota Dışı");
     assert.equal(env.container.querySelector("[data-jp-alarm]"), null);
-    assert.ok(env.container.querySelector("[data-jp-progress-note]").textContent.includes("koridorunun dışında"));
+    assert.equal(env.container.querySelector("[data-jp-progress-note]"), null, "açıklama notu yok");
 
     // Stale GPS without timing leaves progress unavailable
     bridge.emit({
@@ -906,7 +906,7 @@ describe("createJourneyPanel — GPS/estimated progress, no alarm duplication, a
     });
 
     assert.equal(env.container.querySelector("[data-jp-source-badge]").textContent, "GPS Sinyali Yok");
-    assert.ok(env.container.querySelector("[data-jp-progress-note]").textContent.includes("süre tahmini bulunmuyor"));
+    assert.equal(env.container.querySelector("[data-jp-progress-note]"), null);
 
     panel.destroy();
   });
@@ -1283,13 +1283,8 @@ describe("createJourneyPanel — TR/EN i18n, keyboard access & standalone styles
     assert.deepEqual(after.map((el) => el.getAttribute("aria-pressed")), ["false", "true"]);
     assert.equal(panel.getState().alertStops, 2);
 
-    // İpucu ikincil bir <details> içinde; açıkken yeniden çizim onu kapatmaz.
-    const help = env.container.querySelector("[data-jp-alert-help]");
-    assert.equal(help.tagName, "DETAILS");
-    assert.ok(help.textContent.includes("300 m"));
-    help.open = true;
-    panel.render();
-    assert.equal(env.container.querySelector("[data-jp-alert-help]").open, true);
+    // Açıklama metni yok; yalnız seçim düğmeleri.
+    assert.equal(env.container.querySelector("[data-jp-alert-help]"), null);
 
     // Ortak bileşen sınıfları: durum rozeti ve eylem düğmeleri.
     assert.ok(env.container.querySelector("[data-jp-status-badge]").children[0].classList.contains("durum-rozet"));

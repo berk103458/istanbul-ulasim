@@ -130,8 +130,8 @@ test("Yakınımda: konum hatasında otobüs listesi boş diziyle doldurulmaz ve 
   assert.equal(ctx.hatVeri["500T"].otobusler, undefined, "a failure is not recorded as \"no vehicles\"");
   assert.equal(ctx.S.canliHata["500T"].kind, "service_unavailable");
   assert.match(html, /data-hat="500T"/, "the favourite line card is still rendered");
-  // No data has ever arrived: an error badge, not a stale claim.
-  assert.match(statusOf(html), /class="durum-rozet hata">Servis kapalı</);
+  // Kesinti rozetle anlatılmaz.
+  assert.doesNotMatch(html, /durum-rozet hata">Servis kapalı/);
   assert.doesNotMatch(html, /durum-rozet eski/);
 
   // Background re-renders leave the retry to the live poll (which honours Retry-After and backoff)...
@@ -169,9 +169,8 @@ test("Yakınımda: son başarılı konumlar hata sırasında kalır ve eski veri
   const when = new Date(lastOk);
   const clock = [when.getHours(), when.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
   const status = statusOf(second);
-  assert.match(status, /class="durum-rozet eski"/);
-  assert.ok(status.includes(`Son veriden tahmin · son gerçek veri ${clock}`), status);
-  assert.doesNotMatch(status, /durum-rozet hata/);
+  void clock;
+  assert.doesNotMatch(status ?? "", /durum-rozet (eski|hata)/);
   assert.ok(ctx.drawn.length >= 2, "vehicles are still drawn from the kept positions");
 });
 

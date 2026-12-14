@@ -1,7 +1,5 @@
 // Canlı konum hata/eski veri göstergeleri: hat, araç ve Yakınımda ekranları aynı metin ve işaretlemeyi kullanır.
 import { t } from "../i18n/index.js";
-import { html, raw } from "./html.js";
-import { iconSvg } from "./icons.js";
 import { statusPill } from "./components/index.js";
 
 const TEXT_KEYS = {
@@ -31,20 +29,13 @@ export function staleDataPill(lastOkMs) {
 }
 
 /**
- * Hat başlığındaki tek rozet: hata var ve elde konum yoksa hata rozeti, elde son başarılı konumlar
- * varsa "eski veri" rozeti. Hata yoksa boş döner (çağıran normal canlı/tazelik durumunu gösterir).
+ * Canlı veri kesintisi kullanıcıya rozet ya da bantla anlatılmaz: araçlar son konumdan tahminle
+ * sürer, yenileme otomatiktir. İmza çağıranlar için korunur.
  */
-export function liveErrorPill(liveErr, { hasData = false, lastOkMs = null } = {}) {
-  if (!liveErr) return "";
-  return hasData ? staleDataPill(lastOkMs) : statusPill({ kind: "hata", text: liveErrorBadge(liveErr.kind) });
+export function liveErrorPill() {
+  return "";
 }
 
-/**
- * Hata bandı. Son başarılı konumlar duruyorsa band uyarı tonundadır ve "eski veri" rozeti taşır;
- * hiç veri yoksa hata tonundadır. Her iki durumda da elle yenileme düğmesi vardır.
- */
-export function liveErrorBanner(liveErr, { hasData = false, lastOkMs = null } = {}) {
-  if (!liveErr) return "";
-  const stale = hasData ? html` ${staleDataPill(lastOkMs)}` : "";
-  return html`<div class="duyuru${hasData ? "" : " hata"}" role="status" data-live-error="${liveErr.kind}" data-live-stale="${hasData ? "1" : "0"}"><span class="duyuru-ikon">${raw(iconSvg("alert", 18))}</span><span class="u-grow">${liveErrorMessage(liveErr.kind)}${stale}</span><button type="button" class="btn kucuk" data-yenile>${t("common.retry")}</button></div>`;
+export function liveErrorBanner() {
+  return "";
 }

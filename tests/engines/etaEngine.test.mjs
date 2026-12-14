@@ -453,7 +453,7 @@ describe("Varyant güzergâh (Madde 4)", () => {
     const info = getEtaTrustInfo(r);
     assert.equal(info.isOffRoute, false);
     assert.equal(info.pillText, "–", "100+ dk \"~\" tahmini yerine boş");
-    assert.match(info.notice, /Varyant güzergâh/);
+    assert.equal(info.notice, "", "açıklama metni gösterilmez");
   });
 
   test("normal araç 450 m üstünde hâlâ OFF_ROUTE; yakın varyant araç normal hesaplanır", (t) => {

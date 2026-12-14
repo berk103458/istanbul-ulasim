@@ -24,7 +24,6 @@ const COPY = {
     metroUnavailable: "Yerel metro envanteri bulunamadı veya okunamadı.",
     stationUnavailable: "İstasyon çevrimdışı şemada bulunamadı.",
     retry: "Tekrar dene",
-    coverage: "Hatlar ve istasyonlar haritada gösterilir; internet gerekmez. Metrobüste yalnızca ana aktarma ve uç durakları var. T2 kapsam dışındadır.",
     selected: (name) => `${name} seçildi. İstasyon rehberi güncellendi.`,
   },
   en: {
@@ -40,7 +39,6 @@ const COPY = {
     metroUnavailable: "The local metro inventory is missing or unreadable.",
     stationUnavailable: "The station was not found on the offline schematic.",
     retry: "Try again",
-    coverage: "Lines and stations are shown on the map; no internet needed. Metrobus shows only major transfer stops and termini. T2 is not covered.",
     selected: (name) => `${name} selected. Station guide updated.`,
   },
 };
@@ -117,7 +115,6 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
         <label><span data-rail-line-label></span><select data-rail-line></select></label>
         <label><span data-rail-station-label></span><select data-rail-station></select></label>
       </div>
-      <p class="offline-rail-note" data-rail-coverage></p>
       <h3 data-rail-guide-title></h3>
       <div data-rail-guide></div>
       <p class="offline-rail-announcement" role="status" data-rail-selection></p>
@@ -213,7 +210,6 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     element("line-label").textContent = copy.line;
     element("station-label").textContent = copy.station;
     element("guide-title").textContent = copy.guide;
-    element("coverage").textContent = copy.coverage;
     retry.textContent = copy.retry;
     setStatus();
     if (!loading && schematic) renderControls();

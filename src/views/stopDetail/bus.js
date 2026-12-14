@@ -47,8 +47,7 @@ export async function scheduleFallback(mc, lines, simdi, { fetchSeferler = (hat)
 
 export function renderScheduleFallbackHTML(rows) {
   return `<div class="stop-schedule-fallback">
-            <div class="alt">${statusPill({ kind: "tarife", text: t("eta.sourceSchedule") })} <b class="u-ink">${esc(t("modal.scheduleFallbackTitle"))}</b></div>
-            <p class="alt u-mt-4">${esc(t("modal.scheduleFallbackHint"))}</p>
+            <div class="alt">${statusPill({ kind: "tarife", text: t("eta.sourceSchedule") })}</div>
             <div class="liste u-mt-8">${rows
     .map((r) => `
               <div class="kart satir">

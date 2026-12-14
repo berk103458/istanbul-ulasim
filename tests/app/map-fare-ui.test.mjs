@@ -483,7 +483,6 @@ describe("Faz 6A — Dolum Noktaları, İBB Wi-Fi Katmanı ve Ücret Arayüzü R
     assert.equal(store.get().wifi, true);
     assert.equal(dom.doc.querySelector("#katmanWifiBtn").getAttribute("aria-pressed"), "true");
     assert.match(dom.doc.querySelector("#wifiKatmanDurum").textContent, /Eski veri \(2023-03-15\)/);
-    assert.match(dom.doc.querySelector("#wifiKatmanDurum").textContent, /3623/);
 
     // Yeniden açılışta dolum & wifi tercihleri restorePreferences ile korunur
     const reopened = createAppStore();
@@ -620,9 +619,7 @@ describe("Faz 6A — Dolum Noktaları, İBB Wi-Fi Katmanı ve Ücret Arayüzü R
 
     const mrOnlyDetail = renderFareDetailCardHTML(mrOnlySummary);
     assert.match(mrOnlyDetail, /Toplam eksik/);
-    assert.match(mrOnlyDetail, /Marmaray ücreti ve çıkış iadesi tutarı doğrulanmadı/);
-    assert.match(mrOnlyDetail, /Kesin iade tutarı gösterilmiyor/);
-    assert.match(mrOnlyDetail, /1-7 durak/);
+    assert.doesNotMatch(mrOnlyDetail, /Kesin iade tutarı gösterilmiyor/);
     assert.doesNotMatch(mrOnlyDetail, /\d+\.\d{2}\s*₺/, "Doğrulanmamış Marmaray detayında kesin iade veya bilet TL tutarı olmamalı");
 
     // 4) Karma rota: Metro (doğrulanmış 46.20 TL) + Marmaray (doğrulanmamış)
@@ -659,8 +656,8 @@ describe("Faz 6A — Dolum Noktaları, İBB Wi-Fi Katmanı ve Ücret Arayüzü R
     assert.match(enMixedInline, /Incomplete total/);
     assert.match(enMixedInline, new RegExp(`Tariff ${tarifeJson.meta.yururlukTarihi}`));
     const enMrDetail = renderFareDetailCardHTML(mrOnlySummary);
-    assert.match(enMrDetail, /Marmaray fare and exit refund amount are unverified/);
-    assert.match(enMrDetail, /Exact refund amount is not shown/);
+    assert.doesNotMatch(enMrDetail, /Marmaray fare and exit refund amount are unverified/);
+    assert.doesNotMatch(enMrDetail, /Exact refund amount is not shown/);
 
     // 5) RouteView karşılaştırma şeridi: tüm rotalar doğrulanmamışsa sahte en düşük TL göstermez
     const S = createAppStore().get();

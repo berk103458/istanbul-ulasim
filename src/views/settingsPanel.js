@@ -85,11 +85,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         : t("settings.layerCountOnly", { n: summary.count });
       parts.push(`<span class="durum-rozet iyi">${esc(countLabel)}</span>`);
     }
-    const mobileNote =
-      summary.kind === "wifi" && summary.mobileExcludedCount > 0
-        ? `<div class="alt">${esc(t("settings.layerWifiMobileNote", { n: summary.mobileExcludedCount }))}</div>`
-        : "";
-    return `<div class="katman-durum" role="status">${parts.join("")}</div>${mobileNote}`;
+    return `<div class="katman-durum" role="status">${parts.join("")}</div>`;
   }
 
   function pilotLayersLabel() {
