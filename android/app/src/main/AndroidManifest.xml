@@ -36,6 +36,10 @@
                 android:resource="@xml/favorite_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".AlertsPlugin$AlertReceiver"
+            android:exported="false" />
+
         <service
             android:name=".JourneyService"
             android:exported="false"
@@ -61,4 +65,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- "Otobüs yaklaşıyor" bildirimi tahmini dakikasında gelsin (Android 12+; izin yoksa yaklaşık zamanlama). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 </manifest>

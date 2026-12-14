@@ -5,6 +5,7 @@
  * - Web Notification API + `#toastKutu` in-app toast banner
  */
 import { CLOCK_SKEW_MS, STALE_GPS_SEC } from "./etaEngine.js";
+import { bildirimKimligi, destekleniyor, goster, iptal, izinDurumu, izinIste, izinYenile, yerelMi, zamanla } from "../core/systemNotify.js";
 
 const BILDIRIM_KAPALI_BASLIK = "Bildirim izni kapalı";
 const BILDIRIM_KAPALI = "Sistem bildirimi gelmez; uyarı yalnız uygulama açıkken ekranda görünür.";
@@ -43,11 +44,40 @@ export const NotificationEngine = (() => {
     }, 5500);
   }
 
-  function fireWebNotification(title, body) {
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    try {
-      new Notification(title, { body, tag: title });
-    } catch {}
+  function fireWebNotification(title, body, id = bildirimKimligi(title)) {
+    goster(id, title, body);
+  }
+
+  /** Alarmın sistem bildirimi kimliği (aynı alarmın bildirimi tekrar gelirse öncekinin yerine geçer). */
+  const alarmKimligi = (watch) => bildirimKimligi("alarm:" + watch.id);
+
+  /**
+   * Android: en yakın aracın tahmini varışından eşik kadar önceye sistem bildirimi kurar. Uygulama
+   * arka planda/kapalıyken de gelir; her yeni tahminde yeniden kurulur (yalnız taze GPS'li araç).
+   */
+  function zamanlaAlarm(watch, etas) {
+    if (!watch.durakKod || !Array.isArray(etas)) return;
+    const now = Date.now();
+    const esik = watch.thresholdMin * 60;
+    const aday = etas
+      .filter((e) => Number.isFinite(e?.saniye) && e.saniye > esik &&
+        (e.durumKod === "ON_TIME" || e.durumKod === "DELAYED") &&
+        Number.isFinite(e.gpsMs) && now - e.gpsMs <= STALE_GPS_SEC * 1000)
+      .sort((a, b) => a.saniye - b.saniye)[0];
+    const id = alarmKimligi(watch);
+    if (!aday) {
+      if (watch.zamanlandi) {
+        iptal(id);
+        watch.zamanlandi = false;
+      }
+      return;
+    }
+    const zaman = now + (aday.saniye - esik) * 1000;
+    // Tahmin 20 sn'den az değiştiyse yeniden kurulmaz.
+    if (watch.zamanlandi && Math.abs(zaman - watch.zamanlandi) < 20e3) return;
+    const title = `${watch.hat} Yaklaşıyor (~${watch.thresholdMin} dk)`;
+    const body = `${watch.durakAd} durağına yaklaşık ${watch.thresholdMin} dakika kaldı (tahmini).`;
+    if (zamanla(id, zaman, title, body)) watch.zamanlandi = zaman;
   }
 
   /**
@@ -83,15 +113,15 @@ export const NotificationEngine = (() => {
 
     // Sistem bildirimi izni yoksa alarm yine kurulur ama kullanıcı bunu bilmeli: uyarı yalnız uygulama
     // açıkken ekranda çıkar. İzin sorulup reddedilirse ayrıca söylenir.
-    const izin = typeof Notification === "undefined" ? "yok" : Notification.permission;
+    const izin = destekleniyor() ? izinDurumu() : "yok";
     if (izin === "default") {
-      try {
-        Promise.resolve(Notification.requestPermission())
-          .then((r) => {
-            if (r === "denied") showToast(BILDIRIM_KAPALI_BASLIK, BILDIRIM_KAPALI, "warning");
-          })
-          .catch(() => {});
-      } catch {}
+      // Android'de son bilinen durum "default" olabilir: önce cihazdan okunur, gerekirse sorulur.
+      // Web'de izin penceresi kullanıcı eylemi içinde hemen açılır.
+      Promise.resolve(yerelMi() ? izinYenile().then((d) => (d === "default" ? izinIste() : d)) : izinIste())
+        .then((r) => {
+          if (r === "denied") showToast(BILDIRIM_KAPALI_BASLIK, BILDIRIM_KAPALI, "warning");
+        })
+        .catch(() => {});
     }
 
     const bilgi = `${hat} · ${ad || durakKod} (≤ ${alertThreshold} dk)`;
@@ -101,6 +131,8 @@ export const NotificationEngine = (() => {
 
   function unwatch(id) {
     notifiedKeys.delete(id);
+    const w = watches.get(id);
+    if (w?.zamanlandi) iptal(alarmKimligi(w));
     return watches.delete(id);
   }
 
@@ -116,12 +148,14 @@ export const NotificationEngine = (() => {
   }
 
   function clearWatches() {
+    for (const w of watches.values()) if (w.zamanlandi) iptal(alarmKimligi(w));
     watches.clear();
     notifiedKeys.clear();
   }
 
   function alertForEta(watch, etas, durakAd = watch.durakAd) {
     if (!Array.isArray(etas) || !etas.length) return;
+    zamanlaAlarm(watch, etas);
     const now = Date.now();
     const notified = notifiedKeys.get(watch.id) || new Map();
     for (const eta of etas) {
@@ -144,7 +178,12 @@ export const NotificationEngine = (() => {
       const title = `${watch.hat} Yaklaşıyor (${eta.dakika} dk)`;
       const body = `${watch.durakAd || durakAd} durağına ${eta.dakika} dakika kaldı.`;
       showToast(title, body, "alert");
-      fireWebNotification(title, body);
+      // Kurulu (önceden zamanlanmış) bildirimin yerine geçer: aynı alarm iki kez çalmaz.
+      if (watch.zamanlandi) {
+        iptal(alarmKimligi(watch));
+        watch.zamanlandi = false;
+      }
+      fireWebNotification(title, body, alarmKimligi(watch));
       return;
     }
   }

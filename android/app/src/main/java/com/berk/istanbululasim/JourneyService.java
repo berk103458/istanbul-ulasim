@@ -135,6 +135,36 @@ public class JourneyService extends Service implements LocationListener {
         return state;
     }
 
+    /** "Bindim": etkin oturumda takip seçilen bacağa geçer. */
+    static JSONObject board(int legIndex) {
+        if (current == null || current.service == null) return status("failed", "invalid-leg");
+        return current.service.boardLeg(legIndex);
+    }
+
+    private JSONObject boardLeg(int legIndex) {
+        if (session == null) return status("failed", "invalid-leg");
+        try {
+            long now = SystemClock.elapsedRealtime();
+            JSONObject state = decorate(session.tracker.board(legIndex, now));
+            JSONObject alarm = state.optJSONObject("alarm");
+            if (alarm != null) {
+                JourneyNotifications.postAlarm(this, alarm);
+                session.lastAlarm = alarm;
+            } else {
+                JourneyNotifications.clearAlarm(this);
+            }
+            publish(state);
+            handler.removeCallbacks(tick);
+            long deadline = session.tracker.estimatedAlarmAt();
+            scheduleWake(deadline, now);
+            handler.postDelayed(tick, deadline < 0 ? TICK_MS : Math.min(TICK_MS, Math.max(100, deadline - now)));
+            return state;
+        } catch (JSONException e) {
+            JSObject failed = status("failed", "invalid-leg");
+            return failed;
+        }
+    }
+
     private static void publish(JSONObject state) {
         try {
             latest = JSObject.fromJSONObject(state).put("alarm", JSONObject.NULL);

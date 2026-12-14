@@ -542,6 +542,11 @@ export const Bridge = {
     return (await androidJourney()?.cancel()) ?? unsupportedJourney();
   },
 
+  /** Kullanıcı "Bindim" dedi: Android takibi bu bacağa (ilk durağından) geçer. */
+  async boardJourneyLeg(legIndex) {
+    return (await androidJourney()?.board({ legIndex })) ?? unsupportedJourney();
+  },
+
   async onJourneyState(listener) {
     return (await androidJourney()?.addListener("journeyState", listener)) ?? { remove: async () => {} };
   },
@@ -640,6 +645,7 @@ export const Bridge = {
     if (kind === "startJourney") return Bridge.startJourney(args);
     if (kind === "getJourneyState") return Bridge.getJourneyState();
     if (kind === "cancelJourney") return Bridge.cancelJourney();
+    if (kind === "boardJourneyLeg") return Bridge.boardJourneyLeg(args?.legIndex);
     if (kind === "open") return Bridge.openUrl(args.url);
     throw new Error("Bilinmeyen istek: " + kind);
   },

@@ -8,9 +8,8 @@ import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
-import {
-  busRouteLatLngs, ileriYolda, loadRailGraph, loadSeaGraph, noktaYolda, project, railPath, raydaNokta, seaPath,
-} from "../core/routeShapes.js";
+import { busRouteLatLngs, loadRailGraph, loadSeaGraph, noktaYolda, railPath, raydaNokta, seaPath } from "../core/routeShapes.js";
+import { hareketHatti, ilerletS, noktaS, yerS } from "../engines/busMotion.js";
 import { classifyLiveError, runLimited } from "../core/liveError.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
@@ -999,45 +998,72 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     S.aktifHatlar = yeni;
   }
 
-  // Smooth 1-second bus dead-reckoning: oluHesap() moves the markers directly (driven by the
-  // 1 s timer in liveUpdates). There is no per-frame interpolation, so no rAF loop runs.
+  // Otobüs işaretleri her saniye src/engines/busMotion.js ile konumlanır: son gerçek konumdan,
+  // güzergâh çizgisi üzerinde; durak aralığı başına trafik hızı ve durakta bekleme payıyla.
+  function hareketHattiAl(v, yon) {
+    const liste = v?.duraklar?.[yon];
+    if (!liste?.length || liste.length < 2) return null;
+    const sekil = v.sekil?.[yon] || null;
+    v.hareket ||= {};
+    const h = v.hareket[yon];
+    if (h && h.liste === liste && h.sekil === sekil) return h.h;
+    const yeni = hareketHatti(liste, sekil);
+    v.hareket[yon] = { liste, sekil, h: yeni, koridor: new Map(), trafikZaman: 0 };
+    return yeni;
+  }
+
+  function koridorFn(v, yon) {
+    const c = v.hareket?.[yon];
+    if (!c || !Trafik.zaman || typeof TrafficEngine?.getCorridorSpeed !== "function") return null;
+    if (c.trafikZaman !== Trafik.zaman) {
+      c.koridor.clear();
+      c.trafikZaman = Trafik.zaman;
+    }
+    const liste = c.liste;
+    return (k) => {
+      if (k < 0 || k >= liste.length - 1) return null;
+      if (!c.koridor.has(k)) c.koridor.set(k, TrafficEngine.getCorridorSpeed(liste[k], liste[k + 1])?.speedKmH ?? null);
+      return c.koridor.get(k);
+    };
+  }
+
+  /** Durak-durak hesaplanmış konumu güzergâh çizgisine oturtur (kesinti simülasyonu). */
+  function yolaOturt(v, yon, p) {
+    const h = hareketHattiAl(v, yon);
+    const s = h ? yerS(h, p, 400) : null;
+    if (s == null) return p;
+    const [lat, lon] = noktaS(h, s);
+    return { lat, lon };
+  }
+
+  /** Aracın şimdiki tahmini konumu; hesaplanamazsa null (son gerçek konumda kalır). */
+  function aracTahminiKonum(a, nowMs = Date.now()) {
+    const v = S.hatVeri[a.hat];
+    if (!v || a.gercek?.ms == null) return null;
+    const h = hareketHattiAl(v, a.yon);
+    if (!h) return null;
+    const s0 = yerS(h, a.gercek);
+    if (s0 == null) return null;
+    const st = ilerletS(h, {
+      s0,
+      gecenSn: (nowMs - a.gercek.ms) / 1000,
+      gozlenenKmSa: a.hiz,
+      // Tarifeden tipik hız durak beklemelerini içerir; yol hızı biraz daha yüksektir.
+      tipikKmSa: (v.hiz || 15) * 1.15,
+      koridorKmSa: koridorFn(v, a.yon),
+    });
+    const [lat, lon] = noktaS(h, st.s);
+    return { lat, lon };
+  }
+
   function oluHesap() {
+    if (S.arac.size) trafikVerisiHazirla();
+    const now = Date.now();
     for (const a of S.arac.values()) {
-      if (!a.isaret) continue;
-      const v = S.hatVeri[a.hat];
-      const liste = v?.duraklar?.[a.yon];
-      if (!liste?.length) continue;
-      if (a.gercek.ms == null) continue;
-      const gecen = (Date.now() - a.gercek.ms) / 1000;
-      if (gecen > 150 || (a.hiz != null && a.hiz < 3)) continue;
-      let kalan = (aracHizi(a.hat, a.kapino) * 0.85) / 3.6;
-      let p = { ...a.gor };
-      if (Core.mesafe(p, a.gercek) > 1500) continue;
-      // Güzergâh çizgisi varsa araç yol boyunca ilerler (duraklar arası düz çizgide değil).
-      const yol = v.sekil?.[a.yon];
-      if (yol?.length >= 2) {
-        const pr = project(yol, [p.lat, p.lon]);
-        if (pr.d < 120) {
-          const [lat, lon] = ileriYolda(yol, pr, kalan);
-          a.gor = { lat, lon };
-          a.isaret.setLatLng([lat, lon]);
-          continue;
-        }
-      }
-      let i = Core.siradakiDurak(liste, p);
-      while (kalan > 0 && i >= 0 && i < liste.length) {
-        const h = liste[i];
-        const m = Core.mesafe(p, h);
-        if (m > kalan) {
-          const f = kalan / m;
-          p = { lat: p.lat + (h.lat - p.lat) * f, lon: p.lon + (h.lon - p.lon) * f };
-          kalan = 0;
-        } else {
-          p = { lat: h.lat, lon: h.lon };
-          kalan -= m;
-          i++;
-        }
-      }
+      // Kesinti simülasyonundaki araç simBridge'in konumunda kalır.
+      if (!a.isaret || a.tahmini) continue;
+      const p = aracTahminiKonum(a, now);
+      if (!p) continue;
       a.gor = p;
       a.isaret.setLatLng([p.lat, p.lon]);
     }
@@ -1052,7 +1078,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   let simYukleniyor = null;
   function simYukle() {
     simYukleniyor ||= import("./simBridge.js").then(({ createSimBridge }) => {
-      simKoprusu = createSimBridge({ S, Trafik, TrafficEngine, konumIsle, hatHazirla, aracCiz, trafikVerisiHazirla });
+      simKoprusu = createSimBridge({ S, Trafik, TrafficEngine, konumIsle, hatHazirla, aracCiz, trafikVerisiHazirla, yolaOturt });
       return simKoprusu;
     });
     return simYukleniyor;

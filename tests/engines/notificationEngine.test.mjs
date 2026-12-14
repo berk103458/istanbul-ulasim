@@ -182,3 +182,61 @@ describe("NotificationEngine.checkDisruptions", () => {
     assert.equal(Fake.created.length, 0);
   });
 });
+
+describe("NotificationEngine — Android sistem bildirimi (Alerts eklentisi)", () => {
+  function stubAndroid(t) {
+    const calls = [];
+    const Alerts = {
+      check: async () => ({ display: "granted" }),
+      request: async () => ({ display: "granted" }),
+      notify: async (o) => { calls.push(["notify", o]); },
+      schedule: async (o) => { calls.push(["schedule", o]); return { exact: true }; },
+      cancel: async (o) => { calls.push(["cancel", o]); },
+    };
+    const orig = globalThis.window;
+    globalThis.window = { Capacitor: { getPlatform: () => "android", Plugins: { Alerts } } };
+    t.after(() => { if (orig === undefined) delete globalThis.window; else globalThis.window = orig; });
+    return calls;
+  }
+
+  test("taze tahminle varıştan 3 dk önceye bildirim kurulur; yaklaşınca anlık bildirim kurulanın yerine geçer", async (t) => {
+    const calls = stubAndroid(t);
+    const N = await freshNotify();
+    const now = Date.now();
+    const id = N.watchStopBus({ hat: "14ŞB", durakKod: "123", durakAd: "Kozyatağı", yon: "G", thresholdMin: 3 });
+    const watch = N.getWatches().find((w) => w.id === id);
+    const eta = (saniye) => ({ dakika: Math.round(saniye / 60), saniye, gpsMs: now - 20e3, durumKod: "ON_TIME", plaka: "A1" });
+
+    N.checkEtas(watch, [eta(600)]);
+    const kur = calls.filter(([k]) => k === "schedule");
+    assert.equal(kur.length, 1);
+    const at = kur[0][1].at;
+    assert.ok(Math.abs(at - (now + (600 - 180) * 1000)) < 5e3, "varıştan 3 dk önce");
+    assert.match(kur[0][1].title, /14ŞB/);
+
+    // Tahmin 10 sn değişti: yeniden kurulmaz.
+    N.checkEtas(watch, [eta(590)]);
+    assert.equal(calls.filter(([k]) => k === "schedule").length, 1);
+
+    // Eşik içine girdi: anlık bildirim, kurulu bildirim iptal.
+    N.checkEtas(watch, [eta(150)]);
+    assert.ok(calls.some(([k]) => k === "cancel"));
+    const anlik = calls.filter(([k]) => k === "notify");
+    assert.equal(anlik.length, 1);
+    assert.equal(anlik[0][1].id, kur[0][1].id, "aynı bildirim kimliği");
+  });
+
+  test("bayat GPS'li tahminle bildirim kurulmaz; alarm silinince kurulu bildirim iptal", async (t) => {
+    const calls = stubAndroid(t);
+    const N = await freshNotify();
+    const now = Date.now();
+    const id = N.watchStopBus({ hat: "500T", durakKod: "9", durakAd: "X", yon: "D" });
+    const watch = N.getWatches().find((w) => w.id === id);
+    N.checkEtas(watch, [{ dakika: 10, saniye: 600, gpsMs: now - 10 * 60e3, durumKod: "ON_TIME" }]);
+    assert.equal(calls.filter(([k]) => k === "schedule").length, 0);
+    N.checkEtas(watch, [{ dakika: 10, saniye: 600, gpsMs: now - 5e3, durumKod: "ON_TIME" }]);
+    assert.equal(calls.filter(([k]) => k === "schedule").length, 1);
+    N.unwatch(id);
+    assert.equal(calls.filter(([k]) => k === "cancel").length, 1);
+  });
+});

@@ -552,6 +552,32 @@ export function createJourneyPanelModel({
     };
   }
 
+  // Yolculuk adımları: her toplu taşıma bacağı için "Bindim" işareti.
+  let legSteps = null;
+  if (isActive && Array.isArray(legMeta) && legMeta.length) {
+    const current = Number.isInteger(bridgeState.progress?.legIndex) ? bridgeState.progress.legIndex : 0;
+    const boarded = new Set(Array.isArray(bridgeState.boardedLegs) ? bridgeState.boardedLegs : []);
+    legSteps = legMeta
+      .map((m, i) => ({ m, i }))
+      .filter(({ m }) => m?.kind === "transit")
+      .map(({ m, i }) => {
+        const line = m.line && m.mode !== "vapur" ? m.line : "";
+        const state = i < current ? "done" : boarded.has(i) && i === current ? "boarded" : i === current ? "current" : "pending";
+        return {
+          legIndex: i,
+          line,
+          color: m.color || null,
+          modeText: modeLabel(m.mode, code),
+          fromName: m.fromName || "",
+          toName: m.toName || "",
+          state,
+          canBoard: (state === "current" || state === "pending") && pendingAction === null,
+          boarding: pendingAction === "boarding:" + i,
+        };
+      });
+    if (!legSteps.length) legSteps = null;
+  }
+
   // Passive alarm display (native service already posted the system notification)
   const rawAlarm = resolveAlarmToShow(bridgeState);
   let alarmView = null;
@@ -639,6 +665,7 @@ export function createJourneyPanelModel({
     showCancel,
     canCancel,
     progressView,
+    legSteps,
     alarmView,
     notice,
   };
@@ -707,6 +734,39 @@ export function renderJourneyPanelHTML(model) {
             ${pv.confirmedStopText ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("confirmedStopLabel"))}</span><span class="jp-stop-val" data-jp-confirmed-stop>${escHtml(pv.confirmedStopText)}</span></div>` : ""}
           </div>` : ""}
           ${pv.note ? `<div class="jp-hint" data-jp-progress-note>${escHtml(pv.note)}</div>` : ""}
+        </div>`;
+    }
+
+    if (model.legSteps) {
+      const rows = model.legSteps
+        .map((st) => {
+          const title = st.line ? `${lineBadge({ code: st.line, color: st.color })} ${escHtml(st.modeText)}` : escHtml(st.modeText);
+          let right;
+          if (st.state === "done") right = `<span class="jp-step-state jp-step-state--done">${iconSvg("check", 14)} ${escHtml(msg("legDoneLabel"))}</span>`;
+          else if (st.state === "boarded") right = `<span class="jp-step-state jp-step-state--boarded">${iconSvg("check", 14)} ${escHtml(msg("boardedLabel"))}</span>`;
+          else {
+            right = button({
+              label: st.boarding ? msg("boardingBtn") : msg("boardBtn"),
+              variant: st.state === "current" ? "birincil" : "",
+              className: "kucuk jp-board-btn",
+              attrs: {
+                "data-jp-board": String(st.legIndex),
+                "aria-label": msg("boardBtnLabel", { line: st.line || st.modeText }),
+                "aria-busy": st.boarding ? "true" : "false",
+                disabled: st.canBoard ? null : true,
+              },
+            });
+          }
+          return `<li class="jp-step jp-step--${escHtml(st.state)}" data-jp-step="${st.legIndex}">
+            <div class="jp-step-main"><div class="jp-step-title">${title}</div>
+            <div class="jp-step-route">${escHtml(st.fromName)} → ${escHtml(st.toName)}</div></div>
+            <div class="jp-step-side">${right}</div></li>`;
+        })
+        .join("");
+      bodyHTML += `<div class="jp-steps" data-jp-steps>
+          <div class="jp-steps-head">${escHtml(msg("stepsTitle"))}</div>
+          <ol class="jp-step-list">${rows}</ol>
+          <div class="jp-hint">${escHtml(msg("stepsHint"))}</div>
         </div>`;
     }
 
@@ -828,6 +888,7 @@ function normalizeBridgeState(raw) {
     progress: raw.progress ?? null,
     alarm: raw.alarm ?? null,
     lastAlarm: raw.lastAlarm ?? null,
+    boardedLegs: Array.isArray(raw.boardedLegs) ? raw.boardedLegs.filter(Number.isInteger) : [],
   };
 }
 
@@ -1156,6 +1217,34 @@ export function createJourneyPanel(options = {}) {
     return inFlightCancel;
   }
 
+  /** Kullanıcı bir toplu taşıma bacağına bindiğini işaretler (Android takibi o bacağa geçer). */
+  async function handleBoardUserAction(triggerEl) {
+    if (destroyed || pendingAction !== null || bridgeState.status !== "active") return;
+    if (triggerEl?.disabled) return;
+    const legIndex = Number(triggerEl?.getAttribute?.("data-jp-board"));
+    if (!Number.isInteger(legIndex) || typeof bridge.boardJourneyLeg !== "function") return;
+    pendingAction = "boarding:" + legIndex;
+    localError = null;
+    render();
+    try {
+      const res = await bridge.boardJourneyLeg(legIndex);
+      if (destroyed) return;
+      pendingAction = null;
+      const next = normalizeBridgeState(res);
+      if (next.status === "failed" && next.reason === "invalid-leg") {
+        localError = "invalid-leg";
+        render();
+        return;
+      }
+      applyBridgeState(next, { keepActiveLegMeta: true });
+    } catch {
+      if (destroyed) return;
+      pendingAction = null;
+      localError = "invalid-leg";
+      render();
+    }
+  }
+
   function handleSelectAlertStops(value) {
     if (destroyed) return;
     if (pendingAction !== null || bridgeState.status === "active" || bridgeState.status === "unsupported") return;
@@ -1176,6 +1265,12 @@ export function createJourneyPanel(options = {}) {
     const stopBtn = target.closest("[data-jp-alert-stops]");
     if (stopBtn && isDescendant(stopBtn, container)) {
       handleSelectAlertStops(stopBtn.getAttribute("data-jp-alert-stops"));
+      return;
+    }
+
+    const boardBtn = target.closest("[data-jp-board]");
+    if (boardBtn && isDescendant(boardBtn, container)) {
+      void handleBoardUserAction(boardBtn);
       return;
     }
 
