@@ -8,7 +8,9 @@ import { Core } from "../core/geo.js";
 import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
-import { busRouteLatLngs, ileriYolda, loadRailGraph, noktaYolda, project, railPath } from "../core/routeShapes.js";
+import {
+  busRouteLatLngs, ileriYolda, loadRailGraph, loadSeaGraph, noktaYolda, project, railPath, raydaNokta, seaPath,
+} from "../core/routeShapes.js";
 import { classifyLiveError, runLimited } from "../core/liveError.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
@@ -1114,27 +1116,45 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   }
 
   // ---------------- Estimated Rail & Ferry Markers ----------------
-  // Tahmini trenler istasyonlar arası düz çizgide değil, ray üzerinde ilerler.
+  // Tahmini trenler ray, vapurlar deniz ağı üzerinde ilerler (istasyonlar arası düz çizgide değil).
   let rayAgi = null;
+  let denizAgi = null;
   let rayAgiIstendi = false;
+  let denizAgiIstendi = false;
   const trenAraliklari = new Map();
-  function trenAraligi(hat, a, b) {
-    const k = `${hat}|${a.lat},${a.lon}|${b.lat},${b.lon}`;
-    if (!trenAraliklari.has(k)) trenAraliklari.set(k, railPath(rayAgi, [a.lat, a.lon], [b.lat, b.lon], { hat }));
+  function trenAraligi(tur, hat, a, b) {
+    const deniz = tur === "vapur";
+    const g = deniz ? denizAgi : rayAgi;
+    if (!g) return null;
+    const k = `${deniz ? "~" : hat}|${a.lat},${a.lon}|${b.lat},${b.lon}`;
+    if (!trenAraliklari.has(k)) {
+      const p = [a.lat, a.lon];
+      const q = [b.lat, b.lon];
+      trenAraliklari.set(k, deniz ? seaPath(g, p, q) : railPath(g, p, q, { hat }));
+    }
     return trenAraliklari.get(k);
   }
+  /** Deniz yolu bulunamayan vapur aralığı: karadan düz geçmek yerine kalkış iskelesinde gösterilir. */
+  const vapurYolsuz = (tr, a) => tr.tur === "vapur" && denizAgi && { ll: raydaNokta(denizAgi, [a.lat, a.lon], "", 1500), aci: null };
 
   function tahminiAyarla(kaynak) {
     tahminiKaynak = kaynak;
-    if (!rayAgiIstendi && kaynak?.seferler?.length) {
-      rayAgiIstendi = true;
-      loadRailGraph()
+    const seferler = kaynak?.seferler || [];
+    const agYukle = (yukle, ata) =>
+      yukle()
         .then((g) => {
           if (!g) return;
-          rayAgi = g;
+          ata(g);
           tahminiCiz();
         })
         .catch(() => {});
+    if (!rayAgiIstendi && seferler.some((s) => s.tur !== "vapur")) {
+      rayAgiIstendi = true;
+      agYukle(loadRailGraph, (g) => (rayAgi = g));
+    }
+    if (!denizAgiIstendi && seferler.some((s) => s.tur === "vapur")) {
+      denizAgiIstendi = true;
+      agYukle(loadSeaGraph, (g) => (denizAgi = g));
     }
     tahminiCiz();
   }
@@ -1171,7 +1191,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       const a = d[k];
       const b = d[k + 1];
       if (!a || !b) continue;
-      const yolda = rayAgi ? noktaYolda(trenAraligi(String(tr.hat || ""), a, b), f) : null;
+      const yolda = noktaYolda(trenAraligi(tr.tur, String(tr.hat || ""), a, b), f) || vapurYolsuz(tr, a);
       const ll = yolda?.ll || [a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f];
       const ip = `<b>${esc(tr.hat)}</b> → ${esc(tr.hedef)}<br>Sıradaki: ${esc(b.ad)} · ${saat(t[k + 1])}<br><span class="u-o-70 u-text-xs">Tarifeye göre tahmini konum</span>`;
       koy(tr.key, ll, tr.tur, tr.renk, yolda?.aci ?? Core.yonAcisi(a, b), tr.hat, ip);

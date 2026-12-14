@@ -5,6 +5,7 @@ import { mapGraphics } from "../map/transitMap.js";
 import { Zaman } from "../core/time.js";
 import { API } from "../core/api.js";
 import { Plan } from "../core/router.js";
+import { loadSeaGraph, seaPath } from "../core/routeShapes.js";
 import { formatStopNameWithDirection, inferFerryPierDirection } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
@@ -113,6 +114,25 @@ export function createFerryView(S, mc, callbacks) {
               .addTo(mc.katman)
           );
           if (pts.length) mc.sigdir(pts, 14);
+          // Hat çizgisi: seferlerin geçtiği iskele aralıkları deniz ağı üzerinden.
+          loadSeaGraph()
+            .then((g) => {
+              if (!g || callbacks.sayfa() !== p) return;
+              const gorulen = new Set();
+              for (const s of ag.seferler) {
+                for (let k = 0; k < s.d.length - 1; k++) {
+                  const [i, j] = [s.d[k], s.d[k + 1]];
+                  const anahtar = i < j ? i + "-" + j : j + "-" + i;
+                  if (gorulen.has(anahtar)) continue;
+                  gorulen.add(anahtar);
+                  const a = ag.duraklar[i];
+                  const b = ag.duraklar[j];
+                  const yol = seaPath(g, [a.lat, a.lon], [b.lat, b.lon]);
+                  if (yol) mapGraphics.polyline(yol, { color: "#0369a1", weight: 3.5, opacity: 0.75, interactive: false }).addTo(mc.katman);
+                }
+              }
+            })
+            .catch(() => {});
           mc.tahminiAyarla({
             seferler: ag.seferler.map((s) => ({
               key: "v" + s.id,
