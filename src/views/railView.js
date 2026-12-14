@@ -7,6 +7,7 @@ import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { Plan } from "../core/router.js";
+import { railRouteLatLngs } from "../core/routeShapes.js";
 import { findMarmarayStationIndex, marmarayStationList } from "../core/marmaray.js";
 import {
   formatStopNameWithDirection,
@@ -199,7 +200,7 @@ export function createRailView(S, mc, callbacks) {
 
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
-      mapGraphics.polyline(ll, { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(await railRouteLatLngs(ll, String(hat.ad || hat.id || "")), { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
       ist.forEach((s) => {
         const dir = inferRailStationDirection(s, ist);
         mapGraphics.circleMarker([s.lat, s.lon], {
@@ -246,13 +247,13 @@ export function createRailView(S, mc, callbacks) {
   }
 
   // Ek hat (M11, T6, F2, F3): istasyonlar ve harita; sefer saati verisi yok diye açıkça yazılır.
-  function renderEkLine(hat, ilk) {
+  async function renderEkLine(hat, ilk) {
     const ist = [...hat.istasyonlar].sort((a, b) => a.sira - b.sira);
     if (ilk) {
       callbacks.onYukle(esc(hat.ad), true);
       mc.aktifHatlarAyarla([]);
       const ll = ist.map((s) => [s.lat, s.lon]);
-      mapGraphics.polyline(ll, { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(await railRouteLatLngs(ll, String(hat.ad || hat.id || "")), { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
       ist.forEach((s) => {
         mapGraphics.circleMarker([s.lat, s.lon], { radius: 4.5, color: hat.renk, weight: 2, fillColor: "#fff", fillOpacity: 1 })
           .bindTooltip(esc(s.ad))
@@ -285,7 +286,7 @@ export function createRailView(S, mc, callbacks) {
     const ist = await getMarmarayStations();
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
-      mapGraphics.polyline(ll, { color: "#1d4ed8", weight: 4.5, opacity: 0.9, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(await railRouteLatLngs(ll, "MR"), { color: "#1d4ed8", weight: 4.5, opacity: 0.9, interactive: false }).addTo(mc.katman);
       ist.forEach((s, idx) => {
         const dir = inferMarmarayStationDirection({ ...s, idx }, ist);
         mapGraphics.circleMarker([s.lat, s.lon], {
@@ -338,7 +339,7 @@ export function createRailView(S, mc, callbacks) {
       mc.map.setView([s.lat, s.lon], 15);
       mapGraphics.circleMarker([s.lat, s.lon], { radius: 9, color: hat.renk, weight: 3, fillColor: hat.renk, fillOpacity: 0.9 }).addTo(mc.katman);
       const ist = tum.filter((x) => x.hatId === s.hatId).sort((a, b) => a.sira - b.sira);
-      mapGraphics.polyline(ist.map((x) => [x.lat, x.lon]), { color: hat.renk, weight: 4, opacity: 0.6, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(await railRouteLatLngs(ist.map((x) => [x.lat, x.lon]), String(hat.ad || hat.id || "")), { color: hat.renk, weight: 4, opacity: 0.6, interactive: false }).addTo(mc.katman);
       mc.rayliTahminiHazirla(hat, ist)
         .then((sf) => {
           if (callbacks.sayfa() === p) mc.tahminiAyarla({ seferler: sf });
@@ -397,7 +398,7 @@ export function createRailView(S, mc, callbacks) {
       mc.aktifHatlarAyarla([]);
       mc.map.setView([s.lat, s.lon], 15);
       mapGraphics.circleMarker([s.lat, s.lon], { radius: 9, color: "#1d4ed8", weight: 3, fillColor: "#1d4ed8", fillOpacity: 0.9 }).addTo(mc.katman);
-      mapGraphics.polyline(ist.map((x) => [x.lat, x.lon]), { color: "#1d4ed8", weight: 4, opacity: 0.65, interactive: false }).addTo(mc.katman);
+      mapGraphics.polyline(await railRouteLatLngs(ist.map((x) => [x.lat, x.lon]), "MR"), { color: "#1d4ed8", weight: 4, opacity: 0.65, interactive: false }).addTo(mc.katman);
       mc.tahminiAyarla({ seferler: mc.marmarayTahminiHazirla() });
     }
 

@@ -32,7 +32,11 @@ function validPoint(node) {
  *   selected: { id: string, name: string, lat: number, lon: number }|null,
  * }} `points` etkin istasyonların [lat, lon] listesidir (sığdırma için).
  */
-export function buildRailGeoJSON(schematic, { lineCode = "", nodeId = null } = {}) {
+/**
+ * @param {(code: string, a: object, b: object) => [number, number][]|null} [path]
+ *   İki istasyon arası gerçek ray yolu ([lat, lon]); null → düz çizgi.
+ */
+export function buildRailGeoJSON(schematic, { lineCode = "", nodeId = null } = {}, path = null) {
   const lines = Array.isArray(schematic?.lines) ? schematic.lines : [];
   const nodes = Array.isArray(schematic?.nodes) ? schematic.nodes : [];
   const byId = new Map();
@@ -46,10 +50,18 @@ export function buildRailGeoJSON(schematic, { lineCode = "", nodeId = null } = {
   for (const line of lines) {
     // Koordinatı olmayan düğüm atlanır; tek düğüme düşen parça çizilmez (hat orada kopuk kalır).
     const coordinates = (Array.isArray(line.segments) ? line.segments : [])
-      .map((segment) => (Array.isArray(segment) ? segment : [])
-        .map((id) => byId.get(id))
-        .filter(Boolean)
-        .map(({ lon, lat }) => [lon, lat]))
+      .map((segment) => {
+        const dugumler = (Array.isArray(segment) ? segment : []).map((id) => byId.get(id)).filter(Boolean);
+        const out = [];
+        dugumler.forEach((n, k) => {
+          if (k > 0 && path) {
+            const yol = path(line.code, dugumler[k - 1], n);
+            if (yol?.length) out.push(...yol.map(([lat, lon]) => [lon, lat]));
+          }
+          out.push([n.lon, n.lat]);
+        });
+        return out;
+      })
       .filter((segment) => segment.length >= 2);
     if (!coordinates.length) continue;
     lineFeatures.push({

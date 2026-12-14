@@ -10,6 +10,7 @@ import { RouteEngine } from "../../engines/routeEngine.js";
 import { esc } from "../../ui/html.js";
 import { bas, metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
+import { legLatLngs } from "../../core/routeShapes.js";
 import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
 import { accessibilityHTML, yolculukDk, bacakDuraklari, bacakRozet, durakAdiHTML, fIkon, hatSayfasiVar, kaynakHTML, yerAdi, zincirHTML } from "./shared.js";
 
@@ -32,8 +33,10 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
     if (ilk) {
       mc.aktifHatlarAyarla(otobusHatlari);
       const pts = [];
-      for (const b of r.bacaklar) {
-        const yol = b.yol || [[b.from.lat, b.from.lon], [b.to.lat, b.to.lon]];
+      // Otobüs/metrobüs/raylı bacaklar durak-durak değil, gerçek güzergâh üzerinden çizilir.
+      const yollar = await Promise.all(r.bacaklar.map((b) => legLatLngs(b)));
+      for (const [k, b] of r.bacaklar.entries()) {
+        const yol = yollar[k];
         pts.push(...yol);
         if (b.tur === "yuru") {
           mapGraphics.polyline(yol, { color: "#6b7280", weight: 4, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(mc.katman);

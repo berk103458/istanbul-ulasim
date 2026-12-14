@@ -12,6 +12,7 @@
  */
 import { toNativeZoom } from "./mapTokens.js";
 import { buildRailGeoJSON } from "./railOfflineGeo.js";
+import { loadRailGraph, railPath } from "../core/routeShapes.js";
 
 export const RAIL_LINES_SOURCE_ID = "transit-rail-offline-lines";
 export const RAIL_STATIONS_SOURCE_ID = "transit-rail-offline-stations";
@@ -232,8 +233,29 @@ export function createRailOfflineLayer(mc, { doc = globalThis.document } = {}) {
     for (const layer of railLayerSpecs(tokens(), { labelPrefix })) map.upsertLayer(layer);
   }
 
+  // Ray ağı (gerçek güzergâh) yüklenince şema istasyon-istasyon değil ray üzerinden çizilir.
+  let railGraph = null;
+  const yolOnbellek = new Map();
+  const rayYolu = (code, a, b) => {
+    const k = `${code}|${a.id}|${b.id}`;
+    if (!yolOnbellek.has(k)) yolOnbellek.set(k, railPath(railGraph, [a.lat, a.lon], [b.lat, b.lon], { hat: code }));
+    return yolOnbellek.get(k);
+  };
+  let railGraphIstendi = false;
+  function rayAgiYukle() {
+    if (railGraphIstendi) return;
+    railGraphIstendi = true;
+    loadRailGraph()
+      .then((g) => {
+        if (!g || destroyed) return;
+        railGraph = g;
+        if (schematic) rebuild();
+      })
+      .catch(() => {});
+  }
+
   function rebuild() {
-    geo = schematic ? buildRailGeoJSON(schematic, selection) : null;
+    geo = schematic ? buildRailGeoJSON(schematic, selection, railGraph ? rayYolu : null) : null;
     mc.setRailFocusPoint(geo?.selected ? { lat: geo.selected.lat, lon: geo.selected.lon } : null);
     syncHostState();
     render();
@@ -304,6 +326,7 @@ export function createRailOfflineLayer(mc, { doc = globalThis.document } = {}) {
     show(data) {
       if (destroyed) return;
       schematic = data;
+      rayAgiYukle();
       names = new Map((data?.nodes || []).map(({ id, name }) => [id, name]));
       if (!shown) {
         shown = true;
