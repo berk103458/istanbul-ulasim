@@ -6,6 +6,8 @@
  * `rank`); böylece vurgu tek bir setData ile değişir ve katman ifadeleri sabit kalır.
  */
 
+import { zincirle } from "../core/routeShapes.js";
+
 /** İstanbul çevresi için kabul edilen koordinat kutusu (bozuk veriyi haritaya taşımamak için). */
 export const RAIL_GEO_LIMITS = Object.freeze({ minLat: 40.5, maxLat: 41.7, minLon: 27.8, maxLon: 30.2 });
 
@@ -35,8 +37,9 @@ function validPoint(node) {
 /**
  * @param {(code: string, a: object, b: object) => [number, number][]|null} [path]
  *   İki istasyon arası gerçek ray yolu ([lat, lon]); null → düz çizgi.
+ * @param {(node: object) => [number, number]|null} [stationPoint] İstasyonun raya oturtulmuş konumu.
  */
-export function buildRailGeoJSON(schematic, { lineCode = "", nodeId = null } = {}, path = null) {
+export function buildRailGeoJSON(schematic, { lineCode = "", nodeId = null } = {}, path = null, stationPoint = null) {
   const lines = Array.isArray(schematic?.lines) ? schematic.lines : [];
   const nodes = Array.isArray(schematic?.nodes) ? schematic.nodes : [];
   const byId = new Map();
@@ -52,15 +55,9 @@ export function buildRailGeoJSON(schematic, { lineCode = "", nodeId = null } = {
     const coordinates = (Array.isArray(line.segments) ? line.segments : [])
       .map((segment) => {
         const dugumler = (Array.isArray(segment) ? segment : []).map((id) => byId.get(id)).filter(Boolean);
-        const out = [];
-        dugumler.forEach((n, k) => {
-          if (k > 0 && path) {
-            const yol = path(line.code, dugumler[k - 1], n);
-            if (yol?.length) out.push(...yol.map(([lat, lon]) => [lon, lat]));
-          }
-          out.push([n.lon, n.lat]);
-        });
-        return out;
+        const pts = dugumler.map((n) => [n.lat, n.lon]);
+        const ll = path ? zincirle(pts, (k) => path(line.code, dugumler[k], dugumler[k + 1])) : pts;
+        return ll.map(([lat, lon]) => [lon, lat]);
       })
       .filter((segment) => segment.length >= 2);
     if (!coordinates.length) continue;
@@ -94,7 +91,7 @@ export function buildRailGeoJSON(schematic, { lineCode = "", nodeId = null } = {
     stationFeatures.push({
       type: "Feature",
       id: ++index,
-      geometry: { type: "Point", coordinates: [node.lon, node.lat] },
+      geometry: { type: "Point", coordinates: (([la, lo]) => [lo, la])(stationPoint?.(node) || [node.lat, node.lon]) },
       properties: {
         id: node.id,
         name: node.name,

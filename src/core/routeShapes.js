@@ -143,6 +143,22 @@ function pointAt(line, pr) {
   return [a[0] + (b[0] - a[0]) * pr.t, a[1] + (b[1] - a[1]) * pr.t];
 }
 
+/** İzdüşüm noktasından çizgi boyunca `m` metre ileri giden nokta ([lat, lon]). */
+export function ileriYolda(line, pr, m) {
+  let p = pointAt(line, pr);
+  let kalan = Math.max(0, m);
+  for (let i = pr.i + 1; i < line.length; i++) {
+    const d = metre(p, line[i]);
+    if (d >= kalan) {
+      const t = d ? kalan / d : 0;
+      return [p[0] + (line[i][0] - p[0]) * t, p[1] + (line[i][1] - p[1]) * t];
+    }
+    kalan -= d;
+    p = line[i];
+  }
+  return p;
+}
+
 /** Çizginin `from` ile `to` noktalarının izdüşümleri arasındaki parçası (ileri yönde). */
 export function sliceBetween(line, from, to) {
   if (!line || line.length < 2) return null;
@@ -153,6 +169,57 @@ export function sliceBetween(line, from, to) {
   for (let i = a.i + 1; i <= b.i; i++) out.push(line[i]);
   out.push(pointAt(line, b));
   return out;
+}
+
+/**
+ * Nokta dizisini aralık yollarıyla birleştirir. Yolu bulunan aralıkta durak/istasyon noktası
+ * çizgiye eklenmez (çoğu zaman yolun birkaç on metre yanındadır, çizgide çentik yapar);
+ * yalnız yolu olmayan (düz kalan) aralıkların uçları eklenir.
+ * @param {[number, number][]} pts
+ * @param {(k: number) => [number, number][]|null} seg k→k+1 aralığının yolu
+ */
+export function zincirle(pts, seg) {
+  const yollar = [];
+  for (let k = 0; k < pts.length - 1; k++) {
+    const y = seg(k);
+    yollar.push(y?.length ? y : null);
+  }
+  const out = [];
+  const son = pts.length - 1;
+  for (let k = 0; k <= son; k++) {
+    const once = k > 0 ? yollar[k - 1] : null;
+    const sonra = k < son ? yollar[k] : null;
+    if (once) out.push(...once);
+    if ((k > 0 && !once) || (k < son && !sonra) || (!once && !sonra)) out.push(pts[k]);
+  }
+  return out;
+}
+
+/** Yol üzerinde baştan f (0..1) oranındaki nokta ve o noktadaki ilerleme yönü (derece, kuzey=0). */
+export function noktaYolda(path, f) {
+  if (!path?.length) return null;
+  if (path.length === 1) return { ll: path[0], aci: null };
+  const parca = [];
+  let top = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const m = metre(path[i], path[i + 1]);
+    parca.push(m);
+    top += m;
+  }
+  let hedef = Math.max(0, Math.min(1, f)) * top;
+  let i = 0;
+  while (i < parca.length - 1 && hedef > parca[i]) {
+    hedef -= parca[i];
+    i++;
+  }
+  const a = path[i];
+  const b = path[i + 1];
+  const t = parca[i] ? Math.min(1, hedef / parca[i]) : 0;
+  const ll = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  const aci = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  return { ll, aci };
 }
 
 /**
@@ -172,20 +239,16 @@ export function followShape(line, stops, { maxSapma = 150 } = {}) {
     else from = pr.i;
     prs.push(pr);
   }
-  const out = [pts[0]];
-  for (let k = 0; k < pts.length - 1; k++) {
+  return zincirle(pts, (k) => {
     const a = prs[k];
     const b = prs[k + 1];
     const duz = metre(pts[k], pts[k + 1]);
-    const ok = a.d <= maxSapma && b.d <= maxSapma && b.s >= a.s && b.s - a.s <= duz * 3 + 500;
-    if (ok) {
-      out.push(pointAt(line, a));
-      for (let i = a.i + 1; i <= b.i; i++) out.push(line[i]);
-      out.push(pointAt(line, b));
-    }
-    out.push(pts[k + 1]);
-  }
-  return out;
+    if (!(a.d <= maxSapma && b.d <= maxSapma && b.s >= a.s && b.s - a.s <= duz * 3 + 500)) return null;
+    const yol = [pointAt(line, a)];
+    for (let i = a.i + 1; i <= b.i; i++) yol.push(line[i]);
+    yol.push(pointAt(line, b));
+    return yol;
+  });
 }
 
 // ---------------- Raylı ağ: ray üzerinden en kısa yol ----------------
@@ -332,13 +395,7 @@ export function railPath(g, from, to, { hat = "", maxSnap = 400 } = {}) {
 export function railLine(g, stations, opts = {}) {
   const pts = stations.map((s) => (Array.isArray(s) ? s : [s.lat, s.lon]));
   if (!g || pts.length < 2) return pts;
-  const out = [pts[0]];
-  for (let k = 0; k < pts.length - 1; k++) {
-    const yol = railPath(g, pts[k], pts[k + 1], opts);
-    if (yol) out.push(...yol);
-    out.push(pts[k + 1]);
-  }
-  return out;
+  return zincirle(pts, (k) => railPath(g, pts[k], pts[k + 1], opts));
 }
 
 // ---------------- Yükleme (uygulama içi statik veri) ----------------
@@ -399,6 +456,22 @@ export async function legLatLngs(b) {
     /* geometri yoksa durak-durak */
   }
   return yol;
+}
+
+/** Noktanın hattın rayı üzerindeki karşılığı (≤300 m, aynı hat öncelikli); yoksa nokta. */
+export function raydaNokta(g, p, hat = "", maxM = 300) {
+  if (!g) return p;
+  const aday = yakinKoseler(g, p, maxM, hat);
+  const ayni = hat ? aday.find(([i]) => g.adj[i].some((e) => e[2] === hat)) : null;
+  const sec = ayni || aday[0];
+  return sec ? g.v[sec[0]] : p;
+}
+
+/** İstasyon noktalarını haritada hattın rayının üstüne oturtur (≤300 m); uzaksa yerinde bırakır. */
+export async function railStationPoints(stations, hat = "") {
+  const pts = stations.map((s) => (Array.isArray(s) ? s : [s.lat, s.lon]));
+  const g = await loadRailGraph().catch(() => null);
+  return g ? pts.map((p) => raydaNokta(g, p, hat)) : pts;
 }
 
 /** İstasyon listesini ray üzerinden çizer (veri yoksa istasyon-istasyon). */

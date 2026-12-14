@@ -7,7 +7,7 @@ import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { Plan } from "../core/router.js";
-import { railRouteLatLngs } from "../core/routeShapes.js";
+import { railRouteLatLngs, railStationPoints } from "../core/routeShapes.js";
 import { findMarmarayStationIndex, marmarayStationList } from "../core/marmaray.js";
 import {
   formatStopNameWithDirection,
@@ -200,10 +200,12 @@ export function createRailView(S, mc, callbacks) {
 
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
-      mapGraphics.polyline(await railRouteLatLngs(ll, String(hat.ad || hat.id || "")), { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
-      ist.forEach((s) => {
+      const kod = String(hat.ad || hat.id || "");
+      mapGraphics.polyline(await railRouteLatLngs(ll, kod), { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
+      const rayda = await railStationPoints(ll, kod);
+      ist.forEach((s, i) => {
         const dir = inferRailStationDirection(s, ist);
-        mapGraphics.circleMarker([s.lat, s.lon], {
+        mapGraphics.circleMarker(rayda[i], {
           radius: 4.5,
           color: hat.renk,
           weight: 2,
@@ -253,9 +255,11 @@ export function createRailView(S, mc, callbacks) {
       callbacks.onYukle(esc(hat.ad), true);
       mc.aktifHatlarAyarla([]);
       const ll = ist.map((s) => [s.lat, s.lon]);
-      mapGraphics.polyline(await railRouteLatLngs(ll, String(hat.ad || hat.id || "")), { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
-      ist.forEach((s) => {
-        mapGraphics.circleMarker([s.lat, s.lon], { radius: 4.5, color: hat.renk, weight: 2, fillColor: "#fff", fillOpacity: 1 })
+      const kod = String(hat.ad || hat.id || "");
+      mapGraphics.polyline(await railRouteLatLngs(ll, kod), { color: hat.renk, weight: 4, opacity: 0.85, interactive: false }).addTo(mc.katman);
+      const rayda = await railStationPoints(ll, kod);
+      ist.forEach((s, i) => {
+        mapGraphics.circleMarker(rayda[i], { radius: 4.5, color: hat.renk, weight: 2, fillColor: "#fff", fillOpacity: 1 })
           .bindTooltip(esc(s.ad))
           .addTo(mc.katman);
       });
@@ -287,9 +291,10 @@ export function createRailView(S, mc, callbacks) {
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
       mapGraphics.polyline(await railRouteLatLngs(ll, "MR"), { color: "#1d4ed8", weight: 4.5, opacity: 0.9, interactive: false }).addTo(mc.katman);
+      const rayda = await railStationPoints(ll, "MR");
       ist.forEach((s, idx) => {
         const dir = inferMarmarayStationDirection({ ...s, idx }, ist);
-        mapGraphics.circleMarker([s.lat, s.lon], {
+        mapGraphics.circleMarker(rayda[idx], {
           radius: 4.5,
           color: "#1d4ed8",
           weight: 2,
