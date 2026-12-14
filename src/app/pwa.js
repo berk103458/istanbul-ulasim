@@ -9,10 +9,6 @@ export const THEME_CHROME = {
     light: { themeColor: "#ffffff", statusBarStyle: "default" },
     dark: { themeColor: "#131314", statusBarStyle: "black-translucent" },
   },
-  b: {
-    light: { themeColor: "#123a47", statusBarStyle: "black-translucent" },
-    dark: { themeColor: "#0d2028", statusBarStyle: "black-translucent" },
-  },
 };
 
 export function isIosSafari(nav = globalThis.navigator) {
@@ -264,7 +260,16 @@ export function createPwaInstall(
     void requestPersistentStorage(nav);
 
     const loc = win?.location || globalThis.location;
-    if (
+    // Android/iOS uygulamasında dosyalar paketin içinden gelir: service worker gereksiz ve eski
+    // kabuğu önbellekten sunabilir. Önceki sürümlerden kalan kayıt ve önbellekler temizlenir.
+    if (win?.Capacitor?.isNativePlatform?.() === true) {
+      nav?.serviceWorker?.getRegistrations?.()
+        .then((list) => list.forEach((r) => r.unregister()))
+        .catch(() => {});
+      win.caches?.keys?.()
+        .then((keys) => keys.forEach((k) => win.caches.delete(k)))
+        .catch(() => {});
+    } else if (
       nav &&
       "serviceWorker" in nav &&
       nav.serviceWorker &&

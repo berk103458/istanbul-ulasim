@@ -79,7 +79,6 @@ server/       proxyCore (izinli host listesi, TTL, SSRF koruması), apiGateway, 
 functions/    Cloudflare Pages Functions
 android/ ios/ Capacitor projeleri
 tests/        birim, proxy, app, browser (e2e, visual, a11y)
-design/       logo/marka çalışmaları
 ```
 
 ## 4. Özellikler (bugünkü hâli)

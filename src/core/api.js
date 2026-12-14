@@ -139,12 +139,30 @@ export function bosVeri(d) {
   return typeof d === "object" && Object.keys(d).length === 0;
 }
 
-async function cached(key, maxAge, fn) {
+/** Bu süreden uzun ömürlü veri (hat/durak/tarife/ağ) bağlantı yokken cihazdaki son kopyadan döner. */
+const ESKI_KOPYA_MIN_TTL_MS = 60 * 60e3;
+
+export async function cached(key, maxAge, fn) {
   const m = mem.get(key);
   if (m && Date.now() - m.t < maxAge) return m.d;
   let d = await KV.get(key, maxAge);
   if (bosVeri(d)) {
-    d = await fn();
+    let hata = null;
+    try {
+      d = await fn();
+    } catch (e) {
+      hata = e;
+      d = null;
+    }
+    if (bosVeri(d) && maxAge >= ESKI_KOPYA_MIN_TTL_MS) {
+      // Çevrimdışı/servis hatası: süresi dolmuş olsa da telefonda kayıtlı son kopya kullanılır.
+      const eski = await KV.get(key);
+      if (!bosVeri(eski)) {
+        mem.set(key, { t: Date.now() - maxAge + Math.min(maxAge, BOS_TTL_MS), d: eski });
+        return eski;
+      }
+    }
+    if (hata) throw hata;
     if (bosVeri(d)) {
       // Yalnız bellekte ve kısa süre tutulur: her çağrıda yeniden istek atılmaz, KV'ye yazılmaz.
       mem.set(key, { t: Date.now() - maxAge + Math.min(maxAge, BOS_TTL_MS), d });

@@ -166,7 +166,7 @@
      geçiş için takma addır; yeni kodda --color-* kullan.
      Takma adlar [data-theme] olan her öğede yeniden çözülür, böylece tema
      önizlemeleri (iç içe data-theme) doğru renk alır. */
-  :where(:root, [data-theme="a"], [data-theme="b"]) {
+  :where(:root, [data-theme="a"]) {
     color-scheme: light;
     /* Takma adlar (eski) */
     --bg: var(--color-bg);
@@ -246,48 +246,6 @@
   }
 
   /* Tema B — açık */
-  :where([data-theme="b"]) {
-    --rail-map-bg: #fffbf0;
-    --rail-map-ink: #19343a;
-    --rail-map-muted: #50635f;
-    --rail-map-frame: #d7cbb4;
-    --rail-map-node: #fffbf0;
-    --rail-map-link: #123a47;
-    --rail-map-water: #d3e3e2;
-    --rail-map-water-line: #adcbd0;
-    --color-bg: #faf5e8;
-    --color-surface: #fffbf0;
-    --color-surface-2: #f1e9d8;
-    --color-text: #19343a;
-    --color-muted: #50635f;
-    --color-border: #d7cbb4;
-    --color-accent: #87362f;
-    --color-accent-ink: #fff7e7;
-    --color-accent-soft: #f3e6d1;
-    --color-success: #266652;
-    --color-warning: #8b4704;
-    --color-danger: #a42a27;
-    --rail-tint: #e5ecdf;
-    --water: #8b352d;
-    --water-tint: #f2dfd0;
-    --map-water: #adcbd0;
-    --shadow-md: 0 8px 24px #123a4729;
-    --shadow-sm: 0 2px 6px #123a471a;
-    --shadow-panel: none;
-    --backdrop: #112a3380;
-    --skeleton-glint: #ffffff59;
-    --status-bg: #123a47;
-    --status-ink: #fff0d7;
-    --status-muted: #e7d4af;
-    --pier-rule: #b96d57;
-    --pier-live: #b2e8c9;
-    --radius: 7px;
-    --radius-sm: 5px;
-    --radius-lg: 11px;
-    --nav-radius: var(--radius);
-    --heading-font: "Source Serif 4", Georgia, serif;
-    --heading-weight: 400;
-  }
 
   /* Tema A — koyu */
   :where([data-theme="a"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="a"]) {
@@ -318,29 +276,4 @@
   }
 
   /* Tema B — koyu */
-  :where([data-theme="b"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="b"]) {
-    color-scheme: dark;
-    --color-bg: #1a2728;
-    --color-surface: #233435;
-    --color-surface-2: #2b3b3a;
-    --color-text: #f9efd9;
-    --color-muted: #cccebd;
-    --color-border: #49554e;
-    --color-accent: #f3aa9d;
-    --color-accent-ink: #43211f;
-    --color-accent-soft: #40382f;
-    --color-success: #a2dbc6;
-    --color-warning: #ffd585;
-    --color-danger: #ffa398;
-    --rail-tint: #32463e;
-    --water: #f5b2a3;
-    --water-tint: #4d3531;
-    --map-water: #2d4d56;
-    --shadow-md: 0 8px 24px #0008;
-    --shadow-sm: 0 2px 6px #0005;
-    --backdrop: #000a;
-    --skeleton-glint: #ffffff14;
-    --status-bg: #0d2028;
-    --status-muted: #d6c6a7;
-  }
 }
