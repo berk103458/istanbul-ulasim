@@ -12,6 +12,16 @@ import { bas, saat, renkKod } from "../../ui/format.js";
 export function createRouteRefiner({ S, mc, network }) {
   const { PLAN_ZAMAN, gunTipiPlan, seferAl, isoDk } = network;
 
+  /**
+   * Biniş durağının desen içindeki dakika ofseti. Rota grafiği çalışanda kurulduğunda ana iş
+   * parçacığında S.ag yoktur; ofset bacağın kendisiyle gelir.
+   */
+  function desenOfseti(b) {
+    if (Number.isFinite(b.desenOfset)) return b.desenOfset;
+    const v = S.ag?.desenler?.[b.desen]?.t?.[b.i];
+    return Number.isFinite(v) ? v : null;
+  }
+
   async function otobusGelis(hat, yon, durakKod, timeMin, desenOfset, now) {
     const adaylar = [];
     let tarifeVar = false;
@@ -71,12 +81,12 @@ export function createRouteRefiner({ S, mc, network }) {
     const bosluk = b1.kalkis - (b0.varis + aradaYuru);
     if (bosluk < 8 || !b0.iett) return;
     const o = seferAl(b0.hat);
-    const p = S.ag?.desenler?.[b0.desen];
-    if (!o || !p) return;
+    const ofset = desenOfseti(b0);
+    if (!o || ofset == null) return;
     const sure = b0.varis - b0.kalkis;
     let en = null;
     for (const k of o[b0.yon] || []) {
-      let v = k + p.t[b0.i];
+      let v = k + ofset;
       if (v < b0.kalkis - 720) v += 1440;
       if (v >= b0.kalkis && v + sure + aradaYuru <= b1.kalkis - 1 && (en == null || v > en)) en = v;
     }
@@ -110,9 +120,10 @@ export function createRouteRefiner({ S, mc, network }) {
         b.renk = b.tur === "mb" ? "#c83219" : renkKod(b.hat);
       }
       // Collect intermediate stop names if available in S.ag
-      if (b.desen != null && S.ag?.desenler?.[b.desen] && !b.araDuraklar) {
-        const p = S.ag.desenler[b.desen];
-        b.araDuraklar = p.d.slice(b.i + 1, b.j).map((idx) => S.ag.duraklar[idx]?.ad).filter(Boolean);
+      if (!b.araDuraklar) {
+        const p = b.desen != null ? S.ag?.desenler?.[b.desen] : null;
+        if (p) b.araDuraklar = p.d.slice(b.i + 1, b.j).map((idx) => S.ag.duraklar[idx]?.ad).filter(Boolean);
+        else if (b.durakAdlari?.length > 2) b.araDuraklar = b.durakAdlari.slice(1, -1);
       }
     }
     r.kalkis = now;
@@ -125,8 +136,7 @@ export function createRouteRefiner({ S, mc, network }) {
         continue;
       }
       if (b.iett && b.durakKodlari) {
-        const p = S.ag.desenler[b.desen];
-        const g = await otobusGelis(b.hat, b.yon, b.durakKodlari[0], curT, p.t[b.i], now);
+        const g = await otobusGelis(b.hat, b.yon, b.durakKodlari[0], curT, desenOfseti(b) ?? 0, now);
         if (!g) {
           r.gecersiz = t("route.noMoreService", { hat: b.hat });
           return r;
