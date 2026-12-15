@@ -499,49 +499,6 @@ async function buildLegacyTransitLayers(outDir, fetchImpl = fetch) {
     `   -> Saved iett-ag.json (${ob.hatlar.length} lines, ${Object.keys(ob.duraklar).length} stops, ${stats.resolved}/${stats.total} directions [${stats.coveragePct}%])`
   );
 
-  console.log("3. Fetching popular & Metrobüs timetables...");
-  const starterSet = new Set([
-    "14BK", "18K", "500T", "15F", "19F", "11ÜS", "16D", "14R", "129T", "25G", "40", "76D", "145T", "E-10", "E-3",
-    "16", "16A", "17", "19S", "20D", "20K", "130Ş", "133F", "KM10", "KM20", "KM21", "KM30", "KM40",
-  ]);
-  for (const h of hatlar) {
-    if (/^34/.test(h.kod) || starterSet.size < 95) starterSet.add(h.kod);
-  }
-  const popCodes = [...starterSet];
-  const seferPop = {};
-  let si = 0;
-  async function seferWorker() {
-    while (si < popCodes.length) {
-      const kod = popCodes[si++];
-      try {
-        const jsonStr = await soap(
-          "/UlasimAnaVeri/PlanlananSeferSaati.asmx",
-          "GetPlanlananSeferSaati_json",
-          { HatKodu: kod },
-          fetchImpl
-        );
-        const out = {};
-        for (const s of JSON.parse(jsonStr || "[]")) {
-          const y = s.SYON;
-          const g = s.SGUNTIPI;
-          if (!y || !g || !s.DT) continue;
-          ((out[y] ||= {})[g] ||= []).push(s.DT);
-        }
-        for (const y of Object.values(out)) {
-          for (const g of Object.keys(y)) {
-            y[g] = [...new Set(y[g])].sort((a, b) => (dkVal(a) ?? 0) - (dkVal(b) ?? 0));
-          }
-        }
-        if (Object.keys(out).length) seferPop[kod] = out;
-      } catch {}
-    }
-  }
-  await Promise.all(Array.from({ length: 25 }, seferWorker));
-  writeValidatedArtifacts(outDir, { "iett-sefer-populer.json": seferPop }, {
-    "iett-sefer-populer.json": (d) => ({ ok: Object.keys(d || {}).length > 0, error: "Sefer verisi boş" }),
-  });
-  console.log(`   -> Saved ${Object.keys(seferPop).length} line timetables`);
-
   console.log("4. Fetching Şehir Hatları (Vapur) schedules...");
   const vHtml = await (await fetchWithTimeout(fetchImpl, VAPUR + "/tr/seferler")).text();
   const seenV = new Set();
@@ -692,6 +649,51 @@ export async function buildStopDirectionsData({
 /**
  * Orchestrates static data generation with per-layer fault isolation and atomic validation.
  */
+/**
+ * Tüm İETT hatlarının planlanan sefer saatleri (İETT PlanlananSeferSaati), sıkıştırılmış:
+ * hatlar[kod][yon][gunTipi] = "390,580,750" (hattın ilk durağından kalkış, gün dakikası). Rota motoru beklemeyi bundan hesaplar; canlı tarife gelince o kullanılır.
+ */
+export async function buildSeferData({ fetchImpl = fetch, now = Date.now(), kodlar, eszamanli = 12 } = {}) {
+  const hatlar = {};
+  const hatali = [];
+  let i = 0;
+  async function isci() {
+    while (i < kodlar.length) {
+      const kod = kodlar[i++];
+      let json = null;
+      for (let deneme = 0; deneme < 3 && json == null; deneme++) {
+        try {
+          json = await soap("/UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", { HatKodu: kod }, fetchImpl);
+        } catch {
+          json = null;
+        }
+      }
+      if (json == null) {
+        hatali.push(kod);
+        continue;
+      }
+      const out = {};
+      for (const sf of JSON.parse(json || "[]")) {
+        const dk = dkVal(sf.DT);
+        if (!sf.SYON || !sf.SGUNTIPI || dk == null) continue;
+        ((out[sf.SYON] ||= {})[sf.SGUNTIPI] ||= new Set()).add(dk);
+      }
+      const yonler = {};
+      for (const [y, gunler] of Object.entries(out)) {
+        yonler[y] = {};
+        for (const [g, set] of Object.entries(gunler)) {
+          // Gün dakikası (0–1439); gece yarısı sonrası seferler sona dizilir (hizmet günü sırası).
+          const l = [...set].sort((a, b) => a - b).map((d) => d % 1440);
+          yonler[y][g] = l.join(",");
+        }
+      }
+      if (Object.keys(yonler).length) hatlar[kod] = yonler;
+    }
+  }
+  await Promise.all(Array.from({ length: eszamanli }, isci));
+  return { meta: { olusturma: new Date(now).toISOString(), hatSayisi: Object.keys(hatlar).length, hatali }, hatlar };
+}
+
 export async function runStaticDataBuild({
   outDir = defaultDataDir,
   only = null,
@@ -701,7 +703,7 @@ export async function runStaticDataBuild({
   tryLiveIett = false,
 } = {}) {
   fs.mkdirSync(outDir, { recursive: true });
-  const selected = only && only.length ? new Set(only) : new Set(["legacy", "dolum", "wifi", "tarife"]);
+  const selected = only && only.length ? new Set(only) : new Set(["legacy", "sefer", "dolum", "wifi", "tarife"]);
   const summary = { ok: true, layers: {} };
 
   if (selected.has("legacy")) {
@@ -730,6 +732,27 @@ export async function runStaticDataBuild({
       summary.ok = false;
       summary.layers.directions = { ok: false, error: String(err?.message || err) };
       console.error(`   -> stop directions failed: ${err?.message || err}`);
+    }
+  }
+
+  if (selected.has("sefer")) {
+    console.log("3. Fetching İETT planned timetables for every line...");
+    try {
+      const ag = JSON.parse(fs.readFileSync(path.join(outDir, "iett-ag.json"), "utf8"));
+      const kodlar = [...new Set((ag.hatlar || []).map((h) => h.kod))];
+      const payload = await buildSeferData({ fetchImpl, now, kodlar });
+      const writeRes = writeValidatedArtifacts(outDir, { "iett-sefer.json": payload }, {
+        "iett-sefer.json": (d) => ({
+          ok: d.meta.hatSayisi >= kodlar.length * 0.9,
+          error: `Sefer verisi eksik (${d.meta.hatSayisi}/${kodlar.length})`,
+        }),
+      });
+      summary.layers.sefer = { ok: Boolean(writeRes["iett-sefer.json"]?.written), lines: payload.meta.hatSayisi, failed: payload.meta.hatali.length };
+      console.log(`   -> Saved iett-sefer.json (${payload.meta.hatSayisi}/${kodlar.length} lines)`);
+    } catch (err) {
+      summary.ok = false;
+      summary.layers.sefer = { ok: false, error: String(err?.message || err) };
+      console.error(`   -> sefer failed (existing file preserved): ${err?.message || err}`);
     }
   }
 

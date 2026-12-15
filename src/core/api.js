@@ -354,8 +354,8 @@ const iett = {
         });
         return seferAyristir(res.text);
       } catch {
-        const pop = await fetchStaticJson("iett-sefer-populer.json");
-        if (pop && pop[kod]) return pop[kod];
+        const gomulu = seferGomuluHat(await fetchStaticJson("iett-sefer.json"), kod);
+        if (gomulu) return gomulu;
         // Query Transitous near the first stop of each direction, or synthesize daytime fallback
         try {
           const dr = await iett.duraklar(kod);
@@ -936,7 +936,44 @@ const transitous = {
   },
 };
 
+/** Gün dakikası → "SS:DD" (uygulamanın hizmet günü kuralı Zaman.dk ile çözülür). */
+const dkSaat = (d) => String(Math.floor(d / 60) % 24).padStart(2, "0") + ":" + String(d % 60).padStart(2, "0");
+
+/** Gömülü tarifeden (public/data/iett-sefer.json) bir hattı canlı tarifeyle aynı biçimde açar. */
+export function seferGomuluHat(veri, kod) {
+  const h = veri?.hatlar?.[kod];
+  if (!h) return null;
+  const out = {};
+  for (const [y, gunler] of Object.entries(h)) {
+    out[y] = {};
+    for (const [g, s] of Object.entries(gunler)) out[y][g] = s ? s.split(",").map((x) => dkSaat(+x)) : [];
+  }
+  return out;
+}
+
+/**
+ * Gömülü tarifeden bir gün tipinin tablosu: { hat: { yon: [hizmet dakikası, …] } }. Hatta o gün
+ * o yönde sefer yoksa boş dizi (rota motoru hattı kullanmaz); verisi olmayan hat tabloda yoktur.
+ */
+export function seferGunTablosu(veri, gunTipi) {
+  const out = {};
+  for (const [kod, h] of Object.entries(veri?.hatlar || {})) {
+    const o = {};
+    for (const [y, gunler] of Object.entries(h)) {
+      const s = gunler[gunTipi];
+      o[y] = s ? s.split(",").map((x) => Zaman.dk(dkSaat(+x))).filter((x) => x != null).sort((a, b) => a - b) : [];
+    }
+    out[kod] = o;
+  }
+  return out;
+}
+
 const ag = {
+  /** Tüm İETT hatlarının planlanan sefer saatleri (gömülü; canlı tarife gelince o kullanılır). */
+  sefer() {
+    return fetchStaticJson("iett-sefer.json");
+  },
+
   async temel() {
     // TKM iskele listesi (dış servis, 25 sn'ye kadar sürebilir) rota ağının kurulmasını en fazla
     // bütçe kadar bekletir; önbelleğe girince sonraki kurulumda kullanılır.
