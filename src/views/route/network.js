@@ -5,7 +5,7 @@
  * `rotaBul` döngüsel bağımlılık olduğu için kabuktan geç bağlanan fonksiyon olarak verilir.
  */
 import { Zaman } from "../../core/time.js";
-import { API } from "../../core/api.js";
+import { API, seferGunTablosu } from "../../core/api.js";
 import { Plan } from "../../core/router.js";
 import { RouteEngine } from "../../engines/routeEngine.js";
 
@@ -18,6 +18,16 @@ export function createRouteNetwork({ S, callbacks, rotaBul }) {
 
   const gunTipiPlan = () => PLAN_ZAMAN.gunTipi || Zaman.gunTipi();
   const seferAl = (hat) => SEFER.get(gunTipiPlan() + "|" + hat);
+  let gunTablosuOnbellek = null;
+  /** Gömülü İETT tarifesinin planlanan gün tipi için tablosu (rota motoru beklemeyi bundan hesaplar). */
+  function gunTablosu() {
+    if (!AG.sefer) return undefined;
+    const g = gunTipiPlan();
+    if (gunTablosuOnbellek?.g !== g || gunTablosuOnbellek.veri !== AG.sefer) {
+      gunTablosuOnbellek = { g, veri: AG.sefer, tablo: seferGunTablosu(AG.sefer, g) };
+    }
+    return gunTablosuOnbellek.tablo;
+  }
 
   const isoDk = (iso) => {
     const d = new Date(iso);
@@ -28,7 +38,7 @@ export function createRouteNetwork({ S, callbacks, rotaBul }) {
   async function agKur(opts = {}) {
     const s = new Date();
     const dilim = Math.floor((s.getHours() * 60 + s.getMinutes()) / 30);
-    const payload = { ...(AG.temel || {}), otobus: AG.otobus, vapur: AG.vapur || [], ...opts };
+    const payload = { ...(AG.temel || {}), otobus: AG.otobus, vapur: AG.vapur || [], seferler: gunTablosu(), ...opts };
     if (typeof RouteEngine?.initGraph === "function") {
       try {
         const res = await RouteEngine.initGraph(payload);
@@ -57,7 +67,7 @@ export function createRouteNetwork({ S, callbacks, rotaBul }) {
       });
     }
     agYukleniyor = (async () => {
-      AG.temel = await API.ag.temel();
+      [AG.temel, AG.sefer] = await Promise.all([API.ag.temel(), API.ag.sefer().catch(() => null)]);
       await agKur();
       API.vapur
         .tumu()

@@ -129,7 +129,7 @@ src/
 └── styles/                  index.css (cascade layer sırası), tokens.css, layout.css, components.css, map.css, appearance.css, utilities.css
 
 public/
-├── data/                    iett-hatlar.json, iett-ag.json, iett-duyurular.json, iett-sefer-populer.json, vapur.json, ispark.json, dolum-noktalari.json, ibb-wifi.json, tarife.json
+├── data/                    iett-hatlar.json, iett-ag.json, iett-duyurular.json, iett-sefer.json, vapur.json, ispark.json, dolum-noktalari.json, ibb-wifi.json, tarife.json
 ├── icons/                   PWA ikonları
 ├── manifest.webmanifest
 └── sw.js                    service worker
@@ -170,7 +170,7 @@ assets-src/                  ikon kaynağı
 
 | Kaynak | Uçlar | Not |
 | --- | --- | --- |
-| **İETT (İBB)** | SOAP `/iett/UlasimAnaVeri/HatDurakGuzergah.asmx` `GetHat_json`; `/iett/FiloDurum/SeferGerceklesme.asmx` `GetHatOtoKonum_json`; `/iett/ibb/ibb.asmx` `DurakDetay_GYY`; `/iett/UlasimAnaVeri/PlanlananSeferSaati.asmx` `GetPlanlananSeferSaati_json`; `/iett/UlasimDinamikVeri/Duyurular.asmx` `GetDuyurular_json` | SOAP zarfı + `SOAPAction`; `DOMParser`; `<...Result>`; fallback `iett-hatlar.json`/`iett-ag.json`/`iett-duyurular.json`/`iett-sefer-populer.json`; sefer fallback zinciri (statik `iett-sefer-populer` → Transitous → boş); Metrobüs `tarife` regex `METROBÜS` |
+| **İETT (İBB)** | SOAP `/iett/UlasimAnaVeri/HatDurakGuzergah.asmx` `GetHat_json`; `/iett/FiloDurum/SeferGerceklesme.asmx` `GetHatOtoKonum_json`; `/iett/ibb/ibb.asmx` `DurakDetay_GYY`; `/iett/UlasimAnaVeri/PlanlananSeferSaati.asmx` `GetPlanlananSeferSaati_json`; `/iett/UlasimDinamikVeri/Duyurular.asmx` `GetDuyurular_json` | SOAP zarfı + `SOAPAction`; `DOMParser`; `<...Result>`; fallback `iett-hatlar.json`/`iett-ag.json`/`iett-duyurular.json`/`iett-sefer.json`; sefer fallback zinciri (statik `iett-sefer` (tüm hatlar) → Transitous → boş); Metrobüs `tarife` regex `METROBÜS` |
 | **Metro İstanbul** | `GetLines`, `GetStations`, `GetDirectionById/:id`, `GetTimeTable` (POST), `GetServiceStatuses` | `Success`/`Data`; renk `rgb(...)`; bazı istasyon koordinat düzeltmeleri; hata → `[]` (durum) |
 | **Marmaray** | **Canlı API yok.** `MARMARAY_STATIONS` (43 istasyon; km; aktarmalar) | `saatler()` ve `aktifTrenler()` **yerel sentez**: 06:00–23:58, iç hat 8 dk/diş 15 dk, Pendik–Ataköy segmenti; sabit `ilk/son`, renk `#0ea5e9` |
 | **Şehir Hatları (Vapur)** | `sehirhatlari.istanbul/tr/seferler` + hat sayfaları | HTML `DOMParser`; hat grupları (İstanbul İçi/Boğaz/Adalar); tarife tabloları; 4 eşzamanlı işçi; fallback `vapur.json` |
@@ -182,7 +182,7 @@ assets-src/                  ikon kaynağı
 
 ### Statik fallback (`public/data`)
 
-Üretici: `scripts/build-static-data.mjs` (atomik doğrulamalı yazım ve `--only=dolum,wifi,tarife` desteği; kaynak hatasında mevcut geçerli dosya korunur). Tüketici: `fetchStaticJson()` (`./data/<relPath>`, `staticMem`) + `OpenData` + `API.tarife` + `DataProvider` SWR. Dosyalar: `iett-hatlar.json`, `iett-ag.json`, `iett-duyurular.json`, `iett-sefer-populer.json`, `vapur.json`, `ispark.json`, `dolum-noktalari.json`, `ibb-wifi.json`, `tarife.json`. **Canlı veri tercih edilir; statik yalnızca hata/offline ve doğrulanmış açık veri anlık görüntüleri içindir.**
+Üretici: `scripts/build-static-data.mjs` (atomik doğrulamalı yazım ve `--only=dolum,wifi,tarife` desteği; kaynak hatasında mevcut geçerli dosya korunur). Tüketici: `fetchStaticJson()` (`./data/<relPath>`, `staticMem`) + `OpenData` + `API.tarife` + `DataProvider` SWR. Dosyalar: `iett-hatlar.json`, `iett-ag.json`, `iett-duyurular.json`, `iett-sefer.json`, `vapur.json`, `ispark.json`, `dolum-noktalari.json`, `ibb-wifi.json`, `tarife.json`. **Canlı veri tercih edilir; statik yalnızca hata/offline ve doğrulanmış açık veri anlık görüntüleri içindir.**
 
 ### Faz 6A — İBB Açık Veri ve yetkili tarife kaynak doğrulaması (2026-11-27)
 

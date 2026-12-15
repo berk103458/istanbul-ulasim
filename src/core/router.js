@@ -113,9 +113,14 @@ export const Plan = (() => {
     if (o === undefined) return undefined;
     const l = o?.[p.yon];
     if (!l?.length) return o ? null : undefined;
+    return listedenBekleme(l, p.t[i], t);
+  }
+
+  /** Kalkış listesinden (ilk duraktan, hizmet dakikası) i. durakta t anından sonraki ilk araca bekleme. */
+  function listedenBekleme(l, ofset, t) {
     let en = null;
     for (const k of l) {
-      let v = k + p.t[i];
+      let v = k + ofset;
       if (v < t - 720) v += 1440;
       if (v >= t && (en == null || v < en)) en = v;
     }
@@ -125,6 +130,8 @@ export const Plan = (() => {
   function bekleHesap(p, i, t, opt) {
     const ozel = opt && opt.bekleme ? opt.bekleme(p, i, t) : tarifeBekleme(opt?.seferler, p, i, t);
     if (ozel !== undefined) return ozel;
+    // Gömülü İETT tarifesi: seyrek hat (günde birkaç sefer) "her 12 dakikada" sayılmaz.
+    if (p.sefer) return p.sefer.length ? listedenBekleme(p.sefer, p.t[i], t) : null;
     const ort = p.aralik / 2;
     if (!p.saatler) {
       // Çalışma saati bilinmeyen hat gece (01:30–05:30) çalışıyor varsayılmaz; tarifeli gece seferleri
@@ -326,6 +333,7 @@ export const Plan = (() => {
             d: di,
             t,
             aralik: Number.isFinite(h.aralik) && h.aralik > 0 ? h.aralik : (mb ? 3 : otobusAralik(saat)),
+            sefer: Array.isArray(g.seferler?.[h.kod]?.[yon]) ? g.seferler[h.kod][yon] : undefined,
             ad: duraklar[di[di.length - 1]].ad,
             iett: true,
             yon,

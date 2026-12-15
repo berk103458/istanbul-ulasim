@@ -213,7 +213,7 @@ Canlı kaynak başarısız olursa `src/core/api.js` `fetchStaticJson()` ile `./d
 - `iett-hatlar.json` — İETT hat listesi
 - `iett-ag.json` — otobüs ağı (hat + durak geometrisi)
 - `iett-duyurular.json` — duyurular
-- `iett-sefer-populer.json` — popüler hatlar için planlanan seferler
+- `iett-sefer.json` — tüm İETT hatlarının planlanan seferleri (rota motoru beklemeyi bundan hesaplar; `--only=sefer` ile yenilenir)
 - `vapur.json` — vapur hatları + tarifeler
 - `ispark.json` — İSPARK otoparkları
 

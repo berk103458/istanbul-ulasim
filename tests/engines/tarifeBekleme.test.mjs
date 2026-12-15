@@ -19,3 +19,30 @@ test("tarifesi yüklenmemiş hat aralık varsayımına bırakılır", () => {
   // yüklü ama o yönde sefer yok → null
   assert.equal(Plan.tarifeBekleme({ SEYREK: { D: [600] } }, p, 0, 500), null);
 });
+
+test("gömülü tarife: günde 5 seferlik hat aralık varsayımıyla önerilmez", async () => {
+  const { seferGunTablosu, seferGomuluHat } = await import("../../src/core/api.js");
+  const veri = { hatlar: { SEYREK: { G: { I: "390,580,750,935,1170" } }, GECE: { G: { I: "1380,15" } } } };
+  const tablo = seferGunTablosu(veri, "I");
+  assert.deepEqual(tablo.SEYREK.G, [390, 580, 750, 935, 1170]);
+  // Gece yarısından sonraki sefer hizmet gününün sonuna (1440+) düşer.
+  assert.deepEqual(tablo.GECE.G, [1380, 1455]);
+  // Pazar seferi yok → boş liste (o gün hat kullanılmaz).
+  assert.deepEqual(seferGunTablosu(veri, "P").SEYREK.G, []);
+  assert.deepEqual(seferGomuluHat(veri, "SEYREK").G.I, ["06:30", "09:40", "12:30", "15:35", "19:30"]);
+
+  // 2 duraklı yapay hat: ilk durak → 49 dk sonra durak; 10:45'te sonraki araç 12:30 kalkışı (13:19).
+  const g = {
+    otobus: {
+      duraklar: { a: [41.0, 29.0, "A"], b: [41.05, 29.05, "B"] },
+      hatlar: [{ kod: "SEYREK", mb: false, yon: { G: ["a", "b"] } }],
+    },
+    vapur: [],
+    saat: 645,
+    gun: 2,
+    seferler: tablo,
+  };
+  const ag = Plan.kur(g);
+  const p = ag.desenler.find((x) => x.hat === "SEYREK");
+  assert.deepEqual(p.sefer, [390, 580, 750, 935, 1170]);
+});
