@@ -276,6 +276,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       const gecersizler = tekil0.filter((r) => r.gecersiz).slice(0, 5);
       R.sonuclar = tekil.concat(gecersizler).map((r) => ({ ...r, accessibleSearch: options.accessible === true }));
+      R.hesaplandi = Date.now();
       const geceMi =
         !ileri &&
         tekil.length &&
