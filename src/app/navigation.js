@@ -1,3 +1,5 @@
+import { aktifYolculuk } from "../core/activeJourney.js";
+
 /** Alt menünün "Hatlar" grubundaki sekmeler (Faz 4: 6 sekme → 4). */
 export const LINE_TABS = Object.freeze(["otobus", "rayli", "vapur"]);
 
@@ -33,6 +35,9 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
   function selectTab(sekme) {
     const resolved = resolveTab(sekme, S.hatSekme);
     const patch = { sekme: resolved, yigin: [] };
+    // Canlı yolculuk sürüyorsa Rota sekmesi o yolculuğun detayını açar (iptal edilmeden kaybolmaz).
+    const aktif = resolved === "rota" ? aktifYolculuk() : null;
+    if (aktif?.route?.bacaklar?.length) patch.yigin = [{ tur: "rdetay", route: aktif.route, aktifYolculuk: true }];
     if (LINE_TABS.includes(resolved)) patch.hatSekme = resolved;
     store.set(patch);
     syncNav();

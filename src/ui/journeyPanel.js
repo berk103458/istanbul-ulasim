@@ -8,6 +8,7 @@
  * - Native Android servisinin ürettiği alarm bildirimini tekrar üretmez (yalnızca durum gösterir).
  */
 import { Bridge } from "../core/bridge.js";
+import { JOURNEY_LIVE_STRINGS } from "../i18n/journeyLive.js";
 import { Core } from "../core/geo.js";
 import { getLang as defaultGetLang, hasKey, t } from "../i18n/index.js";
 import { iconSvg } from "./icons.js";
@@ -43,7 +44,10 @@ function normalizeLang(lang) {
  * @returns {string}
  */
 export function getJourneyMessage(key, vars, lang = defaultGetLang()) {
-  return t(`journey.${key}`, vars, normalizeLang(lang));
+  const code = normalizeLang(lang);
+  const local = JOURNEY_LIVE_STRINGS[code]?.[`journey.${key}`];
+  if (local != null) return local.replace(/\{(\w+)\}/g, (all, name) => (vars && vars[name] != null ? String(vars[name]) : all));
+  return t(`journey.${key}`, vars, code);
 }
 
 /**
@@ -361,6 +365,16 @@ export function convertRouteToJourneyLegs(route, { graph = null, alertStops = 1 
       fromName: stops[0].name,
       toName: stops[stops.length - 1].name,
       stopNames: stops.map((s) => s.name),
+      // Canlı hesap için (sıradaki otobüs, süre): İETT hat yönü ve biniş durağı kodu.
+      yon: typeof rawLeg.yon === "string" ? rawLeg.yon : null,
+      iett: Boolean(rawLeg.iett),
+      durakKod: Array.isArray(rawLeg.durakKodlari) ? rawLeg.durakKodlari[0] ?? null : null,
+      desen: rawLeg.desen ?? null,
+      kalkisDk: Number.isFinite(rawLeg.kalkis) ? rawLeg.kalkis : null,
+      desenI: Number.isInteger(rawLeg.i) ? rawLeg.i : null,
+      sureMs: Number.isFinite(rawLeg.varis) && Number.isFinite(rawLeg.kalkis) && rawLeg.varis > rawLeg.kalkis
+        ? Math.round((rawLeg.varis - rawLeg.kalkis) * 60_000)
+        : null,
     });
   }
 
@@ -423,6 +437,75 @@ function resolveAlarmToShow(bridgeState) {
   return null;
 }
 
+function clockText(ms) {
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms);
+  return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+/** journeyLive.yolculukCanli() çıktısı → panelde gösterilecek metinler. */
+export function buildLiveView(live, code) {
+  const m = (key, vars) => getJourneyMessage(key, vars, code);
+  const b = live.burada || {};
+  let now = null;
+  if (b.tip === "at") now = { pre: m("now.atPre"), title: b.stop, sub: b.next ? m("now.nextSub", { stop: b.next }) : "", tone: "at" };
+  else if (b.tip === "alight") now = { pre: m("now.alightPre"), title: b.stop, sub: m("now.alightSub"), tone: "alight" };
+  else if (b.tip === "next") now = { pre: m("now.nextPre"), title: b.stop, sub: "", tone: "next" };
+  else if (b.tip === "walk") {
+    now = {
+      pre: m("now.walkPre"),
+      title: b.stop,
+      sub: Number.isFinite(b.metre) ? m("now.walkSub", { m: formatDistance(b.metre), n: b.dk }) : "",
+      tone: "walk",
+    };
+  } else if (b.tip === "wait") {
+    const w = live.bekleme;
+    let sub = m("now.busWaiting", { line: b.line || "" });
+    if (w && Number.isFinite(w.dk)) sub = w.dk <= 0 ? m("now.busNow", { line: b.line || "" }) : m("now.busIn", { line: b.line || "", n: w.dk });
+    if (w?.kaynak === "canlı") sub += ` · ${m("live.liveSrc")}`;
+    now = { pre: m("now.waitPre"), title: b.stop, sub, tone: "wait" };
+  }
+  const metrics = [];
+  if (live.inis) metrics.push({ key: m("live.alight"), value: m("live.minClock", { n: live.inis.dk, clock: clockText(live.inis.saat) }) });
+  if (live.varis) metrics.push({ key: m("live.arrive"), value: m("live.minClock", { n: live.varis.dk, clock: clockText(live.varis.saat) }) });
+  let vehicle = null;
+  if (live.arac) {
+    const parts = [live.arac.kapino, live.arac.plaka].filter(Boolean);
+    if (Number.isFinite(live.arac.hiz) && live.arac.hiz > 0) parts.push(m("live.speed", { n: Math.round(live.arac.hiz) }));
+    if (parts.length) vehicle = { key: m("live.vehicle"), value: parts.join(" · ") };
+  }
+  let transfer = null;
+  if (live.aktarma) {
+    const a = live.aktarma;
+    const parts = [];
+    if (a.yurumeDk > 0) parts.push(m("live.transferWalk", { n: a.yurumeDk }));
+    if (Number.isFinite(a.otobusDk)) parts.push(a.otobusDk <= 0 ? m("live.transferBusNow") : m("live.transferBus", { n: a.otobusDk }));
+    const verdict = a.durum === "yetisir" ? m("live.catch") : a.durum === "zor" ? m("live.tight") : a.durum === "kacar" ? m("live.miss") : "";
+    transfer = {
+      key: m(a.ilk ? "live.firstRide" : "live.transfer"),
+      line: a.mode === "vapur" ? "" : a.line,
+      color: a.color,
+      stop: a.stop,
+      detail: parts.join(" · "),
+      verdict,
+      tone: a.durum === "yetisir" ? "good" : a.durum ? "warn" : "muted",
+    };
+  }
+  let off = null;
+  if (live.disarida) {
+    const d = live.disarida;
+    off = {
+      title: m("live.offTitle"),
+      text: m(d.aktarma ? "live.offTransfer" : "live.offDest", { stop: d.hedef, m: formatDistance(d.metre), n: d.dk }),
+      action: m("live.reroute"),
+    };
+  }
+  const soon = live.yaklasiyor === 1 ? m("live.soon1") : live.yaklasiyor === 2 ? m("live.soon2") : null;
+  // Rotadan çıktıysan "sıradaki durak" ve iniş süresi geçersizdir: yalnız yürüme ve varış kalır.
+  if (off) return { now: null, metrics: metrics.slice(-1), vehicle: null, transfer, off, soon: null };
+  return { now, metrics, vehicle, transfer, off, soon };
+}
+
 /**
  * Pure view-model builder for the journey panel.
  * @param {object} input
@@ -436,6 +519,7 @@ export function createJourneyPanelModel({
   legMeta = null,
   localError = null,
   lang = defaultGetLang(),
+  live = null,
 } = {}) {
   const code = normalizeLang(lang);
   const bridgeState = state || {
@@ -578,6 +662,8 @@ export function createJourneyPanelModel({
     if (!legSteps.length) legSteps = null;
   }
 
+  const liveView = isActive && live ? buildLiveView(live, code) : null;
+
   // Passive alarm display (native service already posted the system notification)
   const rawAlarm = resolveAlarmToShow(bridgeState);
   let alarmView = null;
@@ -665,6 +751,7 @@ export function createJourneyPanelModel({
     showCancel,
     canCancel,
     progressView,
+    liveView,
     legSteps,
     alarmView,
     notice,
@@ -688,6 +775,43 @@ function tonePill(tone, text) {
  * @param {ReturnType<typeof createJourneyPanelModel>} model
  * @returns {string}
  */
+function renderLiveHTML(lv) {
+  let html = "";
+  if (lv.off) {
+    html += `<div class="jp-notice jp-notice--warn" role="alert" data-jp-off>
+        ${iconSvg("alert", 16)}
+        <div class="jp-notice-body">
+          <div class="jp-notice-title">${escHtml(lv.off.title)}</div>
+          <div>${escHtml(lv.off.text)}</div>
+          <div class="u-mt-4">${button({ label: lv.off.action, variant: "birincil", className: "kucuk", attrs: { "data-jp-reroute": "1" } })}</div>
+        </div>
+      </div>`;
+  }
+  if (lv.now) {
+    html += `<div class="jp-now jp-now--${escHtml(lv.now.tone)}" data-jp-now role="status" aria-live="polite">
+        <div class="jp-now-pre">${escHtml(lv.now.pre)}</div>
+        <div class="jp-now-title" data-jp-now-title>${escHtml(lv.now.title)}</div>
+        ${lv.now.sub ? `<div class="jp-now-sub" data-jp-now-sub>${escHtml(lv.now.sub)}</div>` : ""}
+      </div>`;
+  }
+  if (lv.soon) html += `<div class="jp-soon" data-jp-soon role="alert">${iconSvg("alert", 16)} <span>${escHtml(lv.soon)}</span></div>`;
+  const rows = [...lv.metrics];
+  if (lv.vehicle) rows.push(lv.vehicle);
+  if (rows.length) {
+    html += `<dl class="jp-live" data-jp-live>${rows
+      .map((r) => `<div class="jp-live-row"><dt>${escHtml(r.key)}</dt><dd>${escHtml(r.value)}</dd></div>`)
+      .join("")}</dl>`;
+  }
+  if (lv.transfer) {
+    const tr = lv.transfer;
+    html += `<div class="jp-transfer jp-transfer--${escHtml(tr.tone)}" data-jp-transfer>
+        <div class="jp-transfer-head"><span class="jp-transfer-key">${escHtml(tr.key)}</span>${tr.line ? lineBadge({ code: tr.line, color: tr.color }) : ""}<span class="jp-transfer-stop">${escHtml(tr.stop)}</span></div>
+        ${tr.detail || tr.verdict ? `<div class="jp-transfer-detail">${escHtml(tr.detail)}${tr.detail && tr.verdict ? " · " : ""}${tr.verdict ? `<b>${escHtml(tr.verdict)}</b>` : ""}</div>` : ""}
+      </div>`;
+  }
+  return html;
+}
+
 export function renderJourneyPanelHTML(model) {
   const code = model.lang;
   const msg = (key, vars) => getJourneyMessage(key, vars, code);
@@ -707,6 +831,8 @@ export function renderJourneyPanelHTML(model) {
   } else {
     // Canlı ilerleme: koyu "şimdi" bloğu. Üstte küçük hat rozeti + bacak başlığı, en iri satır
     // iniş durağı, altında "2 durak sonra · 1.3 km" ve (gerçek veriden hesaplanabiliyorsa) ilerleme çubuğu.
+    if (model.liveView) bodyHTML += renderLiveHTML(model.liveView);
+
     if (model.progressView) {
       const pv = model.progressView;
       const estClass = pv.source === "estimated" ? " jp-progress--estimated" : "";
@@ -729,7 +855,7 @@ export function renderJourneyPanelHTML(model) {
             <span class="jp-metric"><span class="jp-metric-value" data-jp-remaining-distance>${escHtml(pv.remainingDistanceText)}</span></span>
           </p>
           ${pv.progressPct != null ? `<div class="jp-bar" aria-hidden="true"><i style="--jp-pct:${pv.progressPct}%"></i></div>` : ""}
-          ${pv.nextStopName || pv.confirmedStopText ? `<div class="jp-stops">
+          ${!model.liveView && (pv.nextStopName || pv.confirmedStopText) ? `<div class="jp-stops">
             ${pv.nextStopName ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("nextStopLabel"))}</span><span class="jp-stop-val" data-jp-next-stop>${escHtml(pv.nextStopName)}</span></div>` : ""}
             ${pv.confirmedStopText ? `<div class="jp-stop-line"><span class="jp-stop-key">${escHtml(msg("confirmedStopLabel"))}</span><span class="jp-stop-val" data-jp-confirmed-stop>${escHtml(pv.confirmedStopText)}</span></div>` : ""}
           </div>` : ""}
@@ -883,6 +1009,7 @@ function normalizeBridgeState(raw) {
     alarm: raw.alarm ?? null,
     lastAlarm: raw.lastAlarm ?? null,
     boardedLegs: Array.isArray(raw.boardedLegs) ? raw.boardedLegs.filter(Number.isInteger) : [],
+    position: raw.position && Number.isFinite(raw.position.lat) && Number.isFinite(raw.position.lon) ? raw.position : null,
   };
 }
 
@@ -916,7 +1043,9 @@ export function createJourneyPanel(options = {}) {
   let container = null;
   let route = options.route ?? null;
   let graph = options.graph ?? null;
-  let alertStops = options.alertStops === 2 ? 2 : 1;
+  // Varsayılan: inmeden 2 durak önce haber ver.
+  let alertStops = options.alertStops === 1 ? 1 : 2;
+  let activeLegs = null;
   let validation = convertRouteToJourneyLegs(route, { graph, alertStops });
 
   let bridgeState = { ...DEFAULT_IDLE_STATE };
@@ -980,8 +1109,18 @@ export function createJourneyPanel(options = {}) {
     }
   }
 
+  function liveInfo() {
+    if (bridgeState.status !== "active" || typeof options.liveInfo !== "function" || !activeLegMeta || !activeLegs) return null;
+    try {
+      return options.liveInfo({ state: bridgeState, legMeta: activeLegMeta, legs: activeLegs });
+    } catch {
+      return null;
+    }
+  }
+
   function buildModel() {
     return createJourneyPanelModel({
+      live: liveInfo(),
       state: bridgeState,
       validation,
       alertStops,
@@ -1029,6 +1168,23 @@ export function createJourneyPanel(options = {}) {
     }
     if (next.status === "idle" || next.status === "unsupported" || next.status === "cancelled" || next.status === "failed") {
       activeLegMeta = null;
+      activeLegs = null;
+    }
+    // Uygulama yeniden açıldı / sayfa değişti: etkin yolculuğun adımları kayıttan geri gelir.
+    if (next.status === "active" && (!activeLegMeta || !activeLegs) && typeof options.restoreActive === "function") {
+      const saved = options.restoreActive();
+      if (saved?.legMeta?.length) {
+        activeLegMeta ??= saved.legMeta;
+        activeLegs ??= saved.legs || null;
+      }
+    }
+    const terminal = ["cancelled", "completed", "failed", "idle"].includes(next.status);
+    if (terminal && next.reason !== "journey-already-active" && typeof options.onJourneyEnd === "function") {
+      try {
+        options.onJourneyEnd(next);
+      } catch {
+        // isolate observer errors
+      }
     }
     render();
   }
@@ -1113,6 +1269,7 @@ export function createJourneyPanel(options = {}) {
     localError = null;
     pendingAction = "starting";
     activeLegMeta = metaForSession;
+    activeLegs = legsToStart;
     render();
 
     try {
@@ -1124,6 +1281,14 @@ export function createJourneyPanel(options = {}) {
 
       pendingAction = null;
       const next = normalizeBridgeState(res);
+      // Başlayan yolculuk kaydedilir: sayfa/sekme değişse ya da uygulama kapansa da adımlar kalır.
+      if ((next.status === "active" || bridgeState.status === "active") && typeof options.onJourneyStart === "function") {
+        try {
+          options.onJourneyStart({ route, legMeta: metaForSession, legs: legsToStart });
+        } catch {
+          // isolate observer errors
+        }
+      }
 
       // If live onJourneyState events arrived while startJourney was settling, preserve newer active/terminal
       // live events instead of overwriting with the initial start snapshot, while never swallowing failures.
@@ -1251,6 +1416,18 @@ export function createJourneyPanel(options = {}) {
     render();
   }
 
+  /** Rotadan çıkıldı: takip biter, bulunulan yerden varışa yeni rota aranır. */
+  async function handleRerouteUserAction() {
+    const position = bridgeState.position;
+    if (!position || typeof options.onReroute !== "function") return;
+    await handleCancelUserAction(null);
+    try {
+      await options.onReroute(position);
+    } catch {
+      // isolate observer errors
+    }
+  }
+
   function onContainerClick(event) {
     if (destroyed) return;
     const target = event?.target;
@@ -1265,6 +1442,12 @@ export function createJourneyPanel(options = {}) {
     const boardBtn = target.closest("[data-jp-board]");
     if (boardBtn && isDescendant(boardBtn, container)) {
       void handleBoardUserAction(boardBtn);
+      return;
+    }
+
+    const rerouteBtn = target.closest("[data-jp-reroute]");
+    if (rerouteBtn && isDescendant(rerouteBtn, container)) {
+      void handleRerouteUserAction();
       return;
     }
 

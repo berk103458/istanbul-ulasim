@@ -12,6 +12,14 @@ final class JourneyTracker {
     private static final double MATCH_TOLERANCE_M = 15;
     private static final double ARRIVAL_RADIUS_M = 40;
     private static final double ALERT_DISTANCE_M = 300;
+    // Yürüyüş: sokak düz çizgiyi izlemez; varış durağa kuş uçuşu mesafeden anlaşılır.
+    private static final double WALK_CORRIDOR_M = 800;
+    private static final double WALK_ARRIVAL_M = 50;
+    private static final double WALK_ARRIVAL_ACCURACY_M = 75;
+    // Bir durağın bu kadar yakınındaysan "o duraktasın" sayılır (sıradaki durak bir sonraki olur).
+    private static final double AT_STOP_M = 35;
+    // İlk duraktan bu kadar ilerlemişsen araca binmişsin demektir ("Bindim"e basmasan da).
+    private static final double AUTO_BOARD_M = 150;
 
     private record Stop(double lat, double lon, JSONObject json) {
         Stop(JSONObject input) throws JSONException {
@@ -66,10 +74,26 @@ final class JourneyTracker {
             return distances[index] + (index == end ? 0 : (progress - index) * lengths[index]);
         }
 
+        double corridor() {
+            return kind.equals("walk") ? WALK_CORRIDOR_M : CORRIDOR_M;
+        }
+
+        /** Bulunulan ya da en son geçilen durağın sırası; durağa AT_STOP_M kadar yakınsa o durak. */
+        int stopAt(double progress) {
+            double d = distanceAt(progress);
+            int k = 0;
+            for (int i = 0; i <= end; i++) if (distances[i] <= d + AT_STOP_M) k = i;
+            return k;
+        }
+
+        boolean nearStop(double progress, int k) {
+            return Math.abs(distances[k] - distanceAt(progress)) <= AT_STOP_M;
+        }
+
         double match(double lat, double lon, double confirmed) {
             double[] gaps = new double[end];
             double[] fractions = new double[end];
-            double nearest = CORRIDOR_M;
+            double nearest = corridor();
             for (int i = 0; i < end; i++) {
                 Stop from = stops[i];
                 Stop to = stops[i + 1];
@@ -83,7 +107,7 @@ final class JourneyTracker {
                     from.lon + fraction * (to.lon - from.lon));
                 nearest = Math.min(nearest, gaps[i]);
             }
-            double limit = Math.min(CORRIDOR_M, nearest + MATCH_TOLERANCE_M);
+            double limit = Math.min(corridor(), nearest + MATCH_TOLERANCE_M);
             double bestChange = Double.POSITIVE_INFINITY;
             double best = Double.NaN;
             double confirmedDistance = distanceAt(confirmed);
@@ -125,6 +149,11 @@ final class JourneyTracker {
     // "Bindim" sonrası henüz GPS eşleşmesi yok: ilerleme tarifeden tahmin edilir.
     private boolean fromBoard;
     private long boardedAt = -1;
+    private double lastLat = Double.NaN;
+    private double lastLon = Double.NaN;
+    private double lastAccuracy = Double.NaN;
+    private double lastSpeedKmh = Double.NaN;
+    private long lastFixAt = -1;
 
     JourneyTracker(JSONArray input, Object alertStops) throws JSONException {
         double count = number(alertStops);
@@ -140,12 +169,35 @@ final class JourneyTracker {
     }
 
     JSONObject position(double lat, double lon, long timestamp, double accuracy, long now) throws JSONException {
+        return position(lat, lon, timestamp, accuracy, Double.NaN, now);
+    }
+
+    JSONObject position(double lat, double lon, long timestamp, double accuracy, double speedKmh, long now)
+        throws JSONException {
         if (!validCoordinates(lat, lon) || timestamp <= lastTimestamp || timestamp < startedAt ||
             timestamp > now || now - timestamp > MAX_FIX_AGE_MS || !Double.isFinite(accuracy) ||
             accuracy < 0 || accuracy > MAX_ACCURACY_M) return tick(now);
         lastTimestamp = timestamp;
         fixTimestamp = timestamp;
+        lastLat = lat;
+        lastLon = lon;
+        lastAccuracy = accuracy;
+        lastSpeedKmh = speedKmh;
+        lastFixAt = timestamp;
         Leg leg = legs[legIndex];
+        // Yürürken (Bindim'e basmadan) sonraki hatta binmişsen takip o hatta geçer.
+        if (leg.kind.equals("walk") && legIndex + 1 < legs.length && legs[legIndex + 1].kind.equals("transit")) {
+            Leg next = legs[legIndex + 1];
+            double onNext = next.match(lat, lon, 0);
+            if (!Double.isNaN(onNext) && next.distanceAt(onNext) >= AUTO_BOARD_M) {
+                legIndex++;
+                leg = next;
+                confirmed = onNext;
+                alerted = false;
+                fromBoard = false;
+                boarded.add(legIndex);
+            }
+        }
         double matched = leg.match(lat, lon, Double.isNaN(confirmed) ? 0 : confirmed);
         onRoute = !Double.isNaN(matched);
         if (!onRoute) {
@@ -158,11 +210,17 @@ final class JourneyTracker {
         }
         fromBoard = false;
         confirmed = Double.isNaN(confirmed) ? matched : Math.max(confirmed, matched);
+        if (leg.kind.equals("transit") && leg.distanceAt(confirmed) >= AUTO_BOARD_M) boarded.add(legIndex);
         Stop destination = leg.stops[leg.end];
-        double arrivalDistance = Math.min(ARRIVAL_RADIUS_M, leg.lengths[leg.end - 1] / 2);
-        if (leg.distances[leg.end] - leg.distanceAt(matched) > arrivalDistance ||
-            distance(lat, lon, destination.lat, destination.lon) > ARRIVAL_RADIUS_M ||
-            accuracy > ARRIVAL_RADIUS_M) return tick(now);
+        double toDestination = distance(lat, lon, destination.lat, destination.lon);
+        if (leg.kind.equals("walk")) {
+            // Yürüyüşte yol düz çizgi değildir: durağa yaklaştıysan vardın.
+            if (toDestination > WALK_ARRIVAL_M || accuracy > WALK_ARRIVAL_ACCURACY_M) return tick(now);
+        } else {
+            double arrivalDistance = Math.min(ARRIVAL_RADIUS_M, leg.lengths[leg.end - 1] / 2);
+            if (leg.distances[leg.end] - leg.distanceAt(matched) > arrivalDistance ||
+                toDestination > ARRIVAL_RADIUS_M || accuracy > ARRIVAL_RADIUS_M) return tick(now);
+        }
 
         confirmed = leg.end;
         Object alarm = tick(now).get("alarm");
@@ -251,10 +309,20 @@ final class JourneyTracker {
             .put("confirmedStopIndex", Double.isNaN(confirmed) ? JSONObject.NULL : (int) confirmed)
             .put("nextStop", JSONObject.NULL).put("remainingStops", JSONObject.NULL).put("remainingMeters", JSONObject.NULL);
         if (!Double.isNaN(progress)) {
-            int index = (int) progress;
-            if (index < leg.end) detail.put("nextStop", leg.stops[index + 1].json);
-            detail.put("remainingStops", leg.end - index)
-                .put("remainingMeters", leg.distances[leg.end] - leg.distanceAt(progress));
+            int k = leg.stopAt(progress);
+            boolean at = leg.nearStop(progress, k);
+            detail.put("atStop", at ? new JSONObject(leg.stops[k].json.toString()).put("index", k) : JSONObject.NULL);
+            if (k < leg.end) detail.put("nextStop", leg.stops[k + 1].json);
+            detail.put("remainingStops", leg.end - k)
+                .put("remainingMeters", Math.max(0, leg.distances[leg.end] - leg.distanceAt(progress)))
+                .put("progressValue", progress)
+                .put("stopIndex", k);
+        }
+        if (lastFixAt >= 0) {
+            JSONObject pos = new JSONObject().put("lat", lastLat).put("lon", lastLon).put("ageMs", Math.max(0, now - lastFixAt));
+            if (Double.isFinite(lastAccuracy)) pos.put("accuracy", lastAccuracy);
+            if (Double.isFinite(lastSpeedKmh)) pos.put("speedKmh", lastSpeedKmh);
+            state.put("position", pos);
         }
         return state.put("progress", detail);
     }
