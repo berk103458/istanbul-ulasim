@@ -1253,6 +1253,9 @@ export function createJourneyPanel(options = {}) {
       return;
     }
 
+    // Rota bayatsa (saatler eski) başlatılmaz; çağıran şimdiye göre yeniden hesaplar.
+    if (typeof options.beforeStart === "function" && options.beforeStart() === false) return;
+
     validation = convertRouteToJourneyLegs(route, { graph, alertStops });
     if (!validation.ok) {
       localError = validation.reason;

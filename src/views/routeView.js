@@ -24,6 +24,7 @@ import { createRouteNetwork } from "./route/network.js";
 import { createRouteRefiner } from "./route/refine.js";
 import { createRouteResults } from "./route/results.js";
 import { createRouteSearch } from "./route/search.js";
+import { sonucBayatMi } from "./route/staleness.js";
 
 export {
   FARE_CARD_TYPES,
@@ -36,6 +37,28 @@ export {
 export { yerAdi } from "./route/shared.js";
 
 export function createRouteView(S, mc, callbacks) {
+  /**
+   * Sonuçlar bayatsa (dünkü/saatler önceki arama) şimdiye göre yeniden hesaplanır; rota detayı
+   * açıksa listeye dönülür. Süren yolculuk asla değiştirilmez. Yenileme başladıysa true.
+   */
+  function bayatsaYenile() {
+    if (!sonucBayatMi(S.rota) || aktifYolculuk()) return false;
+    const page = callbacks.sayfa();
+    if (page.tur !== "rota" && page.tur !== "rdetay") return false;
+    if (page.tur === "rdetay") {
+      if (page.aktifYolculuk) return false;
+      callbacks.geri();
+    }
+    S.rota.hesaplandi = null;
+    void rotaBul();
+    return true;
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) bayatsaYenile();
+    });
+  }
+
   bindKeyboardActivators();
   let journeyPanel;
   let journeyHost;
@@ -220,6 +243,7 @@ export function createRouteView(S, mc, callbacks) {
               },
             }),
           restoreActive: () => aktifYolculuk(),
+          beforeStart: () => !bayatsaYenile(),
           onJourneyStart({ route, legMeta, legs }) {
             iz = [];
             aktifYolculukKaydet({ route, legMeta, legs });
@@ -250,7 +274,7 @@ export function createRouteView(S, mc, callbacks) {
   // data-rota yalnız seçenek satırlarında kalsın diye düğme kendi kancasını taşır.
   panel?.addEventListener?.("click", (event) => {
     const start = event.target?.closest?.("[data-rota-basla]");
-    if (start) callbacks.git?.({ tur: "rdetay", i: Number(start.dataset.rotaBasla) || 0 });
+    if (start && !bayatsaYenile()) callbacks.git?.({ tur: "rdetay", i: Number(start.dataset.rotaBasla) || 0 });
   });
 
   // Modüller bağımlılıklarını açıkça alır. rotaBul ↔ form/ağ hazırlığı döngüseldir; bu yüzden
@@ -273,6 +297,7 @@ export function createRouteView(S, mc, callbacks) {
 
   async function render(p, ilk) {
     const R = S.rota;
+    if (ilk && sonucBayatMi(R)) setTimeout(bayatsaYenile, 0);
     if (ilk) {
       mc.aktifHatlarAyarla([]);
       if (!R.nereden) R.nereden = { benim: true, ad: t("route.myLocation") };
