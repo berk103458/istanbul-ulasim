@@ -961,6 +961,9 @@ export const Plan = (() => {
         b.durakAdlari = p.d.slice(b.i, b.j + 1).map((k) => ag.duraklar[k].ad);
         b.durakSayisi = b.j - b.i;
         b.durakKodlari = p.iett ? p.d.slice(b.i, b.j + 1).map((k) => ag.duraklar[k].kod) : null;
+        // Biniş durağının seferin ilk durağına göre dakikası: canlı inceltme ana iş parçacığında
+        // (grafik çalışanda, S.ag yokken) tarifeli kalkışı bununla bulur.
+        b.desenOfset = p.t[b.i];
       } else if (b.sefer != null && ag) {
         const s = ag.seferler[b.sefer];
         b.yol = s.d.slice(b.i, b.j + 1).map((k) => [ag.duraklar[k].lat, ag.duraklar[k].lon]);
