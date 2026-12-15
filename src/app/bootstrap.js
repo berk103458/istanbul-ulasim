@@ -21,7 +21,6 @@ import { createNavigation } from "./navigation.js";
 import { createLineFocusUi } from "./lineFocus.js";
 import { ensureToastContainer } from "./notifications.js";
 import { baslikHTML, createPanelView, onYukle } from "./panelView.js";
-import { parseDeepLink } from "./deepLink.js";
 import { bindPlatformEvents } from "./platformEvents.js";
 import { createPwaInstall, syncThemeMeta } from "./pwa.js";
 import { createSettings } from "./settings.js";
@@ -172,8 +171,6 @@ export async function bootstrap() {
   void pilotLayers.restore();
   liveUpdates.connectStream();
   ciz(true);
-  const deepLink = parseDeepLink(window.location.search);
-  if (deepLink) navigation.git(deepLink);
   // Hava teması en son ve ayrı parça olarak: veri gelmezse uygulama normal temada kalır.
   void import("./weatherTheme.js").then(({ createWeatherTheme }) => {
     weather = createWeatherTheme({

@@ -52,11 +52,6 @@ jobs:
           VITE_GOOGLE_MAPS_TILES_KEY: ${{ secrets.VITE_GOOGLE_MAPS_TILES_KEY }}
         run: npm test
 
-      # Hat, durak ve sefer saati sayfaları ile sitemap.xml yalnız web yayınına eklenir
-      # (Android/iOS paketine girmez).
-      - name: Statik hat sayfaları ve sitemap
-        run: npm run build:seo
-
       - name: Secret kontrolü
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -7,8 +7,4 @@ Uygulama tek sayfalık, harita tabanlı ve JavaScript gerektirir; hat, durak ve 
 ## Sayfalar
 
 - [Uygulama](https://istanbululasim.org/): Yakındaki duraklar, canlı otobüsler, hatlar, raylı sistem, vapur, rota ve kesintiler
-- [İETT otobüs hatları](https://istanbululasim.org/otobus/): Her otobüs ve metrobüs hattının durak sırası ve sefer saatleri (ör. /otobus/500t/)
-- [Metro, tramvay ve Marmaray](https://istanbululasim.org/metro/): Raylı sistem hatlarının istasyonları, aktarmaları, ilk ve son sefer saatleri
-- [Vapur saatleri](https://istanbululasim.org/vapur/): Şehir Hatları vapur tarifeleri
-- [Ücretler](https://istanbululasim.org/ucretler/): İstanbulkart, aktarma, metrobüs, vapur ve abonman ücretleri
 - [Hakkında ve veri kaynakları](https://istanbululasim.org/hakkinda/): Özellikler, veri kaynakları, sınırlar ve gizlilik
