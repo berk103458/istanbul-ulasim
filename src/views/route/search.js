@@ -17,11 +17,25 @@ import { withinBudget } from "../../core/budget.js";
 export const TRANSITOUS_BUTCE_MS = 5000;
 export const TRANSITOUS_TEK_KAYNAK_MS = 15000;
 export const CANLI_INCELTME_BUTCE_MS = 6000;
+export const TARIFE_BUTCE_MS = 5000;
 
 const accessibilityRank = { verified: 0, unknown: 1, blocked: 2 };
 
 export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccessibilityPreferred }) {
   const { AG, SEFER, PLAN_ZAMAN, gunTipiPlan, agKur, agHazirla, seferHazirla, seferBekleme } = network;
+
+  /** Yüklü İETT tarifeleri (bugünün gün tipi), çalışana gönderilebilir düz nesne olarak. */
+  function seferTablosu() {
+    const on = gunTipiPlan() + "|";
+    const o = {};
+    for (const [k, v] of SEFER) if (k.startsWith(on) && v) o[k.slice(on.length)] = v;
+    return o;
+  }
+  /** Rotalardaki, tarifesi henüz yüklenmemiş İETT hatları. */
+  function yeniTarifeHatlari(rotalar) {
+    const on = gunTipiPlan() + "|";
+    return [...new Set(rotalar.flatMap((r) => r.bacaklar.filter((x) => x.iett).map((x) => x.hat)))].filter((h) => !SEFER.has(on + h));
+  }
   const { rotaInceltme, trDonustur } = refiner;
 
   let rotaNo = 0;
@@ -109,14 +123,25 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       let sonuc = [];
       let etiketler = null;
       if (typeof RouteEngine?.compute === "function") {
-        try {
-          const workerRes = await RouteEngine.compute(a, b, t0, options, 7);
-          if (workerRes && Array.isArray(workerRes.sonuc)) {
-            sonuc = workerRes.sonuc;
-            etiketler = workerRes.etiketler || null;
+        // Seyrek hatlar (günde birkaç sefer) aralık varsayımıyla kısa görünür: adaylardaki İETT
+        // hatlarının tarifesi yüklenip arama tarifeli beklemeyle yinelenir.
+        for (let tur = 0; tur < 3; tur++) {
+          try {
+            const workerRes = await RouteEngine.compute(a, b, t0, { ...options, seferler: seferTablosu() }, 7);
+            if (workerRes && Array.isArray(workerRes.sonuc)) {
+              sonuc = workerRes.sonuc;
+              etiketler = workerRes.etiketler || null;
+            }
+          } catch {
+            sonuc = [];
           }
-        } catch {
-          sonuc = [];
+          const yeni = yeniTarifeHatlari(sonuc);
+          if (!yeni.length) break;
+          R.durum = t("route.checkingTimetables", { lines: yeni.join(", ") });
+          if (!sessiz) callbacks.ciz();
+          await withinBudget(Promise.all(yeni.map(seferHazirla)), TARIFE_BUTCE_MS, undefined);
+          if (no !== rotaNo) return;
+          if (!yeni.some((h) => SEFER.has(gunTipiPlan() + "|" + h))) break;
         }
       }
 
@@ -125,9 +150,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
           const localOptions = { ...options, bekleme: seferBekleme };
           ({ sonuc, etiketler } = Plan.alternatifler(ag, a, b, t0, localOptions, 7));
           sonuc = Plan.direkler(ag, a, b, t0, localOptions).concat(sonuc);
-          const yeni = [...new Set(sonuc.flatMap((r) => r.bacaklar.filter((x) => x.iett).map((x) => x.hat)))].filter(
-            (h) => !SEFER.has(gunTipiPlan() + "|" + h)
-          );
+          const yeni = yeniTarifeHatlari(sonuc);
           if (!yeni.length) break;
           R.durum = t("route.checkingTimetables", { lines: yeni.join(", ") });
           if (!sessiz) callbacks.ciz();

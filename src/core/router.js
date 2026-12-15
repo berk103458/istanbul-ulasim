@@ -103,8 +103,27 @@ export const Plan = (() => {
     return [ia, b <= ia ? b + 1440 : b];
   }
 
+  /**
+   * İETT tarifesinden bekleme: seferler[hat][yon] hattın ilk durağından kalkış dakikalarıdır.
+   * Tarifesi yüklenmemiş hat için undefined (aralık varsayımı), o yönde sefer yoksa null.
+   */
+  function tarifeBekleme(seferler, p, i, t) {
+    if (!seferler || !p.iett) return undefined;
+    const o = seferler[p.hat];
+    if (o === undefined) return undefined;
+    const l = o?.[p.yon];
+    if (!l?.length) return o ? null : undefined;
+    let en = null;
+    for (const k of l) {
+      let v = k + p.t[i];
+      if (v < t - 720) v += 1440;
+      if (v >= t && (en == null || v < en)) en = v;
+    }
+    return en == null ? null : en - t;
+  }
+
   function bekleHesap(p, i, t, opt) {
-    const ozel = opt && opt.bekleme ? opt.bekleme(p, i, t) : undefined;
+    const ozel = opt && opt.bekleme ? opt.bekleme(p, i, t) : tarifeBekleme(opt?.seferler, p, i, t);
     if (ozel !== undefined) return ozel;
     const ort = p.aralik / 2;
     if (!p.saatler) {
@@ -1186,6 +1205,7 @@ export const Plan = (() => {
     bas,
     otobusHiz,
     otobusAralik,
+    tarifeBekleme,
     ucretHesapla,
     puanla,
     buildStopLinesIndex,

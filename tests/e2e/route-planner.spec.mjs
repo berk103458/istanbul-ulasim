@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 // Route planner on the production build with a mocked network (port of
 // tests/browser/route-planner.mjs): accessibility preference, fares, schedule labels, route
 // detail and Park & Ride. English runs with a delayed worker answer, Turkish with the route
@@ -190,7 +191,11 @@ for (const lang of ["en", "tr"]) {
     await expect(page.locator(".route-accessibility-summary")).toHaveCount(0);
     if (lang === "en") {
       const requests = await page.evaluate(() => window.searches);
-      expect(requests.slice(-2)).toEqual([{ accessible: true }, {}]);
+      // Tarife tablosu (seferler) her aramaya eklenir; tarife yüklenince aynı arama bir tur yinelenebilir.
+      const prefs = requests
+        .map(({ seferler, ...o }) => (assert.equal(typeof seferler, "object"), JSON.stringify(o)))
+        .filter((o, i, l) => i === 0 || o !== l[i - 1]);
+      expect(prefs.slice(-2).map((o) => JSON.parse(o))).toEqual([{ accessible: true }, {}]);
     }
     await back.click();
 
