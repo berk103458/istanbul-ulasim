@@ -399,3 +399,91 @@
   }
 }
 }
+
+/* Şu an: bulunduğun / sıradaki durak iri yazılır. */
+.jp-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px var(--sp-4);
+  border-radius: 12px;
+  background: var(--vurgu-yumusak);
+  border: 1px solid var(--cizgi);
+}
+.jp-now-pre {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--vurgu);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.jp-now-title {
+  font-size: 1.6rem;
+  line-height: 1.15;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.jp-now-sub {
+  font-size: var(--fs-md, 1rem);
+  font-weight: 600;
+  color: var(--soluk);
+}
+.jp-now--alight {
+  background: var(--vurgu);
+  border-color: var(--vurgu);
+  color: var(--vurgu-yazi);
+}
+.jp-now--alight .jp-now-pre,
+.jp-now--alight .jp-now-sub { color: inherit; }
+
+.jp-soon {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 10px var(--sp-3);
+  border-radius: 10px;
+  font-weight: 700;
+  background: var(--uyari-yumusak, var(--vurgu-yumusak));
+  color: var(--uyari, var(--vurgu));
+}
+
+.jp-live {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+}
+.jp-live-row {
+  padding: 8px var(--sp-3);
+  border-radius: 10px;
+  border: 1px solid var(--cizgi);
+}
+.jp-live-row dt {
+  font-size: var(--fs-xs, 0.75rem);
+  color: var(--soluk);
+}
+.jp-live-row dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.jp-transfer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px var(--sp-3);
+  border-radius: 10px;
+  border: 1px solid var(--cizgi);
+}
+.jp-transfer-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  font-weight: 600;
+}
+.jp-transfer-key { color: var(--soluk); font-size: var(--fs-sm); }
+.jp-transfer-detail { font-size: var(--fs-sm); }
+.jp-transfer--good .jp-transfer-detail b { color: var(--iyi); }
+.jp-transfer--warn .jp-transfer-detail b { color: var(--uyari, var(--hata)); }

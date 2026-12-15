@@ -1275,13 +1275,14 @@ describe("createJourneyPanel — TR/EN i18n, keyboard access & standalone styles
 
     const segments = group.querySelectorAll("[data-jp-alert-stops]");
     assert.deepEqual(segments.map((el) => el.tagName), ["BUTTON", "BUTTON"]);
-    assert.deepEqual(segments.map((el) => el.getAttribute("aria-pressed")), ["true", "false"]);
+    // Varsayılan: 2 durak önce.
+    assert.deepEqual(segments.map((el) => el.getAttribute("aria-pressed")), ["false", "true"]);
     assert.ok(segments.every((el) => el.getAttribute("type") === "button" && el.classList.contains("cip")));
 
-    segments[1].click();
+    segments[0].click();
     const after = env.container.querySelectorAll("[data-jp-alert-stops]");
-    assert.deepEqual(after.map((el) => el.getAttribute("aria-pressed")), ["false", "true"]);
-    assert.equal(panel.getState().alertStops, 2);
+    assert.deepEqual(after.map((el) => el.getAttribute("aria-pressed")), ["true", "false"]);
+    assert.equal(panel.getState().alertStops, 1);
 
     // Açıklama metni yok; yalnız seçim düğmeleri.
     assert.equal(env.container.querySelector("[data-jp-alert-help]"), null);
@@ -1428,4 +1429,41 @@ test("Bindim düğmesi köprüdeki boardJourneyLeg'i çağırır ve binilen hatt
   assert.ok(env.container.querySelector(`[data-jp-step="${legIndex}"]`), "adım satırı");
   assert.equal(env.container.querySelector(`[data-jp-board="${legIndex}"]`), null, "binilen hattın düğmesi kalktı");
   panel.destroy();
+});
+
+
+test("Canlı bilgi: durakta iri durak adı, sıradaki durak, iniş/varış, araç ve aktarma gösterilir", async () => {
+  const { buildLiveView } = await import("../../src/ui/journeyPanel.js");
+  const lv = buildLiveView({
+    burada: { tip: "at", stop: "Kadıköy", next: "Söğütlüçeşme" },
+    inis: { dk: 12, saat: new Date(2026, 0, 1, 14, 32).getTime() },
+    varis: { dk: 30, saat: new Date(2026, 0, 1, 14, 50).getTime() },
+    arac: { kapino: "A-101", plaka: "34 AB 123", hiz: 24 },
+    aktarma: { line: "500T", stop: "Zincirlikuyu", yurumeDk: 3, otobusDk: 18, durum: "yetisir", mode: "otobus" },
+    yaklasiyor: 2,
+  }, "tr");
+  assert.equal(lv.now.title, "Kadıköy");
+  assert.equal(lv.now.sub, "Sıradaki durak: Söğütlüçeşme");
+  assert.deepEqual(lv.metrics.map((x) => x.value), ["~12 dk · 14:32", "~30 dk · 14:50"]);
+  assert.equal(lv.vehicle.value, "A-101 · 34 AB 123 · 24 km/sa");
+  assert.equal(lv.transfer.detail, "3 dk yürüyüş · araç ~18 dk sonra");
+  assert.equal(lv.transfer.verdict, "Yetişirsin");
+  assert.equal(lv.soon, "2 durak sonra ineceksin");
+
+  const off = buildLiveView({ burada: { tip: "next", stop: "X" }, disarida: { hedef: "Zincirlikuyu", aktarma: true, metre: 450, dk: 6 } }, "tr");
+  assert.match(off.off.text, /Zincirlikuyu: 450 m · ~6 dk yürüyüş/);
+});
+
+test("Rotadan çıkınca yalnız yürüme kartı ve varış kalır", async () => {
+  const { buildLiveView } = await import("../../src/ui/journeyPanel.js");
+  const lv = buildLiveView({
+    burada: { tip: "next", stop: "X" },
+    inis: { dk: 7, saat: 0 },
+    varis: { dk: 21, saat: 0 },
+    disarida: { hedef: "Zincirlikuyu", aktarma: false, metre: 300, dk: 4 },
+  }, "tr");
+  assert.equal(lv.now, null);
+  assert.equal(lv.metrics.length, 1);
+  assert.equal(lv.metrics[0].key, "Varış");
+  assert.match(lv.off.text, /^Varış Zincirlikuyu: 300 m/);
 });

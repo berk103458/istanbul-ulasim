@@ -251,5 +251,5 @@ export function createRouteRefiner({ S, mc, network }) {
     return r;
   }
 
-  return { rotaInceltme, trDonustur };
+  return { rotaInceltme, trDonustur, otobusGelis };
 }

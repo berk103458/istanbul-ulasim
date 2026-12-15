@@ -9,6 +9,11 @@ import { API } from "../core/api.js";
 import { Bridge } from "../core/bridge.js";
 import { getLang, t } from "../i18n/index.js";
 import { createJourneyPanel } from "../ui/journeyPanel.js";
+import { aktifYolculuk, aktifYolculukKaydet, aktifYolculukSil } from "../core/activeJourney.js";
+import { Core } from "../core/geo.js";
+import { yolculukCanli } from "../engines/journeyLive.js";
+import { TrafficEngine } from "../engines/trafficEngine.js";
+import { mapGraphics } from "../map/transitMap.js";
 import { createParkRidePanel, tParkRide } from "../ui/parkRidePanel.js";
 import { esc } from "../ui/html.js";
 import { bindKeyboardActivators } from "./a11y.js";
@@ -102,6 +107,86 @@ export function createRouteView(S, mc, callbacks) {
     if (parkRideOpen) updateDisclosure();
   }
 
+  // ── Canlı Yolculuk: anlık bilgi (araç, süreler, aktarma), konum çizimi, kalıcılık ──
+  const gelisOnbellek = new Map();
+  const gunDk = (ms) => {
+    const d = new Date(ms);
+    return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+  };
+  /** Hattın bu durağa sıradaki aracı (canlı ya da tarife); ilk istekte undefined döner, gelince panel yenilenir. */
+  function siradakiArac(meta, enErkenMs = Date.now()) {
+    if (!meta?.iett || !meta.line || !meta.yon || !meta.durakKod) return null;
+    const enErken = gunDk(enErkenMs);
+    const key = `${meta.line}|${meta.yon}|${meta.durakKod}|${Math.floor(enErken / 2)}`;
+    let e = gelisOnbellek.get(key);
+    if (!e || (!e.pending && Date.now() - e.at > 30_000)) {
+      e = { at: Date.now(), value: e?.value, pending: true };
+      gelisOnbellek.set(key, e);
+      if (gelisOnbellek.size > 40) gelisOnbellek.delete(gelisOnbellek.keys().next().value);
+      const desen = S.ag?.desenler?.[meta.desen];
+      const ofset = desen?.t?.[meta.desenI];
+      const entry = e;
+      refiner
+        .otobusGelis(meta.line, meta.yon, meta.durakKod, enErken, Number.isFinite(ofset) ? ofset : 0, gunDk(Date.now()))
+        .then((v) => {
+          // Desen ofseti bilinmiyorsa tarife saati hattın ilk durağınındır: yalnız canlı sonuç alınır.
+          entry.value = v && (Number.isFinite(ofset) || v.kaynak === "canlı") ? v : planli(meta, enErken);
+        })
+        .catch(() => {
+          entry.value ??= planli(meta, enErken);
+        })
+        .finally(() => {
+          entry.pending = false;
+          entry.at = Date.now();
+          journeyPanel?.render();
+        });
+    }
+    return e.value;
+  }
+  /** Canlı araç yoksa rotanın bu durak için planladığı kalkış (hâlâ ilerideyse). */
+  function planli(meta, enErken) {
+    return Number.isFinite(meta.kalkisDk) && meta.kalkisDk >= enErken - 1 ? { dk: meta.kalkisDk, kaynak: "plan" } : null;
+  }
+  function binilenArac(hat, konum) {
+    let best = null;
+    let bestM = 120;
+    for (const [key, a] of S.arac || []) {
+      if (!key.startsWith(hat + "/") || !a?.gor) continue;
+      const m = Core.mesafe(konum, a.gor);
+      if (m < bestM) {
+        best = { kapino: a.b?.kapino || key.slice(hat.length + 1), plaka: a.b?.plaka || a.b?.plate || "", hiz: a.hiz };
+        bestM = m;
+      }
+    }
+    return best;
+  }
+  let iz = [];
+  let izCizgi = null;
+  function konumCiz(state) {
+    const pos = state?.status === "active" ? state.position : null;
+    if (!pos) return;
+    S.ben = { lat: pos.lat, lon: pos.lon, acc: pos.accuracy || 20 };
+    mc.benCiz?.();
+    const son = iz[iz.length - 1];
+    if (!son || Core.mesafe({ lat: son[0], lon: son[1] }, pos) > 6) iz.push([pos.lat, pos.lon]);
+    if (iz.length > 2000) iz = iz.slice(-2000);
+    if (iz.length < 2 || callbacks.sayfa().tur !== "rdetay" || !mc.katman) return;
+    if (!izCizgi || !mc.katman.items?.has(izCizgi)) {
+      izCizgi = mapGraphics.polyline(iz, { color: "#1a73e8", weight: 5, opacity: 0.85, lineCap: "round", interactive: false }).addTo(mc.katman);
+    } else {
+      izCizgi.setLatLng(iz);
+    }
+  }
+  // Yolculuk sürerken canlı bilgiler (araç, süreler, sıradaki otobüs) 15 sn'de bir tazelenir.
+  let yenileTimer = null;
+  function yenilemeAyarla(aktif) {
+    if (aktif && !yenileTimer) yenileTimer = setInterval(() => journeyPanel?.render(), 15_000);
+    else if (!aktif && yenileTimer) {
+      clearInterval(yenileTimer);
+      yenileTimer = null;
+    }
+  }
+
   // The app replaces #icerik's direct children on redraw. Keep the journey
   // controller and its native subscription when moving between route pages.
   const panel = document.querySelector("#icerik");
@@ -120,6 +205,34 @@ export function createRouteView(S, mc, callbacks) {
             if (journeyHost?.dataset.routeJourney === "planner") {
               journeyHost.hidden = state.status !== "active" && !model.isStarting && !model.isCancelling;
             }
+            konumCiz(state);
+            yenilemeAyarla(state.status === "active");
+          },
+          liveInfo: ({ state, legMeta, legs }) =>
+            yolculukCanli({
+              state,
+              legMeta,
+              legs,
+              deps: {
+                aracBul: binilenArac,
+                gelis: siradakiArac,
+                koridorKmSa: (a, b) => TrafficEngine.getCorridorSpeed(a, b)?.speedKmH ?? null,
+              },
+            }),
+          restoreActive: () => aktifYolculuk(),
+          onJourneyStart({ route, legMeta, legs }) {
+            iz = [];
+            aktifYolculukKaydet({ route, legMeta, legs });
+          },
+          onJourneyEnd() {
+            iz = [];
+            aktifYolculukSil();
+          },
+          async onReroute(pos) {
+            S.ben = { lat: pos.lat, lon: pos.lon, acc: pos.accuracy || 20 };
+            S.rota.nereden = { benim: true, ad: t("route.myLocation") };
+            if (callbacks.sayfa().tur === "rdetay") callbacks.geri();
+            await rotaBul();
           },
         });
       }

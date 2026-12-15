@@ -215,7 +215,11 @@ public class JourneyService extends Service implements LocationListener {
             wakeIntent = PendingIntent.getBroadcast(this, id, new Intent(ACTION_TICK).setPackage(getPackageName()),
                 PendingIntent.FLAG_IMMUTABLE);
             session.tracker.start(SystemClock.elapsedRealtime());
-            locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000, 0, this, Looper.getMainLooper());
+            locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000, 0, this, Looper.getMainLooper());
+            // Otobüs içinde GPS zayıflayabilir: ağ konumu da beslenir (doğruluk süzgeci yine geçerli).
+            if (locations.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3_000, 0, this, Looper.getMainLooper());
+            }
             listening = true;
             JSONObject initial = decorate(session.tracker.snapshot(SystemClock.elapsedRealtime()));
             publish(initial);
@@ -252,7 +256,8 @@ public class JourneyService extends Service implements LocationListener {
             JSONObject state = location == null ? tracker.tick(now)
                 : tracker.position(location.getLatitude(), location.getLongitude(),
                     location.getElapsedRealtimeNanos() / 1_000_000,
-                    location.hasAccuracy() ? location.getAccuracy() : Double.NaN, now);
+                    location.hasAccuracy() ? location.getAccuracy() : Double.NaN,
+                    location.hasSpeed() ? location.getSpeed() * 3.6 : Double.NaN, now);
             JSONObject alarm = state.optJSONObject("alarm");
             if (alarm != null) {
                 JourneyNotifications.postAlarm(this, alarm);
