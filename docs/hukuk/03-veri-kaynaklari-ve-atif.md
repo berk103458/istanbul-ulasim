@@ -25,6 +25,9 @@ Kaynak: https://data.ibb.gov.tr · Lisans: İstanbul Büyükşehir Belediyesi A�
 ### Arama ve rota
 **Transitous** topluluk servisi (MOTIS). Kullanılan veri kaynakları ve lisansları: https://transitous.org/sources/ · © OpenStreetMap katkıcıları (ODbL), https://www.openstreetmap.org/copyright
 
+### İstasyon giriş ve çıkış kapıları
+Rota adımlarındaki “Giriş 2'den gir / Giriş 3'ten çık” önerileri OpenStreetMap verisinden üretilir: © OpenStreetMap katkıcıları, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright. Kapılar istasyonlarla eşleştirilip sadeleştirilmiştir; bu türetilmiş veritabanı da ODbL altındadır ve https://istanbululasim.org/data/istasyon-girisleri.json adresinden indirilebilir. Haritada olmayan ya da numarası girilmemiş kapılar için öneri gösterilmez; istasyondaki yönlendirme esas alınmalıdır.
+
 ### Harita
 [OpenFreeMap](https://openfreemap.org) [© OpenMapTiles](https://www.openmaptiles.org/) Data from [OpenStreetMap](https://www.openstreetmap.org/copyright)
 Harita verisi Open Database License (ODbL) altındadır.
@@ -70,6 +73,8 @@ Bir atıfta eksik ya da hata görürseniz: info@bemustudio.com
 **Other sources:** live bus positions, timetables and notices: İETT · metro, tram, funicular, cable car: Metro İstanbul A.Ş. · ferries: Şehir Hatları A.Ş. · parking: İSPARK A.Ş. · traffic: İBB Transportation Management Centre (TKM) · Marmaray: TCDD Taşımacılık A.Ş.
 
 **Search and routing:** Transitous (MOTIS). Sources and licences: https://transitous.org/sources/ · © OpenStreetMap contributors (ODbL)
+
+**Station entrances and exits:** the “Enter via Entrance 2 / Exit via Entrance 3” hints in route steps come from OpenStreetMap: © OpenStreetMap contributors, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright. The derived entrance database is also available under the ODbL at https://istanbululasim.org/data/istasyon-girisleri.json. No hint is shown where an entrance is unmapped or unnumbered; on-site signage prevails.
 
 **Map:** [OpenFreeMap](https://openfreemap.org) [© OpenMapTiles](https://www.openmaptiles.org/) Data from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL)
 

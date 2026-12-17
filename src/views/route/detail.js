@@ -11,12 +11,29 @@ import { esc } from "../../ui/html.js";
 import { bas, metre, saat } from "../../ui/format.js";
 import { safeColor } from "../a11y.js";
 import { legLatLngs } from "../../core/routeShapes.js";
+import { ayrilmaEki, girisVerisiYukle, rotaKapilari } from "../../core/stationEntrances.js";
 import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
 import { accessibilityHTML, yolculukDk, bacakDuraklari, bacakRozet, durakAdiHTML, fIkon, hatSayfasiVar, kaynakHTML, yerAdi, zincirHTML } from "./shared.js";
 
 /** Çeviri metnini kaçışlar; {ad} yer tutucusunun yerine hazır HTML (ör. durak düğmesi) koyar. */
 function icindeHTML(key, ad, parcaHTML) {
   return t(key).split(`{${ad}}`).map(esc).join(parcaHTML);
+}
+
+/** Kapı önerisi metni: "Giriş 2'den gir" / "Giriş 3'ten çık" / "Gir: Üst Geçit Girişi". */
+export function kapiMetni(kapi, yon) {
+  const cik = yon === "cikis";
+  if (kapi.ref) {
+    const ek = ayrilmaEki(kapi.ref);
+    if (ek) return t(cik ? "route.gateExit" : "route.gateEnter", { ref: kapi.ref, ek });
+    return t(cik ? "route.gateExitPlain" : "route.gateEnterPlain", { ref: kapi.ref });
+  }
+  return t(cik ? "route.gateExitName" : "route.gateEnterName", { name: kapi.ad });
+}
+
+function kapiHTML(kapi, yon) {
+  if (!kapi) return "";
+  return `<span class="adim-kapi" data-kapi="${yon}" title="${esc(t("route.gateSource"))}">${iconSvg("walk", 13)} ${esc(kapiMetni(kapi, yon))}</span>`;
 }
 
 export function createRouteDetail({ S, mc, callbacks, routeFare }) {
@@ -95,6 +112,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
     }
 
     const fare = routeFare(r);
+    const kapilar = rotaKapilari(r.bacaklar, await girisVerisiYukle());
     const minUnit = esc(t("unit.minShort"));
     const zamanHTML = (dk) => (Number.isFinite(dk) ? `<time class="adim-saat">${saat(dk)}</time>` : `<span class="adim-saat"></span>`);
     let html = `
@@ -151,7 +169,9 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
           <span class="adim-rozet">${bacakRozet(b)}</span>
           <div class="adim-govde">
             <div class="adim-bas">${baslik}</div>
+            ${kapiHTML(kapilar[i]?.giris, "giris")}
             <div class="adim-alt">${altParcalar.join(" · ")}</div>
+            ${kapiHTML(kapilar[i]?.cikis, "cikis")}
             ${b.canli ? `<div class="adim-alt${canliMi ? " canli-durum" : ""}">${esc(b.canli)}</div>` : ""}
             ${ara.length ? `<button type="button" class="u-self-start btn kucuk adim-ara" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
             ${acik && ara.length ? `<div class="u-col u-items-start u-gap-2 adim-alt adim-ara-liste">${ara.map((ad, k) => `<span>· ${durakAdiHTML(b, i, "ara", k, ad)}</span>`).join("")}</div>` : ""}

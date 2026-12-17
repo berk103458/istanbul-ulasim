@@ -289,6 +289,23 @@
 
   .adim-ara { margin-top: var(--sp-1); }
 
+  /* İstasyon giriş/çıkış kapısı önerisi (OSM). Sabit sarı zemin + koyu yazı: iki temada da ≥ 12:1. */
+  .adim-kapi {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    margin-top: var(--sp-1);
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #fdd663;
+    color: #202124;
+    border: 1px solid #e2b93b;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
   .adim-durum { justify-self: end; }
 
   .rota-adim.varis .adim-bas { font-weight: 700; }
