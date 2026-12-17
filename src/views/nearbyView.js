@@ -225,6 +225,19 @@ function nearbyStopRowHTML(d, idx, extraClass = "") {
             </button>`;
 }
 
+// Açık durak grupları yeniden çizimde açık kalır (varış satırı gelince grup kapanmasın).
+const acikGruplar = new Set();
+if (typeof document !== "undefined" && typeof Element !== "undefined") {
+  document.addEventListener("toggle", (e) => {
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches("details.durak-grup")) return;
+    const key = el.getAttribute("data-durak-grup");
+    if (!key) return;
+    if (el.open) acikGruplar.add(key);
+    else acikGruplar.delete(key);
+  }, true);
+}
+
 /**
  * Aynı adlı yakın duraklar: tek özet satırı, dokununca yön/tür seçenekleri açılır.
  * Doğal <details>/<summary> klavye ve ekran okuyucuyla açılıp kapanır.
@@ -243,7 +256,7 @@ function nearbyStopGroupHTML(g) {
     .slice(0, 2);
   const eta = nearbyEtaHTML(etaRows);
   return `
-            <details class="durak-grup" data-durak-grup="${esc(g.key)}">
+            <details class="durak-grup" data-durak-grup="${esc(g.key)}"${acikGruplar.has(g.key) ? " open" : ""}>
               <summary class="kart satir tik nearby-stop" data-mode="${esc(modes[0] || "")}">
                 <span class="nearby-mode${modes.length > 1 ? " nearby-mode-coklu" : ""}" aria-hidden="true">${[...new Set(modes.map(nearbyModeIcon))].slice(0, 2).map((m) => iconSvg(m, modes.length > 1 ? 13 : 17)).join("")}</span>
                 <span class="kart-sol">
@@ -496,11 +509,14 @@ export function createNearbyView(S, mc, callbacks) {
   // Durak panosu yeni varış yazınca liste, pano kapandıktan sonra bir kez yeniden çizilir
   // (yalnız bellekteki veriyle; yeni istek yok).
   let varisZaman = null;
+  // Liste kendi türettiği kaydı yazarken yeniden çizim istemez (açık grup kapanmasın, döngü olmasın).
+  let kendiYazim = false;
   const panoAcik = () => {
     const m = typeof document !== "undefined" ? document.querySelector("#altModal") : null;
     return Boolean(m && !m.hidden);
   };
   varisDinle(() => {
+    if (kendiYazim) return;
     clearTimeout(varisZaman);
     let deneme = 0;
     const dene = () => {
@@ -536,7 +552,14 @@ export function createNearbyView(S, mc, callbacks) {
           rows.push({ hat, dk: Math.round(dk), kaynak: "canli", veriMs: now - yas * 1000 });
         }
       }
-      if (rows.length) varisKaydet(d, rows, now);
+      if (rows.length) {
+        kendiYazim = true;
+        try {
+          varisKaydet(d, rows, now);
+        } finally {
+          kendiYazim = false;
+        }
+      }
     }
   }
 
