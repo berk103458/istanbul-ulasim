@@ -16,6 +16,9 @@ const OFFLINE_ENTRIES = [
   "src/views/railView.js",
   "src/views/offlineRailScreen.js",
   "src/views/stopModal.js",
+  // BeMu introsu yalnız yerel uygulamada oynar; giriş betiğinin her dinamik parçası önbellekte olsun
+  // kuralı gereği burada (12 kB, yazı tipleri içinde).
+  "src/app/bemuIntro.js",
 ];
 
 // Modules that import the root package.json only need the version fields. Without this the

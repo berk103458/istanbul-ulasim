@@ -14,6 +14,18 @@ import "./styles/final-shell.css";
 import "./map/pilotLayersStyles.css";
 import "./styles/offlineRailScreen.css";
 import { installErrorReporting } from "./core/errorReport.js";
+import { shouldPlayIntro } from "./app/bemuIntroGate.js";
+
+// BeMu Studio introsu: yalnız yerel uygulamada, soğuk açılışta bir kez. Uygulama arkada yüklenir.
+if (shouldPlayIntro()) {
+  // Ayrı parça: web sitesi ziyaretçisi intro kodunu ve yazı tiplerini hiç indirmez.
+  import("./app/bemuIntro.js")
+    .then(({ playIntro }) => playIntro())
+    .catch((error) => {
+      document.documentElement.classList.remove("bemu-intro-on");
+      console.error("Intro oynatılamadı", error);
+    });
+}
 
 // Sahadaki yakalanmamış hatalar kendi /api/err ucumuza gider (yalnız üretim derlemesinde).
 // Yerel uygulamada göreli /api yoktur; bridge.js DEFAULT_PROXY_BASE ile aynı alan adı kullanılır.

@@ -11,7 +11,7 @@ let loopStarted = false;
 
 /**
  * Fetch and cache the full Istanbul İETT fleet (~6,940 live buses with instantaneous speed Hiz).
- * Cached globally for 6 seconds & coalesced across all concurrent callers.
+ * Cached globally for 6 seconds & coalesced; the upstream call itself is limited by the İETT budget.
  */
 export async function getLiveFleet() {
   const cacheKey = "iett:filo:all";
@@ -114,7 +114,9 @@ function startSseLoop() {
     }
   }, 15000);
 
-  // Push live line vehicles every 6s to active subscribers
+  // Aboneler her 6 sn'de son kopyayı alır. İETT'ye gidiş handleProxyRequest içindeki saatlik bütçeye
+  // tabidir (server/iettBudget.js): hat başına kopya, etkin hat sayısıyla uzayan aralıkla yenilenir;
+  // bu döngü üst servise kendi başına istek göndermez.
   setInterval(async () => {
     if (!clients.size) return;
     const neededLines = new Set();
