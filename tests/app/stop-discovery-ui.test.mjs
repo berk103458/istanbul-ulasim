@@ -566,13 +566,15 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
     favListeners.length = 0;
     await stopModal.openStopBoard(marmarayStop);
     assert.match(govde.innerHTML, /06:00 – 00:00/);
-    assert.doesNotMatch(govde.innerHTML, /Halkalı Yönü|Gebze Yönü/);
+    assert.doesNotMatch(govde.innerHTML, /Halkalı yönü|Gebze yönü/i);
 
     t.mock.timers.setTime(Date.parse("2026-11-26T12:00:00+03:00"));
     favListeners.length = 0;
     await stopModal.openStopBoard(marmarayStop);
-    assert.match(govde.innerHTML, /Halkalı Yönü/);
-    assert.match(govde.innerHTML, /Gebze Yönü/);
+    // Kaynak "Halkalı Yönü" verir; şablon "{hedef} yönü" eki çiftlemez ("Halkalı Yönü yönü" değil).
+    assert.match(govde.innerHTML, /Halkalı yönü/);
+    assert.match(govde.innerHTML, /Gebze yönü/);
+    assert.doesNotMatch(govde.innerHTML, /yönü yönü/i);
 
     // 4) Adalar Büyükada vapur iskelesi -> sefer hatları
     favListeners.length = 0;
