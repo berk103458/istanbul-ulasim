@@ -33,12 +33,21 @@
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { color: var(--soft); font-weight: 600; }
     footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); }
+    footer .beyan { margin: 0 0 12px; color: var(--ink); }
+    .bagimsiz { margin: -4px 0 14px; font-size: 14px; color: var(--soft); }
+    .ust { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; max-width: 720px; margin: 0 auto; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+    .ust .marka { font-weight: 700; color: var(--ink); text-decoration: none; margin-right: auto; }
+    .ust nav { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; }
+    .ust nav a { display: inline-block; padding: 10px 0; text-decoration: none; border-bottom: 2px solid transparent; }
+    .ust nav a[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--link); }
   </style>
 </head>
 <body>
+  <header class="ust"><a class="marka" href="/">İstanbul Ulaşım</a><nav aria-label="Bölümler"><a href="/otobus/">Otobüs</a><a href="/metro/">Metro</a><a href="/vapur/">Vapur</a><a href="/ucretler/">Ücretler</a><a href="/hakkinda/" aria-current="page">Hakkında</a></nav></header>
   <main>
     <nav aria-label="Konum"><a href="/">İstanbul Ulaşım</a> › Hakkında</nav>
     <h1>İstanbul Ulaşım hakkında</h1>
+    <p class="bagimsiz">Bağımsız ulaşım rehberi: İBB, İETT, Metro İstanbul, Şehir Hatları veya Marmaray/TCDD'nin resmî sitesi değildir; saatler bilgilendirme amaçlıdır, resmî kaynak esastır. <a href="/kullanim-sartlari/">Ayrıntı</a></p>
     <p class="lead">İstanbul'da otobüs, metrobüs, metro, Marmaray, tramvay ve vapuru tek haritada gösteren ücretsiz bir web uygulaması. Kayıt gerekmez.</p>
     <a class="cta" href="/">Uygulamayı aç</a>
 
@@ -77,16 +86,18 @@
 
     <h2>Sınırlar</h2>
     <ul>
-      <li>Bu uygulama İBB, İETT, Metro İstanbul veya Şehir Hatları'nın resmi uygulaması değildir; onların yayımladığı verileri gösterir.</li>
+      <li>Bu uygulama İBB, İETT, Metro İstanbul, Şehir Hatları, Marmaray/TCDD veya başka bir kamu kurumunun resmî sitesi ya da uygulaması değildir ve onlarla bağlantılı değildir; bağımsız bir projedir ve bu kurumların yayımladığı verileri gösterir.</li>
       <li>Kaynak servis yanıt vermediğinde son bilinen veri ve tarife kullanılır; bu durum ekranda “tahmini” olarak belirtilir.</li>
       <li>M11, T6, F2 ve F3 için doğrulanmış sefer saati verisi olmadığından yalnız istasyonlar gösterilir.</li>
     </ul>
 
     <h2>Gizlilik</h2>
-    <p>Konumun yakındaki durakları bulmak ve rota hesaplamak için kullanılır. Rota ve adres aramasında başlangıç/varış koordinatları ilgili veri servisine (ör. Transitous) gönderilir; uygulama konum geçmişi tutmaz. Hesap açmadan kullandığında favoriler ve kayıtlı yerler yalnız tarayıcının kendi deposunda durur.</p>
+    <p>Konumun yakındaki durakları bulmak ve rota hesaplamak için kullanılır. Rota ve adres aramasında başlangıç/varış koordinatları ilgili veri servisine (ör. Transitous) gönderilir; uygulama konum geçmişi tutmaz. Hesap gerekmez; favoriler ve kayıtlı yerler yalnız tarayıcının kendi deposunda durur. Ayrıntılar <a href="/gizlilik/">Gizlilik ve KVKK aydınlatma metninde</a>.</p>
 
     <footer>
-      <a href="/">Uygulamaya dön</a> · Türkçe ve İngilizce kullanılabilir.
+      <p class="beyan">İstanbul Ulaşım bağımsız bir projedir; İBB, İETT, Metro İstanbul, Şehir Hatları, Marmaray/TCDD veya başka bir kamu kurumunun resmî sitesi ya da uygulaması değildir ve onlarla bağlantılı değildir. Saatler bilgilendirme amaçlıdır, doğruluğu garanti edilmez; resmî kaynak esas alınmalıdır.</p>
+      <p class="beyan" lang="en">İstanbul Ulaşım is an independent project. It is not the official website or app of İBB, İETT, Metro İstanbul, Şehir Hatları, Marmaray/TCDD or any other public body and is not affiliated with them. Timetables are for guidance only and not guaranteed to be accurate; always rely on the official source.</p>
+      <a href="/">Uygulamaya dön</a> · <a href="/kaynaklar/">Veri kaynakları ve atıf</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/kullanim-sartlari/">Kullanım şartları</a> · <a href="/kaynaklar/lisans-metinleri/">Açık kaynak lisansları</a> · <a href="/en/terms/" hreflang="en">Terms of use (English)</a> · Türkçe ve İngilizce kullanılabilir.
     </footer>
   </main>
 </body>

@@ -3,6 +3,27 @@
 Bu dosya web uygulamasının (`package.json` → `version`) sürümlerini özetler. Android ve iOS
 uygulamalarının sürüm ve derleme numaraları (`appBuild`, `android/`, `ios/`) ayrı ilerler.
 
+## Yayımlanmamış
+
+- **Kapalı hat uyarısı (T3):** `shared/lineClosures.js` kaynaklı kapanış kaydı; durak panoları
+  (İETT ve metro istasyonu), Hatlar → Raylı, Yakınımda, rota planlayıcı ve statik SEO sayfaları
+  (`/metro/t3/`, `/otobus/t3/`, `/metro/`) aynı kaydı kullanır. Kapalı hat için tarife kalkışı
+  gösterilmez, rota önerilmez.
+- **Kesinti sekmesi:** uzun süreli kapanışlar listelenir; kapanış kaydı duman testinde denetlenir.
+- **Hukuk sayfaları (TR + EN):** gizlilik/KVKK aydınlatma metni, kullanım şartları, veri kaynakları
+  ve atıf, açık kaynak lisans metinleri (`/en/sources/licenses/` yeni). Ayarlar, `/hakkinda/`, ana
+  sayfa dizini ve SEO sayfalarından bağlantılı.
+- **Resmî olmama beyanı:** Kullanım Şartları §2'de uzun, Ayarlar'da, hukuk/Hakkında alt bilgisinde
+  ve ana sayfa dizininde kısa hâli (`shared/disclaimer.js`); SEO sayfalarında H1 altında not.
+- **Yayın koruması:** `[DOLDURULACAK]` alanı kalan hukuk sayfası `noindex` yazılır ve sitemap'e
+  girmez; derleme uyarır, `npm run check:yayin` (web yayını, Android AAB, Codemagic iOS) hata verir.
+- **Zorunlu atıflar:** hava rozetinde Open-Meteo (radar okunduysa RainViewer), Ayarlar'da
+  Transitous kaynakları; lisans sayfasında Android/iOS yerel bileşenleri.
+- **Hata kayıtları:** sahadaki JS hataları maskelenip D1'de 30 gün tutulur (ayrı cron Worker siler).
+- **SEO sayfaları:** üst menüde bulunulan bölüm vurgulanır, `/hakkinda/` aynı menüyü alır; sayı,
+  saat ve ücret sütunları sağa hizalı.
+- **Veri çekici:** İETT HTTP hatası (429/502) "sefer yok" sayılmaz, hat hatalı listesine girer.
+
 ## 2.0.0 — 2026-12-02
 
 Yeniden tasarım sürümü: görsel dil, gezinme, kod yapısı, erişilebilirlik ve test altyapısı on

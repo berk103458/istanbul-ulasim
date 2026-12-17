@@ -1,0 +1,79 @@
+name: Sefer verisi yenileme
+
+# Haftada bir (ve elle): İETT sefer saatleri çekilir, testler ve sayfa üretimi çalışır,
+# değişiklik "veri/sefer" dalına yazılır. main'e DOKUNMAZ, canlıya yayın YAPMAZ.
+# Yayın onayı: o daldan PR açıp birleştirmek (CI → deploy-web.yml).
+# Secret gerekmez. Ayrıntı: docs/android-ve-veri-ci.md
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Pazartesi 06:17 (İstanbul)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sefer-yenile
+  cancel-in-progress: false
+
+jobs:
+  yenile:
+    name: Çek, doğrula, dala yaz
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      - name: Sefer verisini çek
+        env:
+          # Depo değişkeni (Settings → Variables) varsa o; yoksa uygulamadaki proxy adresi.
+          TR_PROXY_BASE: ${{ vars.TR_PROXY_BASE || 'https://135-126-16-213.sslip.io' }}
+        run: node .github/scripts/sefer-yenile.mjs
+
+      - name: Testler (derlemeyi de çalıştırır)
+        run: npm test
+
+      - name: Sayfaları yeniden üret
+        run: npm run build:seo
+
+      - name: Üretilen sayfaları inceleme için yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-sayfalari
+          path: |
+            dist/otobus/
+            dist/sitemap.xml
+          retention-days: 7
+
+      - name: veri/sefer dalına yaz
+        run: |
+          if git diff --quiet -- public/data/iett-sefer.json; then
+            echo "Sefer verisi değişmedi." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c veri/sefer
+          git add public/data/iett-sefer.json
+          git commit -m "Veri: İETT sefer saatleri yenilendi"
+          # Dal yalnız bu işin çıktısıdır; her çalışmada güncel main üstünden yeniden kurulur.
+          git push --force origin veri/sefer
+          {
+            echo "Yeni sefer verisi \`veri/sefer\` dalında. **Henüz yayında değil.**"
+            echo
+            echo "Yayınlamak için PR açıp birleştirin: ${{ github.server_url }}/${{ github.repository }}/compare/main...veri/sefer?expand=1"
+          } >> "$GITHUB_STEP_SUMMARY"

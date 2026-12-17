@@ -243,6 +243,8 @@
   .hava-derece { font: var(--wx-head-weight) 20px/1 var(--wx-head); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .hava-durum { font-weight: 600; }
   .hava-not { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: var(--fs-xs); }
+  .hava-kaynak { margin: 5px 0 0; font-size: var(--fs-xs); line-height: 1.35; color: var(--color-muted); }
+  .hava-kaynak a { pointer-events: auto; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .hava-bilgi .wxi { flex: none; color: var(--color-accent); overflow: visible; }
   [data-wx="konsol"] .hava-bilgi .wxi { color: #f2c46d; }
   .hava-ayar-not { margin: 6px 0 2px; }

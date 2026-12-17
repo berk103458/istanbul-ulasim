@@ -11,6 +11,7 @@ import { t } from "../../i18n/index.js";
 import { RouteEngine } from "../../engines/routeEngine.js";
 import { hataMesaji } from "../../ui/format.js";
 import { withinBudget } from "../../core/budget.js";
+import { closedLineCodes } from "../../../shared/lineClosures.js";
 
 // Dış servis (Transitous) ve canlı inceltme sonucu bekletmez: kendi ağımız rota bulduysa en çok
 // bu kadar beklenir. Hiç aday yoksa Transitous tek kaynak olduğundan daha uzun beklenir.
@@ -20,6 +21,20 @@ export const CANLI_INCELTME_BUTCE_MS = 6000;
 export const TARIFE_BUTCE_MS = 5000;
 
 const accessibilityRank = { verified: 0, unknown: 1, blocked: 2 };
+
+/** Rotanın bir ucunun yakınında kapalı hattın durağı var mı ("kapalı hat kullanılmıyor" notu için). */
+export function kapaliHatYakinda(ag, kapali, noktalar, yaricapM = 1000) {
+  if (!kapali?.size || !ag?.duraklar || !ag.desenDurak) return false;
+  return noktalar.some(
+    (pt) =>
+      pt &&
+      Plan.yakinDuraklar(ag, pt, yaricapM, 60).some(([i]) => {
+        const dd = ag.desenDurak[i] || [];
+        for (let q = 0; q < dd.length; q += 2) if (kapali.has(ag.desenler[dd[q]]?.hat)) return true;
+        return false;
+      })
+  );
+}
 
 export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccessibilityPreferred }) {
   const { AG, SEFER, PLAN_ZAMAN, gunTipiPlan, agKur, agHazirla, seferHazirla, seferBekleme } = network;
@@ -120,6 +135,13 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       const trDirekt = API.transitous.plan(a, b, nowISO).then((l) => l.map(trDonustur)).catch(() => []);
 
+      // Kapalı hatlar (shared/lineClosures.js) rota motoruna yasak hat olarak verilir; Transitous
+      // tarifesi kapanışı bilmediği için dış adaylar aşağıda ayrıca süzülür.
+      const kapaliHatlar = closedLineCodes(taban);
+      const planOpt = kapaliHatlar.size ? { ...options, yasakHat: new Set([...(options.yasakHat || []), ...kapaliHatlar]) } : options;
+      const kapaliBacak = (x) => x.tur !== "yuru" && (kapaliHatlar.has(String(x.hat || "").toUpperCase()) || (x.bacaklar || []).some(kapaliBacak));
+      let kapaliElendi = false;
+
       let sonuc = [];
       let etiketler = null;
       if (typeof RouteEngine?.compute === "function") {
@@ -127,7 +149,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
         // hatlarının tarifesi yüklenip arama tarifeli beklemeyle yinelenir.
         for (let tur = 0; tur < 3; tur++) {
           try {
-            const workerRes = await RouteEngine.compute(a, b, t0, { ...options, seferler: seferTablosu() }, 7);
+            const workerRes = await RouteEngine.compute(a, b, t0, { ...planOpt, seferler: seferTablosu() }, 7);
             if (workerRes && Array.isArray(workerRes.sonuc)) {
               sonuc = workerRes.sonuc;
               etiketler = workerRes.etiketler || null;
@@ -147,7 +169,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
 
       if (!sonuc.length && ag?.duraklar) {
         for (let tur = 0; tur < 4; tur++) {
-          const localOptions = { ...options, bekleme: seferBekleme };
+          const localOptions = { ...planOpt, bekleme: seferBekleme };
           ({ sonuc, etiketler } = Plan.alternatifler(ag, a, b, t0, localOptions, 7));
           sonuc = Plan.direkler(ag, a, b, t0, localOptions).concat(sonuc);
           const yeni = yeniTarifeHatlari(sonuc);
@@ -189,7 +211,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
               })
             )
           ).filter(Boolean);
-          if (tohumlar.length) adaylar.push(...Plan.alternatifler(ag, a, b, t0, { ...options, tohumlar }, 3).sonuc);
+          if (tohumlar.length) adaylar.push(...Plan.alternatifler(ag, a, b, t0, { ...planOpt, tohumlar }, 3).sonuc);
         }
         if (uzak(b) && etiketler) {
           const ekler = await Promise.all(
@@ -211,6 +233,11 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       if (no !== rotaNo) return;
 
       adaylar = adaylar.filter((r) => r?.bacaklar.length && (!options.accessible || r.accessibility?.status !== "blocked"));
+      if (kapaliHatlar.size) {
+        const once = adaylar.length;
+        adaylar = adaylar.filter((r) => !r.bacaklar.some(kapaliBacak));
+        kapaliElendi = adaylar.length < once;
+      }
       const tekil0 = [];
       const im0 = new Set();
       for (const r of adaylar.sort((x, y) => compareAccess(x, y) || (x.aktarma - y.aktarma) * 15 + x.varis - y.varis)) {
@@ -290,6 +317,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
         gecmisSecim ? t("route.pastTimeNotice") : "",
         !AG.otobus ? t("route.busGraphDownloading") : "",
         !S.agVapur ? t("route.ferryLoading") : "",
+        kapaliElendi || kapaliHatYakinda(ag, kapaliHatlar, [a, b]) ? t("route.closedLinesAvoided", { lines: [...kapaliHatlar].join(", ") }) : "",
       ]
         .filter(Boolean)
         .join(" ");

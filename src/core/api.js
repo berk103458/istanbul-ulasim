@@ -398,12 +398,15 @@ const iett = {
       return out;
     }),
 
+  // Canlı duyuru alınamazsa boş liste döner. Pakete gömülü iett-duyurular.json yedeği kullanılmaz:
+  // kayıtlarda tarih yok ("Kayit Saati: 14:01"), günler önceki "20:40 seferi yapılamayacak"
+  // uyarısı bugünkü gibi görünürdü (PRODUCT ilke 3). Kesinti sekmesi liveOnly ile hatayı gösterir.
   duyurular: ({ liveOnly = false } = {}) =>
     liveOnly ? iettAnnouncements(true) : cached("iett.duyurular", 3 * 60e3, async () => {
       try {
         return await iettAnnouncements();
       } catch {
-        return (await fetchStaticJson("iett-duyurular.json")) || [];
+        return [];
       }
     }),
 

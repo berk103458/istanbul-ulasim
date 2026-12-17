@@ -68,6 +68,10 @@ workflows:
       - name: Build web assets
         script: npm run build
 
+      # Hukuk sayfaları IPA'ya da girer: [DOLDURULACAK] alanı kalmışsa TestFlight'a gönderilmez.
+      - name: Legal pages publish guard
+        script: npm run check:yayin
+
       - name: Sync Capacitor iOS
         # public/ios altındaki imzasız IPA uygulama paketine girmesin.
         script: rm -rf dist/ios && npx cap sync ios

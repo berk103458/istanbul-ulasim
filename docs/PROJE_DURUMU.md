@@ -293,9 +293,9 @@ npx cap sync android # web build'ini Android'e kopyala
 
 - **Android:** targetSdk 36, minSdk 24, versionName 2.0.0, appBuild 6.
 - **Yapılacaklar (henüz başlanmadı, Berk "başla" diyecek):**
-  1. **Release imzası:** upload keystore oluşturulacak. Şifreler GitHub
-     Secrets'ta tutulacak, sohbete yazılmayacak. İmzalı AAB üreten workflow
-     yazılacak.
+  1. **Release imzası:** imza ayarı ve imzalı AAB iş akışı hazır; upload
+     keystore üretilecek ve GitHub Secrets'a girilecek (şifreler sohbete
+     yazılmayacak). Adımlar: `docs/android-ve-veri-ci.md`.
   2. **Gizlilik politikası sayfası:** `/gizlilik`, konum kullanımı
      açıklanacak.
   3. **Ön plan servisi beyanı:** Canlı Yolculuk konum tipi ön plan servisi

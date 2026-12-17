@@ -338,6 +338,11 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
   overflow-wrap: anywhere;
 }
 
+/* Açık modda soluk mavi zeminde 12 px vurgu metni 4,5:1 kontrastı tutsun (axe color-contrast). */
+:root[data-color-mode="light"] :is(.current-stop-eyebrow, .current-stop-hint) {
+  color: color-mix(in srgb, var(--vurgu) 78%, #000);
+}
+
 .current-stop-hint {
   display: inline-flex;
   align-items: center;

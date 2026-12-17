@@ -68,6 +68,8 @@ async function soap(p, method, params = {}, fetchImpl = fetch) {
     },
     25000
   );
+  // 429/502 gibi hata yanıtları boş veri sayılmasın: çağıran yeniden dener ya da hatali'ya yazar.
+  if (!r.ok) throw new Error(`İETT ${method} HTTP ${r.status}`);
   const text = await r.text();
   const m = new RegExp(`<${method}Result[^>]*>([\\s\\S]*?)</${method}Result>`, "i").exec(text);
   return m ? m[1] : "";
@@ -557,7 +559,7 @@ async function buildLegacyTransitLayers(outDir, fetchImpl = fetch) {
     }
   }
   await Promise.all(Array.from({ length: 8 }, vapurWorker));
-  writeValidatedArtifacts(outDir, { "vapur.json": { hatlar: vHatlar, tarifeler: vTarifeler } }, {
+  writeValidatedArtifacts(outDir, { "vapur.json": { meta: { olusturma: new Date().toISOString() }, hatlar: vHatlar, tarifeler: vTarifeler } }, {
     "vapur.json": (d) => ({ ok: Array.isArray(d?.hatlar) && d.hatlar.length > 0, error: "Vapur hat listesi boş" }),
   });
   console.log(`   -> Saved ${vHatlar.length} ferry lines`);

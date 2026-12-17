@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { collectPrecache, createSwBuild, injectSwBuild } from "./scripts/sw-build.mjs";
+import { legalGuardPlugin } from "./scripts/legal-guard.mjs";
 
 const packageJsonPath = fileURLToPath(new URL("./package.json", import.meta.url));
 const appPackage = JSON.parse(readFileSync(packageJsonPath, "utf8"));
@@ -66,7 +67,8 @@ export default defineConfig({
     // Cloudflare proxy'si (./api/proxy) kullanılır. Gizli bilgi değildir.
     __TR_PROXY_BASE__: JSON.stringify(process.env.VITE_TR_PROXY_BASE ?? "https://135-126-16-213.sslip.io"),
   },
-  plugins: [appPackageInfo(), serviceWorkerBuildInfo()],
+  // legalGuardPlugin: dist/'te [DOLDURULACAK] kalan hukuk sayfası varsa uyarır; üretim derlemesinde durur.
+  plugins: [appPackageInfo(), serviceWorkerBuildInfo(), legalGuardPlugin()],
   server: {
     port: 5173,
     proxy: {
@@ -89,6 +91,10 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes("/node_modules/maplibre-gl/")) return "maplibre";
+          // Çeviri tabloları saf veri: ayrı parça bootstrap'i 500 kB sınırının altında tutar
+          // (sınırın 183 karakter altındaydı). Dinamik import içermediği için Vite'ın preload
+          // yardımcısı buraya taşınmaz, giriş betiği de bu parçayı yüklemez.
+          if (id.replaceAll("\\", "/").includes("/src/i18n/")) return "i18n";
           return undefined;
         },
       },

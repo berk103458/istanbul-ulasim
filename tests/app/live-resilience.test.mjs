@@ -462,3 +462,25 @@ test("Retry-After süresi dolmadan o hat yeniden istenmez; diğer hatlar yoklanm
   assert.deepEqual(ctx.requests.map((request) => request.line), ["A", "B", "B", "A", "B"]);
   assert.equal(ctx.S.canliHata.A, undefined);
 });
+
+test("canlı İETT duyurusu alınamazsa tarihsiz statik yedek gösterilmez, liste boş döner", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const hadWindow = "window" in globalThis;
+  const originalWindow = globalThis.window;
+  // Tarayıcıdaki gibi yerel kopya erişilebilir: eski kod bu kaydı döndürürdü.
+  globalThis.window ??= {};
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("iett-duyurular.json")) {
+      const eski = [{ hat: "10", hatKod: "10", hatAdi: "X", tip: "Sefer", saat: "Kayit Saati: 14:01", mesaj: "20:40 seferi yapılamayacaktır." }];
+      return new Response(JSON.stringify(eski), { status: 200 });
+    }
+    throw new TypeError("Failed to fetch");
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (hadWindow) globalThis.window = originalWindow;
+    else delete globalThis.window;
+  });
+  assert.deepEqual(await API.iett.duyurular(), []);
+  assert.deepEqual(await API.iett.hatDuyurulari("10"), []);
+});

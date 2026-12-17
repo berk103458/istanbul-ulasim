@@ -4,12 +4,22 @@
  */
 // Sürüm derleme zamanında Vite `define` ile gelir (package.json pakete gömülmez); Node
 // testlerinde tanımsızdır.
+/** Hukuk ve atıf sayfaları (public/, scripts/build-legal-pages.mjs); web ve Capacitor'da aynı kökten açılır. */
+/** Transitous kullanıldığı sürece veri kaynakları sayfası görünür olmalı (docs/hukuk/03). */
+export const TRANSITOUS_SOURCES_URL = "https://transitous.org/sources/";
+
+export const LEGAL_LINKS = {
+  tr: { privacy: "./gizlilik/", terms: "./kullanim-sartlari/", sources: "./kaynaklar/", licenses: "./kaynaklar/lisans-metinleri/" },
+  en: { privacy: "./en/privacy/", terms: "./en/terms/", sources: "./en/sources/", licenses: "./en/sources/licenses/" },
+};
+
 const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 import { KV } from "../core/storage.js";
 import { exportFavoriteBackup, importFavoriteBackup } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
 import { iconSvg } from "../ui/icons.js";
 import { t, getLang, setLang } from "../i18n/index.js";
+import { OFFICIAL_DISCLAIMER } from "../../shared/disclaimer.js";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
@@ -162,6 +172,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
     const stil = S.mapStyle || "standart";
     const proxy = S.proxyUrl || "";
     const lang = getLang();
+    const legal = LEGAL_LINKS[lang === "en" ? "en" : "tr"];
     const counts = backupCounts(S);
     const dolumAktif = Boolean(S.dolum);
     const wifiAktif = Boolean(S.wifi);
@@ -193,7 +204,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         <button type="button" data-hava="1" class="${havaAcik ? "aktif" : ""}" aria-pressed="${havaAcik ? "true" : "false"}">${esc(t("settings.layerOn"))}</button>
         <button type="button" data-hava="0" class="${havaAcik ? "" : "aktif"}" aria-pressed="${havaAcik ? "false" : "true"}">${esc(t("settings.layerOff"))}</button>
       </div>
-      <p class="alt hava-ayar-not" id="ayarHavaTemaAlt">${esc(t("settings.weatherThemeDesc"))}</p>` : ""}
+      <p class="alt hava-ayar-not" id="ayarHavaTemaAlt">${esc(t("settings.weatherThemeDesc"))} <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a></p>` : ""}
 
       ${label("ayarDil", t("settings.language"))}
       <div class="segment" id="langSegment" role="group" aria-labelledby="ayarDil">
@@ -277,8 +288,14 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
 
       <div class="u-mt-12 kart">
         <div class="bas">${esc(t("settings.version", { version: APP_VERSION.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
-        <div class="alt">İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
-        <div class="alt u-mt-8"><a href="./hakkinda/" target="_blank" rel="noopener">${esc(t("settings.about"))}</a></div>
+        <p class="alt u-mt-8" id="ayarBeyan">${esc(OFFICIAL_DISCLAIMER[lang === "en" ? "en" : "tr"])}</p>
+        <div class="alt">${esc(t("settings.dataFrom"))}: İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
+        <div class="alt u-mt-8"><a href="./hakkinda/" target="_blank" rel="noopener">${esc(t("settings.about"))}</a>
+          · <a href="${legal.privacy}" target="_blank" rel="noopener">${esc(t("settings.privacy"))}</a>
+          · <a href="${legal.terms}" target="_blank" rel="noopener">${esc(t("settings.terms"))}</a>
+          · <a href="${legal.sources}" target="_blank" rel="noopener">${esc(t("settings.sources"))}</a>
+          · <a href="${legal.licenses}" target="_blank" rel="noopener">${esc(t("settings.licenses"))}</a>
+          · <a href="${TRANSITOUS_SOURCES_URL}" target="_blank" rel="noopener">${esc(t("settings.routeSources"))}</a></div>
       </div>
     `,
       { ...options, kind: "settings" }

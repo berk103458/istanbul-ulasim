@@ -6,7 +6,8 @@ import { LINE_TABS, navGroup, resolveTab } from "../../src/app/navigation.js";
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 
 test("bottom navigation has four top-level destinations", () => {
-  const nav = html.slice(html.indexOf('<nav id="sekmeler"'), html.indexOf("</nav>"));
+  const start = html.indexOf('<nav id="sekmeler"');
+  const nav = html.slice(start, html.indexOf("</nav>", start));
   const tabs = [...nav.matchAll(/data-sekme="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(tabs, ["yakin", "rota", "hatlar", "kesinti"]);
 });
@@ -15,6 +16,17 @@ test("line sub-tabs live in the panel, outside #icerik", () => {
   const sub = html.slice(html.indexOf('id="altSekmeler"'), html.indexOf('<div id="icerik">'));
   assert.deepEqual([...sub.matchAll(/data-sekme="([a-z]+)"/g)].map((m) => m[1]), ["otobus", "rayli", "vapur"]);
   assert.ok(html.indexOf('id="altSekmeler"') < html.indexOf('<div id="icerik">'));
+});
+
+test("site directory links are crawlable static anchors next to an empty #icerik", () => {
+  // #icerik boş kalmalı: e2e settle() ve a11y betiği uygulamanın ilk çizimini "#icerik > *" ile bekler.
+  assert.ok(html.includes('<div id="icerik"></div>'), "#icerik statik kabukta boş");
+  const start = html.indexOf('<nav id="siteDizin"');
+  assert.ok(start > html.indexOf('<div id="icerik"></div>') && start < html.indexOf("</main>"), "dizin #icerik'ten sonra, main içinde");
+  const dir = html.slice(start, html.indexOf("</nav>", start));
+  assert.deepEqual([...dir.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]), ["/otobus/", "/metro/", "/vapur/", "/ucretler/", "/hakkinda/", "/kullanim-sartlari/", "/gizlilik/", "/kaynaklar/"]);
+  assert.ok(dir.includes("resmî sitesi ya da uygulaması değildir"), "dizinde resmî olmama beyanı");
+  assert.ok(!/<noscript>[\s\S]*\/otobus\//.test(html), "bağlantılar noscript içinde değil");
 });
 
 test("exactly one h1 in the static shell besides the hidden wordmark", () => {

@@ -13,6 +13,18 @@ import "./styles/final-shell.css";
 // instead of the lazily loaded application chunk.
 import "./map/pilotLayersStyles.css";
 import "./styles/offlineRailScreen.css";
+import { installErrorReporting } from "./core/errorReport.js";
+
+// Sahadaki yakalanmamış hatalar kendi /api/err ucumuza gider (yalnız üretim derlemesinde).
+// Yerel uygulamada göreli /api yoktur; bridge.js DEFAULT_PROXY_BASE ile aynı alan adı kullanılır.
+const native = Boolean(window.Capacitor?.isNativePlatform?.());
+const errors = import.meta.env?.PROD
+  ? installErrorReporting({
+      url: native ? "https://istanbululasim.org/api/err" : "/api/err",
+      version: typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "",
+      runtime: native ? "capacitor" : "web",
+    })
+  : null;
 
 // The static shell in index.html paints without JavaScript. The application (MapLibre, map
 // controller, views) is downloaded and evaluated only after that first frame. The chunks are
@@ -36,4 +48,7 @@ function afterFirstPaint() {
 afterFirstPaint()
   .then(() => import("./app/bootstrap.js"))
   .then(({ bootstrap }) => bootstrap())
-  .catch((error) => console.error("Uygulama başlatılamadı", error));
+  .catch((error) => {
+    console.error("Uygulama başlatılamadı", error);
+    errors?.report(error);
+  });

@@ -57,6 +57,10 @@ jobs:
       - name: Statik hat sayfaları ve sitemap
         run: npm run build:seo
 
+      # Hukuk sayfalarında [DOLDURULACAK] alanı kalmışsa yayın burada durur (scripts/legal-guard.mjs).
+      - name: Hukuk sayfası yayın koruması
+        run: npm run check:yayin
+
       - name: Secret kontrolü
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -44,7 +44,7 @@ export default [
   },
   {
     // Cloudflare Pages Functions / Worker and the shared proxy core.
-    files: ["functions/**/*.js", "worker.js", "shared/**/*.js"],
+    files: ["functions/**/*.js", "worker.js", "cron/**/*.js", "shared/**/*.js"],
     languageOptions: { globals: { ...globals.serviceworker, ...globals.node } },
   },
   {

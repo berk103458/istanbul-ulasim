@@ -17,7 +17,8 @@ import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
 import { emptyState, lineBadge, statusPill } from "../../ui/components/index.js";
 import { bas, saat, renkKod } from "../../ui/format.js";
-import { renderAnnouncementsHTML } from "./announcements.js";
+import { renderAnnouncementsHTML, renderClosureNoticeHTML } from "./announcements.js";
+import { closedLinesForStop, lineClosure } from "../../../shared/lineClosures.js";
 import { renderPassingLinesHTML, renderStopBoardRowHTML } from "./rows.js";
 
 /**
@@ -116,10 +117,14 @@ export async function renderBusBoard({
 
   // 1) Transitous stop times if available (scheduled + RT)
   const hatlar = new Set(getLinesForStop(stop, S, iettCatalog));
-  if (widget.vehicles && trTimes.length) widget.schedule = nextWidgetScheduledEta(trTimes, Date.now());
+  const isClosedItem = (item) => item.mod !== "FERRY" && Boolean(lineClosure(item.hat || item.routeShortName));
+  const openTrTimes = (trTimes || []).filter((item) => !isClosedItem(item));
+  if (widget.vehicles && openTrTimes.length) widget.schedule = nextWidgetScheduledEta(openTrTimes, Date.now());
   for (const item of trTimes || []) {
     const lineName = item.hat || item.routeShortName || "";
     if (lineName && item.mod !== "FERRY") hatlar.add(lineName);
+    // Kapalı hattın tarifesi (GTFS kapanışı bilmiyor) kalkış gibi gösterilmez; yerine uyarı çıkar.
+    if (isClosedItem(item)) continue;
     const isoRaw = item.kalkisISO || item.iso || item.scheduledTime || item.realTimeDeparture;
     let dk = item.zaman ? Zaman.dk(item.zaman) : null;
     if (dk == null && isoRaw) {
@@ -146,9 +151,12 @@ export async function renderBusBoard({
 
   const favSet = new Set(S.favoriler || []);
   const allPassingLines = [...hatlar];
+  const closures = closedLinesForStop({ hatlar: allPassingLines });
+  const openLines = allPassingLines.filter((h) => !lineClosure(h));
+  // Kapalı hatlar için canlı konum ve hat başı tarifesi sorulmaz ("Hat başından 20:50" gösterilmez).
   const prioritizedLines = [
-    ...allPassingLines.filter((h) => favSet.has(h)),
-    ...allPassingLines.filter((h) => !favSet.has(h)),
+    ...openLines.filter((h) => favSet.has(h)),
+    ...openLines.filter((h) => !favSet.has(h)),
   ].slice(0, 6);
   const stopAlerts = filterStopAnnouncements(duyurular, stop, allPassingLines);
 
@@ -169,7 +177,7 @@ export async function renderBusBoard({
             ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
   const paint = (departuresHTML) => {
     if (isStale()) return;
-    govde.innerHTML = departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
+    govde.innerHTML = renderClosureNoticeHTML(closures) + departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
     bindModalNavigation(govde);
   };
 

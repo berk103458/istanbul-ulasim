@@ -188,7 +188,8 @@ cd android
 │   └── generate-icons.mjs        # npm run icons
 │
 ├── functions/
-│   └── api/proxy.js              # Cloudflare Pages Function adapter'ı
+│   ├── api/proxy.js              # Cloudflare Pages Function adapter'ı
+│   └── api/err.js                # İstemci JS hata bildirimi → D1 (docs/HATA_LOGLARI.md)
 ├── server/                       # paylaşılan sunucu çekirdeği
 │   ├── proxyCore.js              # SSRF allowlist, cache TTL, circuit breaker, coalescing, fetch
 │   ├── cacheLayer.js             # iki katmanlı cache + Redis fallback
@@ -246,7 +247,7 @@ npx wrangler@4.168.0 pages dev
 npx wrangler@4.168.0 dev --config wrangler.worker.jsonc
 ```
 
-Yayın sırasında Pages için `npx wrangler@4.168.0 pages deploy`, Workers için `npx wrangler@4.168.0 deploy --config wrangler.worker.jsonc` kullanılır. Git bağlantılı Pages projesinde derleme komutu `npm run build`, çıktı dizini `dist` olmalıdır. Her iki Wrangler yapılandırması da çekirdeğin Node.js API'leri için `2025-11-01` uyumluluk tarihini ve `nodejs_compat` bayrağını kullanır.
+Yayın sırasında Pages için `npx wrangler@4.168.0 pages deploy`, Workers için `npx wrangler@4.168.0 deploy --config wrangler.worker.jsonc` kullanılır. Git bağlantılı Pages projesinde derleme komutu `npm run build`, çıktı dizini `dist` olmalıdır. Hukuk sayfalarında (`docs/hukuk/` → `npm run build:legal`) `[DOLDURULACAK]` alanı kalmışsa yayın durur: `npm run check:yayin` hata verir (web, Android ve iOS iş akışlarında adım olarak var) ve Pages'in `main` derlemesinde (`CF_PAGES_BRANCH=main`) ya da `YAYIN=1` ile Vite derlemesi hata verir; diğer derlemeler yalnız uyarır. Her iki Wrangler yapılandırması da çekirdeğin Node.js API'leri için `2025-11-01` uyumluluk tarihini ve `nodejs_compat` bayrağını kullanır.
 
 SSE, filo, metrikler ve Google Maps uçları `npm start` ile açılan yerel Node sunucusunda kullanılabilir.
 

@@ -70,3 +70,24 @@ test("Transitous kimliği olmayan durak koordinattan eşleşip tarife kalkışla
     assert.match(govde.innerHTML, /YEŞİLTEPE/);
   } finally { restore(); API.transitous.yakinDuraklar = saved.y; }
 });
+
+test("kapalı hat (T3) durak panosunda uyarıyla görünür, kalkış satırı ve sorgusu atlanır", async () => {
+  const istenen = [];
+  const sonra = (dk) => new Date(Date.now() + dk * 60000).toISOString();
+  const { args, govde, restore } = setup({
+    konum: async () => [],
+    trTimes: async () => [
+      { hat: "T3", yon: "MODA", kalkisISO: sonra(12), canli: false },
+      { hat: "9ÇN", yon: "YEŞİLTEPE", kalkisISO: sonra(15), canli: false },
+    ],
+    hatHazirla: async (hat) => { istenen.push(hat); return { duraklar: {} }; },
+  });
+  args.stop = { kod: "214432", id: "tr-1", hatlar: ["T3", "9ÇN"] };
+  try {
+    await renderBusBoard(args);
+    assert.match(govde.innerHTML, /class="duyuru stop-closure"/);
+    assert.match(govde.innerHTML, /YEŞİLTEPE/);
+    assert.doesNotMatch(govde.innerHTML, /MODA/, "kapalı hattın kalkışı listelenmemeli");
+    assert.ok(!istenen.includes("T3"), "kapalı hat için tarife/canlı sorgusu yapılmamalı");
+  } finally { restore(); }
+});

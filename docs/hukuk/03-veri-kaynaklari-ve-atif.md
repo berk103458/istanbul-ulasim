@@ -1,0 +1,80 @@
+# Veri Kaynakları, Atıf ve Açık Kaynak Lisansları
+
+Bu dosya sitedeki hukuk sayfasının kaynağıdır; `npm run build:legal` ile HTML üretilir.
+
+---
+
+# TÜRKÇE METİN
+
+## Veri Kaynakları ve Lisanslar
+İstanbul Ulaşım bağımsız bir projedir; aşağıdaki kurumların resmî sitesi ya da uygulaması değildir, onlarca onaylanmamıştır ve onlarla bağlantılı değildir. Saatler bilgilendirme amaçlıdır, doğruluğu garanti edilmez; resmî kaynak esas alınmalıdır. Veriler uygulama için süzülmüş, birleştirilmiş, sadeleştirilmiş ve bazı durumlarda tahmin üretmek için işlenmiştir.
+
+### Ulaşım ve şehir verileri
+**İBB Açık Veri Portalı** (İETT hat, durak ve güzergâhları; raylı sistem ve deniz hattı geometrileri; istasyon ve aktarma bilgileri; minibüs ve taksi-dolmuş verileri; İstanbulkart dolum noktaları (BELBİM A.Ş.); İBB Wi-Fi noktaları; metro ücret listesi)
+“Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.”
+Kaynak: https://data.ibb.gov.tr · Lisans: İstanbul Büyükşehir Belediyesi Açık Veri Lisansı, https://data.ibb.gov.tr/license
+
+**Diğer kaynaklar**
+- Canlı otobüs konumları, sefer saatleri ve duyurular: İETT web servisleri, https://iett.istanbul
+- Metro, tramvay, füniküler, teleferik: Metro İstanbul A.Ş., https://www.metro.istanbul
+- Vapur tarifeleri ve iskeleler: Şehir Hatları A.Ş., https://sehirhatlari.istanbul
+- Otopark doluluğu: İSPARK A.Ş., https://ispark.istanbul
+- Trafik bilgisi: İBB Ulaşım Yönetim Merkezi (TKM)
+- Marmaray: TCDD Taşımacılık A.Ş., https://www.tcddtasimacilik.gov.tr
+
+### Arama ve rota
+**Transitous** topluluk servisi (MOTIS). Kullanılan veri kaynakları ve lisansları: https://transitous.org/sources/ · © OpenStreetMap katkıcıları (ODbL), https://www.openstreetmap.org/copyright
+
+### Harita
+[OpenFreeMap](https://openfreemap.org) [© OpenMapTiles](https://www.openmaptiles.org/) Data from [OpenStreetMap](https://www.openstreetmap.org/copyright)
+Harita verisi Open Database License (ODbL) altındadır.
+
+### Hava
+- [Weather data by Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Veriler yuvarlanmış ve görsel tema için sınıflandırılmıştır.
+- [Weather data by RainViewer](https://www.rainviewer.com/) *(özellik kaldırılırsa bu satırı sil)*
+- Havalimanı gözlemleri (METAR): NOAA / NWS Aviation Weather Center, https://aviationweather.gov
+
+### Yazı tipleri (SIL Open Font License 1.1)
+Archivo Narrow, Bitter, Josefin Sans, Public Sans, Red Hat Display, Roboto Flex, Source Serif 4. Telif satırları ve lisans metni her yazı tipinin OFL dosyasındadır.
+
+### Açık kaynak yazılımlar
+| Bileşen | Lisans | Telif |
+|---|---|---|
+| MapLibre GL JS | BSD-3-Clause | © MapLibre contributors (içinde Mapbox kökenli kod bildirimleri de var) |
+| @mapbox/tiny-sdf, unitbezier | BSD-2-Clause | © Mapbox ve yazarları |
+| @mapbox/vector-tile, pbf | BSD-3-Clause | © Mapbox |
+| @mapbox/point-geometry, @maplibre/geojson-vt, @maplibre/maplibre-gl-style-spec, earcut, kdbush, potpack, quickselect, tinyqueue | ISC | © ilgili yazarlar |
+| gl-matrix | MIT | © Brandon Jones, Colin MacKenzie IV |
+| @mapbox/jsonlint-lines-primitives, @maplibre/vt-pbf, bidi-js, json-stringify-pretty-compact, minimist, murmurhash-js, protocol-buffers-schema, require-from-string, zustand | MIT | © ilgili yazarlar |
+| @maplibre/mlt | MIT veya Apache-2.0 | © MapLibre |
+| @types/geojson | MIT | © ilgili yazarlar |
+| tslib | 0BSD | © Microsoft |
+| Capacitor (core, app, geolocation, status-bar) | MIT | © Drifty Co. / Ionic |
+| @capacitor/synapse | ISC | © Ionic |
+
+Lisansların tam metinleri: [Açık kaynak lisans metinleri](lisans-metinleri)
+
+Bir atıfta eksik ya da hata görürseniz: info@bemustudio.com
+
+> **Emre için:** BSD/MIT/ISC telif ve izin metninin dağıtımla birlikte verilmesini ister; yukarıdaki tablo tek başına yetmez. Derleme sırasında `node_modules/<paket>/LICENSE*` ve `src/assets/*-OFL.txt` birleştirilip `lisans-metinleri` sayfası üretilmeli ve APK/IPA içine de girmeli. Android tarafındaki AndroidX bağımlılıkları (Apache-2.0) Gradle'dan ayrıca listelenmeli; bu listede incelenmedi.
+
+---
+
+# ENGLISH VERSION
+
+## Data Sources and Licences
+İstanbul Ulaşım is an independent project; it is not the official site or app of, endorsed by or affiliated with the bodies below. Timetables are for guidance only and not guaranteed to be accurate; the official source prevails. Data is filtered, combined, simplified and in some cases processed into estimates.
+
+**İBB Open Data Portal** (İETT lines, stops and routes; rail and sea route geometry; station and transfer data; minibus and shared-taxi data; İstanbulkart top-up points (BELBİM A.Ş.); İBB Wi-Fi points; metro fare list): “Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).” https://data.ibb.gov.tr · Licence: https://data.ibb.gov.tr/license
+
+**Other sources:** live bus positions, timetables and notices: İETT · metro, tram, funicular, cable car: Metro İstanbul A.Ş. · ferries: Şehir Hatları A.Ş. · parking: İSPARK A.Ş. · traffic: İBB Transportation Management Centre (TKM) · Marmaray: TCDD Taşımacılık A.Ş.
+
+**Search and routing:** Transitous (MOTIS). Sources and licences: https://transitous.org/sources/ · © OpenStreetMap contributors (ODbL)
+
+**Map:** [OpenFreeMap](https://openfreemap.org) [© OpenMapTiles](https://www.openmaptiles.org/) Data from [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL)
+
+**Weather:** [Weather data by Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rounded and classified for the visual theme · [Weather data by RainViewer](https://www.rainviewer.com/) · airport observations: NOAA / NWS Aviation Weather Center
+
+**Fonts (SIL OFL 1.1) and open-source software:** as listed in the Turkish section; full licence texts: [Open-source licences](lisans-metinleri).
+
+Report a missing or wrong attribution: info@bemustudio.com
