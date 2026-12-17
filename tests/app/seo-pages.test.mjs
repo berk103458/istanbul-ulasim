@@ -14,6 +14,9 @@ test("metin yardımcıları", () => {
   assert.equal(slugify("E-10"), "e-10");
   assert.equal(titleCase("BURHANİYE MAHALLESİ - ÜSKÜDAR MARMARAY"), "Burhaniye Mahallesi - Üsküdar Marmaray");
   assert.equal(titleCase("4.LEVENT METRO"), "4.Levent Metro");
+  assert.equal(titleCase("AVCILAR -TOPKAPI"), "Avcılar - Topkapı");
+  assert.equal(titleCase("YENİBOSNA METRO- TAKSİM"), "Yenibosna Metro - Taksim");
+  assert.equal(titleCase("AVCILAR-ZİNCİRLİKUYU"), "Avcılar-Zincirlikuyu");
   assert.equal(titleCase("IŞIKLAR İETT GARAJI"), "Işıklar İETT Garajı");
   assert.equal(decodeEntities("K&uuml;&ccedil;&uuml;ksu"), "Küçüksu");
   assert.equal(hhmm(350), "05:50");

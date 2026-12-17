@@ -85,6 +85,8 @@ export function titleCase(text) {
   return String(text ?? "")
     .trim()
     .replace(/\s+/g, " ")
+    // İETT adlarında tek yanı boşluklu tire ("AVCILAR -TOPKAPI", "METRO- TAKSİM") uç ayıracıdır.
+    .replace(/ -(?=\S)|(?<=\S)- /g, " - ")
     .split(" ")
     .map((word) =>
       word
