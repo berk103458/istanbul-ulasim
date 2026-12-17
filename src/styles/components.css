@@ -1788,6 +1788,40 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   text-underline-offset: 3px;
 }
 
+/* Ana sayfa açıklaması ve SSS (index.html #siteHakkinda): yalnız Yakınımda'nın sonunda. */
+.site-hakkinda {
+  margin-block: var(--sp-4) var(--sp-6);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--color-text);
+}
+.site-hakkinda h2 {
+  margin: var(--sp-5) 0 var(--sp-2);
+  font-size: var(--fs-md);
+}
+.site-hakkinda h3 {
+  margin: var(--sp-4) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.site-hakkinda p { margin: 0 0 var(--sp-2); }
+.site-hakkinda a { color: var(--color-text); text-underline-offset: 3px; }
+
+/* JS'siz ilk ekran (index.html #ilkEkran): uygulamanın ilk çizimi #icerik'i yeniden yazınca kalkar. */
+.ilk-ekran { padding-block: var(--sp-2) var(--sp-4); }
+.ilk-ekran-baslik {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+.ilk-ekran-metin {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  color: var(--soluk);
+}
+
 /* Veri kaynağı etiketi (ui/dataLabel.js): canlı yeşil, tarife soluk; metin her zaman yazılı. */
 .veri-etiket { font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; }
 .veri-etiket.veri-canli { color: var(--iyi); }

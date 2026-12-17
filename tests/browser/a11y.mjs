@@ -159,7 +159,7 @@ async function openPage(theme, mode, viewport) {
   await page.goto(origin, { waitUntil: "load" });
   // Fail the variant when the requested theme or colour mode was not applied.
   await page.locator(`html[data-theme="${theme}"][data-color-mode="${mode}"]`).waitFor({ state: "attached" });
-  await page.locator("#icerik > *").first().waitFor().catch(() => {});
+  await page.locator("#icerik > :not(#ilkEkran)").first().waitFor().catch(() => {});
   // First load: Yakınımda waits for several upstreams before it leaves the skeleton.
   await page.waitForFunction(() => !document.querySelector("#icerik .skeleton"), null, { timeout: 45_000 }).catch(() => {});
   await settle(page, 2000);

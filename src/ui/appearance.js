@@ -6,8 +6,8 @@ import { syncPageTitle } from "./pageTitle.js";
 export function renderHomeHeader(state, page, defaultHub) {
   if (typeof document === "undefined") return;
   if (document.body?.dataset) document.body.dataset.page = page;
-  // #homePlace gizli söz markasıdır (kabuk katmanında display: none) ve yalnız sayfa başlığının
-  // metin kaynağıdır; görünür "durak detayı" düğmesi Yakınımda başlığındaki gerçek <button>.
+  // #homePlace gizli söz markasıdır (kabuk katmanında display: none; h1 değil, sayfanın tek h1'i
+  // #sayfaBaslik); görünür "durak detayı" düğmesi Yakınımda başlığındaki gerçek <button>.
   const place = document.querySelector("#homePlace");
   if (place) {
     const remoteArea = state.kesifBolge || state.semt;

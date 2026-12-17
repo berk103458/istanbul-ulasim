@@ -55,12 +55,15 @@ const LINE_PAGES = ["otobus", "rayli", "vapur"];
 // index.html'deki statik dizin bağlantıları (/otobus/, /metro/ …) JS'siz taranabilsin diye
 // #icerik içinde gelir; çizimler #icerik'i yeniden yazdığı için düğüm burada tutulup ana ve
 // hat listesi sayfalarının sonuna geri eklenir. Yerel uygulamada bu sayfalar pakette yok.
+// Açıklama ve SSS bölümü (#siteHakkinda) aynı yolla yalnız Yakınımda'nın sonuna eklenir.
 const DIRECTORY_PAGES = new Set(["yakin", ...LINE_PAGES]);
 function takeSiteDirectory() {
   const nav = document.getElementById("siteDizin");
-  if (!nav) return null;
-  nav.remove();
-  return globalThis.Capacitor?.isNativePlatform?.() ? null : nav;
+  const about = document.getElementById("siteHakkinda");
+  nav?.remove();
+  about?.remove();
+  if (!nav || globalThis.Capacitor?.isNativePlatform?.()) return null;
+  return { nav, about };
 }
 
 /** Hatlar alt sekmeleri yalnız hat listesi sayfalarında görünür (#icerik dışında; hata durumunda da kalır). */
@@ -198,7 +201,10 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       const announced = sayfaDegisti ? null : announcedLiveRegions(ic);
       ic.innerHTML = pwaInstall.renderBanner() + html;
       muteRepeatedLiveRegions(ic, announced);
-      if (siteDirectory && DIRECTORY_PAGES.has(p.tur)) ic.append(siteDirectory);
+      if (siteDirectory && DIRECTORY_PAGES.has(p.tur)) {
+        ic.append(siteDirectory.nav);
+        if (siteDirectory.about && p.tur === "yakin") ic.append(siteDirectory.about);
+      }
       // Same-page redraw (live refresh, toggles): keep the reader's place.
       if (!sayfaDegisti && scrollTop && ic.scrollTop !== scrollTop) ic.scrollTop = scrollTop;
       syncPageTitle(p);

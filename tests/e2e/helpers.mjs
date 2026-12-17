@@ -146,7 +146,7 @@ export async function openApp(page, options = {}) {
 
 /** Waits until the loading skeletons are replaced by content or an empty/error state. */
 export async function settle(page) {
-  await page.locator("#icerik > *").first().waitFor();
+  await page.locator("#icerik > :not(#ilkEkran)").first().waitFor();
   await expect(page.locator("#icerik .skeleton, #altModal:not([hidden]) .skeleton")).toHaveCount(0, { timeout: 30_000 });
 }
 

@@ -156,11 +156,22 @@ export function fit(max, candidates) {
 
 // ---------- sefer saati yardımcıları ----------
 
+/** İETT hizmet günü 04:00'te başlar: daha erken kalkışlar önceki günün son seferleridir. */
+export const SERVICE_DAY_START = 4 * 60;
+
+/**
+ * "390,580,1430,5" → hizmet günü sırasında dakikalar. Gece yarısından sonraki seferler (04:00
+ * öncesi) +1440 ile sona dizilir; hhmm() saati yine 00:05 yazar. Veri yoksa boş dizi.
+ */
 export function parseTimes(csv) {
-  return String(csv ?? "")
+  if (csv == null) return [];
+  return String(csv)
     .split(",")
-    .map((x) => Number(x))
-    .filter((x) => Number.isFinite(x) && String(csv).length > 0)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map(Number)
+    .filter(Number.isFinite)
+    .map((x) => (x < SERVICE_DAY_START ? x + 1440 : x))
     .sort((a, b) => a - b);
 }
 
@@ -192,6 +203,7 @@ export const INDEPENDENT_NOTE =
 
 const SECTIONS = [
   ["/otobus/", "Otobüs"],
+  ["/metrobus/", "Metrobüs"],
   ["/metro/", "Metro"],
   ["/vapur/", "Vapur"],
   ["/ucretler/", "Ücretler"],
@@ -205,9 +217,9 @@ export function sectionNav(pathName = "") {
   }).join("");
 }
 
-function page({ pathName, title: titles, description: descriptions, h1, crumbs, body, modified, schema = [] }) {
+function page({ pathName, title: titles, description: descriptions, h1, crumbs, body, modified, schema = [], titleMax = TITLE_MAX }) {
   const url = ORIGIN + pathName;
-  const title = fit(TITLE_MAX, titles);
+  const title = fit(titleMax, titles);
   const description = fit(DESC_MAX, descriptions);
   const crumbList = [{ name: SITE, path: "/" }, ...crumbs];
   const graph = [
@@ -261,7 +273,7 @@ function page({ pathName, title: titles, description: descriptions, h1, crumbs, 
     <p class="bagimsiz">${INDEPENDENT_NOTE}</p>
 ${body}
   </main>
-  <footer class="alt"><a href="/">Canlı harita ve rota</a> · <a href="/otobus/">Otobüs hatları</a> · <a href="/metro/">Metro ve tramvay</a> · <a href="/vapur/">Vapur saatleri</a> · <a href="/ucretler/">Ücretler</a> · <a href="/hakkinda/">Hakkında</a> · <a href="/kaynaklar/">Veri kaynakları ve atıf</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/kullanim-sartlari/">Kullanım şartları</a> · <a href="/kaynaklar/lisans-metinleri/">Açık kaynak lisansları</a><p>${esc(OFFICIAL_DISCLAIMER.tr)} İBB Açık Veri Portalı: “Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.”</p></footer>
+  <footer class="alt"><a href="/">Canlı harita ve rota</a> · <a href="/otobus/">Otobüs hatları</a> · <a href="/metrobus/">Metrobüs durakları</a> · <a href="/metro/">Metro ve tramvay</a> · <a href="/metro/harita/">Raylı sistem haritası</a> · <a href="/vapur/">Vapur saatleri</a> · <a href="/ucretler/">Ücretler</a> · <a href="/hakkinda/">Hakkında</a> · <a href="/kaynaklar/">Veri kaynakları ve atıf</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/kullanim-sartlari/">Kullanım şartları</a> · <a href="/kaynaklar/lisans-metinleri/">Açık kaynak lisansları</a><p>${esc(OFFICIAL_DISCLAIMER.tr)} İBB Açık Veri Portalı: “Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.”</p></footer>
 </body>
 </html>
 `;
@@ -312,6 +324,13 @@ ul.hatlar b{display:inline-block;min-width:52px;color:var(--ink)}
 .harf a{min-width:44px;min-height:44px;display:grid;place-items:center;background:var(--card);border-radius:8px;text-decoration:none;font-weight:600}
 .alt{max-width:880px;margin:0 auto;padding:18px 20px 40px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);line-height:2}
 .alt p{margin:8px 0 0;line-height:1.5}
+.sema-kutu{margin:18px 0;overflow-x:auto}
+.sema{display:block;width:100%;min-width:640px;height:auto;background:var(--card);border-radius:12px}
+.sema .su{fill:#cfe3f5;stroke:none}.sema .su-serit{stroke:#cfe3f5}
+.sema .istasyon{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}.sema .aktarma{fill:var(--bg);stroke:var(--ink);stroke-width:2.2}
+.sema .etiket{font:600 15px system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+@media (prefers-color-scheme:dark){.sema .su{fill:#1d3347}.sema .su-serit{stroke:#1d3347}}
+ul.renkli .renk{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 `;
 
 // ---------- otobüs ----------
@@ -381,6 +400,44 @@ export function buildBusModel(ag, hatListesi, sefer) {
 
 const lineLabel = (l) => l.ad || `${l.dirs[0].from} - ${l.dirs[0].to}`;
 
+// Kısaltılan uç adının sonunda kalırsa anlamsızlaşan bağlaçlar ve ayraçlar.
+const DANGLING = /^(?:-|–|\/|&|ve|,)$/u;
+
+/** Hattın iki ucu: İETT hat adı tam iki parçaysa o, değilse ilk yönün ilk ve son durağı. */
+function lineEnds(l) {
+  const parts = (l.ad || "").split(/\s+-\s+/);
+  return parts.length === 2 && parts.every(Boolean) ? parts : [l.dirs[0].from, l.dirs[0].to];
+}
+
+/**
+ * Hat sayfası başlığı: "<kod> Otobüs Saatleri: <ilk uç> – <son uç>", en çok TITLE_MAX karakter.
+ * Sığmazsa önce "/" sonrası (ikinci ad) atılır, sonra uç adları sondan sözcük sözcük kısaltılır;
+ * sözcük ortasında kesilmez, "…" eklenmez. Kod her başlıkta olduğundan başlıklar tekildir.
+ */
+export function busTitle(l) {
+  const head = `${l.kod} ${l.mb ? "Metrobüs" : "Otobüs"} Saatleri`;
+  const fits = (t) => charLen(t) <= TITLE_MAX;
+  const [a, b] = lineEnds(l);
+  const full = [`${head} ve Durakları: ${a} – ${b}`, `${head}: ${a} – ${b}`].find(fits);
+  if (full) return full;
+  const words = (s) => s.split(" / ")[0].trim().split(/\s+/);
+  const wa = words(a);
+  const wb = words(b);
+  const join = (w) => {
+    const out = [...w];
+    while (out.length > 1 && DANGLING.test(out.at(-1))) out.pop();
+    return out.join(" ").replace(/[,;:/-]+$/u, "");
+  };
+  const make = () => `${head}: ${join(wa)} – ${join(wb)}`;
+  while (!fits(make()) && (wa.length > 1 || wb.length > 1)) {
+    const longerB = charLen(join(wb)) >= charLen(join(wa));
+    if (wb.length > 1 && (longerB || wa.length === 1)) wb.pop();
+    else wa.pop();
+  }
+  if (fits(make())) return make();
+  return fits(`${head}: ${join(wa)}`) ? `${head}: ${join(wa)}` : head;
+}
+
 function busLinePage(l, ctx) {
   const tur = l.mb ? "metrobüs" : "otobüs";
   const closure = lineClosure(l.kod, ctx.now);
@@ -442,26 +499,21 @@ function busLinePage(l, ctx) {
   if (closure) sentences.unshift(`${l.kod} şu anda kapalı; aşağıdaki saatler normal işletme tarifesidir.`);
   const body = `${closureBanner(closure)}
     <p class="ozet">${esc(sentences.join(" "))}</p>
-    <a class="cta" href="/?hat=${encodeURIComponent(l.kod)}">${esc(l.kod)} şimdi nerede? Canlı haritada aç</a>
+    <a class="cta" href="/#hat=${encodeURIComponent(l.kod)}">${esc(l.kod)} şimdi nerede? Canlı haritada aç</a>
     <dl class="bilgi">${info.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     ${fare}
     <h2>${esc(l.kod)} sefer saatleri</h2>
-    ${hasTimes ? `<p class="not">Kalkış saatleri hattın ilk durağına göredir. Kaynak: İETT planlanan sefer saatleri, ${ctx.seferTarih} tarihinde alındı. Trafik ve sefer iptalleri için canlı haritaya bak.</p>${timetable}` : `<p>Bu hat için İETT'nin yayımladığı planlı sefer saati verisi yok. Araçların anlık konumu <a href="/?hat=${encodeURIComponent(l.kod)}">canlı haritada</a> görünür.</p>`}
+    ${hasTimes ? `<p class="not">Kalkış saatleri hattın ilk durağına göredir. Kaynak: İETT planlanan sefer saatleri, ${ctx.seferTarih} tarihinde alındı. Trafik ve sefer iptalleri için canlı haritaya bak.</p>${timetable}` : `<p>Bu hat için İETT'nin yayımladığı planlı sefer saati verisi yok. Araçların anlık konumu <a href="/#hat=${encodeURIComponent(l.kod)}">canlı haritada</a> görünür.</p>`}
     <h2>${esc(l.kod)} durakları</h2>
     ${stops}
     ${related}`;
 
   const range = weekday ? ` İlk sefer ${hhmm(weekday.times[0])}, son sefer ${hhmm(weekday.times.at(-1))}.` : "";
-  const Tur = l.mb ? "Metrobüs" : "Otobüs";
   const label = lineLabel(l);
   const stopCount = `${main.stops.length} durak`;
   return page({
     pathName: `/otobus/${l.slug}/`,
-    title: [
-      `${l.kod} ${Tur} Saatleri ve Durakları: ${label}`,
-      `${l.kod} ${Tur} Saatleri: ${label}`,
-      `${l.kod} ${Tur}: ${label}`,
-    ],
+    title: busTitle(l),
     description: [
       ...(closure ? [`${l.kod} ${label} hattı şu anda kapalı (bakım, ${trDate(closure.baslangic)} tarihinden beri). ${stopCount}, normal işletme sefer saatleri.`, `${l.kod} hattı şu anda kapalı (bakım). ${stopCount}, normal işletme sefer saatleri.`] : []),
       `${l.kod} ${label} ${tur} hattı: ${stopCount}${hasTimes ? ", hafta içi, cumartesi ve pazar sefer saatleri" : ""}.${range} Canlı araç konumu.`,
@@ -490,14 +542,15 @@ function busHubPage(lines, ctx) {
   const item = (l) => `<li><a href="/otobus/${l.slug}/"><b>${esc(l.kod)}</b> ${esc(lineLabel(l))}</a></li>`;
   const body = `    <p class="ozet">İETT'nin ${lines.length} otobüs ve metrobüs hattı. Her hattın sayfasında iki yöndeki durak sırası ile hafta içi, cumartesi ve pazar kalkış saatleri var; araçların anlık konumu canlı haritada.</p>
     <p class="not">Sefer saatleri ${ctx.seferTarih} tarihinde İETT'den alındı.</p>
-    <a class="cta" href="/?tab=otobus">Canlı haritada hat ara</a>
+    <a class="cta" href="/#tab=otobus">Canlı haritada hat ara</a>
     <nav class="harf" aria-label="Hat koduna göre">${keys.map((k) => `<a href="#g-${slugify(k)}">${esc(k)}</a>`).join("")}</nav>
     <h2 id="metrobus">Metrobüs hatları</h2>
+    <p>Beylikdüzü – Söğütlüçeşme durak sırası ve hangi metrobüsün hangi durakta durduğu <a href="/metrobus/">metrobüs durakları</a> sayfasında.</p>
     <ul class="hatlar">${mb.map(item).join("")}</ul>
     ${keys.map((k) => `<h2 id="g-${slugify(k)}">${esc(k)} ile başlayan hatlar</h2><ul class="hatlar">${groups.get(k).map(item).join("")}</ul>`).join("\n    ")}`;
   return page({
     pathName: "/otobus/",
-    title: `İETT Otobüs Hatları: Sefer Saatleri ve Duraklar (${lines.length} Hat)`,
+    title: `İETT Otobüs Saatleri ve Durakları: ${lines.length} Hat`,
     description: `İstanbul'daki ${lines.length} İETT otobüs ve metrobüs hattının sefer saatleri, durak listeleri ve canlı araç konumları. Hat koduna göre dizin.`,
     h1: "İETT otobüs hatları ve sefer saatleri",
     crumbs: [{ name: "Otobüs hatları", path: "/otobus/" }],
@@ -551,6 +604,17 @@ export function buildRailModel(metro) {
   return lines.filter((l) => l.stations.length > 1);
 }
 
+/** Hattın tam adı; ad zaten kodla başlıyorsa (Marmaray) kod tekrarlanmaz. */
+export function railFullName(l) {
+  return l.uzun.startsWith(l.kod) ? l.uzun : `${l.kod} ${l.uzun}`;
+}
+
+/** Özet cümlesindeki ad: "M2 (Yenikapı – Hacıosman …)" ya da kod tekrarı olmadan "Marmaray (…)". */
+/** Güzergâh adı, baştaki hat kodu olmadan (kod yanında ayrıca yazıldığında). */
+const railRoute = (l) => (l.uzun.startsWith(l.kod) ? l.uzun.slice(l.kod.length).trim() : l.uzun);
+
+const railLeadName = (l) => (l.uzun.startsWith(l.kod) ? l.uzun : `${l.kod} (${l.uzun})`);
+
 function railLinePage(l, ctx) {
   const closure = lineClosure(l.kod, ctx.now);
   const first = l.stations[0].ad;
@@ -566,11 +630,11 @@ function railLinePage(l, ctx) {
     .join("");
   const transferCount = l.stations.filter((s) => s.transfers.length).length;
   const ozet = closure
-    ? `${l.kod} (${l.uzun}) ${first} ile ${last} arasında ${l.stations.length} istasyonlu bir ${l.tur} hattıdır ve şu anda kapalıdır. Normal işletmede ilk sefer ${l.ilk}, son sefer ${l.son}.`
-    : `${l.kod} (${l.uzun}) ${first} ile ${last} arasında ${l.stations.length} istasyonla çalışan bir ${l.tur} hattıdır. İlk sefer ${l.ilk}, son sefer ${l.son}.`;
+    ? `${railLeadName(l)} ${first} ile ${last} arasında ${l.stations.length} istasyonlu bir ${l.tur} hattıdır ve şu anda kapalıdır. Normal işletmede ilk sefer ${l.ilk}, son sefer ${l.son}.`
+    : `${railLeadName(l)} ${first} ile ${last} arasında ${l.stations.length} istasyonla çalışan bir ${l.tur} hattıdır. İlk sefer ${l.ilk}, son sefer ${l.son}.`;
   const body = `${closureBanner(closure)}
     <p class="ozet">${esc(ozet)}${totalMin ? esc(` ${first} – ${last} arası yaklaşık ${num(totalMin)} dakika sürer.`) : ""}</p>
-    <a class="cta" href="/?tab=rayli">İstasyondaki sıradaki seferleri gör</a>
+    <a class="cta" href="/#tab=rayli">İstasyondaki sıradaki seferleri gör</a>
     <dl class="bilgi"><div><dt>Hat</dt><dd>${esc(l.kod)}</dd></div>${closure ? `<div><dt>Durum</dt><dd>Kapalı (${esc(trDate(closure.baslangic))} tarihinden beri)</dd></div>` : ""}<div><dt>İstasyon</dt><dd>${l.stations.length}</dd></div><div><dt>İlk sefer</dt><dd>${esc(l.ilk)}</dd></div><div><dt>Son sefer</dt><dd>${esc(l.son)}</dd></div><div><dt>Aktarma istasyonu</dt><dd>${transferCount}</dd></div><div><dt>İşletmeci</dt><dd>${esc(l.operator)}</dd></div></dl>
     <h2>${esc(l.kod)} istasyonları</h2>
     <div class="kaydir"><table><thead><tr><th scope="col">#</th><th scope="col">İstasyon</th><th scope="col">Aktarma</th>${hasAccess ? `<th scope="col">Asansör</th><th scope="col">Yürüyen merdiven</th><th scope="col">WC</th>` : `<th scope="col">${esc(first)}'den süre</th>`}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -578,22 +642,26 @@ function railLinePage(l, ctx) {
     <h2>Diğer raylı sistem hatları</h2>
     <ul class="hatlar">${ctx.rail
       .filter((o) => o !== l)
-      .map((o) => `<li><a href="/metro/${o.slug}/"><b>${esc(o.kod)}</b> ${esc(o.uzun)}</a></li>`)
+      .map((o) => `<li><a href="/metro/${o.slug}/"><b>${esc(o.kod)}</b> ${esc(railRoute(o))}</a></li>`)
       .join("")}</ul>`;
   return page({
     pathName: `/metro/${l.slug}/`,
+    // Marmaray başlığı arama ifadesiyle ("Marmaray saatleri") başlar; istenen biçim 60 karakteri
+    // birkaç karakter aşar, o yüzden bu sayfada sınır 70.
+    ...(l.slug === "marmaray" ? { titleMax: 70 } : {}),
     title: [
+      ...(l.slug === "marmaray" ? [`Marmaray Saatleri ${ctx.metroYil}: ${first} – ${last} Sefer Saatleri ve Durakları`] : []),
       `${l.kod} Durakları ve Sefer Saatleri: ${first} – ${last}`,
       `${l.kod} Sefer Saatleri: ${first} – ${last}`,
       `${l.kod}: ${first} – ${last}`,
     ],
     description: [
-      ...(closure ? [`${l.kod} ${l.uzun} şu anda kapalı (bakım, ${trDate(closure.baslangic)} tarihinden beri). ${l.stations.length} istasyon, aktarmalar ve normal işletme saatleri.`, `${l.kod} şu anda kapalı (bakım). ${l.stations.length} istasyon, aktarmalar ve normal işletme saatleri.`] : []),
-      `${l.kod} ${l.uzun}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası, aktarmalar${hasAccess ? ", asansör ve yürüyen merdiven bilgisi" : " ve istasyonlar arası süre"}.`,
-      `${l.kod} ${l.uzun}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası ve aktarmalar.`,
+      ...(closure ? [`${railFullName(l)} şu anda kapalı (bakım, ${trDate(closure.baslangic)} tarihinden beri). ${l.stations.length} istasyon, aktarmalar ve normal işletme saatleri.`, `${l.kod} şu anda kapalı (bakım). ${l.stations.length} istasyon, aktarmalar ve normal işletme saatleri.`] : []),
+      `${railFullName(l)}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası, aktarmalar${hasAccess ? ", asansör ve yürüyen merdiven bilgisi" : " ve istasyonlar arası süre"}.`,
+      `${railFullName(l)}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası ve aktarmalar.`,
       `${l.kod}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası ve aktarmalar.`,
     ],
-    h1: `${l.kod} ${l.uzun}: istasyonlar ve sefer saatleri`,
+    h1: `${railFullName(l)}: istasyonlar ve sefer saatleri`,
     crumbs: [
       { name: "Metro ve tramvay", path: "/metro/" },
       { name: l.kod, path: `/metro/${l.slug}/` },
@@ -607,11 +675,12 @@ function railHubPage(lines, ctx) {
   const rows = lines
     .map(
       (l) =>
-        `<tr><th scope="row"><a href="/metro/${l.slug}/">${esc(l.kod)}</a></th><td class="guz">${esc(l.uzun)}${lineClosure(l.kod, ctx.now) ? " <b>(şu anda kapalı)</b>" : ""}</td><td class="num">${l.stations.length}</td><td class="num">${esc(l.ilk)}</td><td class="num">${esc(l.son)}</td></tr>`,
+        `<tr><th scope="row"><a href="/metro/${l.slug}/">${esc(l.kod)}</a></th><td class="guz">${esc(railRoute(l))}${lineClosure(l.kod, ctx.now) ? " <b>(şu anda kapalı)</b>" : ""}</td><td class="num">${l.stations.length}</td><td class="num">${esc(l.ilk)}</td><td class="num">${esc(l.son)}</td></tr>`,
     )
     .join("");
   const body = `    <p class="ozet">İstanbul'da metro, tramvay, füniküler, teleferik ve Marmaray'ı kapsayan ${lines.length} raylı sistem hattının istasyonları ile ilk ve son sefer saatleri.</p>
-    <a class="cta" href="/?tab=rayli">Raylı sistem haritasını aç</a>
+    <a class="cta" href="/#tab=rayli">Raylı sistem haritasını aç</a>
+    <p>Tüm hatların aktarma noktalarıyla birlikte şeması: <a href="/metro/harita/">İstanbul raylı sistem haritası</a>.</p>
     <div class="kaydir"><table><thead><tr><th scope="col">Hat</th><th scope="col">Güzergâh</th><th scope="col" class="num">İstasyon</th><th scope="col" class="num">İlk sefer</th><th scope="col" class="num">Son sefer</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="not">Kaynak: Metro İstanbul ve TCDD Taşımacılık${ctx.metroTarih ? `, ${ctx.metroTarih} tarihinde doğrulandı` : ""}. M11, T6, F2 ve F3 için doğrulanmış sefer saati verisi olmadığından listede yoklar.</p>`;
   return page({
@@ -627,6 +696,14 @@ function railHubPage(lines, ctx) {
 
 // ---------- vapur ----------
 
+/**
+ * Şehir Hatları adı adres için anlamsız olan hatlar: okunur ad ve adres. Eski adres
+ * public/_redirects'te 301 ile yeniye gider; tarifedeki asıl ad sayfada yazılı kalır.
+ */
+export const FERRY_RENAMES = {
+  "bogaz-dan-gelis-bogaz-a-gidis": { ad: "Eminönü - Sarıyer Boğaz Hattı", slug: "eminonu-sariyer-bogaz-hatti" },
+};
+
 export function buildFerryModel(vapur) {
   const seen = new Set();
   return vapur.hatlar
@@ -637,7 +714,8 @@ export function buildFerryModel(vapur) {
           .replace(/\s+hatti$/i, "")
           .replace(/\s+HATTI$/, ""),
       );
-      let slug = slugify(ad);
+      const rename = FERRY_RENAMES[slugify(ad)];
+      let slug = rename?.slug ?? slugify(ad);
       while (seen.has(slug)) slug += "-2";
       seen.add(slug);
       const tables = (vapur.tarifeler[h.url] ?? [])
@@ -648,7 +726,7 @@ export function buildFerryModel(vapur) {
           rows: (t.satirlar ?? []).map((r) => r.map(decodeEntities)),
         }))
         .filter((t) => t.rows.length);
-      return { ad, slug, grup: h.grup, url: h.url, tables };
+      return { ad: rename?.ad ?? ad, tarifeAdi: rename ? ad : "", slug, grup: h.grup, url: h.url, tables };
     })
     .filter((l) => l.tables.length);
 }
@@ -664,18 +742,25 @@ function ferryTable(t) {
   return `${title}<div class="kaydir"><table>${head}<tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
+/** Vapur başlığı adayları; uzun adda ara iskeleler atılır (ilk – son), "…" ile kesilmez. */
+function ferryTitles(ad) {
+  const parts = ad.split(" - ");
+  const ends = parts.length > 2 ? `${parts[0]} - ${parts.at(-1)}` : ad;
+  return [`${ad} Vapur Saatleri (Şehir Hatları)`, `${ad} Vapur Saatleri`, `${ends} Vapur Saatleri (Şehir Hatları)`, `${ends} Vapur Saatleri`];
+}
+
 function ferryLinePage(l, ctx) {
   const piers = [...new Set(l.tables.flatMap((t) => t.head))].filter(Boolean);
   const sameGroup = ctx.ferry.filter((o) => o !== l && o.grup === l.grup);
-  const body = `    <p class="ozet">${esc(`${l.ad} vapur hattının Şehir Hatları tarifesindeki kalkış ve varış saatleri.`)}${piers.length ? esc(` Uğradığı iskeleler: ${piers.join(", ")}.`) : ""}</p>
-    <a class="cta" href="/?tab=vapur">Sıradaki vapuru gör</a>
+  const body = `    <p class="ozet">${esc(`${l.ad} vapur hattının Şehir Hatları tarifesindeki kalkış ve varış saatleri.${l.tarifeAdi ? ` Tarifedeki adı: ${l.tarifeAdi}.` : ""}`)}${piers.length ? esc(` Uğradığı iskeleler: ${piers.join(", ")}.`) : ""}</p>
+    <a class="cta" href="/#tab=vapur">Sıradaki vapuru gör</a>
     <h2>${esc(l.ad)} vapur saatleri</h2>
     ${l.tables.map(ferryTable).join("\n    ")}
     <p class="not">Kaynak: <a href="${esc(l.url)}" rel="noopener">Şehir Hatları tarifesi</a>${ctx.vapurTarih ? `, ${ctx.vapurTarih} tarihinde alındı` : ""}. Hava muhalefetinde seferler iptal edilebilir.</p>
     ${sameGroup.length ? `<h2>${esc(l.grup)} grubundaki diğer hatlar</h2><ul class="hatlar">${sameGroup.map((o) => `<li><a href="/vapur/${o.slug}/">${esc(o.ad)}</a></li>`).join("")}</ul>` : ""}`;
   return page({
     pathName: `/vapur/${l.slug}/`,
-    title: [`${l.ad} Vapur Saatleri (Şehir Hatları)`, `${l.ad} Vapur Saatleri`],
+    title: ferryTitles(l.ad),
     description: [4, 3, 2, 0].map(
       (n) => `${l.ad} vapur saatleri: Şehir Hatları tarifesine göre kalkış ve varış saatleri${n && piers.length ? `, ${piers.slice(0, n).join(", ")} iskeleleri` : ""}.`,
     ),
@@ -692,7 +777,7 @@ function ferryLinePage(l, ctx) {
 function ferryHubPage(lines, ctx) {
   const groups = [...new Set(lines.map((l) => l.grup))];
   const body = `    <p class="ozet">Şehir Hatları'nın ${lines.length} vapur hattının kalkış ve varış saatleri: İstanbul içi, Boğaz ve Adalar hatları.</p>
-    <a class="cta" href="/?tab=vapur">Sıradaki vapuru gör</a>
+    <a class="cta" href="/#tab=vapur">Sıradaki vapuru gör</a>
     ${groups
       .map(
         (g) =>
@@ -785,6 +870,156 @@ function farePage(t) {
   });
 }
 
+// ---------- metrobüs ----------
+
+/** Koridorun tamamını kat eden hat: durak sırası bundan alınır. */
+const MB_CORRIDOR = "34G";
+
+/**
+ * Metrobüs hatları ve Beylikdüzü – Söğütlüçeşme durak sırası. Veride metrobüs işaretli hatlar ile
+ * durağının en az %70'i koridorda olan 34 ailesi hatları (ör. 34Z) alınır; her durakta hangi
+ * hattın durduğu hat yönlerindeki durak kimliklerinden çıkarılır.
+ */
+export function buildMetrobusModel(bus) {
+  const corridor = bus.find((l) => l.kod === MB_CORRIDOR);
+  if (!corridor) return null;
+  const dir = corridor.dirs.find((d) => d.key === "G") ?? corridor.dirs[0];
+  const corridorIds = new Set(corridor.dirs.flatMap((d) => d.ids));
+  const onCorridor = (l) => {
+    const ids = new Set(l.dirs.flatMap((d) => d.ids));
+    let hit = 0;
+    for (const id of ids) if (corridorIds.has(id)) hit++;
+    return ids.size > 0 && hit / ids.size >= 0.7;
+  };
+  const lines = bus.filter((l) => l.mb || (/^34[A-ZÇĞİÖŞÜ]{0,2}$/.test(l.kod) && onCorridor(l)));
+  // Duraklar ad üzerinden eşlenir: iki yönün durak kimlikleri farklıdır, adları aynıdır.
+  const servedBy = (name) => lines.filter((l) => l.dirs.some((d) => d.stops.includes(name)));
+  const stops = dir.stops.map((name) => ({ name, lines: servedBy(name) }));
+  // İETT durak adı "B.sondurak" Beylikdüzü son durağıdır; başlık ve özette semt adı yazılır.
+  const place = (n) => n.replace(/^B\.sondurak$/i, "Beylikdüzü");
+  return { corridor, from: place(dir.from), to: place(dir.to), stops, lines };
+}
+
+function metrobusPage(model, ctx) {
+  const { lines, stops } = model;
+  const weekdayRange = (l) => {
+    const d = l.dirs[0].days.find((x) => x.key === "I");
+    return d ? `${hhmm(d.times[0])} – ${hhmm(d.times.at(-1))}` : "–";
+  };
+  const lineRows = lines
+    .map(
+      (l) =>
+        `<tr><th scope="row"><a href="/otobus/${l.slug}/">${esc(l.kod)}</a></th><td class="guz">${esc(l.dirs[0].from)} – ${esc(l.dirs[0].to)}</td><td class="num">${l.dirs[0].stops.length}</td><td class="num">${weekdayRange(l)}</td></tr>`,
+    )
+    .join("");
+  const stopRows = stops
+    .map(
+      (st, i) =>
+        `<tr><td class="num">${i + 1}</td><th scope="row">${esc(st.name)}</th><td>${st.lines.map((l) => `<a href="/otobus/${l.slug}/">${esc(l.kod)}</a>`).join(", ") || "–"}</td></tr>`,
+    )
+    .join("");
+  const body = `    <p class="ozet">${esc(`Metrobüs, İstanbul'un Avrupa yakasında ${model.from} ile Anadolu yakasında ${model.to} arasında ayrı yolda çalışan otobüs sistemidir. Koridorun tamamını ${model.corridor.kod} hattı kat eder; bu yönde ${stops.length} durak var. Diğer metrobüs hatları koridorun bir bölümünde çalışır.`)}</p>
+    <a class="cta" href="/#tab=otobus">Metrobüsleri canlı haritada gör</a>
+    <h2>Metrobüs hatları</h2>
+    <div class="kaydir"><table><thead><tr><th scope="col">Hat</th><th scope="col">Güzergâh</th><th scope="col" class="num">Durak</th><th scope="col" class="num">Hafta içi ilk – son</th></tr></thead><tbody>${lineRows}</tbody></table></div>
+    <p class="not">İlk ve son sefer saatleri hattın ilk durağından kalkıştır. Kaynak: İETT planlanan sefer saatleri, ${ctx.seferTarih} tarihinde alındı. İETT'nin planlı sefer listesi bazı metrobüs hatlarında günün her saatini kapsamıyor; aracın gerçek konumu için canlı haritaya bak.</p>
+    <h2>Metrobüs durakları: ${esc(model.from)} – ${esc(model.to)}</h2>
+    <p>Durak sırası ${esc(model.corridor.kod)} hattının ${esc(model.from)} → ${esc(model.to)} yönündendir. Son sütun, o durakta duran metrobüs hatlarıdır.</p>
+    <div class="kaydir"><table><thead><tr><th scope="col" class="num">#</th><th scope="col">Durak</th><th scope="col">Duran hatlar</th></tr></thead><tbody>${stopRows}</tbody></table></div>
+    <p>Metrobüs ücreti gidilen durak sayısına göre değişir; kademeler <a href="/ucretler/">ücretler</a> sayfasında. Raylı sistem aktarmaları için <a href="/metro/harita/">raylı sistem haritasına</a> bak.</p>`;
+  return page({
+    pathName: "/metrobus/",
+    title: `Metrobüs Durakları ve Saatleri: ${model.from} – ${model.to}`,
+    description: `İstanbul metrobüs durakları: ${model.from} – ${model.to} arası ${stops.length} durağın sırası, ${lines.length} metrobüs hattı (${lines.slice(0, 4).map((l) => l.kod).join(", ")} …), duran hatlar ve ilk–son seferler.`,
+    h1: "Metrobüs durakları ve hatları",
+    crumbs: [{ name: "Metrobüs", path: "/metrobus/" }],
+    modified: ctx.seferIso,
+    body,
+  });
+}
+
+// ---------- raylı sistem haritası ----------
+
+const SVG_ESC = (t) => esc(t).replace(/'/g, "&#39;");
+
+/**
+ * Raylı sistem şeması: public/data/rail-schematic.json'daki özgün topolojik düzenden (uygulamanın
+ * çevrimdışı şeması) statik SVG. Resmî ağ haritasının kopyası değildir; ölçeksizdir.
+ */
+export function railSchematicSvg(schema) {
+  const { width, height } = schema.canvas;
+  const nodes = new Map(schema.nodes.map((n) => [n.id, n]));
+  const water = schema.waterways
+    .map((w) =>
+      w.type === "polygon"
+        ? `<path d="${w.d}" class="su"/>`
+        : `<path d="${w.d}" class="su-serit" stroke-width="${Number(w.width) || 12}"/>`,
+    )
+    .join("");
+  const lines = schema.lines
+    .map((l) => {
+      const color = /^#[0-9a-f]{3,8}$/i.test(l.color) ? l.color : "#888";
+      const paths = l.segments
+        .map((seg) => seg.map((id) => nodes.get(id)).filter(Boolean))
+        .filter((pts) => pts.length > 1)
+        .map((pts) => `<polyline points="${pts.map((p) => `${p.x},${p.y}`).join(" ")}" stroke="${color}" stroke-width="${Number(l.strokeWidth) || 4}"${l.partial ? ' stroke-dasharray="10 6"' : ""}/>`)
+        .join("");
+      return `<g class="hat"><title>${SVG_ESC(l.code)} ${SVG_ESC(l.name)}</title>${paths}</g>`;
+    })
+    .join("");
+  const stations = schema.nodes
+    .map((n) => `<circle cx="${n.x}" cy="${n.y}" r="${n.isInterchange ? 5.5 : 3}" class="${n.isInterchange ? "aktarma" : "istasyon"}"><title>${SVG_ESC(n.name)}</title></circle>`)
+    .join("");
+  const labels = schema.nodes
+    .filter((n) => n.isMajorHub)
+    .map((n) => `<text x="${n.x + 8}" y="${n.y - 8}">${SVG_ESC(n.name)}</text>`)
+    .join("");
+  return `<svg class="sema" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="semaBaslik semaAciklama" xmlns="http://www.w3.org/2000/svg"><title id="semaBaslik">İstanbul raylı sistem şeması</title><desc id="semaAciklama">Metro, Marmaray, tramvay, füniküler, teleferik hatları ve metrobüs koridoru; ölçeksiz topolojik şema.</desc><g fill="none" stroke-linecap="round" stroke-linejoin="round">${water}${lines}</g>${stations}<g class="etiket">${labels}</g></svg>`;
+}
+
+const SCHEMA_GROUPS = [
+  ["metro", "Metro"],
+  ["marmaray", "Marmaray"],
+  ["tram", "Tramvay"],
+  ["fun", "Füniküler"],
+  ["tf", "Teleferik"],
+  ["metrobus", "Metrobüs"],
+];
+
+function railMapPage(schema, ctx) {
+  const pageFor = (code) => ctx.rail.find((l) => l.kod === code || (code === "MR" && l.slug === "marmaray"));
+  const groups = SCHEMA_GROUPS.map(([g, label]) => {
+    const items = schema.lines
+      .filter((l) => l.group === g)
+      .map((l) => {
+        const p = g === "metrobus" ? { slug: null, href: "/metrobus/" } : pageFor(l.code);
+        const href = p?.href ?? (p ? `/metro/${p.slug}/` : "");
+        const sw = `<span class="renk" style="background:${/^#[0-9a-f]{3,8}$/i.test(l.color) ? l.color : "#888"}" aria-hidden="true"></span>`;
+        const text = `<b>${esc(l.code === "MR" ? "Marmaray" : l.code)}</b> ${esc(l.code === "MR" ? l.name.replace(/^Marmaray\s*/, "") : l.name)}`;
+        return href ? `<li><a href="${href}">${sw}${text}</a></li>` : `<li>${sw}${text} <span class="not">(sayfası yok: doğrulanmış sefer saati verisi bulunmuyor)</span></li>`;
+      });
+    return items.length ? `<h3>${label}</h3><ul class="hatlar renkli">${items.join("")}</ul>` : "";
+  }).join("");
+  const hubs = schema.nodes.filter((n) => n.isInterchange).length;
+  const body = `    <p class="ozet">${esc(`İstanbul'daki raylı sistem hatlarının ve metrobüs koridorunun tek şemada gösterimi: ${schema.lines.length} hat, ${schema.nodes.length} istasyon ve ${hubs} aktarma noktası. Hatların istasyon listesi ve ilk–son sefer saatleri için aşağıdaki hat sayfalarına geç.`)}</p>
+    <figure class="sema-kutu">${railSchematicSvg(schema)}<figcaption class="not">Ölçeksiz topolojik şema; büyük daireler aktarma istasyonları. Özgün düzendir, Metro İstanbul'un resmî ağ haritası değildir. Kaynak: İBB Açık Veri ve Metro İstanbul istasyon verileri${ctx.metroTarih ? `, ${ctx.metroTarih} tarihinde doğrulandı` : ""}.</figcaption></figure>
+    <a class="cta" href="/#tab=rayli">Canlı uygulamada raylı sistem ekranını aç</a>
+    <h2>Hatlar</h2>
+    ${groups}`;
+  return page({
+    pathName: "/metro/harita/",
+    title: "İstanbul Metro Haritası: Raylı Sistem ve Aktarma Şeması",
+    description: `İstanbul metro haritası: metro, Marmaray, tramvay, füniküler ve teleferik hatlarıyla metrobüs koridorunun aktarma noktalarını gösteren şema ve hat sayfaları.`,
+    h1: "İstanbul metro ve raylı sistem haritası",
+    crumbs: [
+      { name: "Metro ve tramvay", path: "/metro/" },
+      { name: "Raylı sistem haritası", path: "/metro/harita/" },
+    ],
+    modified: ctx.metroIso,
+    body,
+  });
+}
+
 // ---------- çıktı ----------
 
 /**
@@ -793,7 +1028,11 @@ function farePage(t) {
  * güvenilmez; tarih bilinmiyorsa boş döner ve sitemap'e lastmod yazılmaz.
  */
 export function vapurDate(file, data) {
-  if (data?.meta?.olusturma) return data.meta.olusturma;
+  return data?.meta?.olusturma || gitDate(file);
+}
+
+/** Dosyanın son commit tarihi; sığ klonda ya da git dışında boş (tarih uydurulmaz). */
+export function gitDate(file) {
   try {
     const git = (...args) => execFileSync("git", args, { cwd: path.dirname(file), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     if (git("rev-parse", "--is-shallow-repository") !== "false") return "";
@@ -803,10 +1042,16 @@ export function vapurDate(file, data) {
   }
 }
 
+/** Raylı veri tarihi: doğrulama, üretim ve dosyanın son commit tarihinden en yenisi (gün). */
+export function metroDate(file, data) {
+  return [data?.verifiedAt, data?.generatedAt, gitDate(file)].map(isoDay).filter(Boolean).sort().at(-1) ?? "";
+}
+
 export function buildSite({ dataDir = path.join(root, "public", "data"), outDir = path.join(root, "dist"), staticPages = [], now = new Date() } = {}) {
   const read = (name) => JSON.parse(fs.readFileSync(path.join(dataDir, name), "utf8"));
   const sefer = read("iett-sefer.json");
   const metro = read("metro-ag.json");
+  const schema = read("rail-schematic.json");
   const vapurFile = path.join(dataDir, "vapur.json");
   const tarife = read("tarife.json");
 
@@ -822,7 +1067,8 @@ export function buildSite({ dataDir = path.join(root, "public", "data"), outDir 
     ferry,
     seferIso: isoDay(sefer.meta?.olusturma),
     seferTarih: trDate(sefer.meta?.olusturma),
-    metroIso: isoDay(metro.verifiedAt),
+    metroIso: metroDate(path.join(dataDir, "metro-ag.json"), metro),
+    metroYil: (metroDate(path.join(dataDir, "metro-ag.json"), metro) || now.toISOString()).slice(0, 4),
     metroTarih: trDate(metro.verifiedAt),
     vapurIso: isoDay(vapurIso),
     // Sayfada "şu tarihte alındı" yalnız dosyanın kendi üretim tarihiyle yazılır; git tarihi
@@ -835,7 +1081,10 @@ export function buildSite({ dataDir = path.join(root, "public", "data"), outDir 
   add("/otobus/", busHubPage(bus, ctx), ctx.seferIso);
   for (const l of bus) add(`/otobus/${l.slug}/`, busLinePage(l, ctx), closureLastmod(ctx.seferIso, lineClosure(l.kod, now)));
   ctx.railClosure = rail.map((l) => lineClosure(l.kod, now)).filter(Boolean).sort((x, y) => x.baslangic.localeCompare(y.baslangic)).at(-1);
+  const metrobus = buildMetrobusModel(bus);
+  if (metrobus) add("/metrobus/", metrobusPage(metrobus, ctx), ctx.seferIso);
   add("/metro/", railHubPage(rail, ctx), closureLastmod(ctx.metroIso, ctx.railClosure));
+  add("/metro/harita/", railMapPage(schema, ctx), [ctx.metroIso, isoDay(schema.verifiedAt)].filter(Boolean).sort().at(-1));
   for (const l of rail) add(`/metro/${l.slug}/`, railLinePage(l, ctx), closureLastmod(ctx.metroIso, lineClosure(l.kod, now)));
   add("/vapur/", ferryHubPage(ferry, ctx), ctx.vapurIso);
   for (const l of ferry) add(`/vapur/${l.slug}/`, ferryLinePage(l, ctx), ctx.vapurIso);

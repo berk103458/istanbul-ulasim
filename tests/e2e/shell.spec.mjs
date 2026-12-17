@@ -37,6 +37,8 @@ test("dört sekme, Hatlar alt sekmeleri ve her ekranda tek h1", async ({ page })
     // The top-level tab stays on Hatlar while a sub-tab is open.
     await expect(page.locator('#sekmeler button[data-sekme="hatlar"]')).toHaveAttribute("aria-current", "page");
     await expect(visibleH1(page)).toHaveCount(1);
+    // Üst sekmelerdeki gibi: liste gelene kadar h1 bir an önceki alt sekmenin adında kalabilir.
+    await expect.poll(async () => headings.includes(await visibleH1(page).innerText()), { timeout: 5000 }).toBe(false);
     headings.push(await visibleH1(page).innerText());
   }
   expect(new Set(headings).size).toBe(3);

@@ -16,3 +16,9 @@ export function parseDeepLink(search) {
   if (/^[A-Z0-9]{1,4}$/.test(rhat)) return { tur: "rhat", id: rhat };
   return null;
 }
+
+/** Adresin sorgu kısmı ya da # parçası (#hat=500T, #tab=rayli) aynı biçimde okunur. */
+export function locationParams(loc = globalThis.location) {
+  const hash = String(loc?.hash || "").replace(/^#/, "");
+  return /=/.test(hash) ? hash : String(loc?.search || "");
+}
