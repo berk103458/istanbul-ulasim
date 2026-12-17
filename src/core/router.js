@@ -3,6 +3,7 @@ import { Zaman, hizmetGunu } from "./time.js";
 import { MARMARAY_STATIONS } from "./marmaray.js";
 import { FareEngine } from "./fareEngine.js";
 import { stationAccessibility, vehicleAccessibility } from "./accessibilityData.js";
+import { yerSirala } from "./placeRank.js";
 
 // ---- Rota planlayıcı v5: otobüs + metrobüs + metro/tramvay/füniküler/teleferik + Marmaray + vapur ----
 export const Plan = (() => {
@@ -1104,10 +1105,12 @@ export const Plan = (() => {
         tur: otobus ? "durak" : d.tur,
         kod: otobus ? d.kod : undefined,
         durak: true,
-        skor: (n.startsWith(q) ? 0 : 1) + (otobus ? 0.3 : 0) + (y && !y.hat.length ? 2 : 0),
+        hatsiz: Boolean(y && !y.hat.length),
       });
     });
-    return out.sort((a, b) => a.skor - b.skor).slice(0, adet);
+    // Ortak arama sıralaması (core/placeRank.js); hattı olmayan (seferi kalkmış) duraklar en alta.
+    const sirali = yerSirala(metin, out);
+    return sirali.filter((x) => !x.hatsiz).concat(sirali.filter((x) => x.hatsiz)).slice(0, adet).map(({ hatsiz: _h, ...x }) => x);
   }
 
   /**

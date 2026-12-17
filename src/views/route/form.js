@@ -14,6 +14,7 @@ import { routeAccessibilityPreferenceLabel } from "../../ui/routeAccessibility.j
 import { RouteEngine } from "../../engines/routeEngine.js";
 import { esc } from "../../ui/html.js";
 import { TUR_IKON, yerAdi } from "./shared.js";
+import { yerSirala } from "../../core/placeRank.js";
 
 const ACCESSIBILITY_INPUT = "route-accessibility-preference";
 
@@ -62,13 +63,14 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
         }
       }
       if (no !== yerAramaNo || !R.aktif || R.metin.trim() !== q) return;
+      yerel = yerSirala(q, yerel);
       R.oneriler = yerel;
       callbacks.ciz();
       try {
         const uzak = await API.transitous.yerAra(q, S.ben);
         if (no !== yerAramaNo || !R.aktif || R.metin.trim() !== q) return;
         const gor = new Set(yerel.map((x) => Plan.norm(x.ad)));
-        R.oneriler = oneriSirala(q, yerel.concat(uzak.filter((x) => !gor.has(Plan.norm(x.ad))).slice(0, 8)), Plan.norm);
+        R.oneriler = oneriSirala(q, yerel.concat(uzak.filter((x) => !gor.has(Plan.norm(x.ad))).slice(0, 8)));
       } catch {
         // Uzak arama düştü: yerel öneriler kalır.
       }
@@ -254,12 +256,10 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
 }
 
 /**
- * Adı sorguyla birebir aynı yer (semt, simge yapı: "Ayasofya", "Şile") öne alınır; sonra adı birebir
- * tutan durak/istasyon, sonra geri kalanı geldiği sırayla. Eskiden Hadımköy'deki "Ayasofya Caddesi"
- * otobüs durağı Ayasofya'nın önüne geçiyor, rota 3 saat çıkıyordu.
+ * Rota önerileri Yakınımda aramasıyla aynı kuralla sıralanır (core/placeRank.js): bölge/yer, sonra
+ * raylı istasyon, sonra otobüs durağı; aynı sınıfta birebir ad önce. Eskiden Hadımköy'deki
+ * "Ayasofya Caddesi" otobüs durağı Ayasofya'nın önüne geçiyor, "Halkalı"da Marmaray 8. sıraya düşüyordu.
  */
 export function oneriSirala(q, list, norm) {
-  const n = norm(q);
-  const puan = (x) => (norm(x.ad) === n ? (x.tur === "yer" ? 0 : 1) : 2);
-  return list.map((x, i) => [puan(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((e) => e[2]);
+  return norm ? yerSirala(q, list, norm) : yerSirala(q, list);
 }

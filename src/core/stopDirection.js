@@ -639,12 +639,23 @@ export function inferMinibusDirection(stop) {
 }
 
 /**
+ * Hedef adının sonundaki "Yönü"/"yönü"/"direction" ekini atar: kaynak "Gebze Yönü" verdiğinde
+ * "{hedef} yönü" şablonu "Gebze Yönü yönü" üretiyordu.
+ */
+export function yonHedefTemizle(hedef) {
+  return String(hedef || "")
+    .replace(/\s+(y[öo]n[üu]|direction)\s*$/iu, "")
+    .replace(/\s+Y[ÖO]N[ÜU]\s*$/u, "")
+    .trim();
+}
+
+/**
  * Format a stop's direction label in the active UI language (TR or EN).
  * Returns "" when no direction is available (e.g. minibus without direction data).
  */
 export function formatStopDirection(stop) {
   if (!stop || typeof stop !== "object") return "";
-  const hedef = String(stop.yonHedef || "").trim();
+  const hedef = yonHedefTemizle(stop.yonHedef);
   if (!hedef) return "";
   const tip = stop.yonTip || "target";
 

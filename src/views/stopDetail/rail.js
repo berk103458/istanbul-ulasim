@@ -4,7 +4,7 @@
 import { Zaman } from "../../core/time.js";
 import { Core } from "../../core/geo.js";
 import { normalizeSearchText } from "../../core/stopDiscovery.js";
-import { inferMarmarayStationDirection, inferRailStationDirection } from "../../core/stopDirection.js";
+import { inferMarmarayStationDirection, inferRailStationDirection, yonHedefTemizle } from "../../core/stopDirection.js";
 import { API } from "../../core/api.js";
 import { iconSvg } from "../../ui/icons.js";
 import { t } from "../../i18n/index.js";
@@ -64,7 +64,7 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
     html += `<div class="liste">`;
     for (const { y, res, err } of timesPerDir) {
       const dest = (res?.hedef || y.ad.split("->").pop() || y.ad).trim();
-      html += `<div class="kart"><div class="bas">→ ${esc(t("rail.dirTo", { dest }))}</div>`;
+      html += `<div class="kart"><div class="bas">→ ${esc(t("rail.dirTo", { dest: yonHedefTemizle(dest) }))}</div>`;
       if (err) {
         html += `<div class="alt">${esc(hataMesaji(err))}</div>`;
       } else if (!res?.saatler?.length) {
@@ -136,7 +136,7 @@ export async function renderMarmarayBoard({ stop, govde, updateModalDirection, b
     const rem = Zaman.kalan(first);
     html += `
           <div class="kart">
-            <div class="bas">→ ${esc(t("rail.dirTo", { dest: dir.hedef }))}</div>
+            <div class="bas">→ ${esc(t("rail.dirTo", { dest: yonHedefTemizle(dir.hedef) }))}</div>
             <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(kalanSonra(rem))}` : ""}</div>
             <div class="u-flex u-wrap u-gap-6 u-mt-4">
               ${dir.saatler.slice(0, 8).map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`).join("")}
