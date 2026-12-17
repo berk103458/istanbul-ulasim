@@ -13,6 +13,7 @@ const BASE_STRINGS = {
   tr: {
     // App & Shell
     "app.title": "İstanbul Ulaşım",
+    "app.h1": "İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri",
     "settings.about": "Hakkında ve veri kaynakları",
     "app.docTitle": "İstanbul Ulaşım: Canlı Otobüs, Metro, Vapur ve Rota",
     "appearance.search": "Semt, mahalle veya durak ara",
@@ -773,6 +774,7 @@ const BASE_STRINGS = {
   en: {
     // App & Shell
     "app.title": "Istanbul Transit",
+    "app.h1": "Istanbul Transit: Live Bus Tracking, Metro and Ferry Times",
     "settings.about": "About and data sources",
     "app.docTitle": "Istanbul Transit: Live Bus, Metro, Ferry and Route Planner",
     "appearance.search": "Search district, neighborhood or stop",

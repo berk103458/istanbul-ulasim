@@ -89,7 +89,7 @@ function createMinimalDom(t) {
     return n;
   };
   const body = new Node("body");
-  make("h1", "homePlace");
+  make("p", "homePlace");
   make("span", "homeBrand");
   make("input", "homeSearchInput");
   make("button", "homeSearchClear");
