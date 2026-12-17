@@ -25,6 +25,7 @@ import { createRouteRefiner } from "./route/refine.js";
 import { createRouteResults } from "./route/results.js";
 import { createRouteSearch } from "./route/search.js";
 import { sonucBayatMi } from "./route/staleness.js";
+import { sonAramalarHTML, tercihHTML } from "./route/entry.js";
 
 export {
   FARE_CARD_TYPES,
@@ -284,7 +285,7 @@ export function createRouteView(S, mc, callbacks) {
   const routeFare = createRouteFare(S);
   const lateAgHazirla = () => agHazirla();
   const form = createRouteForm({ S, mc, callbacks, rotaBul: lateRotaBul, agHazirla: lateAgHazirla });
-  const { yerAramaYap, yerSec, secimBaslat, secimBitir, setRoutePlace, formHTML, accessibilityPreferenceHTML } = form;
+  const { yerAramaYap, yerSec, secimBaslat, secimBitir, setRoutePlace, formHTML, ozetHTML, accessibilityPreferenceHTML } = form;
   const network = createRouteNetwork({ S, callbacks, rotaBul: lateRotaBul });
   const { AG, agHazirla } = network;
   const refiner = createRouteRefiner({ S, mc, network });
@@ -292,7 +293,8 @@ export function createRouteView(S, mc, callbacks) {
     S, mc, callbacks, network, refiner,
     isAccessibilityPreferred: form.isAccessibilityPreferred,
   });
-  const { resultsHTML } = createRouteResults({ S, mc, routeFare });
+  // Form daraltılmışken zaman seçimi sonuç listesinin üstündeki hızlı çubukta durur.
+  const { resultsHTML } = createRouteResults({ S, mc, routeFare, zamanHTML: () => (S.rota.formAcik ? "" : form.zamanHTML()) });
   const { renderDetail, shareRoute } = createRouteDetail({ S, mc, callbacks, routeFare });
 
   async function render(p, ilk) {
@@ -306,10 +308,13 @@ export function createRouteView(S, mc, callbacks) {
     if (ilk && R.nereden?.lat) mc.ucIsaret([R.nereden.lat, R.nereden.lon], "baslangic").addTo(mc.katman);
     if (ilk && R.nereye?.lat) mc.ucIsaret([R.nereye.lat, R.nereye.lon], "varis").addTo(mc.katman);
 
+    if (typeof document !== "undefined") document.body?.classList?.toggle("rota-yaziyor", Boolean(R.aktif));
     let html = callbacks.baslikHTML(esc(t("route.title")), false);
     html += '<div data-route-journey="planner" hidden></div>';
 
-    html += formHTML();
+    // İki uç seçili ve alan düzenlenmiyorsa form tek satırlık özete iner ("Konumum → Halkalı").
+    const ozet = Boolean(R.nereden && R.nereye && !R.aktif && !R.formAcik);
+    html += ozet ? ozetHTML() : formHTML();
 
     if (AG.indirme && AG.indirme.toplam) {
       const pct = Math.round((100 * AG.indirme.bitti) / AG.indirme.toplam);
@@ -317,12 +322,13 @@ export function createRouteView(S, mc, callbacks) {
     }
 
     if (!R.aktif) {
-      html += accessibilityPreferenceHTML();
+      html += tercihHTML(S, { acik: R.tercihAcik, erisilebilirHTML: accessibilityPreferenceHTML() });
     }
 
     if (R.nereden && R.nereye && !R.aktif) {
       html += resultsHTML();
     } else if (!R.aktif) {
+      html += sonAramalarHTML(R);
       html += `<div class="alt">${esc(t("route.emptyHint"))}</div>`;
     }
 

@@ -5,6 +5,7 @@
 import { PILOT_I18N_STRINGS } from "./pilot.js";
 import { PARK_RIDE_STRINGS } from "./parkRide.js";
 import { JOURNEY_STRINGS } from "./journey.js";
+import { DESIGN_STRINGS } from "./design.js";
 
 const LS_KEY = "ulasim.lang";
 
@@ -1533,7 +1534,7 @@ const BASE_STRINGS = {
 
 // Tek sözlük: temel metinler + ad alanlı özellik sözlükleri (pilot.*, pr.*, journey.*).
 // Anahtar çakışması tests/app/i18n.test.mjs ile engellenir.
-const NAMESPACES = [PILOT_I18N_STRINGS, PARK_RIDE_STRINGS, JOURNEY_STRINGS];
+const NAMESPACES = [PILOT_I18N_STRINGS, PARK_RIDE_STRINGS, JOURNEY_STRINGS, DESIGN_STRINGS];
 const STRINGS = {
   tr: Object.assign({}, BASE_STRINGS.tr, ...NAMESPACES.map((d) => d.tr)),
   en: Object.assign({}, BASE_STRINGS.en, ...NAMESPACES.map((d) => d.en)),

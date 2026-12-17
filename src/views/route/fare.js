@@ -252,6 +252,29 @@ export function renderFareTotalBadgeHTML(summary) {
   return tl ? `<div class="ucret-ozet-satir"><span class="ucret-tutar">${esc(t("route.fareTotal", { tl }))}</span></div>` : "";
 }
 
+/**
+ * Sonuç kartındaki tek ücret satırı, kullanıcı diliyle: "Ücret 93,94 ₺", "Ücret en az 33,76 ₺ ·
+ * bir kısmı bilinmiyor" ya da "Ücret bilinmiyor". İç terimler (doğrulanmış kısım, indirimli aktarma,
+ * tarife tarihi) rota detayındaki ücret kartında kalır. Bilinmeyen ücret uydurulmaz; "en az" yalnız
+ * doğrulanmış bacakların toplamıdır (diğer bacaklar ücreti azaltamaz).
+ */
+export function renderFareCardLineHTML(summary, { gizli = false } = {}) {
+  if (gizli) return renderFareTotalBadgeHTML(summary);
+  const kart = summary.card !== "tam" ? `${t(`route.card.${summary.card}`)} ` : "";
+  let metin;
+  let eksik = false;
+  if (summary.isComplete && summary.verifiedSelectedTL != null) {
+    metin = t("route.fareLine", { card: kart, tl: formatTL(summary.verifiedSelectedTL) });
+  } else if (summary.hasVerifiedLegs && summary.verifiedSelectedTL != null) {
+    metin = t("route.fareLineAtLeast", { card: kart, tl: formatTL(summary.verifiedSelectedTL) });
+    eksik = true;
+  } else {
+    metin = t("route.fareLineUnknown");
+    eksik = true;
+  }
+  return `<div class="ucret-ozet-satir"><span class="${eksik ? "ucret-eksik" : "ucret-tutar"}">${esc(metin)}</span></div>`;
+}
+
 /** Uygulama durumundaki (S.kartTipi) kart tipine göre rota ücret özetini üreten yardımcıyı döndürür. */
 export function createRouteFare(S) {
   function routeFare(r) {

@@ -12,6 +12,7 @@ import { RouteEngine } from "../../engines/routeEngine.js";
 import { hataMesaji } from "../../ui/format.js";
 import { withinBudget } from "../../core/budget.js";
 import { closedLineCodes } from "../../../shared/lineClosures.js";
+import { tercihFiltresi } from "../../core/routePrefs.js";
 
 // Dış servis (Transitous) ve canlı inceltme sonucu bekletmez: kendi ağımız rota bulduysa en çok
 // bu kadar beklenir. Hiç aday yoksa Transitous tek kaynak olduğundan daha uzun beklenir.
@@ -65,6 +66,9 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       ? (accessibilityRank[x.accessibility?.status] ?? 1) - (accessibilityRank[y.accessibility?.status] ?? 1)
       : 0;
     if (!sessiz) {
+      // Yeni aramada liste kayıtlı tercihin sıralamasıyla açılır (core/routePrefs.js).
+      R.filtre = tercihFiltresi(S.rotaTercih);
+      R.tumunuGoster = false;
       R.sonuclar = null;
       R.durum = t("route.calculating");
       callbacks.ciz();

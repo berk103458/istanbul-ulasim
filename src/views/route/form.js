@@ -131,6 +131,10 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     R.metin = "";
     R.oneriler = [];
     R.aktif = !R.nereden ? "nereden" : !R.nereye ? "nereye" : null;
+    if (!R.aktif) {
+      R.formAcik = false;
+      document.body?.classList?.remove("rota-yaziyor");
+    }
     document.activeElement?.blur?.();
     callbacks.ciz(true);
     if (R.nereden && R.nereye) rotaBul();
@@ -140,6 +144,7 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     S.rota[alan] = yer;
     if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
     S.rota.aktif = null;
+    S.rota.formAcik = false;
     S.sekme = "rota";
     S.yigin = [];
     callbacks.syncNav();
@@ -148,14 +153,67 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     return redraw;
   }
 
-  /** Kayıtlı yer kısayolu, nereden/nereye girişleri, kayıtlı yer çipleri, zaman seçimi ve öneri listesi. */
+  /** Kayıtlı yer çipleri (Ev/İş/özel) tek alan için: aynı çiplerin Başlangıç ve Varış için iki kez yazılması kalktı. */
+  function kayitliCiplerHTML(field) {
+    const places = S.placeList || [];
+    if (!places.length || !field) return "";
+    const fieldLabel = t(field === "nereden" ? "route.fromLabel" : "route.toLabel");
+    return `<div class="route-saved-group" role="group" aria-label="${esc(fieldLabel)}">
+          <div class="alt">${esc(fieldLabel)}</div>
+          <div class="hizli-yerler route-saved-choices">${places.map((place) => `<button type="button" class="cip"
+              data-kayitli="${esc(place.id)}" data-kayitli-alan="${field}" title="${esc(place.address)}">${iconSvg(place.icon, 15)} ${esc(placeLabel(place.type, place.name))}</button>`).join("")}</div>
+        </div>`;
+  }
+
+  /** "Şimdi / Tarih seç" anahtarı ve seçiliyse tarih-saat girişi (form ve daraltılmış özet ortak). */
+  function zamanHTML() {
+    const R = S.rota;
+    const zv = R.zaman || "";
+    let html = `
+      <div class="segment" role="group" aria-label="${esc(t("route.departTime"))}">
+        <button type="button" data-zaman="simdi" class="${R.zaman ? "" : "aktif"}" aria-pressed="${R.zaman ? "false" : "true"}">${esc(t("common.now"))}</button>
+        <button type="button" data-zaman="sec" class="${R.zaman ? "aktif" : ""}" aria-pressed="${R.zaman ? "true" : "false"}">${iconSvg("clock", 15)} ${esc(t("route.pickDate"))}</button>
+      </div>`;
+    if (R.zaman) {
+      const n = new Date();
+      const p2 = (x) => String(x).padStart(2, "0");
+      const enAz = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}T${p2(n.getHours())}:${p2(n.getMinutes())}`;
+      html += `<input type="datetime-local" id="zamanSec" class="u-mb-10 giris" aria-label="${esc(t("route.pickDate"))}" min="${enAz}" value="${esc(zv)}">`;
+    }
+    return html;
+  }
+
+  /**
+   * Sonuç gelince form tek satıra iner: "Konumum → Halkalı" ve Düzenle. Eskiden form kabuğu
+   * (kayıtlı yerler, iki çip grubu, zaman, onay kutusu, Rota Bul) sonucu ~900 px aşağı itiyordu.
+   */
+  function ozetHTML() {
+    const R = S.rota;
+    const a = yerAdi(R.nereden);
+    const b = yerAdi(R.nereye);
+    return `
+      <div class="rota-ozet">
+        <button type="button" class="rota-ozet-dugme" data-rota-duzenle aria-label="${esc(t("route.editRouteAria", { from: a, to: b }))}">
+          <span class="rota-ozet-uclar">
+            <span class="rota-ozet-uc">${esc(a)}</span>
+            <span class="rota-ozet-ok" aria-hidden="true">→</span>
+            <span class="rota-ozet-uc rota-ozet-varis">${esc(b)}</span>
+          </span>
+          <span class="rota-ozet-duzenle">${iconSvg("edit", 15)} <span>${esc(t("common.edit"))}</span></span>
+        </button>
+      </div>`;
+  }
+
+  /** Nereden/nereye girişleri; alan düzenlenirken öneriler girişlerin hemen altında (klavyenin üstünde kalsın). */
   function formHTML() {
     const R = S.rota;
-    const places = S.placeList || [];
-    let html = `
+    let html = "";
+    if (!R.aktif) {
+      html += `
       <div class="places-shortcuts">
         <button type="button" class="cip" data-yeri-yonet>${iconSvg("konum", 15)} ${esc(t("places.title"))}</button>
       </div>`;
+    }
 
     const giris = (alan, labelKey, phKey) => {
       const y = R[alan];
@@ -163,7 +221,7 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
       return `
         <div class="yer-giris ${alan === "nereye" ? "varis" : ""}">
           <span class="nokta" aria-hidden="true"></span>
-          <input id="yer_${alan}" data-alan="${alan}" aria-label="${esc(t(labelKey))}" placeholder="${esc(t(phKey))}" value="${esc(duzenle ? R.metin : yerAdi(y))}" autocomplete="off">
+          <input id="yer_${alan}" data-alan="${alan}" aria-label="${esc(t(labelKey))}" placeholder="${esc(t(phKey))}" value="${esc(duzenle ? R.metin : yerAdi(y))}" autocomplete="off"${duzenle ? ' aria-controls="rotaOneriler" aria-autocomplete="list"' : ""}>
           ${y && !duzenle ? `<button type="button" data-temizle="${alan}" aria-label="${esc(t("common.clear"))}">${iconSvg("close", 16)}</button>` : ""}
         </div>`;
     };
@@ -174,31 +232,6 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
         ${giris("nereye", "route.toLabel", "route.toPlaceholder")}
         <button type="button" class="u-pin-right-center btn ikon" data-degistir title="${esc(t("route.swap"))}" aria-label="${esc(t("route.swap"))}">${iconSvg("swap", 17)}</button>
       </div>`;
-
-    if (places.length) {
-      const fields = R.aktif ? [R.aktif] : ["nereden", "nereye"];
-      html += fields.map((field) => {
-        const fieldLabel = t(field === "nereden" ? "route.fromLabel" : "route.toLabel");
-        return `<div class="route-saved-group" role="group" aria-label="${esc(fieldLabel)}">
-          <div class="alt">${esc(fieldLabel)}</div>
-          <div class="hizli-yerler route-saved-choices">${places.map((place) => `<button type="button" class="cip"
-              data-kayitli="${esc(place.id)}" data-kayitli-alan="${field}" title="${esc(place.address)}">${iconSvg(place.icon, 15)} ${esc(placeLabel(place.type, place.name))}</button>`).join("")}</div>
-        </div>`;
-      }).join("");
-    }
-
-    const zv = R.zaman || "";
-    html += `
-      <div class="segment" role="group">
-        <button type="button" data-zaman="simdi" class="${R.zaman ? "" : "aktif"}" aria-pressed="${R.zaman ? "false" : "true"}">${esc(t("common.now"))}</button>
-        <button type="button" data-zaman="sec" class="${R.zaman ? "aktif" : ""}" aria-pressed="${R.zaman ? "true" : "false"}">${iconSvg("clock", 15)} ${esc(t("route.pickDate"))}</button>
-      </div>`;
-    if (R.zaman) {
-      const n = new Date();
-      const p2 = (x) => String(x).padStart(2, "0");
-      const enAz = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}T${p2(n.getHours())}:${p2(n.getMinutes())}`;
-      html += `<input type="datetime-local" id="zamanSec" class="u-mb-10 giris" aria-label="${esc(t("route.pickDate"))}" min="${enAz}" value="${esc(zv)}">`;
-    }
 
     if (R.aktif) {
       const satir = (o, i) => `
@@ -220,19 +253,26 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
         ozel.push({ tur: "benim", ad: t("route.myLocation"), alt: t("route.yourCurrentPos"), benim: true });
       }
       ozel.push({ tur: "harita", ad: t("route.tapMap"), alt: t("route.tapMapHint"), harita: true });
-      const liste =
-        R.metin.trim().length >= 2
-          ? ozel.filter((x) => x.harita).concat(R.oneriler)
-          : ozel.concat((R.son || []).map((x) => ({ ...x, tur: "son", alt: x.alt || t("route.recentSearch") })));
+      const yaziyor = R.metin.trim().length >= 2;
+      // Yazarken önce sonuçlar gelir, "Haritadan seç" sona iner: klavye açıkken ilk görünen sonuç olsun.
+      const liste = yaziyor
+        ? R.oneriler.concat(ozel.filter((x) => x.harita))
+        : ozel.concat((R.son || []).map((x) => ({ ...x, tur: "son", alt: x.alt || t("route.recentSearch") })));
       R.gosterilen = liste;
       // Uzun sorguda sonuçlar gelene kadar "aranıyor", hiç sonuç yoksa "bulunamadı" satırı:
       // eskiden yalnız "Haritadan seç" görünüyordu.
       let durumSatiri = "";
-      if (R.metin.trim().length >= 2 && !R.oneriler.length) {
+      if (yaziyor && !R.oneriler.length) {
         durumSatiri = `<div class="u-p-12 alt" role="status">${esc(t(R.oneriDurum === "bitti" ? "route.noSuggestions" : "route.searching"))}</div>`;
       }
-      html += `<div class="oneriler">${durumSatiri}${liste.map(satir).join("") || (durumSatiri ? "" : `<div class="u-p-12 alt">${esc(t("route.searching"))}</div>`)}</div>`;
+      html += `<div class="oneriler" id="rotaOneriler" aria-label="${esc(t("route.suggestionsAria"))}">${durumSatiri}${liste.map(satir).join("") || (durumSatiri ? "" : `<div class="u-p-12 alt">${esc(t("route.searching"))}</div>`)}</div>`;
+      if (!yaziyor) html += kayitliCiplerHTML(R.aktif);
+      return html;
     }
+
+    // Alan düzenlenmiyorken kayıtlı yer çipleri yalnız boş uç için gösterilir.
+    html += kayitliCiplerHTML(!R.nereye ? "nereye" : !R.nereden ? "nereden" : null);
+    html += zamanHTML();
     return html;
   }
 
@@ -250,6 +290,8 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     secimBitir,
     setRoutePlace,
     formHTML,
+    ozetHTML,
+    zamanHTML,
     accessibilityPreferenceHTML,
     isAccessibilityPreferred: () => accessibilityPreference,
   };

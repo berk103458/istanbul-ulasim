@@ -7,6 +7,9 @@ import { hataMesaji } from "../ui/format.js";
 import { iconSvg } from "../ui/icons.js";
 import { HIZLI_SEMTLER } from "../views/nearbyView.js";
 import { toggleStopWatch } from "./notifications.js";
+import { aktifYolculuk } from "../core/activeJourney.js";
+import { tercihFiltresi, tercihNormalize, varsayilanTercih } from "../core/routePrefs.js";
+import { yeniRotaGirisi } from "../views/route/entry.js";
 
 /** Arama satırındaki düğme: kayıtlı yerleri (ev, iş, diğer) açar. Hesap/kayıt yok. */
 export function bindHomeProfile(button, openPlaces) {
@@ -120,14 +123,50 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
 
     const el = e.target.closest(
-      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup]"
+      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup],[data-rota-duzenle],[data-son-rota],[data-son-yer],[data-tercih],[data-tercih-tumu],[data-tercih-sifirla]"
     );
     if (!el) return;
     const d = el.dataset;
 
     if (d.sekme) {
+      // Rota sekmesine dokunmak yeni rota girişi açar; biten rota "Son aramalar"da tek dokunuşla durur.
+      if (d.sekme === "rota" && !aktifYolculuk()) {
+        const son = yeniRotaGirisi(S.rota);
+        if (son) KV.set("sonRota", son);
+        document.body.classList.remove("rota-yaziyor");
+      }
       selectTab(d.sekme);
       return ciz(true);
+    }
+    if ("rotaDuzenle" in d) {
+      S.rota.formAcik = true;
+      await ciz(false);
+      document.querySelector("#yer_nereye")?.focus?.({ preventScroll: true });
+      return;
+    }
+    if ("sonRota" in d) {
+      const sr = S.rota.sonRota;
+      if (!sr?.nereye) return;
+      Object.assign(S.rota, { nereden: sr.nereden, nereye: sr.nereye, aktif: null, formAcik: false });
+      await ciz(true);
+      return (await routeView.get()).rotaBul();
+    }
+    if (d.sonYer != null) {
+      const y = S.rota.son?.[+d.sonYer];
+      if (!y) return;
+      S.rota.aktif = "nereye";
+      return (await routeView.get()).yerSec(y);
+    }
+    if (d.tercih) {
+      const [grup, deger] = d.tercih.split(":");
+      const p = tercihNormalize(S.rotaTercih);
+      p[grup] = deger;
+      return tercihKaydet(p);
+    }
+    if ("tercihSifirla" in d) return tercihKaydet(varsayilanTercih());
+    if ("tercihTumu" in d) {
+      S.rota.tumunuGoster = true;
+      return ciz(false);
     }
     if ("geri" in d) return geri();
     if ("yenile" in d) return ciz(true);
@@ -356,6 +395,43 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
   });
 
+  /** Rota tercihi değişti: cihazda saklanır, sonuç listesi yeni tercihle yeniden sıralanıp süzülür. */
+  function tercihKaydet(p) {
+    const n = tercihNormalize(p);
+    store.set({ rotaTercih: n });
+    KV.set("rotaTercih", n);
+    S.rota.filtre = tercihFiltresi(n);
+    S.rota.tumunuGoster = false;
+    return ciz(false);
+  }
+
+  // Tercihler paneli açık/kapalı durumu yeniden çizimde korunur ("toggle" kabarmaz: yakalama evresi).
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      if (e.target?.classList?.contains("rota-tercih")) S.rota.tercihAcik = e.target.open;
+    },
+    true
+  );
+
+  document.addEventListener("change", async (e) => {
+    const tg = e.target;
+    if (tg?.dataset?.tercihArac) {
+      const p = tercihNormalize(S.rotaTercih);
+      p.araclar[tg.dataset.tercihArac] = tg.checked;
+      return tercihKaydet(p);
+    }
+    if (tg?.dataset && "tercihYuru" in tg.dataset) {
+      const p = tercihNormalize(S.rotaTercih);
+      p.yurumeSiniri = tg.value ? Number(tg.value) : null;
+      return tercihKaydet(p);
+    }
+    // Erişilebilir rota tercihi değişince arama kendiliğinden yinelenir ("Rota Bul" düğmesi yok).
+    if (tg?.id === "route-accessibility-preference" && S.rota.nereden && S.rota.nereye) {
+      setTimeout(async () => (await routeView.get()).rotaBul(), 0);
+    }
+  });
+
   document.addEventListener("change", async (e) => {
     if (e.target.id !== "zamanSec") return;
     const R = S.rota;
@@ -368,6 +444,9 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     const alan = e.target.dataset?.alan;
     if (!alan) return;
     const R = S.rota;
+    // Yazarken alt sayfa tam açılır, alt gezinme gizlenir: öneriler klavyenin altında kalmasın.
+    document.body.classList.add("rota-yaziyor");
+    if (navigation.panelKonum?.() !== "genis") navigation.panelAyarla?.("genis");
     if (R.aktif === alan) return;
     R.aktif = alan;
     R.metin = "";
