@@ -76,6 +76,12 @@ export function inline(raw, lang = "tr") {
     const url = m.replace(/[.,;:]+$/, "");
     return hold(`<a href="${esc(url)}">${esc(url)}</a>`) + m.slice(url.length);
   });
+  // Cloudflare'in e-posta gizlemesi adresi JS'siz okuyucuda "[email protected]" ve 404 veren
+  // /cdn-cgi/l/email-protection bağlantısına çeviriyor; iletişim adresi her okuyucuda görünmeli.
+  s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => {
+    const mail = m.replace(/\.+$/, "");
+    return hold(`<!--email_off--><a href="mailto:${esc(mail)}">${esc(mail)}</a><!--/email_off-->`) + m.slice(mail.length);
+  });
   s = esc(s)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=$|[\s).,;:])/g, "$1<em>$2</em>");

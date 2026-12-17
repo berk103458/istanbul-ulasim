@@ -16,6 +16,7 @@ import { getStaleTtlSeconds, handleProxyRequest, breakerKey } from "../../server
 import { sharedCache } from "../../server/cacheLayer.js";
 import { gateway } from "../../server/apiGateway.js";
 import { onRequest as streamOnRequest } from "../../functions/api/stream.js";
+import { onRequest as healthOnRequest } from "../../functions/api/health.js";
 import { freshImport, stubFetch } from "../fixtures/helpers.mjs";
 
 describe("QA 1.4 — Adres araması (X-01, C-03, C-04, C-10)", () => {
@@ -366,6 +367,27 @@ describe("QA 1.4 — SSE Pages fallback, Metro proxy, Discovery dedup & i18n (C-
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
     assert.equal(created, 0, "text/html SPA fallback'te EventSource açılmamalı");
+  });
+
+  test("functions/api/health.js 200 JSON { backend: false } döner; DataProvider SSE açmaz", async (t) => {
+    const res = healthOnRequest({ request: new Request("https://istanbululasim.org/api/health") });
+    assert.equal(res.status, 200);
+    const body = await res.clone().json();
+    assert.equal(body.backend, false);
+    assert.equal(body.googleMapsConfigured, false);
+    assert.equal(healthOnRequest({ request: new Request("https://istanbululasim.org/api/health", { method: "POST" }) }).status, 405);
+
+    const mod = await freshImport("../../src/engines/dataProvider.js");
+    stubFetch(t, async () => res.clone());
+    let created = 0;
+    class FakeES { constructor() { created++; } addEventListener() {} close() {} }
+    const origES = globalThis.EventSource;
+    globalThis.EventSource = FakeES;
+    t.after(() => { if (origES === undefined) delete globalThis.EventSource; else globalThis.EventSource = origES; });
+
+    mod.DataProvider.connectStream(["34"], false, () => {});
+    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+    assert.equal(created, 0, "Pages'te EventSource açılmamalı");
   });
 
   test("C-08: Metro Istanbul API web ortamında doğrudan CORS yerine ./api/proxy üzerinden gider", async (t) => {
