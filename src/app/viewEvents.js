@@ -3,7 +3,8 @@ import { favoriteFoldersFor } from "../core/favorites.js";
 import { KV } from "../core/storage.js";
 import { placeLabel, routePlace } from "../core/savedPlaces.js";
 import { t } from "../i18n/index.js";
-import { hataMesaji } from "../ui/format.js";
+import { hataMesaji, saat } from "../ui/format.js";
+import { Zaman } from "../core/time.js";
 import { iconSvg } from "../ui/icons.js";
 import { HIZLI_SEMTLER } from "../views/nearbyView.js";
 import { toggleStopWatch } from "./notifications.js";
@@ -123,7 +124,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
 
     const el = e.target.closest(
-      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup],[data-rota-duzenle],[data-son-rota],[data-son-yer],[data-tercih],[data-tercih-tumu],[data-tercih-sifirla]"
+      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup],[data-rota-duzenle],[data-son-rota],[data-son-yer],[data-tercih],[data-tercih-tumu],[data-tercih-sifirla],[data-sefer-kaydir]"
     );
     if (!el) return;
     const d = el.dataset;
@@ -163,6 +164,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       p[grup] = deger;
       return tercihKaydet(p);
     }
+    if (d.seferKaydir) return seferKaydir(d.seferKaydir);
     if ("tercihSifirla" in d) return tercihKaydet(varsayilanTercih());
     if ("tercihTumu" in d) {
       S.rota.tumunuGoster = true;
@@ -260,6 +262,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       const R = S.rota;
       if (d.zaman === "simdi") {
         R.zaman = null;
+        R.zamanKesin = false;
         ciz(false);
         if (R.nereden && R.nereye) (await routeView.get()).rotaBul();
         return;
@@ -394,6 +397,53 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
       return ciz(false);
     }
   });
+
+  /**
+   * Rota detayında aynı güzergâhın önceki/sonraki seferi: arama ilk binişin bir dakika sonrasından
+   * (ya da yarım saat öncesinden) tarifeyle yinelenir, aynı hat dizisini izleyen seçenek seçilir.
+   * Bulunamazsa söylenir; sefer uydurulmaz.
+   */
+  async function seferKaydir(yon) {
+    const p = sayfa();
+    const r = p.route;
+    const ilk = r?.bacaklar?.find((b) => b.tur !== "yuru");
+    if (!ilk || !Number.isFinite(ilk.kalkis)) return;
+    const imza = (x) => (x.bacaklar || []).filter((b) => b.tur !== "yuru").map((b) => `${b.tur}:${b.hat || ""}`).join(">");
+    const hedefImza = imza(r);
+    const yuruOnce = Math.max(0, ilk.kalkis - r.kalkis);
+    const simdiDk = Zaman.simdi();
+    const hedefDk = yon === "sonraki" ? ilk.kalkis + 1 - yuruOnce : Math.max(simdiDk + 1, ilk.kalkis - 30 - yuruOnce);
+    if (yon === "onceki" && ilk.kalkis - yuruOnce <= simdiDk + 1) {
+      p.kaydirMesaj = t("route.shiftNone");
+      return ciz(false);
+    }
+    const d0 = new Date();
+    d0.setHours(0, 0, 0, 0);
+    if (simdiDk >= 1440 && new Date().getHours() < 4) d0.setDate(d0.getDate() - 1);
+    const z = new Date(d0.getTime() + Math.round(hedefDk) * 60e3);
+    const p2 = (n) => String(n).padStart(2, "0");
+    const R = S.rota;
+    R.zaman = `${z.getFullYear()}-${p2(z.getMonth() + 1)}-${p2(z.getDate())}T${p2(z.getHours())}:${p2(z.getMinutes())}`;
+    R.zamanKesin = true;
+    p.kaydirMesaj = t("route.shiftSearching");
+    await ciz(false);
+    await (await routeView.get()).rotaBul();
+    if (sayfa() !== p) return;
+    const adaylar = (R.sonuclar || []).filter((x) => !x.gecersiz && imza(x) === hedefImza);
+    const binis = (x) => x.bacaklar.find((b) => b.tur !== "yuru")?.kalkis;
+    const secim =
+      yon === "sonraki"
+        ? adaylar.filter((x) => binis(x) > ilk.kalkis).sort((a, b) => binis(a) - binis(b))[0]
+        : adaylar.filter((x) => binis(x) < ilk.kalkis).sort((a, b) => binis(b) - binis(a))[0];
+    if (secim) {
+      p.route = secim;
+      p.i = R.sonuclar.indexOf(secim);
+      p.kaydirMesaj = t("route.shiftShown", { time: saat(binis(secim)) });
+      return ciz(true);
+    }
+    p.kaydirMesaj = t("route.shiftNone");
+    return ciz(false);
+  }
 
   /** Rota tercihi değişti: cihazda saklanır, sonuç listesi yeni tercihle yeniden sıralanıp süzülür. */
   function tercihKaydet(p) {

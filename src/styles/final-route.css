@@ -452,4 +452,8 @@
 
   .rail-siradaki-satir b { font-size: var(--fs-lg); }
   .rail-siradaki-satir .alt { grid-column: 1 / -1; }
+
+  /* Rota detayında önceki/sonraki sefer. */
+  .rota-kaydir { display: flex; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+  .rota-kaydir .btn { flex: 1; min-height: var(--btn-h); justify-content: center; }
 }

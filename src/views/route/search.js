@@ -118,7 +118,8 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       const gecmisSecim = Boolean(R.zaman) && new Date(R.zaman).getTime() < Date.now() - 10 * 60e3;
       if (gecmisSecim) R.zaman = null;
       const taban = R.zaman ? new Date(R.zaman) : new Date();
-      const ileri = Boolean(R.zaman) && Math.abs(taban - Date.now()) > 20 * 60e3;
+      // Sefer kaydırma (rota detayında Önceki/Sonraki) yakın bir saati de tarifeyle, tam o andan arar.
+      const ileri = Boolean(R.zaman) && (Math.abs(taban - Date.now()) > 20 * 60e3 || (R.zamanKesin && taban > Date.now()));
       // İstanbul hizmet günü ve dakikası (cihaz saat diliminden bağımsız; 04:00 öncesi +1440).
       const tabanGun = hizmetGunu(taban);
       const tabanDk = tabanGun?.dakika ?? taban.getHours() * 60 + taban.getMinutes() + (taban.getHours() < 4 ? 1440 : 0);

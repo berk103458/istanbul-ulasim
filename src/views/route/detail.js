@@ -13,6 +13,7 @@ import { safeColor } from "../a11y.js";
 import { legLatLngs } from "../../core/routeShapes.js";
 import { ayrilmaEki, girisVerisiYukle, rotaKapilari } from "../../core/stationEntrances.js";
 import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
+import { aktifYolculuk } from "../../core/activeJourney.js";
 import { accessibilityHTML, yolculukDk, bacakDuraklari, bacakRozet, durakAdiHTML, fIkon, hatSayfasiVar, kaynakHTML, yerAdi, zincirHTML } from "./shared.js";
 
 /** Çeviri metnini kaçışlar; {ad} yer tutucusunun yerine hazır HTML (ör. durak düğmesi) koyar. */
@@ -35,6 +36,8 @@ function kapiHTML(kapi, yon) {
   if (!kapi) return "";
   return `<span class="adim-kapi" data-kapi="${yon}" title="${esc(t("route.gateSource"))}">${iconSvg("walk", 13)} ${esc(kapiMetni(kapi, yon))}</span>`;
 }
+
+const suruyorMu = (p) => Boolean(p.aktifYolculuk || aktifYolculuk());
 
 export function createRouteDetail({ S, mc, callbacks, routeFare }) {
   async function renderDetail(p, ilk) {
@@ -125,9 +128,19 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         <div><time>${saat(r.varis)}</time><span>${esc(t("route.arrival"))}</span></div>
       </div>`;
     html += delayBanner;
+    // Aynı güzergâhın önceki/sonraki seferi (tarifeyle yeniden arama; bulunamazsa söylenir).
+    if (!suruyorMu(p) && r.bacaklar.some((b) => b.tur !== "yuru")) {
+      html += `<div class="rota-kaydir" role="group" aria-label="${esc(t("route.shiftAria"))}">
+        <button type="button" class="btn" data-sefer-kaydir="onceki">${iconSvg("chevronLeft", 16)} ${esc(t("route.shiftPrev"))}</button>
+        <button type="button" class="btn" data-sefer-kaydir="sonraki">${esc(t("route.shiftNext"))} ${iconSvg("chevronRight", 16)}</button>
+      </div>`;
+      if (p.kaydirMesaj) html += `<div class="u-mb-8 alt" role="status">${esc(p.kaydirMesaj)}</div>`;
+    }
     html += accessibilityHTML(r);
-    // Canlı yolculuk paneli adımların üstünde: başlayınca koyu "şimdi" bloğu ilk görünen şeydir.
-    html += `<div data-route-journey="detail"></div>`;
+    // Yolculuk sürerken canlı panel adımların üstünde (koyu "şimdi" bloğu ilk görünen şey); sürmüyorsa
+    // adımlar önce okunur, "Yolculuğu Başlat" ve zil seçimi adımların altına iner.
+    const suruyor = suruyorMu(p);
+    if (suruyor) html += `<div data-route-journey="detail"></div>`;
     html += `<ol class="route-legs rota-adimlar">`;
 
     r.bacaklar.forEach((b, i) => {
@@ -191,6 +204,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         <span class="adim-durum"><span class="f-durum">${fIkon("bayrak")}${esc(t("route.arrival"))}</span></span>
       </li>
     </ol>
+    ${suruyor ? "" : '<div data-route-journey="detail"></div>'}
     ${S.ucretOzetiGizli ? renderFareHiddenHTML() : renderFareDetailCardHTML(fare)}`;
 
     return html;
