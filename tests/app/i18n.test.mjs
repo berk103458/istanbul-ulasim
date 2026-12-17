@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { I18N_SOURCES, hasKey, t } from "../../src/i18n/index.js";
+import { I18N_SOURCES, hasKey, t, tarayiciIngilizce } from "../../src/i18n/index.js";
 import { tPilot } from "../../src/map/pilotLayersI18n.js";
 import { tParkRide } from "../../src/ui/parkRidePanel.js";
 import { getJourneyMessage, describeJourneyError } from "../../src/ui/journeyPanel.js";
@@ -41,4 +41,14 @@ test("legacy helpers are thin wrappers over t()", () => {
   assert.equal(getJourneyMessage("remainingStopsMany", { n: 3 }, "en"), "3 stops");
   assert.equal(getJourneyMessage("remainingStopsVal", { n: 3 }, "tr"), "3 durak");
   assert.equal(describeJourneyError("nope", "en"), t("journey.error.unknown", null, "en"));
+});
+
+test("otomatik İngilizce yalnız gerçek tarayıcıda açılır, botlar Türkçe sayfayı görür", () => {
+  const chrome = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36";
+  const googlebot = "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+  assert.equal(tarayiciIngilizce({ language: "en-US", userAgent: chrome }), true);
+  assert.equal(tarayiciIngilizce({ language: "tr-TR", userAgent: chrome }), false);
+  assert.equal(tarayiciIngilizce({ language: "en-US", userAgent: googlebot }), false);
+  assert.equal(tarayiciIngilizce({ language: "en-US", userAgent: "Mozilla/5.0 (compatible; bingbot/2.0)" }), false);
+  assert.equal(tarayiciIngilizce(null), false);
 });
