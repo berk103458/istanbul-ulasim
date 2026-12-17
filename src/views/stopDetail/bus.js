@@ -20,6 +20,21 @@ import { bas, saat, renkKod } from "../../ui/format.js";
 import { renderAnnouncementsHTML, renderClosureNoticeHTML } from "./announcements.js";
 import { closedLinesForStop, lineClosure } from "../../../shared/lineClosures.js";
 import { renderPassingLinesHTML, renderStopBoardRowHTML } from "./rows.js";
+import { varisKaydet } from "../../core/arrivalCache.js";
+
+/**
+ * Panonun hesapladığı kalkışlar Yakınımda listesi için önbelleğe yazılır (yeni istek yok).
+ * Simülasyon, bayat ve güzergâh dışı tahminler canlı sayılmaz ve yazılmaz.
+ */
+export function panoVarislari(tekil, now = Date.now()) {
+  return (tekil || [])
+    .filter((k) => Number.isFinite(k.kalan) && !["SIMULATED", "STALE", "OFF_ROUTE"].includes(k.eta?.durumKod) && !k.eta?.dakikaGuvenilmez && !k.ferry)
+    .map((k) => {
+      const canli = !k.scheduled;
+      const yas = Number.isFinite(k.eta?.sonGuncellemeSn) ? k.eta.sonGuncellemeSn : 0;
+      return { hat: k.hat, dk: k.kalan, kaynak: canli ? "canli" : "tarife", veriMs: now - yas * 1000 };
+    });
+}
 
 /**
  * Tarife yedeği: her hat ve yön için bugünkü gün tipinde hat başından sıradaki kalkış.
@@ -177,6 +192,7 @@ export async function renderBusBoard({
             ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
   const paint = (departuresHTML) => {
     if (isStale()) return;
+    varisKaydet(stop, panoVarislari(tekilKalkislar()));
     govde.innerHTML = renderClosureNoticeHTML(closures) + departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
     bindModalNavigation(govde);
   };
