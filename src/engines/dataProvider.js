@@ -137,9 +137,12 @@ export const DataProvider = (() => {
       const base = Bridge.getProxyUrl();
       const url = base ? `${base}/api/health` : "./api/health";
       proxyProbePromise = fetch(url, { method: "GET" })
-        .then((r) => {
+        .then(async (r) => {
           const ct = r.headers?.get?.("content-type") || "";
-          return markProxy(Boolean(r.ok && !/text\/html/i.test(ct)));
+          if (!r.ok || /text\/html/i.test(ct)) return markProxy(false);
+          // Cloudflare Pages yanıt verir ama SSE/filo ucu yoktur: { backend: false } (functions/api/health.js).
+          const body = typeof r.json === "function" ? await r.json().catch(() => null) : null;
+          return markProxy(body?.backend !== false);
         })
         .catch(() => markProxy(false));
     }

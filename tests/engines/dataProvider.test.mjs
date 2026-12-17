@@ -176,6 +176,18 @@ describe("DataProvider.hasBackendProxy → fetchFleetBbox", () => {
     assert.equal(healthCalls, 1, "proxy probe bir kez");
   });
 
+  test("Pages sağlık yanıtı { backend: false } → filo ucu çağrılmaz", async (t) => {
+    const P = await freshProvider();
+    const calls = [];
+    stubFetch(t, async (url) => {
+      calls.push(String(url));
+      return fakeResponse({ ok: true, backend: false, googleMapsConfigured: false }, { status: 200 });
+    });
+    assert.deepEqual(await P.fetchFleetBbox(bbox), []);
+    assert.equal(calls.length, 1, calls.join(","));
+    assert.ok(calls[0].includes("api/health"));
+  });
+
   test("proxy fetch throws → [] (proxyAvailable=false)", async (t) => {
     const P = await freshProvider();
     stubFetch(t, async () => { throw new Error("network down"); });
