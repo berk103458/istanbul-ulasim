@@ -1592,6 +1592,17 @@ function syncDomLang() {
   }
 }
 
+// Arama motoru ve önizleme botları İngilizce tarayıcı diliyle gezer. Otomatik
+// dil algılaması onlara uygulanırsa ana sayfanın başlığı İngilizce dizine girer;
+// botlar her zaman varsayılan (Türkçe) sayfayı görür.
+const BOT_UA = /bot|crawl|spider|slurp|lighthouse|pagespeed|headlesschrome|facebookexternalhit|whatsapp|telegram|preview/i;
+
+export function tarayiciIngilizce(nav = typeof navigator !== "undefined" ? navigator : null) {
+  if (!nav) return false;
+  if (BOT_UA.test(String(nav.userAgent || ""))) return false;
+  return String(nav.language || "").toLowerCase().startsWith("en");
+}
+
 export function initLang() {
   let saved = null;
   try {
@@ -1601,7 +1612,7 @@ export function initLang() {
   }
   if (saved === "tr" || saved === "en") {
     currentLang = saved;
-  } else if (typeof navigator !== "undefined" && String(navigator.language || "").toLowerCase().startsWith("en")) {
+  } else if (tarayiciIngilizce()) {
     currentLang = "en";
   } else {
     currentLang = "tr";
