@@ -168,4 +168,9 @@ test("markdown dönüştürücü: başlık, tablo, liste, bağlantı, kaçış",
   assert.ok(!html.includes("<hr") && !html.includes("---"));
   assert.equal(markdownToHtml(extractSection(md, "en")).title, "Title");
   assert.equal(inline("*(not)* a *b* c"), "<em>(not)</em> a <em>b</em> c");
+  // Cloudflare e-posta gizlemesi dışında kalır, JS'siz okuyucuda da adres görünür.
+  assert.equal(
+    inline("İletişim: info@bemustudio.com."),
+    'İletişim: <!--email_off--><a href="mailto:info@bemustudio.com">info@bemustudio.com</a><!--/email_off-->.',
+  );
 });
