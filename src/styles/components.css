@@ -1787,6 +1787,11 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   color: var(--color-text);
   text-underline-offset: 3px;
 }
+
+/* Veri kaynağı etiketi (ui/dataLabel.js): canlı yeşil, tarife soluk; metin her zaman yazılı. */
+.veri-etiket { font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; }
+.veri-etiket.veri-canli { color: var(--iyi); }
+.veri-etiket.veri-tarife { color: var(--soluk); }
 }
 
 /* Hareket azaltma: utilities son katman olduğu için zorlama gerekmez. */
@@ -1798,3 +1803,4 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   }
 }
 }
+

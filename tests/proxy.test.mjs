@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { onRequest } from "../functions/api/proxy.js";
@@ -6,6 +6,10 @@ import { breakerKey, getUpstreamTimeoutMs } from "../server/proxyCore.js";
 import { sharedCache } from "../server/cacheLayer.js";
 import { gateway } from "../server/apiGateway.js";
 import worker from "../worker.js";
+import { IETT_LIVE_MIN_INTERVAL_SEC, IETT_LIVE_STALE_SEC, iettLiveBudget } from "../server/iettBudget.js";
+
+// Canlı konum bütçesi (saatte 100 istek) testler arasında taşınmasın; her test dolu kovayla başlar.
+beforeEach(() => iettLiveBudget.reset());
 const KONUM_BREAKER = breakerKey("iett", "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx");
 
 const PROXY_URL = "https://example.test/api/proxy";
@@ -934,7 +938,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
     await t.test(`stale edge copy + ${name} in a cold isolate → STALE-FAILOVER`, async (t) => {
       const edge = installEdgeCache(t);
       await seedEdge(edge);
-      edge.age(30);
+      edge.age(IETT_LIVE_MIN_INTERVAL_SEC + 1); // İETT bütçesi: kopya en az 40 sn taze sayılır
       await withStubbedFetch(failure, async (calls) => {
         const response = await onRequest({ request: konumRequest() });
         assert.equal(calls.length, 1);
@@ -950,7 +954,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
   await t.test("stale edge copy + open circuit → STALE-FAILOVER instead of 503", async (t) => {
     const edge = installEdgeCache(t);
     await seedEdge(edge);
-    edge.age(30);
+    edge.age(IETT_LIVE_MIN_INTERVAL_SEC + 1); // İETT bütçesi: kopya en az 40 sn taze sayılır
     for (let i = 0; i < 4; i++) gateway.recordFailure(KONUM_BREAKER, 10);
     await withStubbedFetch(() => upstream("unused"), async (calls) => {
       const response = await onRequest({ request: konumRequest() });
@@ -964,7 +968,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
   await t.test("an edge copy older than the stale window is ignored", async (t) => {
     const edge = installEdgeCache(t);
     await seedEdge(edge);
-    edge.age(5 + 120 + 1);
+    edge.age(IETT_LIVE_MIN_INTERVAL_SEC + IETT_LIVE_STALE_SEC + 1);
     await withStubbedFetch(() => upstream("iett-down", { status: 500 }), async () => {
       const response = await onRequest({ request: konumRequest() });
       assert.equal(response.status, 500);
@@ -975,7 +979,7 @@ test("canlı konum: Cache API kopyası yeni (boş bellekli) izolatta STALE-FAILO
   await t.test("the worker entry point uses the same edge copy", async (t) => {
     const edge = installEdgeCache(t);
     await seedEdge(edge);
-    edge.age(30);
+    edge.age(IETT_LIVE_MIN_INTERVAL_SEC + 1); // İETT bütçesi: kopya en az 40 sn taze sayılır
     await withStubbedFetch(() => Promise.reject(abortError()), async () => {
       const response = await worker.fetch(konumRequest(), {}, { waitUntil() {} });
       assert.equal(response.headers.get("X-Proxy-Cache"), "STALE-FAILOVER");

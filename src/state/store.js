@@ -4,6 +4,7 @@ import {
   mergeFavorites, validateFavoriteFolders,
 } from "../core/favorites.js";
 import { setLang } from "../i18n/index.js";
+import { tercihFiltresi, tercihNormalize, varsayilanTercih } from "../core/routePrefs.js";
 
 export function createStore(initial = {}) {
   // Existing view and map controllers keep a mutable reference to this state.
@@ -57,6 +58,7 @@ export function createAppStore() {
     wifi: false,
     kartTipi: "tam",
     ucretOzetiGizli: false,
+    rotaTercih: varsayilanTercih(),
     filoRadar: false,
     theme: "system",
     appearance: { theme: "a", onboarded: false },
@@ -76,6 +78,10 @@ export function createAppStore() {
       sonuclar: null,
       gosterilenSonuclar: null,
       filtre: "onerilen",
+      sonRota: null,
+      formAcik: false,
+      tercihAcik: false,
+      tumunuGoster: false,
       durum: "",
       son: [],
       zaman: null,
@@ -89,7 +95,7 @@ export function createAppStore() {
 export async function restorePreferences(store) {
   const [
     favorites, durak, sonYerler, savedPlaces,
-    theme, appearance, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang, ucretOzetiGizli,
+    theme, appearance, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang, ucretOzetiGizli, rotaTercih, sonRota,
   ] = await Promise.all([
     KV.getFavorites(),
     KV.get("durak"),
@@ -106,6 +112,8 @@ export async function restorePreferences(store) {
     KV.get("kartTipi"),
     KV.get("lang"),
     KV.get("ucretOzetiGizli"),
+    KV.get("rotaTercih"),
+    KV.get("sonRota"),
   ]);
 
   if (lang === "tr" || lang === "en") setLang(lang);
@@ -114,6 +122,10 @@ export async function restorePreferences(store) {
   patch.favoriteFolders = favoriteFoldersFor(patch);
   if (durak && typeof durak === "object") patch.durak = durak;
   if (Array.isArray(sonYerler)) patch.rota = { ...store.get().rota, son: sonYerler };
+  // Rota tercihleri ve son rota yalnız cihazda (sunucuya gitmez).
+  patch.rotaTercih = tercihNormalize(rotaTercih);
+  if (sonRota?.nereye?.ad) patch.rota = { ...(patch.rota || store.get().rota), sonRota };
+  patch.rota = { ...(patch.rota || store.get().rota), filtre: tercihFiltresi(patch.rotaTercih) };
   if (savedPlaces && typeof savedPlaces === "object") patch.savedPlaces = savedPlaces;
   if (["light", "dark", "system"].includes(theme)) patch.theme = theme;
   // Tek sabit tasarım var: eski sürümlerde seçilmiş "b" teması artık uygulanmaz (yeni tasarıma geçer).

@@ -152,6 +152,22 @@
   :root[data-theme="a"] .nearby-stop .alt { color: var(--color-muted); }
   /* Kapalı hat hapı ("T3 kapalı") durak satırında alt satırda durur; iki temada da görünür. */
   .nearby-stop-closed { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+
+  /* Durak satırında önbellekteki en yakın varışlar ve veri kaynağı etiketi. */
+  .nearby-stop-eta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1) var(--sp-3);
+    margin-top: 2px;
+    font-size: var(--fs-sm);
+    color: var(--yazi);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nearby-eta { display: inline-flex; align-items: center; gap: var(--sp-1); }
+  .nearby-eta .rozet { min-height: 0; }
+  .nearby-eta b { font-weight: 700; }
   :root[data-theme="a"] .nearby-stop .kart-sag { color: var(--color-muted); }
 
   :root[data-theme="a"] .nearby-list-title {

@@ -9,10 +9,11 @@ import { getLang, t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
 import { emptyState } from "../../ui/components/index.js";
 import { metre, saat } from "../../ui/format.js";
-import { renderCardTypeSelectorHTML, renderFareSummaryInlineHTML, renderFareTotalBadgeHTML } from "./fare.js";
+import { renderCardTypeSelectorHTML, renderFareCardLineHTML } from "./fare.js";
+import { tercihSuz } from "../../core/routePrefs.js";
 import { accessibilityHTML, cikisAni, fIkon, saatEki, yolculukDk, zincirHTML, zincirMetni } from "./shared.js";
 
-export function createRouteResults({ S, mc, routeFare }) {
+export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "" }) {
   function filtreleSirala(sonuclar, filtre) {
     const gecerli = (sonuclar || []).filter((r) => !r.gecersiz);
     const gecersiz = (sonuclar || []).filter((r) => r.gecersiz);
@@ -31,7 +32,7 @@ export function createRouteResults({ S, mc, routeFare }) {
       return kopya.concat(gecersiz);
     }
 
-    if (typeof Plan.puanla === "function" && filtre !== "onerilen") {
+    if (typeof Plan.puanla === "function" && !["onerilen", "earliest"].includes(filtre)) {
       kopya.sort((a, b) => Plan.puanla(a, filtre, trafficFactor) - Plan.puanla(b, filtre, trafficFactor));
       return kopya.concat(gecersiz);
     }
@@ -40,7 +41,8 @@ export function createRouteResults({ S, mc, routeFare }) {
     const roadShare = (r) =>
       (r.bacaklar || []).filter((b) => b.tur === "otobus").reduce((s, b) => s + (b.varis - b.kalkis), 0);
 
-    if (filtre === "fastest" || filtre === "hizli") kopya.sort((a, b) => a.sure - b.sure);
+    if (filtre === "earliest") kopya.sort((a, b) => a.varis - b.varis || a.sure - b.sure);
+    else if (filtre === "fastest" || filtre === "hizli") kopya.sort((a, b) => a.sure - b.sure);
     else if (filtre === "fewest_transfers" || filtre === "az_aktarma") kopya.sort((a, b) => a.aktarma - b.aktarma || a.sure - b.sure);
     else if (filtre === "least_walking" || filtre === "az_yuru") kopya.sort((a, b) => a.yurumeM - b.yurumeM || a.sure - b.sure);
     else if (filtre === "least_waiting") kopya.sort((a, b) => waitMin(a) - waitMin(b) || a.sure - b.sure);
@@ -126,7 +128,7 @@ export function createRouteResults({ S, mc, routeFare }) {
         <div class="alt" id="rotaOzet${i}">
           ${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : ""}${aktarmaHTML} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))}
         </div>
-        ${yalnizYuru ? "" : S.ucretOzetiGizli ? renderFareTotalBadgeHTML(fare) : renderFareSummaryInlineHTML(fare)}
+        ${yalnizYuru ? "" : renderFareCardLineHTML(fare, { gizli: S.ucretOzetiGizli })}
         ${accessibilityHTML(r, true)}
         ${canli}
       </div>`;
@@ -166,29 +168,52 @@ export function createRouteResults({ S, mc, routeFare }) {
       </div>`;
   }
 
-  /** Rota bul düğmesi, sıralama ve kart tipi çipleri, seçili rotanın cevabı, etiketli seçenekler ve Başla. */
+  /** Liste üstündeki hızlı süzgeç çipleri; tam sıralama listesi seçeneklerin altında kalır. */
+  function hizliCiplerHTML(filtre) {
+    const hizli = ["onerilen", "fewest_transfers", "least_walking"];
+    return `
+      <div class="cip-satir rota-hizli" role="group" aria-label="${esc(t("route.quickFilterAria"))}">
+        ${hizli
+          .map((k) => `<button type="button" class="cip ${filtre === k ? "aktif" : ""}" data-rfiltre="${k}" aria-pressed="${filtre === k ? "true" : "false"}">${esc(t(`route.quick.${k}`))}</button>`)
+          .join("")}
+      </div>`;
+  }
+
+  /** Sıralama ve kart tipi çipleri, seçili rotanın cevabı, etiketli seçenekler ve Başla. */
   function resultsHTML() {
     const R = S.rota;
-    const sonucVar = Boolean(R.sonuclar?.some((x) => !x.gecersiz));
-    // Tek birincil düğme kuralı: sonuç varken birincil eylem alttaki "Başla"dır.
-    let html = `<button type="button" class="u-w-full u-mb-10 btn${sonucVar ? " rota-yeniden" : " birincil"}" data-rotabul>${iconSvg(sonucVar ? "refresh" : "rota", 18)} ${esc(t("route.findBtn"))}</button>`;
-    if (R.durum) html += `<div class="u-mb-8 alt">${esc(R.durum)}</div>`;
+    let html = "";
+    if (R.durum) html += `<div class="u-mb-8 alt" role="status">${esc(R.durum)}</div>`;
+    // "Rota Bul" düğmesi kalktı: iki uç seçilince arama kendiliğinden başlar. Hiç sonuç
+    // çıkmazsa (ağ hatası, gece) yeniden deneme düğmesi kalır.
+    if (Array.isArray(R.sonuclar) && !R.sonuclar.some((x) => !x.gecersiz)) {
+      html += `<button type="button" class="u-w-full u-mb-10 btn" data-rotabul>${iconSvg("refresh", 18)} ${esc(t("route.retry"))}</button>`;
+    }
     if (R.sonuclar) {
       const filtre = R.filtre || "onerilen";
       const criteriaKeys = [
         "onerilen",
         "fastest",
+        "earliest",
         "fewest_transfers",
         "least_walking",
         "least_waiting",
         "cheapest",
         "traffic_resilient",
       ];
-      const sirali = filtreleSirala(R.sonuclar, filtre);
+      const { uygun, gizlenen } = tercihSuz(R.sonuclar, R.tumunuGoster ? null : S.rotaTercih);
+      const sirali = filtreleSirala(uygun, filtre);
       R.gosterilenSonuclar = sirali;
       const gecerliler = sirali.filter((x) => !x.gecersiz);
 
+      html += `<div class="rota-hizli-bar">${zamanHTML()}${hizliCiplerHTML(filtre)}</div>`;
+
       if (gecerliler.length && !sirali[0].gecersiz) html += cevapHTML(sirali[0]);
+
+      if (gizlenen) {
+        html += `<div class="rota-gizlenen alt" role="status">${esc(t("route.prefsHidden", { n: gizlenen }))}
+          <button type="button" class="btn kucuk" data-tercih-tumu>${esc(t("route.prefsShowAll"))}</button></div>`;
+      }
 
       if (!sirali.length) {
         html += `${emptyState({ message: t("route.noResults") })}`;
@@ -199,7 +224,7 @@ export function createRouteResults({ S, mc, routeFare }) {
           html += `<div class="rota-basla-alan"><button type="button" class="btn birincil rota-basla" data-rota-basla="0">${fIkon("basla", 18)} ${esc(t("route.startBtn"))}</button></div>`;
         }
       }
-      // Sıralama, kart tipi ve karşılaştırma seçeneklerin altında: önce cevap ve seçenekler okunur.
+      // Tam sıralama ve kart tipi seçeneklerin altında: önce cevap ve seçenekler okunur.
       html += `
           <div class="cip-satir" role="group" aria-label="${esc(t("route.sortAria"))}">
             ${criteriaKeys
@@ -225,7 +250,6 @@ export function createRouteResults({ S, mc, routeFare }) {
           html += `<div class="karsilastirma-serit">${esc(t("route.compareStripIncomplete", { min: minDk, tr: minTr }))}</div>`;
         }
       }
-
     }
     return html;
   }

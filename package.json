@@ -24,6 +24,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "data:girisler": "node scripts/build-station-entrances.mjs",
     "data:guzergah": "node --max-old-space-size=4096 scripts/build-route-shapes.mjs && node scripts/build-sea-graph.mjs"
   },
   "dependencies": {

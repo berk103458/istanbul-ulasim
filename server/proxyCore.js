@@ -1,6 +1,7 @@
 import { sharedCache } from "./cacheLayer.js";
 import { gateway } from "./apiGateway.js";
 import { readEdgeCopy, resolveEdgeCache, writeEdgeCopy } from "./edgeStaleCache.js";
+import { IETT_LIVE_STALE_SEC, iettDemandKey, iettLiveBudget, isIettLiveService } from "./iettBudget.js";
 
 // Shared SSRF-safe allowlisted CORS proxy + 2-tier cache + request coalescing + circuit breaker
 const ALLOWED_HOSTS = new Set([
@@ -72,7 +73,31 @@ function isLivePosition(url, body = "") {
 }
 
 export function getStaleTtlSeconds(url, body = "") {
+  if (isIettLiveService(url)) return IETT_LIVE_STALE_SEC;
   return isLivePosition(url, body) ? 120 : 300;
+}
+
+/** Kopyanın yaşı (sn); bilinmiyorsa null. */
+function copyAgeSec(hit) {
+  const at = Number(hit?.value?.fetchedAt);
+  return Number.isFinite(at) ? Math.max(0, Math.round((Date.now() - at) / 1000)) : null;
+}
+
+// İETT bütçesi yetmediğinde eldeki son kopya; yaşı başlıkta bildirilir.
+function budgetStale(hit, retryAfter) {
+  const age = copyAgeSec(hit);
+  return {
+    status: hit.value.status,
+    headers: {
+      "Content-Type": hit.value.contentType,
+      "Cache-Control": "no-store",
+      "X-Proxy-Cache": "STALE-BUDGET",
+      "X-Proxy-Cache-Layer": cacheLayer(hit),
+      ...(age != null ? { "X-Data-Age": String(age) } : {}),
+      "Retry-After": String(retryAfter),
+    },
+    text: hit.value.text,
+  };
 }
 
 // The per-line live position call (GetHatOtoKonum), polled every few seconds by every open client.
@@ -155,7 +180,11 @@ export async function handleProxyRequest(
   // ortak önbelleği zehirleyebilir.
   const varyKey = ["accept", "content-type", "soapaction"].map((h) => safeHeaders[h] || "").join("|");
   const cacheKey = `${upperMethod}:${url}:${varyKey}:${body ? String(body) : ""}`;
-  const ttlSec = getCacheTtlSeconds(url, body);
+  // İETT canlı konum servisi saatte en çok 100 istek kabul ediyor (bkz. iettBudget.js): kopya, etkin
+  // hat sayısına göre uzayan bir süre taze sayılır, üst servise yalnız bütçe izin verirse gidilir.
+  const iettLive = isIettLiveService(url);
+  if (iettLive) iettLiveBudget.noteDemand(iettDemandKey(body));
+  const ttlSec = iettLive ? iettLiveBudget.intervalSec() : getCacheTtlSeconds(url, body);
   const staleSec = getStaleTtlSeconds(url, body);
 
   // The edge copy is only kept for line positions: it is the one request polled every few seconds,
@@ -168,7 +197,13 @@ export async function handleProxyRequest(
     const edgeHit = await readEdgeCopy(edge, cacheKey);
     if (edgeHit && (!hit || !edgeHit.stale)) hit = { ...edgeHit, layer: "edge" };
   }
+  if (iettLive && hit) {
+    // Taze sayılma süresi, kopya yazıldığı andaki değil bugünkü hat sayısına göre belirlenir.
+    const age = copyAgeSec(hit);
+    if (age != null && age >= ttlSec) hit = { ...hit, stale: true };
+  }
   if (hit && !hit.stale) {
+    const age = iettLive ? copyAgeSec(hit) : null;
     gateway.recordRequestLatency(0.1, false);
     return {
       status: hit.value.status,
@@ -177,6 +212,7 @@ export async function handleProxyRequest(
         "Cache-Control": `public, max-age=${ttlSec}, s-maxage=${ttlSec}`,
         "X-Proxy-Cache": "HIT",
         "X-Proxy-Cache-Layer": cacheLayer(hit),
+        ...(age != null ? { "X-Data-Age": String(age) } : {}),
       },
       text: hit.value.text,
     };
@@ -196,6 +232,16 @@ export async function handleProxyRequest(
   }
 
   return gateway.coalesce(cacheKey, async () => {
+    // Jeton, birleştirilmiş isteklerin yalnız biri için harcanır.
+    if (iettLive && !iettLiveBudget.tryTake()) {
+      const retryAfter = Math.max(1, iettLiveBudget.secondsUntilToken());
+      if (hit) return budgetStale(hit, retryAfter);
+      return {
+        status: 503,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Retry-After": String(retryAfter) },
+        text: JSON.stringify({ error: "rate_budget", provider, retryAfter }),
+      };
+    }
     const t0 = performance.now();
     const controller = new AbortController();
     let timedOut = false;
@@ -244,7 +290,7 @@ export async function handleProxyRequest(
       if (res.status >= 200 && res.status < 400) {
         gateway.recordSuccess(breaker, ms);
         if (ttlSec > 0) {
-          const value = { status: res.status, contentType, text };
+          const value = { status: res.status, contentType, text, fetchedAt: Date.now() };
           sharedCache.set(cacheKey, value, ttlSec, staleSec);
           if (edge) {
             const write = writeEdgeCopy(edge, cacheKey, value, ttlSec, staleSec);

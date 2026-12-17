@@ -73,19 +73,28 @@ test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri od
   await expect(screen).toHaveCSS("display", "grid");
   await page.keyboard.press("Tab");
   await expect(line).toBeFocused();
+  // Combobox: odakta liste açılır; ilk satır "Tüm hatlar", ikinci satır ilk hat.
+  await expect(line).toHaveAttribute("aria-expanded", "true");
   await line.press("ArrowDown");
-  expect(await line.inputValue()).toBeTruthy();
+  await line.press("ArrowDown");
+  await expect(line).toHaveAttribute("aria-activedescendant", /-1$/);
+  await line.press("Enter");
+  await expect(line).toHaveAttribute("aria-expanded", "false");
+  const selectedLine = await line.getAttribute("data-value");
+  expect(selectedLine).toBeTruthy();
   await page.keyboard.press("Tab");
   await expect(station).toBeFocused();
+  // Yazarak arama: Türkçe harf duyarsız; seçili hattın istasyonları süzülür.
   await station.press("ArrowDown");
-  const selectedStation = await station.inputValue();
+  await station.press("Enter");
+  const selectedStation = await station.getAttribute("data-value");
   expect(selectedStation).toBeTruthy();
   await expect(screen.locator(".rail-guide-card")).toBeVisible();
   // Lines and stations are drawn on the main map (no white SVG box in the panel); the selection
   // drives the map.
-  await expect(screen.locator("svg")).toHaveCount(0);
+  await expect(screen.locator(":not(.arama-ikon) > svg")).toHaveCount(0);
   await expect(schematic).toHaveAttribute("data-rail-map-station", selectedStation);
-  await expect(schematic).toHaveAttribute("data-rail-map-line", await line.inputValue());
+  await expect(schematic).toHaveAttribute("data-rail-map-line", selectedLine);
 
   // Language switch offline keeps the selection (the settings dialog chunk is precached).
   for (const [lang, title] of [["en", "Offline rail network"], ["tr", "Çevrimdışı raylı sistem"]]) {
@@ -93,7 +102,7 @@ test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri od
     await page.locator(`#langSegment [data-lang="${lang}"]`).click();
     await page.locator("[data-modal-kapat]").click();
     await expect(heading).toHaveText(title);
-    await expect(station).toHaveValue(selectedStation);
+    await expect(station).toHaveAttribute("data-value", selectedStation);
   }
 
   // Back returns focus to the entry button; reopening mounts a fresh screen.
@@ -104,7 +113,7 @@ test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri od
   await expect(entry).toBeFocused();
   await entry.press("Space");
   await expect(schematic).toBeVisible();
-  await expect(station).toHaveValue("");
+  await expect(station).toHaveAttribute("data-value", "");
   await expect(screen).toHaveCount(1);
 
   // Disruption screen offline: the static night service guide plus an "unreachable" status.

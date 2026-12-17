@@ -7,6 +7,7 @@ import { API } from "./api.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "./budget.js";
 import { Core } from "./geo.js";
 import { perfSpan } from "./perfMarks.js";
+import { yerSirala } from "./placeRank.js";
 import { KV } from "./storage.js";
 import { t } from "../i18n/index.js";
 import {
@@ -983,6 +984,7 @@ export function searchAreasAndStops(query, options = {}) {
       lon: place.lon,
       zoom: 14,
       alt,
+      placeType: place.placeType,
       score,
     });
   }
@@ -1163,11 +1165,11 @@ export function searchAreasAndStops(query, options = {}) {
   stopScored.sort((a, b) => b.score - a.score || a.ad.localeCompare(b.ad, "tr"));
   const stops = stopScored.slice(0, maxStops);
 
-  const results = [...areas, ...stops].sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    if (a.kind !== b.kind) return a.kind === "area" ? -1 : 1;
-    return a.ad.localeCompare(b.ad, "tr");
-  });
+  // Son sıra Rota önerileriyle ortak kuraldan geçer (core/placeRank.js); puan yalnız eşitliği bozar.
+  const results = yerSirala(
+    query,
+    [...areas, ...stops].sort((a, b) => b.score - a.score || (a.kind === b.kind ? a.ad.localeCompare(b.ad, "tr") : a.kind === "area" ? -1 : 1))
+  );
 
   return { areas, stops, results: results.slice(0, maxAreas + maxStops) };
 }

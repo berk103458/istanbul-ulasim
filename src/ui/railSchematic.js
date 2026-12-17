@@ -49,6 +49,7 @@ const COPY = {
       partial: "Kısmi Veri (Resmi Aktarma)",
       unverified: "Saha Doğrulaması Bekliyor",
       missing: "Rehber Henüz Eklenmedi",
+      osm: "Kapılar: OpenStreetMap",
     },
     guideHeadingTransfers: "Resmi Aktarmalar",
     guideHeadingAmenities: "İstasyon Donanımı (Statik)",
@@ -66,6 +67,11 @@ const COPY = {
     amenityWc: "WC",
     amenityBaby: "Bebek bakım",
     amenityMasjid: "Mescit",
+    amenityLiftsUnknown: "Asansör ve yürüyen merdiven sayısı bilinmiyor",
+    osmEntrance: "Giriş {ref}",
+    osmUnnumbered: "+{n} numarasız giriş",
+    osmEntrancesNote: "Kapı bilgisi: © OpenStreetMap katkıcıları (ODbL). Sahada doğrulanmadı; istasyondaki yönlendirme esastır.",
+    wagonNotIndexed: "Vagon rehberi bu istasyon için henüz eklenmedi.",
     exitMissingHub: "Çıkış kapısı ve cadde rehberi bu istasyon için resmi açık veri kaynağında bulunmuyor (saha doğrulaması bekleniyor).",
     wagonMissingHub: "Önerilen vagon konumu (ön/orta/arka) resmi açık veri kaynağında yer almadığı için tahmin gösterilmiyor.",
     stationNotIndexed: "Çıkış ve vagon rehberi bu istasyon için henüz eklenmedi.",
@@ -115,6 +121,7 @@ const COPY = {
       partial: "Partial Data (Official Transfers)",
       unverified: "Field Verification Pending",
       missing: "Guide Not Added Yet",
+      osm: "Entrances: OpenStreetMap",
     },
     guideHeadingTransfers: "Official Transfers",
     guideHeadingAmenities: "Station Facilities (Static)",
@@ -132,6 +139,11 @@ const COPY = {
     amenityWc: "Restroom",
     amenityBaby: "Baby room",
     amenityMasjid: "Prayer room",
+    amenityLiftsUnknown: "Elevator and escalator counts unknown",
+    osmEntrance: "Entrance {ref}",
+    osmUnnumbered: "+{n} unnumbered entrances",
+    osmEntrancesNote: "Entrance data: © OpenStreetMap contributors (ODbL). Not verified on site; station signage prevails.",
+    wagonNotIndexed: "Boarding car guide not added for this station yet.",
     exitMissingHub: "Exit gate and street guide is not available in official open data for this hub (field verification pending).",
     wagonMissingHub: "Recommended car position (front/middle/rear) is omitted because no official verified source exists.",
     stationNotIndexed: "Exit and boarding car guide has not been added for this station yet.",
@@ -771,10 +783,13 @@ export function renderStationGuideHTML(guide, options = {}) {
       : guide.guideState === "unverified"
       ? "uyari"
       : "soluk";
-  const stateLabel = dict.stateBadges[guide.guideState] || dict.stateBadges.missing;
+  const osmEntrances = Array.isArray(guide.osmEntrances) ? guide.osmEntrances : [];
+  // Rehberi olmayan ama OSM kapısı bilinen istasyonda "henüz eklenmedi" rozeti yanıltıcı olur.
+  const osmOnly = guide.guideState === "missing" && osmEntrances.length > 0;
+  const stateLabel = osmOnly ? dict.stateBadges.osm : dict.stateBadges[guide.guideState] || dict.stateBadges.missing;
 
   let html = `<section class="kart rail-guide-card rail-guide-${escHtml(guide.guideState)}" data-guide-state="${escHtml(guide.guideState)}" data-station-node="${escHtml(guide.node?.id || "")}">`;
-  html += `<div class="rail-guide-header"><h3>${escHtml(guide.name)}</h3><span class="durum-rozet ${stateClass}">${escHtml(stateLabel)}</span></div>`;
+  html += `<div class="rail-guide-header"><h3>${escHtml(guide.name)}</h3><span class="durum-rozet ${osmOnly ? "bilgi" : stateClass}">${escHtml(stateLabel)}</span></div>`;
   if (lineBadges) {
     html += `<div class="rail-guide-lines">${lineBadges}</div>`;
   }
@@ -806,13 +821,8 @@ export function renderStationGuideHTML(guide, options = {}) {
   if (byLineEntries.length > 0) {
     html += `<ul class="rail-amenities-list">`;
     for (const [lineCode, info] of byLineEntries) {
-      const chips = [];
-      if (Number.isFinite(info.lifts)) chips.push(msg(lang, "amenityLift", { n: info.lifts }));
-      if (Number.isFinite(info.escalators)) chips.push(msg(lang, "amenityEscalator", { n: info.escalators }));
-      if (info.wc) chips.push(dict.amenityWc);
-      if (info.babyRoom) chips.push(dict.amenityBaby);
-      if (info.masjid) chips.push(dict.amenityMasjid);
-      html += `<li><b>${escHtml(lineCode)}</b>: ${escHtml(chips.join(" · "))}</li>`;
+      const chips = amenityChips(info, lang, dict);
+      html += `<li><b>${escHtml(lineCode)}</b>${chips.map((c) => `<span class="durum-rozet ${c.unknown ? "eski" : "soluk"}">${escHtml(c.text)}</span>`).join("")}</li>`;
     }
     html += `</ul>`;
     if (guide.amenities?.missingLines?.length > 0) {
@@ -824,8 +834,18 @@ export function renderStationGuideHTML(guide, options = {}) {
   }
   html += `</div>`;
 
-  // 3) Station Exits
-  html += `<div class="rail-guide-section" data-section="exits" data-status="${escHtml(guide.exitGuideStatus)}"><h4>${escHtml(dict.guideHeadingExits)}</h4>`;
+  // 3) Station Exits — doğrulanmış resmi rehber, yoksa OSM kapıları, yoksa tek satır eksik notu.
+  const exitsEmpty = guide.exits.length === 0 && osmEntrances.length === 0;
+  const wagonsEmpty = guide.boardingGuides.length === 0;
+  if (exitsEmpty && wagonsEmpty) {
+    // İki "henüz eklenmedi" bölümü alt alta boş vaat gibi durmasın: tek satır.
+    const note = guide.hub ? `${dict.exitMissingHub} ${dict.wagonMissingHub}` : dict.stationNotIndexed;
+    html += `<div class="rail-guide-section" data-section="exits" data-status="missing"><p class="alt rail-gap-note" data-missing-guide="exits wagons">${escHtml(note)}</p></div>`;
+    html += `</section>`;
+    return html;
+  }
+
+  html += `<div class="rail-guide-section" data-section="exits" data-status="${escHtml(osmEntrances.length && !guide.exits.length ? "osm" : guide.exitGuideStatus)}"><h4>${escHtml(dict.guideHeadingExits)}</h4>`;
   if (guide.exits.length > 0) {
     html += `<ul class="rail-exits-list">`;
     for (const ex of guide.exits) {
@@ -837,6 +857,8 @@ export function renderStationGuideHTML(guide, options = {}) {
       html += `<li>${code}${escHtml(ex.label)}${landmarks}${acc} ${confBadge}</li>`;
     }
     html += `</ul>`;
+  } else if (osmEntrances.length > 0) {
+    html += osmEntrancesHTML(osmEntrances, lang, dict);
   } else {
     const emptyMsg = guide.hub ? dict.exitMissingHub : dict.stationNotIndexed;
     html += `<p class="alt rail-gap-note" data-missing-guide="exits">${escHtml(emptyMsg)}</p>`;
@@ -844,8 +866,11 @@ export function renderStationGuideHTML(guide, options = {}) {
   html += `</div>`;
 
   // 4) Boarding Car / Wagon Guide
-  html += `<div class="rail-guide-section" data-section="wagons" data-status="${escHtml(guide.wagonGuideStatus)}"><h4>${escHtml(dict.guideHeadingWagons)}</h4>`;
-  if (guide.boardingGuides.length > 0) {
+  if (wagonsEmpty) {
+    const emptyMsg = guide.hub ? dict.wagonMissingHub : dict.wagonNotIndexed;
+    html += `<div class="rail-guide-section" data-section="wagons" data-status="missing"><p class="alt rail-gap-note" data-missing-guide="wagons">${escHtml(emptyMsg)}</p></div>`;
+  } else {
+    html += `<div class="rail-guide-section" data-section="wagons" data-status="${escHtml(guide.wagonGuideStatus)}"><h4>${escHtml(dict.guideHeadingWagons)}</h4>`;
     html += `<ul class="rail-wagons-list">`;
     for (const bg of guide.boardingGuides) {
       const isVerified = bg.confidence === "verified" || bg.confidence === "field_verified";
@@ -855,14 +880,50 @@ export function renderStationGuideHTML(guide, options = {}) {
       const exitPart = bg.exitLabel ? ` (${escHtml(bg.exitLabel)})` : "";
       html += `<li><b>${escHtml(bg.fromLine)} → ${escHtml(bg.toLine)}</b>: <span class="sure">${escHtml(carLabel)}</span>${dirPart}${exitPart} ${confBadge}</li>`;
     }
-    html += `</ul>`;
-  } else {
-    const emptyMsg = guide.hub ? dict.wagonMissingHub : dict.stationNotIndexed;
-    html += `<p class="alt rail-gap-note" data-missing-guide="wagons">${escHtml(emptyMsg)}</p>`;
+    html += `</ul></div>`;
   }
-  html += `</div>`;
 
   html += `</section>`;
   return html;
 }
 
+/**
+ * Statik donanım çipleri. Metro İstanbul kaynağı yeni istasyonlarda (ör. M5 Sultanbeyli uzatması,
+ * M1B ortak istasyonları) asansör ve yürüyen merdiveni birlikte 0 döndürüyor: bu, ölçülmüş sıfır
+ * değil boş kayıttır. İkisi birden 0 ise sayı yazılmaz, "bilinmiyor" denir.
+ */
+export function amenityChips(info, lang, dict = COPY[resolveLang(lang)] || COPY.tr) {
+  const chips = [];
+  const lifts = Number.isFinite(info?.lifts) ? info.lifts : null;
+  const esc = Number.isFinite(info?.escalators) ? info.escalators : null;
+  if ((lifts === 0 && esc === 0) || (lifts === null && esc === null)) {
+    chips.push({ text: dict.amenityLiftsUnknown, unknown: true });
+  } else {
+    if (lifts !== null) chips.push({ text: msg(lang, "amenityLift", { n: lifts }) });
+    if (esc !== null) chips.push({ text: msg(lang, "amenityEscalator", { n: esc }) });
+  }
+  if (info?.wc) chips.push({ text: dict.amenityWc });
+  if (info?.babyRoom) chips.push({ text: dict.amenityBaby });
+  if (info?.masjid) chips.push({ text: dict.amenityMasjid });
+  return chips;
+}
+
+/** OSM giriş kapıları: numaralılar sıralı çip, numarasızlar tek sayı; altta ODbL atfı. */
+function osmEntrancesHTML(entrances, lang, dict) {
+  const etiketli = entrances
+    .filter((k) => k.ref || k.ad)
+    .sort((a, b) => String(a.ref ?? a.ad).localeCompare(String(b.ref ?? b.ad), lang, { numeric: true }));
+  const seen = new Set();
+  const chips = [];
+  for (const k of etiketli) {
+    const text = k.ref ? msg(lang, "osmEntrance", { ref: k.ref }) : k.ad;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    chips.push(`<li><span class="durum-rozet bilgi">${escHtml(text)}</span>${k.asansor ? ` <span class="alt">${escHtml(dict.accessibleExit)}</span>` : ""}</li>`);
+  }
+  const numarasiz = entrances.length - etiketli.length;
+  let html = `<ul class="rail-osm-entrances" data-osm-entrances="${entrances.length}">${chips.join("")}</ul>`;
+  if (numarasiz > 0) html += `<p class="alt">${escHtml(msg(lang, "osmUnnumbered", { n: numarasiz }))}</p>`;
+  html += `<p class="alt rail-static-disclaimer">${escHtml(dict.osmEntrancesNote)}</p>`;
+  return html;
+}

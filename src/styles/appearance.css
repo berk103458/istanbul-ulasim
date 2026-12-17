@@ -1400,4 +1400,8 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 .account-dialog p { margin: 0; line-height: 1.5; }
 .account-dialog .btn { margin: 0; }
 /* faz7-end */
+/* Rota alanına yazarken (mobil) alt gezinme gizlenir: öneri listesi klavyenin üstünde daha çok yer bulur. */
+@media (max-width: 899px) {
+  body.rota-yaziyor nav#sekmeler { display: none; }
+}
 }

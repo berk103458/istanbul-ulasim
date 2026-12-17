@@ -33,6 +33,7 @@ const OFFLINE_RAIL_DATA = [
   "./data/metro-ag.json",
   "./data/rail-schematic.json",
   "./data/rail-exits.json",
+  "./data/istasyon-girisleri.json",
 ];
 
 const LIVE_API_HOSTS = [

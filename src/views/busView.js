@@ -12,6 +12,7 @@ import { TrafficEngine } from "../engines/trafficEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { esc, raw } from "../ui/html.js";
 import { stopWatchLabel } from "../app/notifications.js";
+import { hataBildirHTML } from "../ui/reportLink.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { emptyState, button, chip, lineBadge, sectionHeader, statusPill } from "../ui/components/index.js";
 import { liveErrorBanner, liveErrorMessage, liveErrorPill } from "../ui/liveStatus.js";
@@ -117,8 +118,8 @@ export function createBusView(S, mc, callbacks) {
             <span class="bas">
               <span class="rozet ${mb ? "mb" : "otobus"}" style="${mb ? "" : accessibleBadgeStyle(renkKod(h.kod))}">${iconSvg(mb ? "mb" : "otobus", 13)} ${esc(h.kod)}</span>
               <span>${esc(bas(h.ad))}</span>
-              ${dVar ? `<span class="rozet" style="${accessibleBadgeStyle("var(--uyari)")}" role="img" title="${esc(t("bus.hasAlert"))}" aria-label="${esc(t("bus.hasAlert"))}">${iconSvg("alert", 12)}</span>` : ""}
             </span>
+            ${dVar ? `<span class="hat-duyuru-rozet">${statusPill({ kind: "uyari", text: t("rail.hasAlert") })}</span>` : ""}
             <span class="alt">${mb ? `${esc(t("bus.catMb"))} · ` : ""}${h.km ? h.km.toFixed(1) + " km · " : ""}${h.dk ? `${Math.round(h.dk)} ${esc(t("unit.minShort"))}` : ""}</span>
             ${folderTags}
           </button>
@@ -184,7 +185,8 @@ export function createBusView(S, mc, callbacks) {
     } else {
       const favs = S.favoriler.map((k) => hatlar.find((h) => h.kod === k) || { kod: k, ad: "" });
       html += sectionHeader({ title: t("bus.favLines"), trailing: foldersBtn() });
-      html += `<div class="liste">${favs.map(satir).join("") || `${emptyState({ message: t("bus.noFavShort") })}`}</div>`;
+      // Favori yokken büyük boş kart yerine tek satır ipucu: ilk ekranı hat listesine bırakır.
+      html += favs.length ? `<div class="liste">${favs.map(satir).join("")}</div>` : `<p class="u-mb-8 alt">${esc(t("bus.noFavShort"))}</p>`;
       const mb = hatlar.filter(metrobusMu).sort((a, b) => a.kod.localeCompare(b.kod, "tr"));
       html += sectionHeader({ title: t("bus.mbLines") });
       html += `<div class="liste">${mb.map(satir).join("")}</div>`;
@@ -427,6 +429,7 @@ export function createBusView(S, mc, callbacks) {
     const toplam = Object.values(durakta).flat().length + Object.values(arada).flat().length;
     html += sectionHeader({ title: t("bus.stops", { n: liste.length }), trailing: raw(`<span class="soluk">${esc(t("bus.vehiclesOnDir", { n: toplam }))}</span>`) });
     html += `<div class="kart"><ol class="duraklar">${lis}</ol></div>`;
+    html += hataBildirHTML(t("report.lineTopic", { hat }));
     return html;
   }
 

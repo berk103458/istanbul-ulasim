@@ -8,6 +8,7 @@ import { handleProxyHttpRequest, CORS_HEADERS } from "./proxyCore.js";
 import { sharedCache } from "./cacheLayer.js";
 import { gateway } from "./apiGateway.js";
 import { handleSseConnection, getFleetInBbox } from "./sseHub.js";
+import { iettLiveBudget } from "./iettBudget.js";
 import { isGoogleMapsConfigured, handleGoogleRoutes, handleGooglePlaces, handleGoogleGeocode } from "./googleMapsProxy.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -182,7 +183,7 @@ async function handleRequest(req, res) {
   if (reqUrl.pathname === "/api/metrics") {
     // İç metrikler (devre kesici durumu, bellek) yalnız sunucunun kendisinden okunur.
     if (!isLoopback(req)) return sendJsonError(res, 404, "not_found");
-    const m = gateway.getMetrics(sharedCache.getMetrics());
+    const m = { ...gateway.getMetrics(sharedCache.getMetrics()), iettLiveBudget: iettLiveBudget.stats() };
     res.writeHead(200, { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(m));
     return;

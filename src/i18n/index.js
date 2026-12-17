@@ -5,6 +5,7 @@
 import { PILOT_I18N_STRINGS } from "./pilot.js";
 import { PARK_RIDE_STRINGS } from "./parkRide.js";
 import { JOURNEY_STRINGS } from "./journey.js";
+import { DESIGN_STRINGS } from "./design.js";
 
 const LS_KEY = "ulasim.lang";
 
@@ -170,7 +171,7 @@ const BASE_STRINGS = {
     "nearby.locPending": "Konum alınıyor · {ad} çevresi gösteriliyor",
     "nearby.locMissing": "Konum alınamadı. Haritadan konumunuzu açın veya bir semt seçin.",
     "nearby.stopsHeading": "Yakındaki Duraklar & İstasyonlar",
-    "nearby.pointsCount": "{n} nokta",
+    "nearby.pointsCount": "{n} durak",
     "nearby.distFromCenter": "Merkeze {m}",
     "nearby.rightHere": "Hemen burada",
     "nearby.favStops": "Favori Duraklarım",
@@ -190,8 +191,8 @@ const BASE_STRINGS = {
     "nearby.smartEvening": "Akşam dönüşü: {ad} hedefine en uygun rotayı aç.",
     "nearby.heavyTrafficTip": "Trafik yoğun (%{ti}). Raylı sistem veya Vapur tercih etmeniz önerilir.",
     "nearby.fleetRadar": "Canlı Filo Radarı",
-    "nearby.fleetOn": "Filo Açık",
-    "nearby.fleetOff": "Filoyu Göster",
+    "nearby.fleetOn": "Canlı araçlar açık",
+    "nearby.fleetOff": "Canlı araçları göster",
     "nearby.fleetCount": "{n} araç",
     "nearby.etaFootnote": "Otobüs süreleri canlı GPS yaşı, hız, trafik yoğunluğu ve durak beklemesine göre hesaplanır; eski sinyaller ve tarife saatleri ayrıca belirtilir.",
 
@@ -418,7 +419,7 @@ const BASE_STRINGS = {
     "ferry.detailFootnote": "Üstü çizili seferler bugün yapılmamaktadır. Haritadaki vapurlar tarifeye göre tahmini konumdur.",
 
     // Route View
-    "route.title": "Rota Planlayıcı",
+    "route.title": "Rota",
     "route.savedPlacesAria": "Kayıtlı Yerler",
     "places.title": "Kayıtlı yerler",
     "places.manage": "Yerleri yönet",
@@ -605,14 +606,21 @@ const BASE_STRINGS = {
     "route.boardToward": "{dir} yönüne bin",
     "route.boardAt": "Biniş: {stop}",
     "route.alightAt": "İniş: {stop}",
+    "route.gateEnter": "Giriş {ref}{ek} gir",
+    "route.gateExit": "Giriş {ref}{ek} çık",
+    "route.gateEnterPlain": "Gir: Giriş {ref}",
+    "route.gateExitPlain": "Çık: Giriş {ref}",
+    "route.gateEnterName": "Gir: {name}",
+    "route.gateExitName": "Çık: {name}",
+    "route.gateSource": "Kapı bilgisi: OpenStreetMap katkıcıları",
     "route.walkTo": "Yürü: {to}",
     "route.noService": "Sefer Yok",
 
     // Stop Modal & Settings
     "modal.stopBoard": "Kalkış Panosu",
     "modal.center": "Merkez",
-    "modal.routeFrom": "Buradan Rota",
-    "modal.routeTo": "Hedef Yap",
+    "modal.routeFrom": "Buradan git",
+    "modal.routeTo": "Buraya git",
     "modal.noDepartures": "Bu durak için yaklaşan sefer bilgisi bulunamadı.",
     "modal.liveLoading": "Yaklaşan otobüslerin canlı konumu alınıyor…",
     "modal.passingLines": "Bu duraktan geçen hatlar",
@@ -662,6 +670,8 @@ const BASE_STRINGS = {
     "settings.routeSources": "Rota verisi kaynakları (Transitous)",
     "settings.licenses": "Açık kaynak lisansları",
     "settings.dataFrom": "Veriler",
+    "settings.ibbOpenData": "İBB Açık Veri Portalı verisi içerir (data.ibb.gov.tr)",
+    "settings.ibbLicense": "İBB Açık Veri Lisansı",
     "settings.themeLight": "Açık",
     "settings.themeDark": "Koyu",
     "settings.weatherTheme": "Hava durumuna göre tema",
@@ -941,8 +951,8 @@ const BASE_STRINGS = {
     "nearby.smartEvening": "Evening return: open the best route to {ad}.",
     "nearby.heavyTrafficTip": "Heavy traffic ({ti}%). Rail or Ferry is recommended.",
     "nearby.fleetRadar": "Live Fleet Radar",
-    "nearby.fleetOn": "Fleet On",
-    "nearby.fleetOff": "Show Fleet",
+    "nearby.fleetOn": "Live vehicles on",
+    "nearby.fleetOff": "Show live vehicles",
     "nearby.fleetCount": "{n} buses",
     "nearby.etaFootnote": "Bus ETAs reflect GPS freshness, live speed, traffic, and dwell time; stale signals and scheduled times are labeled separately.",
 
@@ -1169,7 +1179,7 @@ const BASE_STRINGS = {
     "ferry.detailFootnote": "Crossed-out trips do not operate today. Ferries on the map are schedule-estimated positions.",
 
     // Route View
-    "route.title": "Route Planner",
+    "route.title": "Route",
     "route.savedPlacesAria": "Saved places",
     "places.title": "Saved places",
     "places.manage": "Manage places",
@@ -1356,14 +1366,21 @@ const BASE_STRINGS = {
     "route.boardToward": "Board towards {dir}",
     "route.boardAt": "Board at {stop}",
     "route.alightAt": "Get off at {stop}",
+    "route.gateEnter": "Enter via Entrance {ref}",
+    "route.gateExit": "Exit via Entrance {ref}",
+    "route.gateEnterPlain": "Enter via Entrance {ref}",
+    "route.gateExitPlain": "Exit via Entrance {ref}",
+    "route.gateEnterName": "Enter: {name}",
+    "route.gateExitName": "Exit: {name}",
+    "route.gateSource": "Entrance data: OpenStreetMap contributors",
     "route.walkTo": "Walk to {to}",
     "route.noService": "No Service",
 
     // Stop Modal & Settings
     "modal.stopBoard": "Departure Board",
     "modal.center": "Center",
-    "modal.routeFrom": "Route From Here",
-    "modal.routeTo": "Set Destination",
+    "modal.routeFrom": "Go from here",
+    "modal.routeTo": "Go here",
     "modal.noDepartures": "No upcoming departures found for this stop.",
     "modal.liveLoading": "Getting live positions of approaching buses…",
     "modal.passingLines": "Passing lines",
@@ -1413,6 +1430,8 @@ const BASE_STRINGS = {
     "settings.routeSources": "Routing data sources (Transitous)",
     "settings.licenses": "Open-source licences",
     "settings.dataFrom": "Data",
+    "settings.ibbOpenData": "Contains data from the İBB Open Data Portal (data.ibb.gov.tr)",
+    "settings.ibbLicense": "İBB Open Data License",
     "settings.themeLight": "Light",
     "settings.themeDark": "Dark",
     "settings.weatherTheme": "Weather-based theme",
@@ -1515,7 +1534,7 @@ const BASE_STRINGS = {
 
 // Tek sözlük: temel metinler + ad alanlı özellik sözlükleri (pilot.*, pr.*, journey.*).
 // Anahtar çakışması tests/app/i18n.test.mjs ile engellenir.
-const NAMESPACES = [PILOT_I18N_STRINGS, PARK_RIDE_STRINGS, JOURNEY_STRINGS];
+const NAMESPACES = [PILOT_I18N_STRINGS, PARK_RIDE_STRINGS, JOURNEY_STRINGS, DESIGN_STRINGS];
 const STRINGS = {
   tr: Object.assign({}, BASE_STRINGS.tr, ...NAMESPACES.map((d) => d.tr)),
   en: Object.assign({}, BASE_STRINGS.en, ...NAMESPACES.map((d) => d.en)),

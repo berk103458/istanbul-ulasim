@@ -12,7 +12,7 @@ import { busRouteLatLngs, loadRailGraph, loadSeaGraph, noktaYolda, railPath, ray
 import { hareketHatti, ilerletS, noktaS, yerS } from "../engines/busMotion.js";
 import { classifyLiveError, runLimited } from "../core/liveError.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
-import { formatStopDirection } from "../core/stopDirection.js";
+import { formatStopDirection, yonHedefTemizle } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { esc } from "../ui/html.js";
 import { safeColor } from "../views/a11y.js";
@@ -654,7 +654,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     if (v?.duraklar) {
       for (const l of Object.values(v.duraklar)) {
         if (l.some((x) => x.kod === d.kod)) {
-          dirText = t("direction.toward", { hedef: bas(l[l.length - 1].ad) });
+          dirText = t("direction.toward", { hedef: yonHedefTemizle(bas(l[l.length - 1].ad)) });
           break;
         }
       }

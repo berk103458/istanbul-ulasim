@@ -289,7 +289,177 @@
 
   .adim-ara { margin-top: var(--sp-1); }
 
+  /* İstasyon giriş/çıkış kapısı önerisi (OSM). Sabit sarı zemin + koyu yazı: iki temada da ≥ 12:1. */
+  .adim-kapi {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    margin-top: var(--sp-1);
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #fdd663;
+    color: #202124;
+    border: 1px solid #e2b93b;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
   .adim-durum { justify-self: end; }
 
   .rota-adim.varis .adim-bas { font-weight: 700; }
+
+  /* ---------- Rota girişi: daraltılmış özet, son aramalar, tercihler (kullanılabilirlik paketi 1) ---------- */
+  .rota-ozet { margin: 0 0 var(--sp-3); }
+
+  .rota-ozet-dugme {
+    width: 100%;
+    min-height: var(--btn-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    background: var(--kart);
+    color: var(--yazi);
+    border: 1px solid var(--cizgi);
+    border-radius: var(--radius);
+    text-align: start;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .rota-ozet-uclar {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    font-size: var(--fs-md);
+  }
+
+  .rota-ozet-uc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--soluk);
+  }
+
+  .rota-ozet-varis { color: var(--yazi); font-weight: 600; }
+  .rota-ozet-ok { color: var(--soluk); flex: none; }
+
+  .rota-ozet-duzenle {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    color: var(--vurgu);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+  }
+
+  .rota-hizli-bar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    margin: 0 0 var(--sp-2);
+  }
+
+  .rota-hizli-bar .segment { margin: 0; }
+  .rota-hizli .cip { min-height: var(--btn-h); }
+
+  .rota-gizlenen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin: 0 0 var(--sp-2);
+  }
+
+  .rota-gizlenen .btn { min-height: var(--btn-h); }
+
+  .son-aramalar { margin: 0 0 var(--sp-3); }
+
+  .son-aramalar .bolum-baslik {
+    margin: var(--sp-2) 0;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--soluk);
+  }
+
+  .son-aramalar .oneri-satir,
+  .oneriler .oneri-satir { min-height: var(--btn-h); color: var(--yazi); }
+
+  .rota-tercih { margin: 0 0 var(--sp-3); }
+
+  .rota-tercih > summary {
+    min-height: var(--btn-h);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .rota-tercih > summary::-webkit-details-marker { display: none; }
+
+  .rota-tercih-govde {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    margin-top: var(--sp-2);
+    padding: var(--sp-3);
+    background: var(--kart);
+    border: 1px solid var(--cizgi);
+    border-radius: var(--radius);
+  }
+
+  .rota-tercih-grup { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .rota-tercih-grup .cip { min-height: var(--btn-h); }
+
+  .rota-tercih-arac {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-height: var(--btn-h);
+    color: var(--yazi);
+  }
+
+  .rota-tercih-arac input { width: 20px; height: 20px; accent-color: var(--vurgu); }
+  .rota-tercih-yuru select { min-height: var(--btn-h); }
+
+  .rota-tercih-alt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+  }
+
+  .ucret-eksik { color: var(--soluk); }
+
+  /* Raylı hat sayfasında sıradaki kalkış (tarifeden). */
+  .rail-siradaki { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-3); }
+  .rail-siradaki .stop-next-label { display: flex; align-items: center; gap: var(--sp-2); }
+
+  .rail-siradaki-satir {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 var(--sp-2);
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rail-siradaki-satir b { font-size: var(--fs-lg); }
+  .rail-siradaki-satir .alt { grid-column: 1 / -1; }
+
+  /* Rota detayında önceki/sonraki sefer. */
+  .rota-kaydir { display: flex; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+  .rota-kaydir .btn { flex: 1; min-height: var(--btn-h); justify-content: center; }
+
+  /* "Hata bildir" (mailto) ve durak panosundaki varış uyarısı satırları. */
+  .hata-bildir { margin: var(--sp-4) 0 var(--sp-2); }
+  .hata-bildir .btn { min-height: var(--btn-h); display: inline-flex; align-items: center; gap: var(--sp-1); text-decoration: none; }
+  .stop-alert-row { justify-content: space-between; gap: var(--sp-2); }
+  .stop-alert-row .btn { min-height: var(--btn-h); flex: none; }
 }

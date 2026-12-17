@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- BeMu introsu (yalnız yerel uygulama, soğuk açılış): kabuk introdan önce bir an bile beyaz görünmesin. -->
+  <script>try{var c=window.Capacitor;if(/[?&]bemu-intro=1/.test(location.search)||(c&&c.isNativePlatform&&c.isNativePlatform()&&!sessionStorage.getItem("bemu-intro-oynadi"))){document.documentElement.classList.add("bemu-intro-on");setTimeout(function(){document.documentElement.classList.remove("bemu-intro-on")},4000)}}catch(e){}</script>
+  <style>html.bemu-intro-on,html.bemu-intro-on body{background:#FAF5E8}html.bemu-intro-on body>:not(#bemu-intro){visibility:hidden}</style>
   <meta name="description" content="İETT otobüs ve metrobüslerin canlı konumu, Metro İstanbul, Marmaray ve vapur sefer saatleri, durak kalkış panosu ve akıllı rota planlayıcı. Ücretsiz, kayıt gerekmez.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="google-site-verification" content="xnMM6sZuXiPVei76MFhOzVoWZNjX4rhc0cDn5uROAOI">

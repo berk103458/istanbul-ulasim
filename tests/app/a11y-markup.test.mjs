@@ -175,8 +175,11 @@ test("görünümlerde role=\"button\" kalmaz; raylı şema ana haritada çizilir
   for (const file of ["src/views/nearbyView.js", "src/views/busView.js", "src/views/route/results.js", "src/ui/railSchematic.js"]) {
     assert.doesNotMatch(read(file), /role="button"/, file);
   }
-  // Çevrimdışı raylı ekranında istasyon seçimi yerel <select> ile klavyeden yapılır.
-  assert.match(read("src/views/offlineRailScreen.js"), /<select data-rail-station>/);
+  // Çevrimdışı raylı ekranında hat/istasyon seçimi yazarak aranan combobox + listbox ile, klavyeden yapılır.
+  const rail = read("src/views/offlineRailScreen.js");
+  assert.match(rail, /data-rail-station role="combobox" aria-autocomplete="list"/);
+  assert.match(rail, /role="listbox" data-rail-station-list/);
+  assert.match(rail, /aria-activedescendant/);
   // SVG öğesinde .click() yoktur: genel klavye etkinleştirici onu atlar.
   assert.match(read("src/views/a11y.js"), /if \(typeof btn\.click !== "function"\) return;/);
 });

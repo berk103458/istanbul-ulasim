@@ -27,6 +27,8 @@ import {
   renderGpsAgeHTML,
 } from "../ui/etaIndicators.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
+import { varisDinle, varisKaydet, varisOku } from "../core/arrivalCache.js";
+import { veriEtiketiHTML, veriEtiketiMetni } from "../ui/dataLabel.js";
 
 export const DEFAULT_HUB = { ad: "Kadıköy", lat: 40.9904, lon: 29.0235, varsayilan: true };
 
@@ -188,11 +190,27 @@ function closedPillsHTML(stops) {
   return codes.map((line) => String(statusPill({ kind: "hata", text: t("line.closedPill", { line }) }))).join(" ");
 }
 
+/**
+ * Durak satırındaki en yakın 1-2 varış: yalnız önbellekten (açılmış durak panosu ya da haritada
+ * zaten çekilmiş konumlar). Veri yoksa boş döner; kaynak her zaman etiketlenir.
+ */
+export function nearbyEtaHTML(rows) {
+  if (!rows?.length) return "";
+  const karisik = new Set(rows.map((r) => r.kaynak)).size > 1;
+  const parca = rows.map((r) => {
+    const aria = t("nearby.etaAria", { hat: r.hat, dk: r.dk, kaynak: veriEtiketiMetni(r) });
+    return `<span class="nearby-eta" aria-label="${esc(aria)}"><span class="rozet" style="${accessibleBadgeStyle(renkKod(r.hat))}" aria-hidden="true">${esc(r.hat)}</span><span aria-hidden="true"><b>${esc(String(r.dk))}</b> ${esc(t("unit.minShort"))}</span>${karisik ? `<span aria-hidden="true">${veriEtiketiHTML(r)}</span>` : ""}</span>`;
+  });
+  const enYeni = rows.filter((r) => r.kaynak === "canli").sort((a, b) => a.yasSn - b.yasSn)[0] || rows[0];
+  return `<span class="nearby-stop-eta">${parca.join("")}${karisik ? "" : `<span aria-hidden="true">${veriEtiketiHTML(enYeni)}</span>`}</span>`;
+}
+
 /** Tek durak satırı (durak başlığı düzeni): mod dairesi + ad + "180 m · 3 dk yürüme". */
 function nearbyStopRowHTML(d, idx, extraClass = "") {
   const dirLabel = formatStopDirection(d);
   const dist = distanceWalkText(d.m);
   const closed = closedPillsHTML([d]);
+  const eta = nearbyEtaHTML(varisOku(d));
   return `
             <button type="button" class="kart satir tik nearby-stop${extraClass}" data-yakin-durak="${idx}" data-mode="${esc(d.tur)}">
               <span class="nearby-mode" aria-hidden="true">${iconSvg(nearbyModeIcon(d.tur), 17)}</span>
@@ -200,10 +218,24 @@ function nearbyStopRowHTML(d, idx, extraClass = "") {
                 <span class="bas"><span class="nearby-stop-ad">${esc(d.ad)}</span>${dist ? `<span class="nearby-stop-dist">${esc(dist)}</span>` : ""}</span>
                 ${dirLabel ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></span>` : ""}
                 ${d.alt ? `<span class="alt">${esc(d.alt)}</span>` : ""}
+                ${eta}
                 ${closed ? `<span class="nearby-stop-closed">${closed}</span>` : ""}
               </span>
               <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
             </button>`;
+}
+
+// Açık durak grupları yeniden çizimde açık kalır (varış satırı gelince grup kapanmasın).
+const acikGruplar = new Set();
+if (typeof document !== "undefined" && typeof Element !== "undefined") {
+  document.addEventListener("toggle", (e) => {
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches("details.durak-grup")) return;
+    const key = el.getAttribute("data-durak-grup");
+    if (!key) return;
+    if (el.open) acikGruplar.add(key);
+    else acikGruplar.delete(key);
+  }, true);
 }
 
 /**
@@ -216,14 +248,22 @@ function nearbyStopGroupHTML(g) {
   const alts = [...new Set(g.members.map(({ stop }) => stop.alt).filter(Boolean))];
   const dist = distanceWalkText(g.minM);
   const closed = closedPillsHTML(g.members.map(({ stop }) => stop));
+  const now = Date.now();
+  const etaRows = g.members
+    .flatMap(({ stop }) => varisOku(stop, now))
+    .sort((a, b) => a.dk - b.dk)
+    .filter((r, i, l) => l.findIndex((x) => x.hat === r.hat) === i)
+    .slice(0, 2);
+  const eta = nearbyEtaHTML(etaRows);
   return `
-            <details class="durak-grup" data-durak-grup="${esc(g.key)}">
+            <details class="durak-grup" data-durak-grup="${esc(g.key)}"${acikGruplar.has(g.key) ? " open" : ""}>
               <summary class="kart satir tik nearby-stop" data-mode="${esc(modes[0] || "")}">
                 <span class="nearby-mode${modes.length > 1 ? " nearby-mode-coklu" : ""}" aria-hidden="true">${[...new Set(modes.map(nearbyModeIcon))].slice(0, 2).map((m) => iconSvg(m, modes.length > 1 ? 13 : 17)).join("")}</span>
                 <span class="kart-sol">
                   <span class="bas"><span class="nearby-stop-ad">${esc(g.ad)}</span>${dist ? `<span class="nearby-stop-dist">${esc(dist)}</span>` : ""}</span>
                   ${dirs.length ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirs.slice(0, 2).join(" · "))}${dirs.length > 2 ? " …" : ""}</span></span>` : ""}
                   <span class="alt">${esc(t("nearby.groupStops", { n: g.members.length }))}${alts.length ? ` · ${esc(alts.slice(0, 2).join(" · "))}` : ""}</span>
+                  ${eta}
                   ${closed ? `<span class="nearby-stop-closed">${closed}</span>` : ""}
                 </span>
                 <span class="kart-sag"><span class="durak-grup-ok" aria-hidden="true">${iconSvg("chevronRight", 16)}</span></span>
@@ -466,6 +506,63 @@ export function createNearbyView(S, mc, callbacks) {
   // Konum hatası ilk çizimi yarıda kesip yeni çizim başlattığında kamera hiç ayarlanmıyordu.
   let kameraRef = null;
 
+  // Durak panosu yeni varış yazınca liste, pano kapandıktan sonra bir kez yeniden çizilir
+  // (yalnız bellekteki veriyle; yeni istek yok).
+  let varisZaman = null;
+  // Liste kendi türettiği kaydı yazarken yeniden çizim istemez (açık grup kapanmasın, döngü olmasın).
+  let kendiYazim = false;
+  const panoAcik = () => {
+    const m = typeof document !== "undefined" ? document.querySelector("#altModal") : null;
+    return Boolean(m && !m.hidden);
+  };
+  varisDinle(() => {
+    if (kendiYazim) return;
+    clearTimeout(varisZaman);
+    let deneme = 0;
+    const dene = () => {
+      if (callbacks.sayfa()?.tur !== "yakin") return;
+      if (panoAcik() && deneme++ < 300) {
+        varisZaman = setTimeout(dene, 1000);
+        return;
+      }
+      callbacks.ciz(false);
+    };
+    varisZaman = setTimeout(dene, 800);
+  });
+
+  /**
+   * Haritada zaten çekilmiş hat konumlarından (S.hatVeri, en çok 90 sn) durak varışı türetir ve
+   * önbelleğe yazar. Hiç istek atmaz; simülasyon tahminleri canlı sayılmadığı için alınmaz.
+   */
+  function haritadanVarisTuret(stops) {
+    const now = Date.now();
+    for (const d of stops || []) {
+      if (!d?.kod || !d.hatlar?.length || varisOku(d, now).length) continue;
+      const rows = [];
+      for (const hat of d.hatlar) {
+        const v = S.hatVeri?.[hat];
+        if (!v?.duraklar || !Array.isArray(v.otobusler) || !v.zaman || now - v.zaman > 90_000) continue;
+        for (const [yon, liste] of Object.entries(v.duraklar)) {
+          const i = (liste || []).findIndex((x) => String(x.kod) === String(d.kod));
+          if (i < 0) continue;
+          const g = mc.yaklasanOtobusler?.(hat, yon, i, v.otobusler)?.[0];
+          const dk = g?.t?.dakika;
+          if (!Number.isFinite(dk) || ["SIMULATED", "STALE", "OFF_ROUTE"].includes(g.t.durumKod) || g.t.dakikaGuvenilmez) continue;
+          const yas = Number.isFinite(g.t.sonGuncellemeSn) ? g.t.sonGuncellemeSn : Math.round((now - v.zaman) / 1000);
+          rows.push({ hat, dk: Math.round(dk), kaynak: "canli", veriMs: now - yas * 1000 });
+        }
+      }
+      if (rows.length) {
+        kendiYazim = true;
+        try {
+          varisKaydet(d, rows, now);
+        } finally {
+          kendiYazim = false;
+        }
+      }
+    }
+  }
+
   async function render(p, ilk, no) {
     if (handleManifestShortcut()) return null;
 
@@ -689,6 +786,7 @@ export function createNearbyView(S, mc, callbacks) {
     // hatlar) durak listesinden önce gelir. Durak listesi ve kısayollar .nearby-stops içinde kalır.
     const yakinTopHTML = `<section class="nearby-stops">${buildPlaceShortcutsHTML()}${yakinHeaderHTML}${locationNoticeHTML}`;
     let yakinHTML = "";
+    haritadanVarisTuret(gosterilen);
     if (gosterilen.length) {
       if (favs.length) yakinHTML += `<h3 class="nearby-list-title">${esc(t("nearby.stopsHeading"))}</h3>`;
       yakinHTML += `<div class="liste">${groups

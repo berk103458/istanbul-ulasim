@@ -20,6 +20,9 @@ import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
 import { iconSvg } from "../ui/icons.js";
 import { t, getLang, setLang } from "../i18n/index.js";
 import { OFFICIAL_DISCLAIMER } from "../../shared/disclaimer.js";
+
+// İBB Açık Veri Lisansı atıf koşulu: kaynak ve lisans bağlantısı uygulama içinde görünür olmalı.
+const IBB_LICENSE_URL = "https://data.ibb.gov.tr/license";
 import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
@@ -290,6 +293,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         <div class="bas">${esc(t("settings.version", { version: APP_VERSION.replace(/^(\d+\.\d+)\.0$/, "$1") }))}</div>
         <p class="alt u-mt-8" id="ayarBeyan">${esc(OFFICIAL_DISCLAIMER[lang === "en" ? "en" : "tr"])}</p>
         <div class="alt">${esc(t("settings.dataFrom"))}: İETT · Metro İstanbul · TCDD Marmaray · Şehir Hatları · İSPARK · TKM · Transitous</div>
+        <div class="alt" id="ayarIbbLisans">${esc(t("settings.ibbOpenData"))} · <a href="${IBB_LICENSE_URL}" target="_blank" rel="noopener">${esc(t("settings.ibbLicense"))}</a></div>
         <div class="alt u-mt-8"><a href="./hakkinda/" target="_blank" rel="noopener">${esc(t("settings.about"))}</a>
           · <a href="${legal.privacy}" target="_blank" rel="noopener">${esc(t("settings.privacy"))}</a>
           · <a href="${legal.terms}" target="_blank" rel="noopener">${esc(t("settings.terms"))}</a>
