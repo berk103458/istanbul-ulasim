@@ -106,6 +106,8 @@ for (const lang of ["en", "tr"]) {
     await openApp(page, { lang, handlers, storage: { savedPlaces: { ev: end } } });
 
     await page.locator("#sekmeler [data-sekme=rota]").click();
+    // Erişilebilir rota tercihi "Tercihler" panelinde; panel açık kalır (yeniden çizimde korunur).
+    await page.locator("[data-tercih-ac]").click();
     const check = page.locator("#route-accessibility-preference");
     await expect(check).not.toBeChecked();
     await page.locator("[data-kayitli=ev][data-kayitli-alan=nereye]").click();
@@ -113,17 +115,18 @@ for (const lang of ["en", "tr"]) {
     await expect(card).toBeVisible();
     await expect(page.locator(".route-accessibility-summary")).toHaveCount(0);
 
-    // Step-free preference: toggled with the keyboard, the search is repeated with it.
+    // Both ends set: the form folds into one line, results start right below it.
+    await expect(page.locator(".rota-ozet")).toBeVisible();
+    await expect(page.locator("[data-rotabul]")).toHaveCount(0);
+
+    // Step-free preference: toggled with the keyboard, the search repeats by itself ("Rota Bul" yok).
+    if (lang === "en") await page.evaluate(() => (window.holdNext = true));
     await check.focus();
     await page.keyboard.press("Space");
     await expect(check).toBeChecked();
-    if (lang === "en") await page.evaluate(() => (window.holdNext = true));
-    await page.locator("[data-rotabul]").click();
     if (lang === "en") {
-      // The preference changes while the worker answer is still on its way.
+      // A late worker answer still lands with the options it was started with.
       await page.waitForFunction(() => window.releaseSearch);
-      await check.focus();
-      await page.keyboard.press("Space");
       await page.evaluate(() => window.releaseSearch());
     }
     await expect(card).toBeVisible();
@@ -183,8 +186,7 @@ for (const lang of ["en", "tr"]) {
     await expect(page.locator(".stop-map-popup-title")).toHaveText(stopName);
     await back.click();
 
-    if (lang === "tr") await check.uncheck();
-    await page.locator("[data-rotabul]").click();
+    await check.uncheck();
     await expect(card).toBeVisible();
     await expect(page.locator(".route-accessibility-summary")).toHaveCount(0);
     await card.locator("button.kart-dugme").focus();
@@ -224,7 +226,7 @@ for (const lang of ["en", "tr"]) {
     await expect(closedPark).toHaveCount(0);
     await page.locator('[data-pr-select-station="3401"]').focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("#yer_nereden")).toHaveValue(/Giyimkent/);
+    await expect(page.locator(".rota-ozet")).toContainText(/Giyimkent/);
 
     expect(errors).toEqual([]);
   });

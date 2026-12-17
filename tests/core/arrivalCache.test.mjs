@@ -41,3 +41,13 @@ test("pano satırları: simülasyon/bayat/güzergâh dışı ve vapur alınmaz, 
     { hat: "11ÇB", dk: 9, kaynak: "tarife", veriMs: now },
   ]);
 });
+
+test("varisDinle: kayıt yazılınca dinleyici çağrılır, çıkıştan sonra çağrılmaz", async () => {
+  const { varisDinle, varisKaydet } = await import("../../src/core/arrivalCache.js");
+  const gelen = [];
+  const cik = varisDinle((k) => gelen.push(k));
+  varisKaydet({ kod: "999" }, [{ hat: "34", dk: 3, kaynak: "canli" }], 1_000);
+  cik();
+  varisKaydet({ kod: "999" }, [{ hat: "34", dk: 2, kaynak: "canli" }], 2_000);
+  assert.deepEqual(gelen, ["k:999"]);
+});

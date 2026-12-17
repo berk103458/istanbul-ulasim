@@ -78,15 +78,21 @@ test("misafir: adres arama, pin sürükleme, kayıt ve tek dokunuşla rota", asy
   await expect(shortcuts.locator('[data-kayitli="ev"]')).toBeVisible();
   await expect(shortcuts.locator('[data-kayitli="is"]')).toBeVisible();
   await shortcuts.getByRole("button", { name: placeName, exact: true }).click();
-  await expect(page.locator("#yer_nereye")).toHaveValue(placeName);
+  // Both ends set: the form folds into one "Konumum → place" line.
+  await expect(page.locator(".rota-ozet-varis")).toHaveText(placeName);
 
-  // Rota: the saved place is offered for both ends.
+  // Rota: the saved place is offered for both ends, once, for the field being edited.
   const from = page.locator('[data-kayitli-alan="nereden"]').filter({ hasText: placeName });
   const to = page.locator('[data-kayitli-alan="nereye"]').filter({ hasText: placeName });
+  await page.locator("[data-rota-duzenle]").click();
+  await page.locator("#yer_nereden").click();
+  await expect(to).toHaveCount(0);
   await from.click();
-  await expect(page.locator("#yer_nereden")).toHaveValue(placeName);
+  await expect(page.locator(".rota-ozet .rota-ozet-uc").first()).toHaveText(placeName);
+  await page.locator("[data-rota-duzenle]").click();
+  await page.locator("#yer_nereye").click();
   await to.click();
-  await expect(page.locator("#yer_nereye")).toHaveValue(placeName);
+  await expect(page.locator(".rota-ozet-varis")).toHaveText(placeName);
 
   // The place survives a reload.
   await page.reload();

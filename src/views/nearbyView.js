@@ -27,7 +27,7 @@ import {
   renderGpsAgeHTML,
 } from "../ui/etaIndicators.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
-import { varisKaydet, varisOku } from "../core/arrivalCache.js";
+import { varisDinle, varisKaydet, varisOku } from "../core/arrivalCache.js";
 import { veriEtiketiHTML, veriEtiketiMetni } from "../ui/dataLabel.js";
 
 export const DEFAULT_HUB = { ad: "Kadıköy", lat: 40.9904, lon: 29.0235, varsayilan: true };
@@ -492,6 +492,27 @@ export function createNearbyView(S, mc, callbacks) {
   // Kamera, tamamlanan ilk çizimde ve referans noktası değişince (varsayılan → GPS) oturtulur.
   // Konum hatası ilk çizimi yarıda kesip yeni çizim başlattığında kamera hiç ayarlanmıyordu.
   let kameraRef = null;
+
+  // Durak panosu yeni varış yazınca liste, pano kapandıktan sonra bir kez yeniden çizilir
+  // (yalnız bellekteki veriyle; yeni istek yok).
+  let varisZaman = null;
+  const panoAcik = () => {
+    const m = typeof document !== "undefined" ? document.querySelector("#altModal") : null;
+    return Boolean(m && !m.hidden);
+  };
+  varisDinle(() => {
+    clearTimeout(varisZaman);
+    let deneme = 0;
+    const dene = () => {
+      if (callbacks.sayfa()?.tur !== "yakin") return;
+      if (panoAcik() && deneme++ < 300) {
+        varisZaman = setTimeout(dene, 1000);
+        return;
+      }
+      callbacks.ciz(false);
+    };
+    varisZaman = setTimeout(dene, 800);
+  });
 
   /**
    * Haritada zaten çekilmiş hat konumlarından (S.hatVeri, en çok 90 sn) durak varışı türetir ve

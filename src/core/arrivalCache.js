@@ -14,6 +14,13 @@ export const CANLI_EN_COK_MS = 3 * 60_000;
 export const TARIFE_EN_COK_MS = 30 * 60_000;
 
 const kayitlar = new Map();
+const dinleyiciler = new Set();
+
+/** Yeni varış kaydı olunca çağrılır (Yakınımda listesi kendini yeniler). Abonelikten çıkış döner. */
+export function varisDinle(fn) {
+  dinleyiciler.add(fn);
+  return () => dinleyiciler.delete(fn);
+}
 
 /** Durak anahtarı: İETT durak kodu, yoksa ad + yaklaşık konum. */
 export function durakAnahtari(stop) {
@@ -33,6 +40,13 @@ export function varisKaydet(stop, satirlar, now = Date.now()) {
     .map((r) => ({ hat: String(r.hat), dk: r.dk, kaynak: r.kaynak, veriMs: Number.isFinite(r.veriMs) ? r.veriMs : now }));
   kayitlar.set(key, { at: now, satirlar: temiz });
   if (kayitlar.size > 200) kayitlar.delete(kayitlar.keys().next().value);
+  for (const fn of dinleyiciler) {
+    try {
+      fn(key);
+    } catch {
+      // dinleyici hatası kaydı engellemez
+    }
+  }
 }
 
 /**
