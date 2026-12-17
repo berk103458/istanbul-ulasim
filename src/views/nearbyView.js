@@ -30,6 +30,7 @@ import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
 import { varisDinle, varisKaydet, varisOku } from "../core/arrivalCache.js";
 import { veriEtiketiHTML, veriEtiketiMetni } from "../ui/dataLabel.js";
 import { locationParams } from "../app/deepLink.js";
+import { Bridge } from "../core/bridge.js";
 
 export const DEFAULT_HUB = { ad: "Kadıköy", lat: 40.9904, lon: 29.0235, varsayilan: true };
 
@@ -298,9 +299,33 @@ export function createNearbyView(S, mc, callbacks) {
     return false;
   }
 
-  function triggerBackgroundGps() {
+  // Web'de konum izni sayfa açılırken sorulmaz: izin daha önce verilmişse konum arka planda alınır,
+  // verilmemişse ilk istem kullanıcı Yakınımda'ya (ya da konum düğmesine) bastığında çıkar. Yerel
+  // uygulamada davranış değişmedi.
+  let konumIstendi = false;
+  if (typeof document !== "undefined") {
+    document.addEventListener("click", (e) => {
+      if (!e.target?.closest?.('#sekmeler button[data-sekme="yakin"]')) return;
+      konumIstendi = true;
+      triggerBackgroundGps();
+    });
+  }
+  async function konumSorulabilir() {
+    if (konumIstendi || Bridge.runtime === "capacitor") return true;
+    try {
+      return (await navigator.permissions?.query?.({ name: "geolocation" }))?.state === "granted";
+    } catch {
+      return false;
+    }
+  }
+
+  async function triggerBackgroundGps() {
     if (gpsPending || S.ben || S.semt || S.kesifBolge || S.konumReddedildi) return;
     gpsPending = true;
+    if (!(await konumSorulabilir())) {
+      gpsPending = false;
+      return;
+    }
     mc.benimKonum(false)
       .then((pos) => {
         if (pos && !S.semt && !S.kesifBolge && callbacks.sayfa().tur === "yakin") {

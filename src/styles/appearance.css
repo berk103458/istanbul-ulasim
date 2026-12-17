@@ -45,7 +45,7 @@ body[data-page="yakin"] .home-header {
   font-weight: 700;
 }
 
-.home-wordmark h1 { display: none; }
+.home-wordmark #homePlace { display: none; }
 
 .home-search-row {
   display: grid;
@@ -1011,6 +1011,19 @@ body[data-page] #panel,
 #icerik,
 body[data-page] #icerik {
   padding: 0 calc(var(--edge) + var(--safe-right)) calc(var(--sheet-y) + var(--sekme) + var(--safe-bottom) + var(--sp-8)) calc(var(--edge) + var(--safe-left));
+}
+
+/* JS'siz ilk ekran: #icerik yalnız #ilkEkran'ı taşırken içeriği kadar yer kaplar, hat dizini
+   (#siteDizin) hemen altında görünür. Uygulamanın ilk çizimi #ilkEkran'ı kaldırınca kural düşer. */
+#icerik:has(> #ilkEkran),
+body[data-page] #icerik:has(> #ilkEkran) {
+  flex: 0 0 auto;
+  padding-bottom: 0;
+}
+#icerik:has(> #ilkEkran) ~ .site-dizin { margin-block-start: 0; }
+#icerik:has(> #ilkEkran) ~ .site-dizin,
+#icerik:has(> #ilkEkran) ~ .site-hakkinda {
+  padding-inline: calc(var(--edge) + var(--safe-left)) calc(var(--edge) + var(--safe-right));
 }
 
 /* ---------------- Section rhythm ---------------- */

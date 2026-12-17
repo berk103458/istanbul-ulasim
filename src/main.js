@@ -42,18 +42,38 @@ const errors = import.meta.env?.PROD
 // controller, views) is downloaded and evaluated only after that first frame. The chunks are
 // deliberately not modulepreloaded: on a slow connection they compete with the stylesheet and
 // delay the first paint more than they speed up the map.
+// The download starts once the browser has reported the first contentful paint (the static
+// heading and text in #ilkEkran), not merely after the first frame: a frame without text does
+// not count, and a request started before that paint competes with it on a slow connection.
 function afterFirstPaint() {
   return new Promise((resolve) => {
     if (document.hidden || typeof requestAnimationFrame !== "function") {
       resolve();
       return;
     }
-    // A hidden or throttled tab may never deliver the frame callback.
-    const fallback = setTimeout(resolve, 250);
-    requestAnimationFrame(() => {
+    let done = false;
+    let observer = null;
+    const go = () => {
+      if (done) return;
+      done = true;
       clearTimeout(fallback);
+      observer?.disconnect();
       setTimeout(resolve, 0);
-    });
+    };
+    // A hidden or throttled tab may never deliver the paint entry or the frame callback.
+    const fallback = setTimeout(go, 500);
+    try {
+      if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes("paint")) {
+        observer = new PerformanceObserver((list) => {
+          if (list.getEntriesByName("first-contentful-paint").length) requestAnimationFrame(go);
+        });
+        observer.observe({ type: "paint", buffered: true });
+        return;
+      }
+    } catch {
+      // fall through to the frame callback
+    }
+    requestAnimationFrame(go);
   });
 }
 
