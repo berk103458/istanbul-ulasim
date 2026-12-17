@@ -226,6 +226,19 @@ function hostOf(url) {
   }
 }
 
+/**
+ * İETT canlı konum servisi saatte en çok 100 istek kabul ediyor (V.1.5 §6.1; en katı yorum: uygulama
+ * geneli). Yerel uygulama bu servise telefondan doğrudan gitmez; istekler bütçeyi tutan proxy'den geçer.
+ */
+export function isIettLiveUrl(url) {
+  try {
+    const u = new URL(url);
+    return u.hostname === "api.ibb.gov.tr" && u.pathname.toLowerCase() === "/iett/filodurum/sefergerceklesme.asmx";
+  } catch {
+    return false;
+  }
+}
+
 function isLivePositionRequest(body) {
   return typeof body === "string" && body.includes("GetHatOtoKonum_json");
 }
@@ -396,7 +409,7 @@ export const Bridge = {
   async http({ url, method = "GET", headers = {}, body = null, forceProxy = false, timeoutMs = DEFAULT_HTTP_TIMEOUT_MS }) {
     const rt = Bridge.runtime;
 
-    if (rt === "capacitor" && !forceProxy) {
+    if (rt === "capacitor" && !forceProxy && !isIettLiveUrl(url)) {
       const capHttp = window.Capacitor?.Plugins?.CapacitorHttp;
       if (capHttp && typeof capHttp.request === "function") {
         try {
@@ -454,7 +467,9 @@ export const Bridge = {
     const host = serviceOf(url);
     const live = isLivePositionRequest(body);
     const req = { url, method, headers, body };
-    probeBase = !customProxyBase && rt === "web" && trProxyUsable() ? trProxyBase : proxyBase;
+    // Yerel uygulamada da önce Türkiye proxy'si (İETT bütçesini tutan tek çıkış noktası).
+    const trFirst = !customProxyBase && (rt === "web" || rt === "capacitor") && trProxyUsable();
+    probeBase = trFirst ? trProxyBase : proxyBase;
     if (!live) gateHost(host, req);
 
     const settled = {
@@ -476,7 +491,7 @@ export const Bridge = {
     };
 
     // Web: önce Türkiye proxy'si; sunucunun kendisine ulaşılamazsa Cloudflare proxy'si.
-    if (!customProxyBase && rt === "web" && trProxyUsable()) {
+    if (trFirst) {
       let viaTr = null;
       try {
         viaTr = await proxyRequest(trProxyBase, req, timeoutMs, {

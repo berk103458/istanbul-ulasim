@@ -18,6 +18,7 @@ import { gateway } from "../../server/apiGateway.js";
 import { onRequest as streamOnRequest } from "../../functions/api/stream.js";
 import { onRequest as healthOnRequest } from "../../functions/api/health.js";
 import { freshImport, stubFetch } from "../fixtures/helpers.mjs";
+import { IETT_LIVE_STALE_SEC } from "../../server/iettBudget.js";
 
 describe("QA 1.4 — Adres araması (X-01, C-03, C-04, C-10)", () => {
   test("STREET ve PLACE adayları tutulur, yaklaşık işaretlenir, il dışı ve yinelenenler elenir", async () => {
@@ -138,8 +139,9 @@ describe("QA 1.4 — Devre kesici, Proxy 503 Retry-After ve Stale-TTL (C-01, X-0
     assert.equal(gw.isCircuitOpen("iett"), false);
   });
 
-  test("proxyCore circuit open 503 yanıtına Retry-After başlığı ekler ve konum stale-TTL 120 sn", async () => {
-    assert.equal(getStaleTtlSeconds("https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json"), 120);
+  test("proxyCore circuit open 503 yanıtına Retry-After başlığı ekler ve konum stale-TTL İETT bütçesine göre", async () => {
+    // İETT canlı konum servisi saatte 100 istek sınırlı: eski kopya bütçe dolana kadar daha uzun tutulur.
+    assert.equal(getStaleTtlSeconds("https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json"), IETT_LIVE_STALE_SEC);
     gateway.breakers.clear();
     sharedCache.mem.clear();
     // Devre kesici uç nokta başınadır (sağlayıcı + yol).

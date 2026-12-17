@@ -45,6 +45,7 @@ export async function readEdgeCopy(cache, cacheKey, now = Date.now()) {
         status: Number(res.headers.get(UPSTREAM_STATUS)) || 200,
         contentType: res.headers.get("Content-Type") || "text/plain; charset=utf-8",
         text: await res.text(),
+        fetchedAt: storedAt,
       },
       stale: ageMs > freshSec * 1000,
     };
