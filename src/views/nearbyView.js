@@ -29,6 +29,7 @@ import {
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
 import { varisDinle, varisKaydet, varisOku } from "../core/arrivalCache.js";
 import { veriEtiketiHTML, veriEtiketiMetni } from "../ui/dataLabel.js";
+import { locationParams } from "../app/deepLink.js";
 
 export const DEFAULT_HUB = { ad: "Kadıköy", lat: 40.9904, lon: 29.0235, varsayilan: true };
 
@@ -283,7 +284,7 @@ export function createNearbyView(S, mc, callbacks) {
     if (shortcutHandled || typeof window === "undefined") return false;
     shortcutHandled = true;
     try {
-      const tab = new URLSearchParams(window.location.search).get("tab");
+      const tab = new URLSearchParams(window.location.search).get("tab") || new URLSearchParams(locationParams(window.location)).get("tab");
       if (tab && ["rota", "otobus", "rayli", "vapur"].includes(tab)) {
         const btn = document.querySelector(`#sekmeler button[data-sekme="${tab}"], #altSekmeler button[data-sekme="${tab}"]`);
         if (btn) {

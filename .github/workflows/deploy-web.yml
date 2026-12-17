@@ -36,6 +36,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Tam geçmiş: sitemap lastmod'u veri dosyalarının (vapur, raylı) son commit tarihinden
+          # gelir; sığ klonda bu tarih bilinmez ve lastmod yazılmaz (scripts/build-seo-pages.mjs gitDate).
+          fetch-depth: 0
 
       - name: Node 22
         uses: actions/setup-node@v4
