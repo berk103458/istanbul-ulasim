@@ -147,7 +147,8 @@ export async function renderBusBoard({
       if (isFinite(parsed)) dk = Math.round((parsed - Date.now()) / 60000 + simdi);
     }
     const kalan = dk != null ? dk - simdi : item.kalanDk;
-    if (kalan != null && kalan >= -1 && kalan <= 180) {
+    // Geçmiş kalkış "sıradaki" sayılmaz (15:30'da 15:29 gösterilmesin); canlı RT bir dakika esnek.
+    if (kalan != null && kalan >= (item.canli || item.realTime ? -1 : 0) && kalan <= 180) {
       const isRealTime = Boolean(item.canli || item.realTime);
       const kalanDk = Math.max(0, Math.round(kalan));
       kalkislar.push({

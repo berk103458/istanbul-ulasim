@@ -437,4 +437,19 @@
   }
 
   .ucret-eksik { color: var(--soluk); }
+
+  /* Raylı hat sayfasında sıradaki kalkış (tarifeden). */
+  .rail-siradaki { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-3); }
+  .rail-siradaki .stop-next-label { display: flex; align-items: center; gap: var(--sp-2); }
+
+  .rail-siradaki-satir {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 var(--sp-2);
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rail-siradaki-satir b { font-size: var(--fs-lg); }
+  .rail-siradaki-satir .alt { grid-column: 1 / -1; }
 }

@@ -13,6 +13,7 @@ import {
   formatStopNameWithDirection,
   inferMarmarayStationDirection,
   inferRailStationDirection,
+  yonHedefTemizle,
 } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
@@ -22,6 +23,7 @@ import { metre, saat, hataMesaji, kalanSonra } from "../ui/format.js";
 import { bindKeyboardActivators } from "./a11y.js";
 import { renderClosureNoticeHTML } from "./stopDetail/announcements.js";
 import { lineClosure } from "../../shared/lineClosures.js";
+import { veriEtiketiHTML } from "../ui/dataLabel.js";
 
 
 const chevron = () => raw(iconSvg("chevronRight", 16));
@@ -101,6 +103,23 @@ function marmarayNextDepartures(stationIndex, stations, direction, count = 6) {
   return times;
 }
 
+/**
+ * Hat sayfası için her yönün ilk istasyondan sıradaki kalkışı (resmî tarifeden üretilen seferler).
+ * Tarife yoksa boş döner; saat uydurulmaz.
+ * @param {Array<{hedef:string, d:Array<{ad:string}>, t:number[]}>} seferler
+ * @param {number} simdi gün dakikası
+ */
+export function siradakiKalkislar(seferler, simdi) {
+  const enYakin = new Map();
+  for (const sf of seferler || []) {
+    const k = sf?.t?.[0];
+    if (!Number.isFinite(k) || k < simdi) continue;
+    const e = enYakin.get(sf.hedef);
+    if (!e || k < e.dk) enYakin.set(sf.hedef, { hedef: sf.hedef, bas: sf.d?.[0]?.ad || "", dk: k });
+  }
+  return [...enYakin.values()].sort((a, b) => a.dk - b.dk);
+}
+
 export function createRailView(S, mc, callbacks) {
   bindKeyboardActivators();
 
@@ -125,7 +144,8 @@ export function createRailView(S, mc, callbacks) {
         <input type="search" class="giris" id="rayliAra" aria-label="${esc(t("rail.searchLabel"))}" placeholder="${esc(t("rail.searchPlaceholder"))}" value="${esc(S.rayliArama || "")}" autocomplete="off">
       </div>`;
 
-    if (durum.length) {
+    // Arama yapılırken genel hizmet duyuruları listeyi aşağı itmez (hat rozetleri durumu zaten gösterir).
+    if (durum.length && !q) {
       html += durum
         .map(
           (d) =>
@@ -229,6 +249,7 @@ export function createRailView(S, mc, callbacks) {
           if (callbacks.sayfa() === p) {
             const s = Zaman.simdi();
             p.trenSayisi = sf.filter((x) => s >= x.t[0] && s <= x.t[x.t.length - 1]).length;
+            p.siradaki = siradakiKalkislar(sf, s);
             mc.tahminiAyarla({ seferler: sf });
             callbacks.panelYenile();
           }
@@ -250,6 +271,16 @@ export function createRailView(S, mc, callbacks) {
     html += `<div class="u-mb-8 alt">${esc(t("rail.firstLast", { first: hat.ilk || "–", last: hat.son || "–" }))}${
       p.trenSayisi != null ? ` · ${esc(t("rail.estTrainsOnMap", { n: p.trenSayisi }))}` : ""
     }</div>`;
+    // Sıradaki kalkış (her yön, hat başından): yalnız resmî tarife geldiyse; istasyona inmeden görülür.
+    if (p.siradaki?.length) {
+      html += `<div class="kart rail-siradaki" role="group" aria-label="${esc(t("rail.nextDeparture"))}">
+        <div class="stop-next-label">${esc(t("rail.nextDeparture"))} ${veriEtiketiHTML({ kaynak: "tarife" })}</div>
+        ${p.siradaki
+          .slice(0, 2)
+          .map((k) => `<div class="rail-siradaki-satir"><span>→ ${esc(yonHedefTemizle(k.hedef))}</span><b><time>${esc(saat(k.dk))}</time></b><span class="alt">${esc(t("rail.nextDepartureSource", { stop: k.bas }))}</span></div>`)
+          .join("")}
+      </div>`;
+    }
     html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }), trailing: countNote(t("rail.tapForTimes")) });
     html += `<div class="kart"><ol class="duraklar">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
     return html;
