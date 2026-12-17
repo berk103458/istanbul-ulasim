@@ -23,6 +23,7 @@ import {
   buildDolumData,
   buildWifiData,
   buildTarifeData,
+  buildSeferData,
   writeValidatedArtifacts,
   runStaticDataBuild,
 } from "../../scripts/build-static-data.mjs";
@@ -279,6 +280,29 @@ describe("build-static-data.mjs — kaynak hatası, bozuk veri ve atomik yazım 
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  test("buildSeferData: İETT HTTP 429/502 yanıtı 'seferi yok' sayılmaz, hat hatali listesine girer", async () => {
+    const soapOk = (json) =>
+      new Response(
+        `<soap:Envelope><soap:Body><GetPlanlananSeferSaati_jsonResponse><GetPlanlananSeferSaati_jsonResult>${json}</GetPlanlananSeferSaati_jsonResult></GetPlanlananSeferSaati_jsonResponse></soap:Body></soap:Envelope>`,
+        { status: 200 }
+      );
+    let cagri502 = 0;
+    const mockFetch = async (_url, init) => {
+      const body = String(init?.body || "");
+      if (body.includes("<HatKodu>500T</HatKodu>")) return soapOk('[{"SYON":"G","SGUNTIPI":"I","DT":"06:30"}]');
+      if (body.includes("<HatKodu>BOS</HatKodu>")) return soapOk("[]");
+      if (body.includes("<HatKodu>429H</HatKodu>")) return new Response("Too Many Requests", { status: 429 });
+      cagri502++;
+      return new Response("Bad Gateway", { status: 502 });
+    };
+    const out = await buildSeferData({ fetchImpl: mockFetch, now: NOW, kodlar: ["500T", "BOS", "429H", "502H"], eszamanli: 1 });
+    assert.deepEqual(out.hatlar["500T"], { G: { I: "390" } });
+    assert.equal(out.hatlar.BOS, undefined, "gerçekten seferi olmayan hat atlanır");
+    assert.deepEqual(out.meta.hatali.sort(), ["429H", "502H"], "HTTP hatası veren hatlar hatali'ya girmeli");
+    assert.equal(cagri502, 3, "HTTP hatasında 3 kez denenmeli");
+    assert.equal(out.meta.hatSayisi, 1);
   });
 
   test("buildDolumData & buildWifiData & buildTarifeData: mock yanıtlarla geçerli/eski katman üretir", async () => {

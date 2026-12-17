@@ -19,7 +19,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const require = createRequire(path.join(root, "package.json"));
 const origin = (process.env.A11Y_URL || process.env.ORIGIN || "http://127.0.0.1:4173").replace(/\/$/, "");
 const list = (name, fallback) => (process.env[name] || fallback).split(",").map((v) => v.trim()).filter((v) => v && v !== "none");
-const THEMES = list("A11Y_THEMES", "a,b");
+// B teması 9da86cb ile kaldırıldı (eski seçim artık uygulanmıyor); varsayılan matris yalnız A.
+const THEMES = list("A11Y_THEMES", "a");
 const MODES = list("A11Y_MODES", "light,dark");
 const size = (v) => {
   const [width, height] = v.split("x").map(Number);

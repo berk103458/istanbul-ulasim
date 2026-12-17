@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { ORIGIN, buildSite, decodeEntities, hhmm, medianHeadway, parseTimes, slugify, titleCase } from "../../scripts/build-seo-pages.mjs";
+import { DESC_MAX, INDEPENDENT_NOTE, ORIGIN, TITLE_MAX, buildSite, sectionNav, clip, decodeEntities, fit, hhmm, medianHeadway, parseTimes, slugify, titleCase, vapurDate } from "../../scripts/build-seo-pages.mjs";
 import { parseDeepLink } from "../../src/app/deepLink.js";
 
 test("metin yardımcıları", () => {
@@ -56,6 +56,10 @@ test("site üretimi: sayfalar, canonical, sitemap", () => {
       assert.ok(!/undefined|NaN|\[object/.test(html.replace(/<script[\s\S]*?<\/script>/g, "")), `boş alan sızmış: ${loc}`);
       const title = html.match(/<title>([^<]+)<\/title>/)[1];
       assert.ok(!titles.has(title), `başlık yineleniyor: ${title}`);
+      const description = decodeEntities(html.match(/<meta name="description" content="([^"]*)">/)[1]);
+      assert.ok([...decodeEntities(title)].length <= TITLE_MAX, `başlık ${TITLE_MAX} karakteri aşıyor: ${title}`);
+      assert.ok([...description].length <= DESC_MAX, `açıklama ${DESC_MAX} karakteri aşıyor: ${loc}`);
+      if (/\/otobus\/[^/]+\/$/.test(loc)) assert.match(title, /Otobüs|Metrobüs/, `hat türü başlıkta yok: ${title}`);
       titles.add(title);
       JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     }
@@ -68,4 +72,47 @@ test("site üretimi: sayfalar, canonical, sitemap", () => {
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
+});
+
+test("başlık ve açıklama sınırı: aday seçimi ve sözcük sınırında kısaltma", () => {
+  assert.equal(fit(10, ["çok uzun bir başlık", "kısa"]), "kısa");
+  assert.equal(fit(60, "tek aday"), "tek aday");
+  assert.equal(clip("Tuzla / Evora Konutları - Kartal Metro / Uzun", 40), "Tuzla / Evora Konutları - Kartal Metro…");
+  assert.ok([...fit(20, ["Üsküdar Kadıköy Beşiktaş Sarıyer Eminönü"])].length <= 20);
+});
+
+test("vapur veri tarihi: dosyadaki üretim tarihi önce gelir", () => {
+  assert.equal(vapurDate("/yok/vapur.json", { meta: { olusturma: "2026-12-01T10:00:00Z" } }), "2026-12-01T10:00:00Z");
+  assert.equal(vapurDate("/yok/vapur.json", {}), "", "git dışı yolda tarih uydurulmaz");
+});
+
+test("kapalı hat (T3) sayfaları kapanışı söyler; kapanıştan önce söylemez", () => {
+  const read = (dir, ...p) => fs.readFileSync(path.join(dir, ...p, "index.html"), "utf8");
+  const acik = fs.mkdtempSync(path.join(os.tmpdir(), "seo-acik-"));
+  const kapali = fs.mkdtempSync(path.join(os.tmpdir(), "seo-kapali-"));
+  try {
+    buildSite({ outDir: acik, now: new Date("2026-09-01T12:00:00Z") });
+    buildSite({ outDir: kapali, now: new Date("2026-12-16T12:00:00Z") });
+    const metro = read(kapali, "metro", "t3");
+    assert.match(metro, /<p class="uyari" role="note"><b>Hat kapalı\.<\/b>/);
+    assert.match(metro, /Kapalı \(19 Ekim 2026 tarihinden beri\)/);
+    assert.match(metro, /<meta name="description" content="[^"]*kapalı/i);
+    assert.match(read(kapali, "metro"), /\(şu anda kapalı\)/);
+    assert.doesNotMatch(read(acik, "metro", "t3"), /Hat kapalı|şu anda kapalı/);
+    assert.doesNotMatch(read(acik, "metro"), /şu anda kapalı/);
+    assert.doesNotMatch(read(kapali, "metro", "m2"), /Hat kapalı/);
+    const sitemap = fs.readFileSync(path.join(kapali, "sitemap.xml"), "utf8");
+    const lastmod = sitemap.match(/metro\/t3\/<\/loc><lastmod>([^<]+)</)[1];
+    assert.ok(lastmod >= "2026-10-19", `kapanış sitemap tarihine yansımalı: ${lastmod}`);
+  } finally {
+    fs.rmSync(acik, { recursive: true, force: true });
+    fs.rmSync(kapali, { recursive: true, force: true });
+  }
+});
+
+test("üst menüde bulunulan bölüm vurgulanır, H1 altında bağımsızlık notu", () => {
+  assert.equal(sectionNav("/metro/"), '<a href="/otobus/">Otobüs</a><a href="/metro/" aria-current="page">Metro</a><a href="/vapur/">Vapur</a><a href="/ucretler/">Ücretler</a>');
+  assert.ok(sectionNav("/otobus/500t/").includes('<a href="/otobus/" aria-current="true">'));
+  assert.ok(!sectionNav("/").includes("aria-current"));
+  assert.match(INDEPENDENT_NOTE, /resmî sitesi değildir/);
 });

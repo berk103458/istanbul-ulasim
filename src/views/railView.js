@@ -20,6 +20,8 @@ import { esc, raw } from "../ui/html.js";
 import { emptyState, errorState, lineBadge, listRow, sectionHeader, statusPill } from "../ui/components/index.js";
 import { metre, saat, hataMesaji, kalanSonra } from "../ui/format.js";
 import { bindKeyboardActivators } from "./a11y.js";
+import { renderClosureNoticeHTML } from "./stopDetail/announcements.js";
+import { lineClosure } from "../../shared/lineClosures.js";
 
 
 const chevron = () => raw(iconSvg("chevronRight", 16));
@@ -161,7 +163,9 @@ export function createRailView(S, mc, callbacks) {
       html += `<div class="liste">${l
         .map((h) => {
           const hours = h.ek ? esc(t("rail.noTimetableShort")) : h.ilk && h.son ? esc(t("rail.firstLast", { first: h.ilk, last: h.son })) : "";
-          const alert = durum.some((d) => d.hatId === h.id) ? `${statusPill({ kind: "uyari", text: t("rail.hasAlert") })}` : "";
+          const alert = lineClosure(h.ad)
+            ? `${statusPill({ kind: "hata", text: t("line.closedPill", { line: h.ad }) })}`
+            : durum.some((d) => d.hatId === h.id) ? `${statusPill({ kind: "uyari", text: t("rail.hasAlert") })}` : "";
           return listRow({
             title: raw(
               `${lineBadge({ code: h.ad, color: h.renk, icon: raw(iconSvg(g.icon, 13)) })} <span>${esc(h.uzun.replace(/\s*(Metro|Tramvay|Füniküler|Teleferik)?\s*Hattı$/i, ""))}</span>`
@@ -197,6 +201,7 @@ export function createRailView(S, mc, callbacks) {
     }
     const ist = (await API.metro.istasyonlar()).filter((s) => s.hatId === p.id).sort((a, b) => a.sira - b.sira);
     const durum = (await API.metro.durum()).filter((d) => d.hatId === p.id);
+    const closure = lineClosure(hat.ad);
 
     if (ilk) {
       const ll = ist.map((s) => [s.lat, s.lon]);
@@ -218,7 +223,8 @@ export function createRailView(S, mc, callbacks) {
       });
       mc.zoomAyarla();
       mc.sigdir(ll);
-      mc.rayliTahminiHazirla(hat, ist)
+      // Kapalı hatta tarifeden tahmini tren çizilmez.
+      if (!closure) mc.rayliTahminiHazirla(hat, ist)
         .then((sf) => {
           if (callbacks.sayfa() === p) {
             const s = Zaman.simdi();
@@ -237,6 +243,7 @@ export function createRailView(S, mc, callbacks) {
       `${lineBadge({ code: hat.ad, color: hat.renk })} <span class="u-text-md">${esc(hat.uzun)}</span>`,
       true
     );
+    html += renderClosureNoticeHTML(closure ? [closure] : []);
     html += durum
       .map((d) => `<div class="duyuru"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(d.metin)}</span></div>`)
       .join("");
@@ -344,14 +351,16 @@ export function createRailView(S, mc, callbacks) {
       mapGraphics.circleMarker([s.lat, s.lon], { radius: 9, color: hat.renk, weight: 3, fillColor: hat.renk, fillOpacity: 0.9 }).addTo(mc.katman);
       const ist = tum.filter((x) => x.hatId === s.hatId).sort((a, b) => a.sira - b.sira);
       mapGraphics.polyline(await railRouteLatLngs(ist.map((x) => [x.lat, x.lon]), String(hat.ad || hat.id || "")), { color: hat.renk, weight: 4, opacity: 0.6, interactive: false }).addTo(mc.katman);
-      mc.rayliTahminiHazirla(hat, ist)
+      if (!lineClosure(hat.ad)) mc.rayliTahminiHazirla(hat, ist)
         .then((sf) => {
           if (callbacks.sayfa() === p) mc.tahminiAyarla({ seferler: sf });
         })
         .catch(() => {});
     }
 
-    const yonler = await API.metro.yonler(s.hatId);
+    // Kapalı hatta sefer saati sorulmaz; uyarı gösterilir.
+    const closure = lineClosure(hat.ad);
+    const yonler = closure ? [] : await API.metro.yonler(s.hatId);
     const ss = await Promise.all(
       yonler.map((y) => API.metro.saatler(s.id, s.hatId, y.id).then((res) => ({ y, t: res }), (e) => ({ y, e })))
     );
@@ -360,6 +369,7 @@ export function createRailView(S, mc, callbacks) {
     const aktarma = tum.filter((x) => x.hatId !== s.hatId && Core.mesafe(x, s) < 250);
     let html = callbacks.baslikHTML(`${lineBadge({ code: hat.ad, color: hat.renk })} ${esc(s.ad)}`, true);
     if (S.ben) html += `<div class="u-mb-8 alt">${esc(t("rail.distanceFromYou", { m: metre(Core.mesafe(S.ben, s)) }))}</div>`;
+    html += renderClosureNoticeHTML(closure ? [closure] : []);
 
     for (const { y, t: tt, e } of ss) {
       html += `<div class="baslik-satir"><h2>→ ${esc(tt?.hedef || y.ad.split("->").pop())}</h2></div><div class="u-mb-10 kart">`;

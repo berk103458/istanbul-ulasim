@@ -7,6 +7,7 @@ import { getLang, t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
 import { button, chip, emptyState, lineBadge, statusPill } from "../ui/components/index.js";
 import { iconSvg } from "../ui/icons.js";
+import { activeClosures, closureText } from "../../shared/lineClosures.js";
 
 const SOURCES = ["iett", "metro", "tkm"];
 const FILTERS = ["all", ...SOURCES];
@@ -140,6 +141,33 @@ function renderResults(result, filter, { now = new Date(), firstSeen = {}, muted
     ${groups}${noMatch}`;
 }
 
+/**
+ * Uzun süreli hat kapanışları (shared/lineClosures.js). Canlı Metro durumu düşse ya da kapanışı
+ * artık bildirmese de burada görünür; canlı yüklemeyi beklemez.
+ */
+function renderClosures(at, list) {
+  const closures = activeClosures(at, list);
+  if (!closures.length) return "";
+  const lang = getLang();
+  const day = (iso) => new Intl.DateTimeFormat(lang, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  return `<section class="disruption-closures" aria-labelledby="disruptionClosuresTitle" data-disruption-closures>
+    <h3 id="disruptionClosuresTitle">${text("closures.title")}</h3>
+    <ul class="disruption-list">${closures.map((c) => `<li class="disruption-card" data-disruption-kind="closure" data-severity="high" data-line-closure="${esc(c.hat)}">
+      <p class="disruption-meta">
+        ${lineBadge({ code: c.hat })}
+        ${statusPill({ kind: "hata", text: t("disruption.closures.kind") })}
+      </p>
+      <p>${esc(closureText(c, lang))}</p>
+      <span class="disruption-time">${esc([
+        c.bitis
+          ? t("disruption.closures.range", { from: day(c.baslangic), to: day(c.bitis) })
+          : t("disruption.closures.since", { from: day(c.baslangic) }),
+        c.kaynak && t("disruption.closures.source", { source: c.kaynak }),
+      ].filter(Boolean).join(" · "))}</span>
+    </li>`).join("")}</ul>
+  </section>`;
+}
+
 function renderNightService(at) {
   // Match the 06:00 Istanbul service-day boundary used by getNightService.
   const day = hizmetGunu(at, 6 * 60);
@@ -207,6 +235,7 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
   load = loadDisruptions,
   now = () => new Date(),
   storage = KV,
+  closures,
 } = {}) {
   let result;
   let pending;
@@ -273,6 +302,7 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
     const refreshButton = `<button type="button" class="btn ikon" data-kesinti-yenile aria-controls="disruptionResults" aria-disabled="${Boolean(pending)}" aria-label="${label}" title="${label}">${iconSvg("refresh", 18)}</button>`;
     return `<section class="disruption-panel" aria-label="${text("title")}" tabindex="-1">
       ${baslikHTML(text("title"), false, refreshButton)}
+      ${renderClosures(now(), closures)}
       <div id="disruptionResults" aria-busy="${Boolean(pending)}">
         ${renderResults(result, filter, { now: now(), firstSeen, muted })}
       </div>

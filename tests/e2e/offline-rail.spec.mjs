@@ -3,12 +3,16 @@
 // Google Chrome. Here the same build is loaded once online in a normal headless tab, the
 // network is cut and the page is reloaded: the app shell, the lazy chunks and the rail data
 // must then come from the service worker caches.
-import { expect, test } from "@playwright/test";
+import { expect as baseExpect, test } from "@playwright/test";
 import { openApp, settle, trackPageErrors } from "./helpers.mjs";
 
 // context.route does not see the service worker's own fetches (map tiles are fetched by it), so
 // name resolution is limited to the local preview server: no request can reach a real host.
+// Software WebGL starves the main thread on a loaded machine: a single step can exceed 10 s.
+const expect = baseExpect.configure({ timeout: 30_000 });
+
 test.use({
+  actionTimeout: 30_000,
   serviceWorkers: "allow",
   launchOptions: {
     args: [
@@ -20,10 +24,20 @@ test.use({
 
 const datasets = ["metro-ag", "rail-schematic", "rail-exits"];
 
+// "activated" (not only "has a controller") also means the activate handlers are done.
+const swActivated = (page) => page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+
 test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri odağı ve eksik veri", async ({ page, context }) => {
+  // Service worker install, two page loads and software WebGL: up to ~70 s on a loaded machine.
+  test.slow();
+  // The app warms up the bus and route chunks a few seconds after start. Those are not part of the
+  // offline package, so cutting the network mid warm-up raises vite:preloadError, and the stale
+  // chunk guard (src/app/views.js) then reloads the page under the test. The guard reloads once per
+  // session: mark it as already used.
+  await page.addInitScript(() => sessionStorage.setItem("ulasim.chunkReload", "1"));
   // The clock stays real: the service worker runs outside the page's fake timers.
   await openApp(page, { clock: false });
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await swActivated(page);
   const cacheHas = (path) => page.evaluate(async (url) => Boolean(await caches.match(url)), path);
   for (const name of datasets) await expect.poll(() => cacheHas(`/data/${name}.json`), { message: name }).toBe(true);
   // Optional pilot layers are not part of the offline package.
@@ -38,7 +52,7 @@ test("çevrimdışı açılışta raylı sistem şeması: klavye, TR/EN, geri od
   await context.setOffline(true);
   await page.reload();
   const errors = trackPageErrors(page);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await swActivated(page);
   await settle(page);
   // Really offline: a file outside the precache cannot be fetched.
   expect(await page.evaluate(() => fetch("/data/pilot-deniz.json").then((r) => r.ok, () => false))).toBe(false);

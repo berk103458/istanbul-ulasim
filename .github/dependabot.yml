@@ -1,0 +1,31 @@
+# Dependabot: npm bağımlılıkları için haftalık güvenlik ve yama/küçük sürüm PR'ları.
+# Major yükseltmeler (Vite 6 → 8, Capacitor 9 …) bilerek ayrı planlanır (docs/UPGRADE_NOTES.md),
+# bu yüzden burada açılmaz. GitHub Actions ve Gradle bu dosyanın kapsamında değil.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Istanbul
+    open-pull-requests-limit: 5
+    labels: [bagimlilik]
+    commit-message:
+      prefix: "deps"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      capacitor:
+        patterns: ["@capacitor/*"]
+        update-types: [minor, patch]
+      gelistirme:
+        dependency-type: development
+        exclude-patterns: ["@capacitor/*"]
+        update-types: [minor, patch]
+      uretim:
+        dependency-type: production
+        exclude-patterns: ["@capacitor/*"]
+        update-types: [minor, patch]

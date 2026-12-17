@@ -86,7 +86,9 @@ for (const lang of ["en", "tr"]) {
         }
         postMessage(message) {
           if (message.type === "COMPUTE") {
-            window.searches.push(message.payload.opt);
+            const opt = message.payload.opt;
+            // Set JSON'a boş nesne olarak düşer; karşılaştırma için diziye çevrilir.
+            window.searches.push(opt.yasakHat ? { ...opt, yasakHat: [...opt.yasakHat] } : opt);
             if (window.holdNext) {
               window.holdNext = false;
               const receive = this.onmessage;
@@ -195,7 +197,10 @@ for (const lang of ["en", "tr"]) {
       const prefs = requests
         .map(({ seferler, ...o }) => (assert.equal(typeof seferler, "object"), JSON.stringify(o)))
         .filter((o, i, l) => i === 0 || o !== l[i - 1]);
-      expect(prefs.slice(-2).map((o) => JSON.parse(o))).toEqual([{ accessible: true }, {}]);
+      expect(prefs.slice(-2).map((o) => JSON.parse(o))).toEqual([
+        { accessible: true, yasakHat: ["T3"] },
+        { yasakHat: ["T3"] },
+      ]); // FIXED_TIME'da T3 kapalı (shared/lineClosures.js): worker'a yasak hat olarak gider.
     }
     await back.click();
 

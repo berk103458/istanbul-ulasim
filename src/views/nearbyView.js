@@ -14,7 +14,8 @@ import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { TrafficEngine } from "../engines/trafficEngine.js";
 import { esc } from "../ui/html.js";
-import { emptyState, button } from "../ui/components/index.js";
+import { emptyState, button, statusPill } from "../ui/components/index.js";
+import { closedLinesForStop, lineClosure } from "../../shared/lineClosures.js";
 import { liveErrorPill } from "../ui/liveStatus.js";
 import { groupNearbyStops } from "../core/stopGrouping.js";
 import { bas, metre, renkKod, hataMesaji } from "../ui/format.js";
@@ -181,10 +182,17 @@ function nearbyModeIcon(tur) {
     : "busStop";
 }
 
+/** Duraktan geçen kapalı hatlar için "T3 kapalı" hapları (shared/lineClosures.js). */
+function closedPillsHTML(stops) {
+  const codes = [...new Set(stops.flatMap((st) => closedLinesForStop(st).map((c) => c.hat)))];
+  return codes.map((line) => String(statusPill({ kind: "hata", text: t("line.closedPill", { line }) }))).join(" ");
+}
+
 /** Tek durak satırı (durak başlığı düzeni): mod dairesi + ad + "180 m · 3 dk yürüme". */
 function nearbyStopRowHTML(d, idx, extraClass = "") {
   const dirLabel = formatStopDirection(d);
   const dist = distanceWalkText(d.m);
+  const closed = closedPillsHTML([d]);
   return `
             <button type="button" class="kart satir tik nearby-stop${extraClass}" data-yakin-durak="${idx}" data-mode="${esc(d.tur)}">
               <span class="nearby-mode" aria-hidden="true">${iconSvg(nearbyModeIcon(d.tur), 17)}</span>
@@ -192,6 +200,7 @@ function nearbyStopRowHTML(d, idx, extraClass = "") {
                 <span class="bas"><span class="nearby-stop-ad">${esc(d.ad)}</span>${dist ? `<span class="nearby-stop-dist">${esc(dist)}</span>` : ""}</span>
                 ${dirLabel ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></span>` : ""}
                 ${d.alt ? `<span class="alt">${esc(d.alt)}</span>` : ""}
+                ${closed ? `<span class="nearby-stop-closed">${closed}</span>` : ""}
               </span>
               <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
             </button>`;
@@ -206,6 +215,7 @@ function nearbyStopGroupHTML(g) {
   const dirs = [...new Set(g.members.map(({ stop }) => formatStopDirection(stop)).filter(Boolean))];
   const alts = [...new Set(g.members.map(({ stop }) => stop.alt).filter(Boolean))];
   const dist = distanceWalkText(g.minM);
+  const closed = closedPillsHTML(g.members.map(({ stop }) => stop));
   return `
             <details class="durak-grup" data-durak-grup="${esc(g.key)}">
               <summary class="kart satir tik nearby-stop" data-mode="${esc(modes[0] || "")}">
@@ -214,6 +224,7 @@ function nearbyStopGroupHTML(g) {
                   <span class="bas"><span class="nearby-stop-ad">${esc(g.ad)}</span>${dist ? `<span class="nearby-stop-dist">${esc(dist)}</span>` : ""}</span>
                   ${dirs.length ? `<span class="stop-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirs.slice(0, 2).join(" · "))}${dirs.length > 2 ? " …" : ""}</span></span>` : ""}
                   <span class="alt">${esc(t("nearby.groupStops", { n: g.members.length }))}${alts.length ? ` · ${esc(alts.slice(0, 2).join(" · "))}` : ""}</span>
+                  ${closed ? `<span class="nearby-stop-closed">${closed}</span>` : ""}
                 </span>
                 <span class="kart-sag"><span class="durak-grup-ok" aria-hidden="true">${iconSvg("chevronRight", 16)}</span></span>
               </summary>
@@ -746,6 +757,19 @@ export function createNearbyView(S, mc, callbacks) {
           hasData: [...S.arac.values()].some((a) => a.hat === hat),
           lastOkMs: v?.zaman ?? null,
         })}`;
+
+        // Kapalı favori hat: kalkış satırı yerine "T3 kapalı"; dokununca hat sayfası açılır.
+        if (lineClosure(hat)) {
+          addBlock("", "", `
+            <button type="button" class="kart satir tik nearby-line-closed" data-hat="${esc(hat)}">
+              <span class="kart-sol">
+                <span class="bas"><span class="rozet" style="${accessibleBadgeStyle(renkKod(hat))}">${esc(hat)}</span> ${statusPill({ kind: "hata", text: t("line.closedPill", { line: hat }) })}</span>
+                ${lineFolderTags}
+              </span>
+              <span class="kart-sag">${iconSvg("chevronRight", 16)}</span>
+            </button>`);
+          continue;
+        }
 
         if (!v?.duraklar || !Object.keys(v.duraklar).length) {
           addBlock("", "", `

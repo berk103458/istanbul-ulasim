@@ -1,0 +1,18 @@
+// Hata kayıtlarının 30 günlük silinmesi (cron/hataTemizlik.js). Pages yayınından ayrıdır:
+// npx wrangler@4.168.0 deploy -c wrangler.cron.jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "istanbul-ulasim-temizlik",
+  "main": "cron/hataTemizlik.js",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Her gün 03:15 UTC (06:15 İstanbul).
+  "triggers": { "crons": ["15 3 * * *"] },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "istanbul-ulasim-db",
+    "database_id": "6d41a6b9-6f5f-4087-968e-915325cba6c7"
+  }],
+  "observability": { "enabled": true }
+}

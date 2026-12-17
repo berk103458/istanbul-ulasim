@@ -2,11 +2,12 @@
  * Durak / hat duyuruları bölümü.
  */
 import { iconSvg } from "../../ui/icons.js";
-import { t } from "../../i18n/index.js";
+import { getLang, t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
 import { renkKod } from "../../ui/format.js";
 import { accessibleBadgeStyle } from "../a11y.js";
 import { parseNoticeTime } from "../../core/disruptionFormat.js";
+import { closureText } from "../../../shared/lineClosures.js";
 
 /**
  * Tamamı BÜYÜK HARF gelen API duyurularını cümle düzenine çevirir (Türkçe kurallarıyla).
@@ -79,4 +80,24 @@ export function renderAnnouncementsHTML(items) {
           .join("")}
           </div>
         </div>`;
+}
+
+/**
+ * Kapalı hat uyarısı (shared/lineClosures.js): panonun en üstünde, tarife ve duyurulardan önce.
+ * Yolcu kapalı hattın aracını beklememeli; bu yüzden durak duyurularının dörtlü sınırına girmez.
+ */
+export function renderClosureNoticeHTML(closures) {
+  if (!closures?.length) return "";
+  return closures
+    .map(
+      (c) => `
+        <div class="duyuru stop-closure" role="note">
+          <span class="duyuru-ikon">${iconSvg("alert", 16)}</span>
+          <div class="u-min-w-0 u-grow">
+            <div class="u-text-sm bas"><span class="rozet" style="${accessibleBadgeStyle(renkKod(c.hat))}">${esc(c.hat)}</span> <b>${esc(t("line.closedNotice"))}</b></div>
+            <div class="u-ink u-mt-2 alt">${esc(closureText(c, getLang()))}</div>
+          </div>
+        </div>`
+    )
+    .join("");
 }

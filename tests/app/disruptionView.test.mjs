@@ -272,3 +272,17 @@ test("durak detayı duyuruları: tekrarsız, yeni→eski, okunur kayıt saati", 
   assert.match(html, /Kayıt 16:07/);
   assert.doesNotMatch(html, /Kayit Saati/);
 });
+
+test("uzun süreli kapanışlar canlı yüklemeyi beklemeden listelenir, bitince kalkar", async () => {
+  const closures = [{ hat: "T3", baslangic: "2026-10-19", bitis: null, metin: { tr: "T3 <kapalı>.", en: "T3 closed." }, kaynak: "NTV" }];
+  const view = fixture(() => new Promise(() => {}), { closures });
+  const html = view.render(page, true);
+  assert.match(html, /data-disruption-closures/);
+  assert.match(html, /data-line-closure="T3"/);
+  assert.match(html, /T3 &lt;kapalı&gt;\./);
+  assert.match(html, /19 Ekim 2026 tarihinden beri · Kaynak: NTV/);
+  // Kapanış bölümü canlı sonuçlardan önce gelir.
+  assert.ok(html.indexOf("data-disruption-closures") < html.indexOf(`id="disruptionResults"`));
+  const ended = fixture(() => new Promise(() => {}), { closures: [{ ...closures[0], bitis: "2026-11-01" }] });
+  assert.doesNotMatch(ended.render(page, true), /data-disruption-closures/);
+});

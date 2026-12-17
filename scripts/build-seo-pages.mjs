@@ -6,9 +6,12 @@
 // türetilir: verisi olmayan alan sayfaya yazılmaz, dolgu paragraf üretilmez.
 //
 // Kullanım: node scripts/build-seo-pages.mjs [çıktı dizini=dist]
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { OFFICIAL_DISCLAIMER } from "../shared/disclaimer.js";
+import { closureText, lineClosure } from "../shared/lineClosures.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ORIGIN = "https://istanbululasim.org";
@@ -116,6 +119,39 @@ const isoDay = (iso) => {
   return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
 };
 
+// ---------- başlık ve açıklama sınırları ----------
+
+// Arama sonucunda kesilmeden görünen yaklaşık uzunluklar (karakter).
+export const TITLE_MAX = 60;
+export const DESC_MAX = 160;
+const charLen = (text) => [...text].length;
+
+/** Metni sözcük sınırında kısaltır; kısaltıldıysa sonuna "…" koyar. */
+/** Kapalı hat bandı (shared/lineClosures.js); hat açıksa boş. */
+function closureBanner(closure) {
+  if (!closure) return "";
+  return `<p class="uyari" role="note"><b>Hat kapalı.</b> ${esc(closureText(closure, "tr"))} <span class="not">Kaynak: ${esc(closure.kaynak)}.</span></p>`;
+}
+
+/** Kapalı hatta sitemap lastmod'u kapanış gününden eski kalmaz (arama motoru sayfayı yeniden tarar). */
+function closureLastmod(iso, closure) {
+  return closure && (!iso || closure.baslangic > iso) ? closure.baslangic : iso;
+}
+
+export function clip(text, max) {
+  const chars = [...text];
+  if (chars.length <= max) return text;
+  const cut = chars.slice(0, max - 1).join("");
+  const space = cut.lastIndexOf(" ");
+  return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:/|–-]+$/u, "") + "…";
+}
+
+/** Sınıra sığan ilk adayı döndürür; hiçbiri sığmazsa sonuncuyu kısaltır. */
+export function fit(max, candidates) {
+  const list = [candidates].flat().filter(Boolean);
+  return list.find((c) => charLen(c) <= max) ?? clip(list.at(-1), max);
+}
+
 // ---------- sefer saati yardımcıları ----------
 
 export function parseTimes(csv) {
@@ -148,8 +184,29 @@ function hourTable(times) {
 
 // ---------- sayfa iskeleti ----------
 
-function page({ pathName, title, description, h1, crumbs, body, modified, schema = [] }) {
+/** H1'in altındaki kısa bağımsızlık notu: başlıktaki kurum adı resmî sayfa izlenimi vermesin. */
+export const INDEPENDENT_NOTE =
+  'Bağımsız ulaşım rehberi: İBB, İETT, Metro İstanbul, Şehir Hatları veya Marmaray/TCDD\'nin resmî sitesi değildir; saatler bilgilendirme amaçlıdır, resmî kaynak esastır. <a href="/kullanim-sartlari/">Ayrıntı</a>';
+
+const SECTIONS = [
+  ["/otobus/", "Otobüs"],
+  ["/metro/", "Metro"],
+  ["/vapur/", "Vapur"],
+  ["/ucretler/", "Ücretler"],
+];
+
+/** Üst menü; bulunulan bölüm aria-current ile vurgulanır (alt sayfalarda "true", bölüm sayfasında "page"). */
+export function sectionNav(pathName = "") {
+  return SECTIONS.map(([href, label]) => {
+    const current = pathName === href ? ` aria-current="page"` : pathName.startsWith(href) ? ` aria-current="true"` : "";
+    return `<a href="${href}"${current}>${label}</a>`;
+  }).join("");
+}
+
+function page({ pathName, title: titles, description: descriptions, h1, crumbs, body, modified, schema = [] }) {
   const url = ORIGIN + pathName;
+  const title = fit(TITLE_MAX, titles);
+  const description = fit(DESC_MAX, descriptions);
   const crumbList = [{ name: SITE, path: "/" }, ...crumbs];
   const graph = [
     {
@@ -195,13 +252,14 @@ function page({ pathName, title, description, h1, crumbs, body, modified, schema
   <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>
 </head>
 <body>
-  <header class="ust"><a class="marka" href="/">${SITE}</a><nav aria-label="Bölümler"><a href="/otobus/">Otobüs</a><a href="/metro/">Metro</a><a href="/vapur/">Vapur</a><a href="/ucretler/">Ücretler</a></nav></header>
+  <header class="ust"><a class="marka" href="/">${SITE}</a><nav aria-label="Bölümler">${sectionNav(pathName)}</nav></header>
   <main>
     <nav class="iz" aria-label="Konum">${nav}</nav>
     <h1>${esc(h1)}</h1>
+    <p class="bagimsiz">${INDEPENDENT_NOTE}</p>
 ${body}
   </main>
-  <footer class="alt"><a href="/">Canlı harita ve rota</a> · <a href="/otobus/">Otobüs hatları</a> · <a href="/metro/">Metro ve tramvay</a> · <a href="/vapur/">Vapur saatleri</a> · <a href="/ucretler/">Ücretler</a> · <a href="/hakkinda/">Hakkında ve veri kaynakları</a><p>${SITE}; İBB, İETT, Metro İstanbul veya Şehir Hatları'nın resmi sitesi değildir. Yayımladıkları açık veriyi gösterir.</p></footer>
+  <footer class="alt"><a href="/">Canlı harita ve rota</a> · <a href="/otobus/">Otobüs hatları</a> · <a href="/metro/">Metro ve tramvay</a> · <a href="/vapur/">Vapur saatleri</a> · <a href="/ucretler/">Ücretler</a> · <a href="/hakkinda/">Hakkında</a> · <a href="/kaynaklar/">Veri kaynakları ve atıf</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/kullanim-sartlari/">Kullanım şartları</a> · <a href="/kaynaklar/lisans-metinleri/">Açık kaynak lisansları</a><p>${esc(OFFICIAL_DISCLAIMER.tr)} İBB Açık Veri Portalı: “Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.”</p></footer>
 </body>
 </html>
 `;
@@ -215,7 +273,10 @@ a{color:var(--link)}
 .ust{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;max-width:880px;margin:0 auto;padding:14px 20px;border-bottom:1px solid var(--line)}
 .ust .marka{font-weight:700;color:var(--ink);text-decoration:none;margin-right:auto}
 .ust nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}
-.ust nav a{display:inline-block;padding:10px 0}
+.ust nav a{display:inline-block;padding:10px 0;text-decoration:none;border-bottom:2px solid transparent}
+.ust nav a:hover{text-decoration:underline}
+.ust nav a[aria-current]{color:var(--ink);font-weight:700;border-bottom-color:var(--link)}
+.bagimsiz{margin:-4px 0 14px;font-size:14px;color:var(--soft)}
 main{max-width:880px;margin:0 auto;padding:20px 20px 48px}
 .iz{font-size:14px;color:var(--soft);margin-bottom:16px}
 h1{font-size:28px;line-height:1.25;margin:0 0 12px;letter-spacing:-.01em}
@@ -223,6 +284,7 @@ h2{font-size:21px;margin:36px 0 10px}
 h3{font-size:17px;margin:22px 0 8px}
 .ozet{font-size:17px}
 .not{color:var(--soft);font-size:14px}
+.uyari{margin:12px 0;padding:12px 16px;border-left:4px solid #c5221f;background:var(--card)}
 .cta{display:inline-block;margin:8px 0 4px;padding:12px 20px;border-radius:999px;background:var(--link);color:var(--bg);text-decoration:none;font-weight:600}
 dl.bilgi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
 dl.bilgi div{background:var(--card);border-radius:10px;padding:10px 12px}
@@ -230,6 +292,11 @@ dl.bilgi dt{font-size:13px;color:var(--soft)}
 dl.bilgi dd{margin:0;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num{white-space:nowrap}
+td.guz{min-width:7em}
+@media (max-width:480px){table{font-size:14px}th,td{padding:7px 5px}}
+tbody tr:hover{background:var(--card)}
 thead th{color:var(--soft);font-weight:600}
 table.saat th[scope=row]{width:64px;font-variant-numeric:tabular-nums}
 table.saat td{font-variant-numeric:tabular-nums;word-spacing:.35em}
@@ -314,6 +381,7 @@ const lineLabel = (l) => l.ad || `${l.dirs[0].from} - ${l.dirs[0].to}`;
 
 function busLinePage(l, ctx) {
   const tur = l.mb ? "metrobüs" : "otobüs";
+  const closure = lineClosure(l.kod, ctx.now);
   const main = l.dirs[0];
   const weekday = main.days.find((d) => d.key === "I") ?? main.days[0];
   const hasTimes = l.dirs.some((d) => d.days.length);
@@ -369,7 +437,9 @@ function busLinePage(l, ctx) {
     ? `<h2>Aynı duraklardan geçen hatlar</h2><ul class="hatlar">${l.related.map((r) => `<li><a href="/otobus/${r.line.slug}/"><b>${esc(r.line.kod)}</b> ${esc(lineLabel(r.line))} <span class="not">(${r.shared} ortak durak)</span></a></li>`).join("")}</ul>`
     : "";
 
-  const body = `    <p class="ozet">${esc(sentences.join(" "))}</p>
+  if (closure) sentences.unshift(`${l.kod} şu anda kapalı; aşağıdaki saatler normal işletme tarifesidir.`);
+  const body = `${closureBanner(closure)}
+    <p class="ozet">${esc(sentences.join(" "))}</p>
     <a class="cta" href="/?hat=${encodeURIComponent(l.kod)}">${esc(l.kod)} şimdi nerede? Canlı haritada aç</a>
     <dl class="bilgi">${info.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
     ${fare}
@@ -380,16 +450,28 @@ function busLinePage(l, ctx) {
     ${related}`;
 
   const range = weekday ? ` İlk sefer ${hhmm(weekday.times[0])}, son sefer ${hhmm(weekday.times.at(-1))}.` : "";
+  const Tur = l.mb ? "Metrobüs" : "Otobüs";
+  const label = lineLabel(l);
+  const stopCount = `${main.stops.length} durak`;
   return page({
     pathName: `/otobus/${l.slug}/`,
-    title: `${l.kod} Sefer Saatleri ve Durakları: ${lineLabel(l)}`,
-    description: `${l.kod} ${lineLabel(l)} ${tur} hattı: ${main.stops.length} durak${hasTimes ? ", hafta içi, cumartesi ve pazar sefer saatleri" : ""}.${range} Canlı araç konumu.`,
+    title: [
+      `${l.kod} ${Tur} Saatleri ve Durakları: ${label}`,
+      `${l.kod} ${Tur} Saatleri: ${label}`,
+      `${l.kod} ${Tur}: ${label}`,
+    ],
+    description: [
+      ...(closure ? [`${l.kod} ${label} hattı şu anda kapalı (bakım, ${trDate(closure.baslangic)} tarihinden beri). ${stopCount}, normal işletme sefer saatleri.`, `${l.kod} hattı şu anda kapalı (bakım). ${stopCount}, normal işletme sefer saatleri.`] : []),
+      `${l.kod} ${label} ${tur} hattı: ${stopCount}${hasTimes ? ", hafta içi, cumartesi ve pazar sefer saatleri" : ""}.${range} Canlı araç konumu.`,
+      `${l.kod} ${label} ${tur} hattı: ${stopCount}${hasTimes ? ", sefer saatleri" : ""}.${range} Canlı araç konumu.`,
+      `${l.kod} ${tur} hattı: ${stopCount}${hasTimes ? ", sefer saatleri" : ""}.${range} Canlı araç konumu.`,
+    ],
     h1: `${l.kod} ${lineLabel(l)} sefer saatleri ve durakları`,
     crumbs: [
       { name: "Otobüs hatları", path: "/otobus/" },
       { name: l.kod, path: `/otobus/${l.slug}/` },
     ],
-    modified: ctx.seferIso,
+    modified: closureLastmod(ctx.seferIso, closure),
     body,
   });
 }
@@ -468,6 +550,7 @@ export function buildRailModel(metro) {
 }
 
 function railLinePage(l, ctx) {
+  const closure = lineClosure(l.kod, ctx.now);
   const first = l.stations[0].ad;
   const last = l.stations.at(-1).ad;
   const totalMin = l.stations.at(-1).dk;
@@ -480,9 +563,13 @@ function railLinePage(l, ctx) {
     })
     .join("");
   const transferCount = l.stations.filter((s) => s.transfers.length).length;
-  const body = `    <p class="ozet">${esc(`${l.kod} (${l.uzun}) ${first} ile ${last} arasında ${l.stations.length} istasyonla çalışan bir ${l.tur} hattıdır. İlk sefer ${l.ilk}, son sefer ${l.son}.`)}${totalMin ? esc(` ${first} – ${last} arası yaklaşık ${num(totalMin)} dakika sürer.`) : ""}</p>
+  const ozet = closure
+    ? `${l.kod} (${l.uzun}) ${first} ile ${last} arasında ${l.stations.length} istasyonlu bir ${l.tur} hattıdır ve şu anda kapalıdır. Normal işletmede ilk sefer ${l.ilk}, son sefer ${l.son}.`
+    : `${l.kod} (${l.uzun}) ${first} ile ${last} arasında ${l.stations.length} istasyonla çalışan bir ${l.tur} hattıdır. İlk sefer ${l.ilk}, son sefer ${l.son}.`;
+  const body = `${closureBanner(closure)}
+    <p class="ozet">${esc(ozet)}${totalMin ? esc(` ${first} – ${last} arası yaklaşık ${num(totalMin)} dakika sürer.`) : ""}</p>
     <a class="cta" href="/?tab=rayli">İstasyondaki sıradaki seferleri gör</a>
-    <dl class="bilgi"><div><dt>Hat</dt><dd>${esc(l.kod)}</dd></div><div><dt>İstasyon</dt><dd>${l.stations.length}</dd></div><div><dt>İlk sefer</dt><dd>${esc(l.ilk)}</dd></div><div><dt>Son sefer</dt><dd>${esc(l.son)}</dd></div><div><dt>Aktarma istasyonu</dt><dd>${transferCount}</dd></div><div><dt>İşletmeci</dt><dd>${esc(l.operator)}</dd></div></dl>
+    <dl class="bilgi"><div><dt>Hat</dt><dd>${esc(l.kod)}</dd></div>${closure ? `<div><dt>Durum</dt><dd>Kapalı (${esc(trDate(closure.baslangic))} tarihinden beri)</dd></div>` : ""}<div><dt>İstasyon</dt><dd>${l.stations.length}</dd></div><div><dt>İlk sefer</dt><dd>${esc(l.ilk)}</dd></div><div><dt>Son sefer</dt><dd>${esc(l.son)}</dd></div><div><dt>Aktarma istasyonu</dt><dd>${transferCount}</dd></div><div><dt>İşletmeci</dt><dd>${esc(l.operator)}</dd></div></dl>
     <h2>${esc(l.kod)} istasyonları</h2>
     <div class="kaydir"><table><thead><tr><th scope="col">#</th><th scope="col">İstasyon</th><th scope="col">Aktarma</th>${hasAccess ? `<th scope="col">Asansör</th><th scope="col">Yürüyen merdiven</th><th scope="col">WC</th>` : `<th scope="col">${esc(first)}'den süre</th>`}</tr></thead><tbody>${rows}</tbody></table></div>
     <p class="not">Kaynak: ${esc(l.operator)}${ctx.metroTarih ? `, ${ctx.metroTarih} tarihinde doğrulandı` : ""}. İlk ve son sefer saatleri hattın işletme saatleridir; istasyona göre birkaç dakika değişir.</p>
@@ -493,14 +580,23 @@ function railLinePage(l, ctx) {
       .join("")}</ul>`;
   return page({
     pathName: `/metro/${l.slug}/`,
-    title: `${l.kod} Durakları ve Sefer Saatleri: ${first} – ${last}`,
-    description: `${l.kod} ${l.uzun}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası, aktarmalar${hasAccess ? ", asansör ve yürüyen merdiven bilgisi" : " ve istasyonlar arası süre"}.`,
+    title: [
+      `${l.kod} Durakları ve Sefer Saatleri: ${first} – ${last}`,
+      `${l.kod} Sefer Saatleri: ${first} – ${last}`,
+      `${l.kod}: ${first} – ${last}`,
+    ],
+    description: [
+      ...(closure ? [`${l.kod} ${l.uzun} şu anda kapalı (bakım, ${trDate(closure.baslangic)} tarihinden beri). ${l.stations.length} istasyon, aktarmalar ve normal işletme saatleri.`, `${l.kod} şu anda kapalı (bakım). ${l.stations.length} istasyon, aktarmalar ve normal işletme saatleri.`] : []),
+      `${l.kod} ${l.uzun}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası, aktarmalar${hasAccess ? ", asansör ve yürüyen merdiven bilgisi" : " ve istasyonlar arası süre"}.`,
+      `${l.kod} ${l.uzun}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası ve aktarmalar.`,
+      `${l.kod}: ${l.stations.length} istasyon, ilk sefer ${l.ilk}, son sefer ${l.son}. İstasyon sırası ve aktarmalar.`,
+    ],
     h1: `${l.kod} ${l.uzun}: istasyonlar ve sefer saatleri`,
     crumbs: [
       { name: "Metro ve tramvay", path: "/metro/" },
       { name: l.kod, path: `/metro/${l.slug}/` },
     ],
-    modified: ctx.metroIso,
+    modified: closureLastmod(ctx.metroIso, closure),
     body,
   });
 }
@@ -509,20 +605,20 @@ function railHubPage(lines, ctx) {
   const rows = lines
     .map(
       (l) =>
-        `<tr><th scope="row"><a href="/metro/${l.slug}/">${esc(l.kod)}</a></th><td>${esc(l.uzun)}</td><td>${l.stations.length}</td><td>${esc(l.ilk)}</td><td>${esc(l.son)}</td></tr>`,
+        `<tr><th scope="row"><a href="/metro/${l.slug}/">${esc(l.kod)}</a></th><td class="guz">${esc(l.uzun)}${lineClosure(l.kod, ctx.now) ? " <b>(şu anda kapalı)</b>" : ""}</td><td class="num">${l.stations.length}</td><td class="num">${esc(l.ilk)}</td><td class="num">${esc(l.son)}</td></tr>`,
     )
     .join("");
   const body = `    <p class="ozet">İstanbul'da metro, tramvay, füniküler, teleferik ve Marmaray'ı kapsayan ${lines.length} raylı sistem hattının istasyonları ile ilk ve son sefer saatleri.</p>
     <a class="cta" href="/?tab=rayli">Raylı sistem haritasını aç</a>
-    <div class="kaydir"><table><thead><tr><th scope="col">Hat</th><th scope="col">Güzergâh</th><th scope="col">İstasyon</th><th scope="col">İlk sefer</th><th scope="col">Son sefer</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="kaydir"><table><thead><tr><th scope="col">Hat</th><th scope="col">Güzergâh</th><th scope="col" class="num">İstasyon</th><th scope="col" class="num">İlk sefer</th><th scope="col" class="num">Son sefer</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="not">Kaynak: Metro İstanbul ve TCDD Taşımacılık${ctx.metroTarih ? `, ${ctx.metroTarih} tarihinde doğrulandı` : ""}. M11, T6, F2 ve F3 için doğrulanmış sefer saati verisi olmadığından listede yoklar.</p>`;
   return page({
     pathName: "/metro/",
-    title: "İstanbul Metro, Tramvay ve Marmaray Hatları: İlk ve Son Sefer Saatleri",
+    title: "İstanbul Metro, Tramvay ve Marmaray: İlk ve Son Seferler",
     description: `İstanbul'daki ${lines.length} metro, tramvay, füniküler ve Marmaray hattının istasyon listeleri, ilk ve son sefer saatleri ve aktarma istasyonları.`,
     h1: "İstanbul metro, tramvay ve Marmaray hatları",
     crumbs: [{ name: "Metro ve tramvay", path: "/metro/" }],
-    modified: ctx.metroIso,
+    modified: closureLastmod(ctx.metroIso, ctx.railClosure),
     body,
   });
 }
@@ -577,8 +673,10 @@ function ferryLinePage(l, ctx) {
     ${sameGroup.length ? `<h2>${esc(l.grup)} grubundaki diğer hatlar</h2><ul class="hatlar">${sameGroup.map((o) => `<li><a href="/vapur/${o.slug}/">${esc(o.ad)}</a></li>`).join("")}</ul>` : ""}`;
   return page({
     pathName: `/vapur/${l.slug}/`,
-    title: `${l.ad} Vapur Saatleri (Şehir Hatları)`,
-    description: `${l.ad} vapur saatleri: Şehir Hatları tarifesine göre kalkış ve varış saatleri${piers.length ? `, ${piers.slice(0, 4).join(", ")} iskeleleri` : ""}.`,
+    title: [`${l.ad} Vapur Saatleri (Şehir Hatları)`, `${l.ad} Vapur Saatleri`],
+    description: [4, 3, 2, 0].map(
+      (n) => `${l.ad} vapur saatleri: Şehir Hatları tarifesine göre kalkış ve varış saatleri${n && piers.length ? `, ${piers.slice(0, n).join(", ")} iskeleleri` : ""}.`,
+    ),
     h1: `${l.ad} vapur saatleri`,
     crumbs: [
       { name: "Vapur saatleri", path: "/vapur/" },
@@ -623,8 +721,8 @@ function farePage(t) {
     ["sosyal", "Sosyal"],
   ];
   const head = (first) =>
-    `<thead><tr><th scope="col">${first}</th>${cols.map(([, label]) => `<th scope="col">${label}</th>`).join("")}</tr></thead>`;
-  const cells = (row) => cols.map(([key]) => `<td>${row[key] != null ? lira(row[key]) : "–"}</td>`).join("");
+    `<thead><tr><th scope="col">${first}</th>${cols.map(([, label]) => `<th scope="col" class="num">${label}</th>`).join("")}</tr></thead>`;
+  const cells = (row) => cols.map(([key]) => `<td class="num">${row[key] != null ? lira(row[key]) : "–"}</td>`).join("");
   const parts = [];
   if (t.standart?.dogrulandi) {
     const aktarma = t.aktarma?.dogrulandi
@@ -687,7 +785,23 @@ function farePage(t) {
 
 // ---------- çıktı ----------
 
-export function buildSite({ dataDir = path.join(root, "public", "data"), outDir = path.join(root, "dist"), staticPages = [] } = {}) {
+/**
+ * vapur.json'un gerçek veri tarihi: dosyadaki meta.olusturma, yoksa dosyanın son git commit'i.
+ * Dosya mtime'ı kullanılmaz (CI'da her checkout'ta "bugün" olur). Sığ klonda (CI) git tarihi de
+ * güvenilmez; tarih bilinmiyorsa boş döner ve sitemap'e lastmod yazılmaz.
+ */
+export function vapurDate(file, data) {
+  if (data?.meta?.olusturma) return data.meta.olusturma;
+  try {
+    const git = (...args) => execFileSync("git", args, { cwd: path.dirname(file), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (git("rev-parse", "--is-shallow-repository") !== "false") return "";
+    return git("log", "-1", "--format=%cI", "--", path.basename(file));
+  } catch {
+    return "";
+  }
+}
+
+export function buildSite({ dataDir = path.join(root, "public", "data"), outDir = path.join(root, "dist"), staticPages = [], now = new Date() } = {}) {
   const read = (name) => JSON.parse(fs.readFileSync(path.join(dataDir, name), "utf8"));
   const sefer = read("iett-sefer.json");
   const metro = read("metro-ag.json");
@@ -696,9 +810,11 @@ export function buildSite({ dataDir = path.join(root, "public", "data"), outDir 
 
   const bus = buildBusModel(read("iett-ag.json"), read("iett-hatlar.json"), sefer);
   const rail = buildRailModel(metro);
-  const ferry = buildFerryModel(read("vapur.json"));
-  const vapurIso = fs.statSync(vapurFile).mtime.toISOString();
+  const vapur = read("vapur.json");
+  const ferry = buildFerryModel(vapur);
+  const vapurIso = vapurDate(vapurFile, vapur);
   const ctx = {
+    now,
     tarife,
     rail,
     ferry,
@@ -706,18 +822,19 @@ export function buildSite({ dataDir = path.join(root, "public", "data"), outDir 
     seferTarih: trDate(sefer.meta?.olusturma),
     metroIso: isoDay(metro.verifiedAt),
     metroTarih: trDate(metro.verifiedAt),
-    // vapur.json içinde üretim tarihi yok; dosya git'ten çekildiğinde mtime anlamsız olduğundan
-    // tarih yalnız sitemap için kullanılır, sayfada gösterilmez.
     vapurIso: isoDay(vapurIso),
-    vapurTarih: "",
+    // Sayfada "şu tarihte alındı" yalnız dosyanın kendi üretim tarihiyle yazılır; git tarihi
+    // yalnız sitemap lastmod'u içindir (biçim düzeltmesi gibi commit'ler veri tarihi değildir).
+    vapurTarih: vapur.meta?.olusturma ? trDate(vapur.meta.olusturma) : "",
   };
 
   const pages = [];
   const add = (pathName, html, lastmod) => pages.push({ pathName, html, lastmod });
   add("/otobus/", busHubPage(bus, ctx), ctx.seferIso);
-  for (const l of bus) add(`/otobus/${l.slug}/`, busLinePage(l, ctx), ctx.seferIso);
-  add("/metro/", railHubPage(rail, ctx), ctx.metroIso);
-  for (const l of rail) add(`/metro/${l.slug}/`, railLinePage(l, ctx), ctx.metroIso);
+  for (const l of bus) add(`/otobus/${l.slug}/`, busLinePage(l, ctx), closureLastmod(ctx.seferIso, lineClosure(l.kod, now)));
+  ctx.railClosure = rail.map((l) => lineClosure(l.kod, now)).filter(Boolean).sort((x, y) => x.baslangic.localeCompare(y.baslangic)).at(-1);
+  add("/metro/", railHubPage(rail, ctx), closureLastmod(ctx.metroIso, ctx.railClosure));
+  for (const l of rail) add(`/metro/${l.slug}/`, railLinePage(l, ctx), closureLastmod(ctx.metroIso, lineClosure(l.kod, now)));
   add("/vapur/", ferryHubPage(ferry, ctx), ctx.vapurIso);
   for (const l of ferry) add(`/vapur/${l.slug}/`, ferryLinePage(l, ctx), ctx.vapurIso);
   if (tarife.standart?.dogrulandi) add("/ucretler/", farePage(tarife), isoDay(tarife.meta.dogrulamaTarihi));
@@ -729,13 +846,22 @@ export function buildSite({ dataDir = path.join(root, "public", "data"), outDir 
   }
   fs.writeFileSync(path.join(outDir, "sayfa.css"), CSS);
 
-  const urls = [...staticPages, ...pages.map((p) => ({ pathName: p.pathName, lastmod: p.lastmod }))];
+  // Yayın koruması: noindex yazılmış statik sayfa (ör. [DOLDURULACAK] alanı kalan hukuk sayfası)
+  // public/sitemap.xml'de kalmış olsa da sitemap'e girmez.
+  const indexable = staticPages.filter((p) => !isNoindex(path.join(outDir, ...p.pathName.split("/").filter(Boolean), "index.html")));
+  const urls = [...indexable, ...pages.map((p) => ({ pathName: p.pathName, lastmod: p.lastmod }))];
   const sitemap =
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
     urls.map((u) => `  <url><loc>${ORIGIN}${u.pathName}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}</url>`).join("\n") +
     `\n</urlset>\n`;
   fs.writeFileSync(path.join(outDir, "sitemap.xml"), sitemap);
   return { pages: pages.length, bus: bus.length, rail: rail.length, ferry: ferry.length, urls: urls.length };
+}
+
+/** Sayfa robots noindex taşıyor mu? (Dosya yoksa hayır.) */
+export function isNoindex(file) {
+  if (!fs.existsSync(file)) return false;
+  return /<meta\s+name="robots"\s+content="[^"]*noindex/i.test(fs.readFileSync(file, "utf8"));
 }
 
 /** public/sitemap.xml içindeki elle yazılmış sayfaları (ana sayfa, hakkında) korur. */

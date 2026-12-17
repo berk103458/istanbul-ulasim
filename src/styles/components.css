@@ -88,10 +88,15 @@
   font-size: var(--fs-md);
 }
 
+.disruption-closures,
 .disruption-source,
 .disruption-night {
   display: grid;
   gap: 8px;
+}
+
+.disruption-closures {
+  margin-bottom: 12px;
 }
 
 .disruption-source {
@@ -1250,6 +1255,9 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   background: var(--iyi-yumusak);
   color: var(--iyi);
 }
+:root[data-color-mode="light"] .durum-rozet.iyi {
+  color: color-mix(in srgb, var(--iyi) 85%, #000);
+}
 
 .durum-rozet.uyari {
   background: var(--uyari-yumusak);
@@ -1740,6 +1748,44 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   .katman-satir {
     flex-wrap: wrap;
   }
+}
+
+/* Statik SEO sayfalarına giden dizin bağlantıları (index.html #siteDizin). */
+.site-dizin {
+  margin-block: var(--sp-6) var(--sp-4);
+  padding-block-start: var(--sp-4);
+  border-block-start: 1px solid var(--cizgi);
+}
+.site-dizin h2 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--soluk);
+}
+.site-dizin ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-4);
+}
+.site-dizin-beyan {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--soluk);
+}
+.site-dizin .site-dizin-beyan a {
+  min-height: 0;
+  font-size: inherit;
+}
+.site-dizin a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+  text-underline-offset: 3px;
 }
 }
 

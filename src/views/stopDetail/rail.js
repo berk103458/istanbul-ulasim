@@ -12,7 +12,8 @@ import { esc } from "../../ui/html.js";
 import { emptyState, errorState } from "../../ui/components/index.js";
 import { hataMesaji, kalanSonra } from "../../ui/format.js";
 import { accessibleBadgeStyle } from "../a11y.js";
-import { renderAnnouncementsHTML } from "./announcements.js";
+import { renderAnnouncementsHTML, renderClosureNoticeHTML } from "./announcements.js";
+import { lineClosure } from "../../../shared/lineClosures.js";
 
 export async function renderRailBoard({ stop, govde, updateModalDirection, bindModalNavigation }) {
   const [hatlar, istasyonlar, durum] = await Promise.all([
@@ -32,7 +33,9 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
   }
   updateModalDirection(inferRailStationDirection(station, istasyonlar));
 
-  const yonler = await API.metro.yonler(station.hatId).catch(() => []);
+  // Kapalı hatta Metro İstanbul tarifesi yine saat dönebilir; sefer saati sorulmaz, uyarı gösterilir.
+  const closure = lineClosure(hat.ad);
+  const yonler = closure ? [] : await API.metro.yonler(station.hatId).catch(() => []);
   const timesPerDir = await Promise.all(
     yonler.map((y) =>
       API.metro.saatler(station.id, station.hatId, y.id).then(
@@ -54,6 +57,7 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
           <span class="rozet" style="${accessibleBadgeStyle(hat.renk)}">${iconSvg("metro", 13)} ${esc(hat.ad)}</span>
           ${hat.ilk && hat.son ? `<span class="alt">${esc(t("rail.firstLast", { first: hat.ilk, last: hat.son }))}</span>` : ""}
         </div>`;
+  html += renderClosureNoticeHTML(closure ? [closure] : []);
   html += renderAnnouncementsHTML(lineAlerts);
 
   if (timesPerDir.length) {
@@ -77,7 +81,8 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
       html += `</div>`;
     }
     html += `</div>`;
-  } else {
+  } else if (!closure) {
+    // Kapalı hatta uyarı yeterli: "yaklaşan sefer yok" boş durumu kapanışı tekrar etmez.
     html += `${emptyState({ message: t("modal.noDepartures") })}`;
   }
 

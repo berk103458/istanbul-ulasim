@@ -49,6 +49,8 @@ test("ayarlar bölümlere ayrılır ve mevcut kancalar korunur", async (t) => {
   t.after(() => setLang(lang));
   setLang("tr");
   const html = render(t, { permission: "default" });
+  assert.match(html, /id="ayarBeyan">İstanbul Ulaşım bağımsız bir projedir; İBB, İETT, Metro İstanbul, Şehir Hatları, Marmaray\/TCDD/, "Ayarlar'da resmî olmama beyanı");
+  assert.ok(html.includes('href="./kaynaklar/lisans-metinleri/"'), "Ayarlar'da lisans metinleri bağlantısı");
 
   const groups = [...html.matchAll(/<section class="ayar-grup" data-ayar-grup="(\w+)" aria-label="([^"]+)"><div class="baslik-satir"><h3>([^<]+)<\/h3>/g)]
     .map((m) => [m[1], m[2], m[3]]);

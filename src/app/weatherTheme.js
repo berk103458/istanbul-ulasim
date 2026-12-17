@@ -24,6 +24,21 @@ export const WEATHER_ICON = {
   night: `<path d="M18.5 14.6A7.2 7.2 0 0 1 9.4 5.5a7.2 7.2 0 1 0 9.1 9.1Z" ${attr}/><path class="wxi-star" d="M17.5 3.5v2.4M16.3 4.7h2.4" ${attr}/>`,
 };
 
+// Zorunlu veri atfı (Open-Meteo CC BY 4.0; RainViewer): göstergenin hemen altında, tıklanabilir.
+// Bkz. docs/hukuk/03-veri-kaynaklari-ve-atif.md "Uygulama içi zorunlu yerleşim".
+export const WEATHER_CREDITS = {
+  openMeteo: { href: "https://open-meteo.com/", text: "Weather data by Open-Meteo.com" },
+  rainViewer: { href: "https://www.rainviewer.com/", text: "Weather data by RainViewer" },
+};
+
+export function weatherCredit(data) {
+  const list = [WEATHER_CREDITS.openMeteo];
+  if (data?.rainviewer) list.push(WEATHER_CREDITS.rainViewer);
+  return `<p class="hava-kaynak">${list
+    .map((c) => `<a href="${c.href}" target="_blank" rel="noopener">${c.text}</a>`)
+    .join(" · ")}</p>`;
+}
+
 // Sabit tasarım varsayılandır; hava teması yalnız Ayarlar'dan açılınca devreye girer.
 export function readWeatherPreference(storage = globalThis.localStorage) {
   try {
@@ -135,7 +150,8 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
       `<div class="hava-satir" aria-hidden="true"><svg class="wxi wxi-${kind}" width="22" height="22" viewBox="0 0 24 24">${WEATHER_ICON[kind]}</svg>` +
       (temp ? `<span class="hava-derece">${temp}</span>` : "") +
       `<span class="hava-durum">${label}</span></div>` +
-      (note ? `<p class="hava-not" aria-hidden="true">${note}</p>` : "");
+      (note ? `<p class="hava-not" aria-hidden="true">${note}</p>` : "") +
+      weatherCredit(data);
   }
 
   // Otomatik testlerde (e2e, görsel regresyon) canlı hava temayı değiştirmesin; ?weather= yine çalışır.
@@ -155,6 +171,8 @@ export function createWeatherTheme({ root = document.documentElement, onChange =
         readRadar(point),
       ]);
       live = applyRadar(combineWeather(model, nearestMetar(metars, point)), radar);
+      // RainViewer atfı yalnız radar karesi gerçekten okunduysa gösterilir.
+      if (live && radar) live = { ...live, rainviewer: true };
     }
     if (override) {
       data = { kind: override, isDay: override !== "night", temp: live?.temp ?? null, lodos: override === "storm" };

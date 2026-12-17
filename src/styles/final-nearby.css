@@ -70,6 +70,8 @@
   }
 
   :root[data-theme="a"] .nearby-place.is-empty .nearby-place-s { color: var(--color-accent); }
+  /* 12 px vurgu metni açık gri zeminde 4,5:1 kontrastı tutturmak için koyulaştırılır (axe color-contrast). */
+  :root[data-theme="a"][data-color-mode="light"] .nearby-place.is-empty .nearby-place-s { color: color-mix(in srgb, var(--color-accent) 78%, #000); }
 
   :root[data-theme="a"] .nearby-places .cip {
     flex: none;
@@ -148,6 +150,8 @@
   }
 
   :root[data-theme="a"] .nearby-stop .alt { color: var(--color-muted); }
+  /* Kapalı hat hapı ("T3 kapalı") durak satırında alt satırda durur; iki temada da görünür. */
+  .nearby-stop-closed { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
   :root[data-theme="a"] .nearby-stop .kart-sag { color: var(--color-muted); }
 
   :root[data-theme="a"] .nearby-list-title {
@@ -178,7 +182,7 @@
     text-overflow: ellipsis;
   }
 
-  :root[data-theme="a"] .nearby-stops .kart:is(.nearby-line, .nearby-line-err) {
+  :root[data-theme="a"] .nearby-stops .kart:is(.nearby-line, .nearby-line-err, .nearby-line-closed) {
     min-height: 0;
     gap: 0;
     padding: 0;
@@ -200,7 +204,7 @@
   :root[data-theme="a"] .nearby-line > .kart-dugme[data-hat] > svg { color: var(--color-muted); }
 
   /* Hat rozeti: 24 px, resmî hat rengi (--line-color) değişmez. */
-  :root[data-theme="a"] :is(.nearby-line, .nearby-line-err) .rozet {
+  :root[data-theme="a"] :is(.nearby-line, .nearby-line-err, .nearby-line-closed) .rozet {
     min-width: 36px;
     height: var(--badge-h);
     padding: 0 6px;
