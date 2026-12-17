@@ -12,6 +12,7 @@ import { TrafficEngine } from "../engines/trafficEngine.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { esc, raw } from "../ui/html.js";
 import { stopWatchLabel } from "../app/notifications.js";
+import { hataBildirHTML } from "../ui/reportLink.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
 import { emptyState, button, chip, lineBadge, sectionHeader, statusPill } from "../ui/components/index.js";
 import { liveErrorBanner, liveErrorMessage, liveErrorPill } from "../ui/liveStatus.js";
@@ -428,6 +429,7 @@ export function createBusView(S, mc, callbacks) {
     const toplam = Object.values(durakta).flat().length + Object.values(arada).flat().length;
     html += sectionHeader({ title: t("bus.stops", { n: liste.length }), trailing: raw(`<span class="soluk">${esc(t("bus.vehiclesOnDir", { n: toplam }))}</span>`) });
     html += `<div class="kart"><ol class="duraklar">${lis}</ol></div>`;
+    html += hataBildirHTML(t("report.lineTopic", { hat }));
     return html;
   }
 

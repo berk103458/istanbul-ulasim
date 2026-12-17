@@ -21,6 +21,31 @@ import { renderAnnouncementsHTML, renderClosureNoticeHTML } from "./announcement
 import { closedLinesForStop, lineClosure } from "../../../shared/lineClosures.js";
 import { renderPassingLinesHTML, renderStopBoardRowHTML } from "./rows.js";
 import { varisKaydet } from "../../core/arrivalCache.js";
+import { NotificationEngine } from "../../engines/notificationEngine.js";
+import { stopWatchLabel } from "../../app/notifications.js";
+import { accessibleBadgeStyle } from "../a11y.js";
+import { hataBildirHTML } from "../../ui/reportLink.js";
+
+/**
+ * Durak panosunda hat başına "yaklaşınca bildir" (mevcut ETA eşikli bildirim motoru, 3 dk).
+ * Yalnız bu durağın bulunduğu, yönü bilinen İETT hatları için; yeni izin ya da istek eklemez.
+ */
+export function renderStopAlertsHTML(stop, hatlar) {
+  if (!stop?.kod || !hatlar?.length) return "";
+  const satirlar = hatlar.slice(0, 6).map(({ hat, yon, hedef, renk }, i) => {
+    const watched = Boolean(NotificationEngine.getStopWatch?.(hat, String(stop.kod), yon));
+    return `
+      <div class="kart satir stop-alert-row">
+        <span class="kart-sol"><span class="bas" id="durakUyari${i}"><span class="rozet" style="${accessibleBadgeStyle(renk || renkKod(hat))}">${esc(hat)}</span>${hedef ? ` <span>→ ${esc(hedef)}</span>` : ""}</span></span>
+        <button type="button" class="btn kucuk ${watched ? "birincil" : ""}" data-bildir-hat="${esc(hat)}" data-bildir-durak="${esc(stop.kod)}" data-bildir-ad="${esc(stop.ad || "")}" data-bildir-yon="${esc(yon)}" aria-pressed="${watched ? "true" : "false"}" aria-describedby="durakUyari${i}">${esc(stopWatchLabel(watched))}</button>
+      </div>`;
+  });
+  return `
+        <div class="stop-section">
+          <h4 class="departures-title">${esc(t("alert.bell"))}</h4>
+          <div class="liste">${satirlar.join("")}</div>
+        </div>`;
+}
 
 /**
  * Panonun hesapladığı kalkışlar Yakınımda listesi için önbelleğe yazılır (yeni istek yok).
@@ -175,6 +200,7 @@ export async function renderBusBoard({
     ...openLines.filter((h) => !favSet.has(h)),
   ].slice(0, 6);
   const stopAlerts = filterStopAnnouncements(duyurular, stop, allPassingLines);
+  const uyariHatlari = [];
 
   const tekilKalkislar = () => {
     const sirali = [...kalkislar].sort((a, b) => (a.kalan ?? Infinity) - (b.kalan ?? Infinity));
@@ -194,7 +220,7 @@ export async function renderBusBoard({
   const paint = (departuresHTML) => {
     if (isStale()) return;
     varisKaydet(stop, panoVarislari(tekilKalkislar()));
-    govde.innerHTML = renderClosureNoticeHTML(closures) + departuresHTML + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts);
+    govde.innerHTML = renderClosureNoticeHTML(closures) + departuresHTML + renderStopAlertsHTML(stop, uyariHatlari) + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts) + hataBildirHTML(t("report.stopTopic", { durak: stop.ad || stop.kod || "", kod: stop.kod || "-" }));
     bindModalNavigation(govde);
   };
 
@@ -223,6 +249,9 @@ export async function renderBusBoard({
         ? Core.enYakinIndex(liste, stop).index
         : -1;
       if (i < 0) continue;
+      if (stop.kod && !uyariHatlari.some((u) => u.hat === hat && u.yon === yon)) {
+        uyariHatlari.push({ hat, yon, hedef: bas(liste[liste.length - 1]?.ad || ""), renk: v.renk || renkKod(hat) });
+      }
       const gel = mc.yaklasanOtobusler(hat, yon, i).slice(0, 2);
       widget.vehicles?.push(...gel);
       for (const g of gel) {

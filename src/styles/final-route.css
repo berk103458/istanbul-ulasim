@@ -456,4 +456,10 @@
   /* Rota detayında önceki/sonraki sefer. */
   .rota-kaydir { display: flex; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
   .rota-kaydir .btn { flex: 1; min-height: var(--btn-h); justify-content: center; }
+
+  /* "Hata bildir" (mailto) ve durak panosundaki varış uyarısı satırları. */
+  .hata-bildir { margin: var(--sp-4) 0 var(--sp-2); }
+  .hata-bildir .btn { min-height: var(--btn-h); display: inline-flex; align-items: center; gap: var(--sp-1); text-decoration: none; }
+  .stop-alert-row { justify-content: space-between; gap: var(--sp-2); }
+  .stop-alert-row .btn { min-height: var(--btn-h); flex: none; }
 }

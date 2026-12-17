@@ -24,6 +24,7 @@ import { bindKeyboardActivators } from "./a11y.js";
 import { renderClosureNoticeHTML } from "./stopDetail/announcements.js";
 import { lineClosure } from "../../shared/lineClosures.js";
 import { veriEtiketiHTML } from "../ui/dataLabel.js";
+import { hataBildirHTML } from "../ui/reportLink.js";
 
 
 const chevron = () => raw(iconSvg("chevronRight", 16));
@@ -283,6 +284,7 @@ export function createRailView(S, mc, callbacks) {
     }
     html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }), trailing: countNote(t("rail.tapForTimes")) });
     html += `<div class="kart"><ol class="duraklar">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
+    html += hataBildirHTML(t("report.lineTopic", { hat: hat.ad }));
     return html;
   }
 
