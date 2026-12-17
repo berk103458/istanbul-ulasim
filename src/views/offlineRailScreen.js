@@ -6,6 +6,10 @@ import {
   validateRailExitsData,
   validateRailSchematicData,
 } from "../ui/railSchematic.js";
+import { istasyonBul } from "../core/stationEntrances.js";
+import { lineBadge } from "../ui/components/index.js";
+import { iconSvg } from "../ui/icons.js";
+import { esc } from "../ui/html.js";
 
 // Ana harita katmanı aynı tembel parçada gelir; çevrimdışı ön belleğe bu parçayla birlikte alınır.
 export { createRailOfflineLayer } from "../map/railOfflineLayer.js";
@@ -17,6 +21,9 @@ const COPY = {
     allLines: "Tüm hatlar",
     station: "İstasyon",
     chooseStation: "İstasyon seçin",
+    searchLine: "Hat ara (ör. M5)",
+    searchStation: "İstasyon ara",
+    noResults: "Sonuç yok",
     guide: "İstasyon rehberi",
     loading: "Yerel raylı sistem verisi yükleniyor…",
     mapUnavailable: "Yerel şema verisi bulunamadı veya okunamadı.",
@@ -32,6 +39,9 @@ const COPY = {
     allLines: "All lines",
     station: "Station",
     chooseStation: "Choose a station",
+    searchLine: "Search lines (e.g. M5)",
+    searchStation: "Search stations",
+    noResults: "No results",
     guide: "Station guide",
     loading: "Loading local rail data…",
     mapUnavailable: "The local schematic is missing or unreadable.",
@@ -50,6 +60,159 @@ async function readDataset(fetchImpl, filename, signal) {
   } catch {
     return null;
   }
+}
+
+/** Türkçe harf duyarsız arama anahtarı: "İSTANBUL", "istanbul", "Istanbul" aynı. */
+export function katla(value) {
+  return String(value ?? "")
+    .toLocaleLowerCase("tr")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ı/g, "i")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Hattın istasyon kimlikleri hat sırasıyla (segmentler birleştirilir, tekrarlar atlanır). */
+export function lineStationOrder(line) {
+  const order = [];
+  const seen = new Set();
+  for (const segment of line?.segments || []) {
+    for (const id of segment) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        order.push(id);
+      }
+    }
+  }
+  return order;
+}
+
+/**
+ * İstasyon seçenekleri: hat seçiliyse yalnız o hattın istasyonları hat sırasıyla, değilse alfabetik.
+ * `query` boş değilse Türkçe harf duyarsız "içerir" eşleşmesi (kelime başı eşleşmeler önce).
+ */
+export function stationOptions(schematic, { lineCode = "", query = "", lang = "tr" } = {}) {
+  const byId = new Map(schematic.nodes.map((node) => [node.id, node]));
+  let nodes;
+  if (lineCode) {
+    const line = schematic.lines.find(({ code }) => code === lineCode);
+    const ordered = lineStationOrder(line).map((id) => byId.get(id)).filter(Boolean);
+    const rest = schematic.nodes.filter((node) => node.lines.includes(lineCode) && !ordered.includes(node));
+    nodes = [...ordered, ...rest];
+  } else {
+    nodes = [...schematic.nodes].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id.localeCompare(b.id));
+  }
+  const q = katla(query);
+  if (!q) return nodes;
+  const hits = nodes.filter((node) => katla(node.name).includes(q));
+  const starts = hits.filter((node) => katla(node.name).split(/[\s.\-/()]+/).some((word) => word.startsWith(q)));
+  return [...starts, ...hits.filter((node) => !starts.includes(node))];
+}
+
+let comboSeq = 0;
+
+/**
+ * Yazarak aranan seçim kutusu (WAI-ARIA 1.2 combobox + listbox). Seçenekler `items(query)` ile
+ * üretilir; odakta tüm liste, yazınca süzülmüş liste. Ok tuşları, Enter, Escape; dokununca seçer.
+ */
+function combobox({ input, label, list, items, onPick, emptyText, signal }) {
+  const id = `rail-combo-${++comboSeq}`;
+  list.id = id;
+  input.id = `${id}-input`;
+  label?.setAttribute("for", input.id);
+  input.setAttribute("aria-controls", id);
+  let open = false;
+  let typed = false;
+  let active = -1;
+  let current = [];
+
+  function render() {
+    current = open ? items(typed ? input.value : "") : [];
+    if (active >= current.length) active = current.length - 1;
+    list.innerHTML = current.length
+      ? current
+          .map((item, i) =>
+            `<li role="option" id="${id}-${i}" class="rail-combo-option${i === active ? " aktif" : ""}" data-value="${esc(item.value)}" aria-selected="${item.selected ? "true" : "false"}">${item.html}</li>`)
+          .join("")
+      : `<li class="rail-combo-empty" role="presentation">${esc(emptyText())}</li>`;
+    list.hidden = !open;
+    input.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && active >= 0) input.setAttribute("aria-activedescendant", `${id}-${active}`);
+    else input.removeAttribute("aria-activedescendant");
+  }
+
+  function close() {
+    if (!open) return;
+    open = false;
+    typed = false;
+    active = -1;
+    render();
+  }
+
+  function pick(index) {
+    const item = current[index];
+    if (!item) return;
+    open = false;
+    typed = false;
+    active = -1;
+    onPick(item.value);
+    render();
+  }
+
+  const opts = { signal };
+  input.addEventListener("focus", () => {
+    open = true;
+    typed = false;
+    active = -1;
+    render();
+    input.select?.();
+  }, opts);
+  input.addEventListener("input", () => {
+    open = true;
+    typed = true;
+    active = 0;
+    render();
+  }, opts);
+  input.addEventListener("keydown", (event) => {
+    const key = event.key;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      event.preventDefault?.();
+      if (!open) {
+        open = true;
+        render();
+      }
+      if (!current.length) return;
+      active = key === "ArrowDown" ? (active + 1) % current.length : (active <= 0 ? current.length : active) - 1;
+      render();
+      list.querySelector(`#${id}-${active}`)?.scrollIntoView?.({ block: "nearest" });
+    } else if (key === "Enter") {
+      if (open && active >= 0) {
+        event.preventDefault?.();
+        pick(active);
+      }
+    } else if (key === "Escape") {
+      if (open) {
+        event.preventDefault?.();
+        onPick(null);
+        close();
+      }
+    } else if (key === "Tab") {
+      close();
+    }
+  }, opts);
+  input.addEventListener("blur", () => {
+    // Dokunma seçimi pointerdown'da odağı korur; burada yalnız dışarı çıkış kapanır.
+    close();
+    onPick(null);
+  }, opts);
+  // Seçenek dokunuşu girişin odağını almasın (blur listeyi kapatmadan önce click gelsin).
+  list.addEventListener("pointerdown", (event) => event.preventDefault?.(), opts);
+  list.addEventListener("mousedown", (event) => event.preventDefault?.(), opts);
+  list.addEventListener("click", (event) => {
+    const option = event.target?.closest?.("[role=option]");
+    if (option) pick(Number(option.id.slice(id.length + 1)));
+  }, opts);
 }
 
 function checked(data, validate) {
@@ -112,8 +275,22 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     <button type="button" class="btn" data-rail-retry hidden></button>
     <div data-rail-content hidden>
       <div class="offline-rail-controls">
-        <label><span data-rail-line-label></span><select data-rail-line></select></label>
-        <label><span data-rail-station-label></span><select data-rail-station></select></label>
+        <div class="rail-combo">
+          <label class="rail-combo-label" data-rail-line-label></label>
+          <div class="arama-kutu rail-combo-box">
+            <span class="arama-ikon" aria-hidden="true">${iconSvg("metro", 17)}</span>
+            <input type="text" class="giris" data-rail-line role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false">
+          </div>
+          <ul class="kart rail-combo-list" role="listbox" data-rail-line-list hidden></ul>
+        </div>
+        <div class="rail-combo">
+          <label class="rail-combo-label" data-rail-station-label></label>
+          <div class="arama-kutu rail-combo-box">
+            <span class="arama-ikon" aria-hidden="true">${iconSvg("search", 17)}</span>
+            <input type="text" class="giris" data-rail-station role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false">
+          </div>
+          <ul class="kart rail-combo-list" role="listbox" data-rail-station-list hidden></ul>
+        </div>
       </div>
       <h3 data-rail-guide-title></h3>
       <div data-rail-guide></div>
@@ -134,16 +311,49 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
   let schematic;
   let metro;
   let exits;
+  let entrances;
   let loading = true;
   let lineCode = "";
   let nodeId = null;
   let unknownStation = false;
 
-  function option(value, label) {
-    const item = doc.createElement("option");
-    item.value = value;
-    item.textContent = label;
-    return item;
+  const lineColor = (code) => schematic.lines.find((item) => item.code === code)?.color;
+  const badge = (code) => String(lineBadge({ code, color: lineColor(code) }));
+  const lineLabel = (code) => {
+    const item = schematic.lines.find((l) => l.code === code);
+    return item ? (item.name ? `${item.code} · ${item.name}` : item.code) : copy.allLines;
+  };
+
+  /** Girişlerin gösterdiği metin ve seçili değer (data-value) durumla eşitlenir. */
+  function syncInputs() {
+    if (!schematic) return;
+    line.value = lineCode ? lineLabel(lineCode) : copy.allLines;
+    line.setAttribute("data-value", lineCode);
+    const node = nodeId ? schematic.nodes.find((item) => item.id === nodeId) : null;
+    station.value = node ? node.name : "";
+    station.setAttribute("data-value", nodeId ?? "");
+  }
+
+  function lineItems(query) {
+    const q = katla(query);
+    const lines = [...schematic.lines].sort((a, b) => a.code.localeCompare(b.code, lang, { numeric: true }));
+    const all = { value: "", selected: !lineCode, html: `<span class="rail-combo-name">${esc(copy.allLines)}</span>` };
+    const matches = lines
+      .filter(({ code, name }) => !q || katla(`${code} ${name || ""}`).includes(q))
+      .map(({ code, name }) => ({
+        value: code,
+        selected: code === lineCode,
+        html: `${badge(code)}<span class="rail-combo-name">${esc(name || code)}</span>`,
+      }));
+    return q ? matches : [all, ...matches];
+  }
+
+  function stationItems(query) {
+    return stationOptions(schematic, { lineCode, query, lang }).map(({ id, name, lines }) => ({
+      value: id,
+      selected: id === nodeId,
+      html: `<span class="rail-combo-name">${esc(name)}</span><span class="rail-combo-lines">${lines.map(badge).join("")}</span>`,
+    }));
   }
 
   function setStatus() {
@@ -162,6 +372,13 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
       return;
     }
     const guide = getStationGuide(nodeId, { schematicData: schematic, metroData: metro, exitsData: exits, lang });
+    const node = guide.node;
+    if (node && entrances) {
+      // OSM istasyon eşlemesi ad + konumla; raylı ağdaki düğüm adı "Sultanbeyli", OSM'de de aynı.
+      const g = istasyonBul(entrances, { ad: node.name, lat: node.lat, lon: node.lon })?.g || [];
+      // Hiçbir kapısı numaralı/adlı değilse ("+3 numarasız giriş") liste yol göstermez: eksik say.
+      guide.osmEntrances = g.some((k) => k.ref || k.ad) ? g : [];
+    }
     guideHost.innerHTML = renderStationGuideHTML(guide, { schematicData: schematic, lang });
   }
 
@@ -170,32 +387,24 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     if (!node) return;
     nodeId = node.id;
     unknownStation = false;
-    station.value = node.id;
+    syncInputs();
     renderGuide();
     mapLayer?.select({ lineCode, nodeId }, { fit });
     announcement.textContent = announce ? copy.selected(node.name) : "";
   }
 
   function renderMap({ fit = "line" } = {}) {
-    const codes = lineCode ? new Set([lineCode]) : null;
-    const nodes = codes ? schematic.nodes.filter((node) => node.lines.some((code) => codes.has(code))) : schematic.nodes;
-    if (!nodes.some(({ id }) => id === nodeId)) nodeId = null;
-
-    const sorted = [...nodes].sort((a, b) => a.name.localeCompare(b.name, lang) || a.id.localeCompare(b.id));
-    station.replaceChildren(option("", copy.chooseStation), ...sorted.map(({ id, name, lines }) =>
-      option(id, `${name} (${lines.join(", ")})`)));
-    station.value = nodeId ?? "";
+    if (lineCode && !schematic.nodes.find(({ id }) => id === nodeId)?.lines.includes(lineCode)) nodeId = null;
+    syncInputs();
     mapLayer?.select({ lineCode, nodeId }, { fit: nodeId ? "station" : fit });
     renderGuide();
     announcement.textContent = "";
   }
 
   function renderControls() {
-    const lines = [...schematic.lines].sort((a, b) => a.code.localeCompare(b.code, lang, { numeric: true }));
-    if (!lines.some(({ code }) => code === lineCode)) lineCode = "";
-    line.replaceChildren(option("", copy.allLines), ...lines.map(({ code, name }) =>
-      option(code, name ? `${code} · ${name}` : code)));
-    line.value = lineCode;
+    if (!schematic.lines.some(({ code }) => code === lineCode)) lineCode = "";
+    line.setAttribute("placeholder", copy.searchLine);
+    station.setAttribute("placeholder", copy.searchStation);
     renderMap();
   }
 
@@ -219,14 +428,17 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
     loading = true;
     setStatus();
     const signal = AbortSignal.any([lifecycle.signal, AbortSignal.timeout(10_000)]);
-    const [localSchematic, localMetro, localExits] = await Promise.all([
+    const [localSchematic, localMetro, localExits, localEntrances] = await Promise.all([
       readDataset(fetchImpl, "rail-schematic", signal),
       readDataset(fetchImpl, "metro-ag", signal),
       readDataset(fetchImpl, "rail-exits", signal),
+      // İsteğe bağlı OSM kapı verisi: yoksa rehber eski metnini gösterir, hata durumu üretmez.
+      readDataset(fetchImpl, "istasyon-girisleri", signal),
     ]);
     if (lifecycle.signal.aborted) return;
 
     schematic = checked(localSchematic, validScreenSchematic);
+    entrances = Array.isArray(localEntrances?.istasyonlar) ? localEntrances : null;
     metro = checked(localMetro, (data) => validateMetroNetworkData(data).ok);
     exits = verifiedGuideData(checked(localExits, (data) =>
       validateRailExitsData(data, schematic, metro).ok && (!schematic || validateRailSchematicData(schematic, data).ok) &&
@@ -252,25 +464,37 @@ export function mountOfflineRailScreen(container, { lang = "tr", initialStation,
   }
 
   const listeners = { signal: lifecycle.signal };
-  line.addEventListener("change", () => {
-    lineCode = line.value;
-    unknownStation = false;
-    renderMap();
-  }, listeners);
-  station.addEventListener("change", () => {
-    if (station.value) selectNode(station.value);
-    else {
-      nodeId = null;
+  combobox({
+    input: line,
+    label: element("line-label"),
+    list: element("line-list"),
+    items: lineItems,
+    emptyText: () => copy.noResults,
+    signal: lifecycle.signal,
+    onPick: (value) => {
+      if (value == null) return syncInputs();
+      lineCode = value;
       unknownStation = false;
-      renderMap({ fit: null });
-    }
-  }, listeners);
+      renderMap();
+    },
+  });
+  combobox({
+    input: station,
+    label: element("station-label"),
+    list: element("station-list"),
+    items: stationItems,
+    emptyText: () => copy.noResults,
+    signal: lifecycle.signal,
+    onPick: (value) => {
+      if (value == null) return syncInputs();
+      selectNode(value);
+    },
+  });
   // Haritada istasyona dokunma: seçim kutusu ve rehber de güncellenir (çift yönlü).
   mapLayer?.onStationTap((id) => {
     if (lifecycle.signal.aborted || !schematic) return;
     if (lineCode && !schematic.nodes.find((node) => node.id === id)?.lines.includes(lineCode)) {
       lineCode = "";
-      line.value = "";
       renderMap({ fit: null });
     }
     selectNode(id, { fit: null });

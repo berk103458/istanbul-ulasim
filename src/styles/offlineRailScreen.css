@@ -29,22 +29,81 @@
   gap: var(--sp-3);
 }
 
-.offline-rail-screen .offline-rail-controls label {
+/* Hat ve istasyon: uygulamanın arama kutusu (.arama-kutu + input.giris) ve yazarak süzülen liste. */
+.offline-rail-screen .rail-combo {
+  position: relative;
   display: grid;
-  gap: 0.25rem;
+  gap: var(--sp-1);
   min-width: 0;
-  font-weight: 600;
 }
 
-/* Düğmeler ortak .btn / .cip görünümünü kullanır; yalnız yerel seçim kutusu burada biçimlenir. */
-.offline-rail-screen select {
+.offline-rail-screen .rail-combo-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--soluk);
+}
+
+.offline-rail-screen .rail-combo-box {
+  margin-bottom: 0;
+}
+
+.offline-rail-screen .rail-combo-list {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: var(--z-popover);
+  max-height: min(20rem, 50vh);
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  box-shadow: var(--golge-yuksek);
+}
+
+.offline-rail-screen .rail-combo-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   min-height: var(--tap);
-  padding-inline: var(--sp-3);
-  border: 1px solid var(--cizgi);
+  padding: 0 var(--sp-3);
   border-radius: var(--radius-sm);
-  background: var(--kart);
-  color: inherit;
-  font: inherit;
+  cursor: pointer;
+  font-size: var(--fs-row);
+}
+
+.offline-rail-screen .rail-combo-option:hover,
+.offline-rail-screen .rail-combo-option.aktif {
+  background: var(--kart-2);
+}
+
+.offline-rail-screen .rail-combo-option.aktif {
+  outline: 2px solid var(--odak);
+  outline-offset: -2px;
+}
+
+.offline-rail-screen .rail-combo-option[aria-selected="true"] .rail-combo-name {
+  font-weight: 700;
+}
+
+.offline-rail-screen .rail-combo-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.offline-rail-screen .rail-combo-lines {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  margin-inline-start: auto;
+}
+
+.offline-rail-screen .rail-combo-empty {
+  padding: var(--sp-3);
+  color: var(--soluk);
 }
 
 .offline-rail-screen .btn {
@@ -55,16 +114,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
-}
-
-.offline-rail-screen select {
-  width: 100%;
-  font-weight: 400;
-}
-
-.offline-rail-screen select:focus-visible {
-  outline: 2px solid var(--odak);
-  outline-offset: 2px;
 }
 
 .offline-rail-screen [data-rail-retry] {
@@ -81,27 +130,57 @@
 
 .offline-rail-screen .rail-guide-card {
   display: grid;
-  gap: 0.625rem;
-  padding: var(--sp-3);
+  gap: var(--sp-3);
+  padding: var(--sp-4);
   border: 1px solid var(--cizgi);
   border-radius: var(--radius);
   background: var(--kart);
+  box-shadow: var(--golge-hafif);
+}
+
+.offline-rail-screen .rail-guide-header h3 {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.offline-rail-screen .rail-guide-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
 }
 
 .offline-rail-screen .rail-guide-section {
   display: grid;
-  gap: 0.375rem;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--cizgi);
+}
+
+.offline-rail-screen .rail-guide-section h4 {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--soluk);
 }
 
 .offline-rail-screen .rail-guide-card ul {
+  display: grid;
+  gap: var(--sp-2);
   margin: 0;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+  list-style: none;
 }
 
-.offline-rail-screen .rail-guide-card :is(.rozet, .durum-rozet) {
-  display: inline-block;
-  padding-inline: 0.375rem;
-  border-radius: 0.25rem;
+.offline-rail-screen .rail-guide-card li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-row);
+}
+
+.offline-rail-screen .rail-guide-card ul.rail-osm-entrances {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .offline-rail-screen :is(.offline-rail-note, .rail-gap-note, .rail-static-disclaimer) {

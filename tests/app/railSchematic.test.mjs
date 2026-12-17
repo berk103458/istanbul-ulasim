@@ -235,8 +235,8 @@ describe("İstasyon bulma ve eksik / kısmi / tam çıkış-vagon rehberi senary
     const ykHtml = renderStationGuideHTML(yk, { schematicData: railSchematic, lang: "tr" });
     assert.match(ykHtml, /data-guide-state="partial"/);
     assert.match(ykHtml, /Kısmi Veri \(Resmi Aktarma\)/);
-    assert.match(ykHtml, /data-missing-guide="exits"/);
-    assert.match(ykHtml, /data-missing-guide="wagons"/);
+    assert.match(ykHtml, /data-missing-guide="[^"]*exits/);
+    assert.match(ykHtml, /data-missing-guide="[^"]*wagons/);
     assert.match(ykHtml, /tahmin gösterilmiyor/);
     assert.match(ykHtml, /canlı asansör veya yürüyen merdiven arızası dahil değildir/);
     assert.doesNotMatch(ykHtml, /Ön vagon|Orta vagon|Arka vagon/);
