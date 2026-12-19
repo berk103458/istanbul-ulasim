@@ -7,6 +7,9 @@ package com.berk.istanbululasim;
 final class FixFilter {
     private static final double MIN_SPEED_MS = 3;
     private static final double STILL_MS = 0.4;
+    // Hız 0 kesin "duruyor" değildir: uzaklaşan ölçüm konumu serbest bırakır, bu süre boyunca yeniden tutulmaz.
+    private static final double HOLD_RATIO = 0.7;
+    private static final long MOVING_MS = 6_000;
     private static final double MAX_SPEED_MS = 45;
     private static final int CONFIRM_JUMP = 3;
     private static final long FORGET_MS = 30_000;
@@ -17,6 +20,7 @@ final class FixFilter {
     private double variance;
     private long at;
     private int jumps;
+    private long movedAt = -MOVING_MS - 1;
     private int source = Integer.MAX_VALUE;
     private long sourceAt;
 
@@ -49,7 +53,10 @@ final class FixFilter {
         jumps = 0;
         at = time;
         // NaN karşılaştırması yanlıştır: hız bilinmiyorsa "duruyor" sayılmaz.
-        if (speedMs < STILL_MS && moved < Math.max(10, sigma)) return new double[] { lat, lon };
+        if (speedMs < STILL_MS && time - movedAt > MOVING_MS) {
+            if (moved < Math.max(5, sigma * HOLD_RATIO)) return new double[] { lat, lon };
+            movedAt = time;
+        }
         double speed = Math.max(MIN_SPEED_MS, Double.isFinite(speedMs) ? speedMs : 0);
         variance += dt * speed * speed;
         double gain = variance / (variance + sigma * sigma);

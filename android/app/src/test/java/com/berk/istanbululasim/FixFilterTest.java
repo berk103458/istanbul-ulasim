@@ -49,6 +49,14 @@ public class FixFilterTest {
     }
 
     @Test
+    public void zeroSpeedDoesNotPinAWalkingPerson() {
+        FixFilter f = new FixFilter();
+        double[] p = null;
+        for (int s = 0; s <= 40; s++) p = f.next(41 + s * 1.2 * M, 29, 20, 0, s * 1_000L);
+        assertTrue("moved " + metres(p), metres(p) > 30);
+    }
+
+    @Test
     public void walkingIsFollowedClosely() {
         FixFilter f = new FixFilter();
         double[] p = null;

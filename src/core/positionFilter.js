@@ -6,6 +6,11 @@ import { Core } from "./geo.js";
 
 const EN_AZ_HIZ_MS = 3; // iki ölçüm arasında en az bu kadar hareket beklenir (belirsizlik artışı)
 const ADIMLI_HIZ_MS = 1; // adımlar konumu zaten ilerletiyorsa belirsizlik daha az büyür
+// Hız 0 "duruyor" demek değildir: telefon bilmediği hızı da 0 bildirir. Yakındaki ölçüm yok sayılır, ama
+// uzaklaşan ölçüm noktayı serbest bırakır ve bir süre (HAREKET_MS) yeniden tutulmaz.
+const TUTMA_ORANI = 0.7;
+const HAREKET_MS = 6000;
+const ADIM_TAZE_MS = 2500;
 const DURUYOR_MS = 0.4;
 const EN_COK_HIZ_MS = 45;
 const SICRAMA_ONAY = 3;
@@ -15,6 +20,7 @@ export function createPositionFilter() {
   let son = null; // { lat, lon, varyans, at }
   let sicrama = 0;
   let adimMs = -Infinity;
+  let hareketMs = -Infinity;
 
   return {
     /** Adım: konumu `derece` yönünde `metre` ilerletir; sonraki GPS ölçümü düzeltir. İlk ölçümden önce null. */
@@ -43,8 +49,12 @@ export function createPositionFilter() {
       }
       sicrama = 0;
       son.at = at;
-      if (Number.isFinite(hiz) && hiz < DURUYOR_MS && m < Math.max(10, dogruluk)) return { lat: son.lat, lon: son.lon };
-      son.varyans += dt * Math.max(at - adimMs < 2000 ? ADIMLI_HIZ_MS : EN_AZ_HIZ_MS, Number.isFinite(hiz) ? hiz : 0) ** 2;
+      const adimli = at - adimMs < ADIM_TAZE_MS;
+      if (Number.isFinite(hiz) && hiz < DURUYOR_MS && !adimli && at - hareketMs > HAREKET_MS) {
+        if (m < Math.max(5, dogruluk * TUTMA_ORANI)) return { lat: son.lat, lon: son.lon };
+        hareketMs = at;
+      }
+      son.varyans += dt * Math.max(adimli ? ADIMLI_HIZ_MS : EN_AZ_HIZ_MS, Number.isFinite(hiz) ? hiz : 0) ** 2;
       const k = son.varyans / (son.varyans + dogruluk ** 2);
       son.lat += k * (lat - son.lat);
       son.lon += k * (lon - son.lon);

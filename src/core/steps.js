@@ -1,12 +1,14 @@
 /**
  * Adım sayıcı: telefonun ivme ölçerinden yürüyüş ritmini bulur (izin gerektirmez, veri cihazdan çıkmaz).
- * Tek sarsıntı adım sayılmaz: art arda en az üç düzenli vuruş gerekir, sonra her vuruş bir adımdır.
+ * Ekrana bakarak yürürken sarsıntı zayıftır, eşik bu yüzden düşüktür; yanlış sayımı ritim önler: art arda en az
+ * dört vuruş ve birbirine yakın aralıklar gerekir, sonra her vuruş bir adımdır.
  */
-const ESIK = 0.9; // m/s², yerçekimi çıkarılmış ve yumuşatılmış ivme
-const BIRAK = 0.2; // yeni adım için ivme önce bunun altına inmeli
+const ESIK = 0.4; // m/s², yerçekimi çıkarılmış ve yumuşatılmış ivme
+const BIRAK = 0.05; // yeni adım için ivme önce bunun altına inmeli
 const EN_AZ_ARA_MS = 280;
 const EN_COK_ARA_MS = 1100;
-const RITIM = 3;
+const RITIM = 4;
+const ARALIK_OYNAMA = 0.4; // ardışık adım aralıkları en çok bu oranda farklı olur
 
 export function createStepDetector(onStep) {
   let yercekimi = null;
@@ -15,6 +17,7 @@ export function createStepDetector(onStep) {
   let sonVurus = -Infinity;
   let hazir = true;
   let seri = 0;
+  let sonAra = 0;
 
   /** @param {number} buyukluk toplam ivme (yerçekimi dâhil), m/s² */
   return function olcum(buyukluk, t) {
@@ -30,7 +33,15 @@ export function createStepDetector(onStep) {
     if (yumusak < BIRAK) hazir = true;
     if (!hazir || yumusak < ESIK || t - sonVurus < EN_AZ_ARA_MS) return;
     hazir = false;
-    seri = t - sonVurus <= EN_COK_ARA_MS ? seri + 1 : 1;
+    const ara = t - sonVurus;
+    const duzenli = !sonAra || Math.abs(ara - sonAra) <= ARALIK_OYNAMA * sonAra;
+    if (ara > EN_COK_ARA_MS) {
+      seri = 1;
+      sonAra = 0;
+    } else {
+      seri = duzenli ? seri + 1 : 1;
+      sonAra = ara;
+    }
     sonVurus = t;
     if (seri >= RITIM) onStep(t);
   };

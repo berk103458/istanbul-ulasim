@@ -20,7 +20,13 @@ function adimSay(ivme, saniye) {
 test("adım sayıcı: yürüyüş ritmini sayar; duran telefon, tek sarsıntı ve araç titreşimi adım değildir", () => {
   const yuru = adimSay((t) => 2.2 * Math.sin(2 * Math.PI * 1.8 * t) + 0.5 * Math.sin(2 * Math.PI * 3.6 * t), 20);
   assert.ok(yuru >= 31 && yuru <= 36, `20 sn, 1,8 adım/sn: ${yuru}`);
+  // Ekrana bakarak, telefonu yumuşak tutarak yürüyüş.
+  const yumusak = adimSay((t) => 0.8 * Math.sin(2 * Math.PI * 1.7 * t) + 0.15 * Math.sin(23 * t), 20);
+  assert.ok(yumusak >= 28 && yumusak <= 35, `yumuşak: ${yumusak}`);
   assert.equal(adimSay((t) => 0.15 * Math.sin(40 * t), 20), 0);
+  // Ayakta dururken elde düzensiz oynatma.
+  const vurus = [1, 1.35, 2.3, 2.65, 3.7, 4.6, 4.95, 6, 7.05, 7.4];
+  assert.ok(adimSay((t) => (vurus.some((v) => t > v && t < v + 0.12) ? 4 : 0), 10) <= 1);
   assert.equal(adimSay((t) => (t > 5 && t < 5.2 ? 8 : 0), 10), 0);
   assert.equal(adimSay((t) => 1.5 * Math.sin(2 * Math.PI * 14 * t), 10), 0);
 });
@@ -91,6 +97,13 @@ test("süzgeç: dururken oynamaz, yürürken geride kalmaz, tek sıçramayı yok
   let p;
   for (let s = 0; s <= 60; s++) p = y.next({ lat: 41 + s * 1.3 * M, lon: 29, acc: 8, hiz: 1.3 }, s * 1000);
   assert.ok(Math.abs(Core.mesafe(sifir, p) - 78) < 6);
+});
+
+test("süzgeç: telefon hızı hep 0 bildirse de yürüyen noktayı taşır (ev içi, kötü doğruluk)", () => {
+  const f = createPositionFilter();
+  let p;
+  for (let s = 0; s <= 40; s++) p = f.next({ lat: 41 + s * 1.2 * M, lon: 29, acc: 20, hiz: 0 }, s * 1000);
+  assert.ok(Core.mesafe(sifir, p) > 30, `48 m yürüyüşte ${Core.mesafe(sifir, p).toFixed(0)} m`);
 });
 
 test("süzgeç: uzun aradan sonra (uygulama arka plandaydı) yeni yer hemen kabul edilir", () => {
