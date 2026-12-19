@@ -1151,7 +1151,9 @@ export function createNearbyView(S, mc, callbacks) {
 
     // ~100 m kademesi: yürürken GPS titremesi kamerayı her çizimde yeniden oturtmaz.
     const refKey = `${refPoint.lat.toFixed(3)},${refPoint.lon.toFixed(3)}`;
-    if (kameraRef !== refKey) {
+    // Harita seni takip ederken durakları çerçevelemek için uzaklaşılmaz: yürüyüş ekranda görünmez oluyordu.
+    if (callbacks.liveLocation?.isFollowing()) kameraRef = refKey;
+    else if (kameraRef !== refKey) {
       kameraRef = refKey;
       // Kamera kullanıcının (ya da referans noktasının) çevresindeki odak duraklarına oturur;
       // favori duraklar ve araçlar sınırlara katılmaz. Eski denetleyicide noktalar çerçevelenir.

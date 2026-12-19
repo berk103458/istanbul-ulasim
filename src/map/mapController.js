@@ -638,16 +638,22 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   let benKayma = null;
   let benSure = 0;
   let halkaMs = 0;
+  let kameraBitti = 0;
 
   /** Kamerayı sana getirir: nokta panelin ve üst başlığın arasında kalan görünür haritanın ortasında durur. */
   function beniOrtala({ zoom, duration = 0.6, kayarak = false } = {}) {
     // Sen yakınlaştırırken kamera araya girmez.
     if (!S.ben || map.native?.isZooming?.()) return;
     const p = panelPadding();
+    // Art arda gelen adımlar tek kesintisiz kayma olur; birkaç saniyede bir bitirilir ki harita katmanları yenilensin.
+    const t = Date.now();
+    const surdur = kayarak && t - kameraBitti < 4000;
+    if (!surdur) kameraBitti = t;
     map.panTo([S.ben.lat, S.ben.lon], {
       zoom, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2],
       // Kamera noktayla aynı sürede ve aynı hızda kayar: nokta ekranda sabit, harita altında akar.
       duration: kayarak && benSure ? benSure / 1000 : duration, linear: kayarak,
+      easeId: surdur ? "takip" : undefined,
     });
   }
 

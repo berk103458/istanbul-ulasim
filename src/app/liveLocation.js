@@ -16,7 +16,8 @@ const ADIM_M = 0.7;
 const ARAC_MS = 3.5;
 // GPS bu süre susarsa adımla ilerletme durur (kapalı yerde nokta uzaklaşıp gitmesin).
 const ADIM_OMRU_MS = 20_000;
-const KAMERA_MS = 900;
+// Yürürken bu yakınlığa inilir: 10 metre ekranda ~45 piksel olur.
+const YURUYUS_ZOOM = 19;
 
 export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation, izinVar = Bridge.locationGranted, doc = globalThis.document, pusula = yonDinle, adimlar = adimDinle, bakis = pusulaSon, now = Date.now }) {
   let dur = null;
@@ -27,14 +28,24 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
   const suzgec = createPositionFilter();
   let adimBirak = null;
   let gps = { at: -Infinity, hiz: 0 };
-  let kameraMs = -Infinity;
+  let yakinlasti = false;
   // Telefon cepte ya da yan tutuluyorsa pusula yürüdüğün yön değildir: fark GPS yönünden öğrenilir.
   let sapma = 0;
 
   function izleKamera() {
-    if (!takip || now() - kameraMs < KAMERA_MS) return;
-    kameraMs = now();
-    mc.beniOrtala?.({ kayarak: true });
+    if (takip) mc.beniOrtala?.({ kayarak: true });
+  }
+
+  function takipAyarla(acik) {
+    takip = acik;
+    doc?.querySelector?.("#konumBtn")?.classList.toggle("takipte", acik);
+  }
+
+  /** Yürümeye başlayınca bir kez yakınlaşır; sonra senin seçtiğin yakınlık korunur. */
+  function yuruyuseYaklas() {
+    if (!takip || yakinlasti) return;
+    yakinlasti = true;
+    if (!((mc.map.getZoom?.() ?? YURUYUS_ZOOM) >= YURUYUS_ZOOM - 0.5)) mc.beniOrtala?.({ zoom: YURUYUS_ZOOM, duration: 0.8 });
   }
 
   /** İki GPS ölçümü arasında her adım noktayı yürüdüğün yöne ilerletir. */
@@ -45,6 +56,7 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
     if (!yer) return;
     S.ben = { ...S.ben, ...yer };
     mc.benCiz?.();
+    yuruyuseYaklas();
     izleKamera();
   }
 
@@ -65,6 +77,7 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
     mc.benCiz?.();
     if (Number.isFinite(p.yon)) hareketYonu(p.yon);
     mc.benYon?.(sonYon());
+    if (gps.hiz > 0.8 && gps.hiz < ARAC_MS) yuruyuseYaklas();
     if (kimildadi) izleKamera();
     if (!sonListe) sonListe = S.ben;
     else if (Core.mesafe(sonListe, S.ben) >= LISTE_YENILE_M) {
@@ -97,10 +110,11 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
     async start() {
       doc?.addEventListener?.("visibilitychange", () => void don());
       mc.map.on?.("trackingchange", (e) => {
-        if (e?.active) takip = false;
+        if (e?.active) takipAyarla(false);
       });
-      mc.map.on?.("dragstart", () => {
-        takip = false;
+      // Tek parmakla sürükleme takibi bırakır; iki parmakla yakınlaştırma bırakmaz.
+      mc.map.on?.("dragstart", (e) => {
+        if (!(e?.originalEvent?.touches?.length > 1)) takipAyarla(false);
       });
       mc.map.on?.("locationgranted", () => {
         izinli = true;
@@ -111,7 +125,8 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
       await don();
     },
     follow(on = true, { zoom } = {}) {
-      takip = Boolean(on);
+      yakinlasti = false;
+      takipAyarla(Boolean(on));
       if (takip && S.ben) mc.beniOrtala?.({ zoom });
     },
     isFollowing: () => takip,

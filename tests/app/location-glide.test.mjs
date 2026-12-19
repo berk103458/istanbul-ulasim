@@ -38,12 +38,13 @@ function adimOrtami(bakis = 90) {
   let ver;
   let cizim = 0;
   const harita = {};
+  const zoomlar = [];
   const l = createLiveLocation({
-    S, mc: { benCiz: () => cizim++, benYon() {}, beniOrtala() {}, map: { on: (k, f) => (harita[k] = f) } },
+    S, mc: { benCiz: () => cizim++, benYon() {}, beniOrtala: (a) => a?.zoom && zoomlar.push(a.zoom), map: { getZoom: () => 16, on: (k, f) => (harita[k] = f) } },
     doc: { hidden: false, addEventListener() {} }, pusula: () => {}, bakis: () => bakis, now: () => t, izinVar: async () => true,
     izle: (f) => ((ver = f), () => {}), adimlar: (f) => ((adim = f), () => (adim = null)),
   });
-  return { l, S, adim: () => adim?.(), gps: (p) => ver(p), ileri: (ms) => (t += ms), cizim: () => cizim };
+  return { l, S, zoomlar, adim: () => adim?.(), gps: (p) => ver(p), ileri: (ms) => (t += ms), cizim: () => cizim };
 }
 
 test("adımlar: GPS susarken nokta pusula yönünde ilerler, GPS gelince düzelir; araçta ve uzun sessizlikte ilerlemez", async () => {
@@ -67,6 +68,20 @@ test("adımlar: GPS susarken nokta pusula yönünde ilerler, GPS gelince düzeli
   o.ileri(21_000);
   o.adim();
   assert.equal(o.S.ben.lon, yer, "GPS uzun süre susunca durur");
+});
+
+test("takipte yürümeye başlayınca bir kez yakınlaşır; araçta ve takip kapalıyken yakınlaşmaz", async () => {
+  const o = adimOrtami(0);
+  await o.l.start();
+  o.gps({ ...sifir0, acc: 8, hiz: 1.2 });
+  assert.deepEqual(o.zoomlar, []);
+  o.l.follow(true);
+  o.gps({ ...sifir0, acc: 8, hiz: 12 });
+  assert.deepEqual(o.zoomlar, []);
+  o.gps({ ...sifir0, acc: 8, hiz: 0 });
+  o.adim();
+  o.adim();
+  assert.deepEqual(o.zoomlar, [19]);
 });
 
 test("adımlar: telefon yan tutulursa yürüyüş yönü GPS'ten öğrenilir", async () => {

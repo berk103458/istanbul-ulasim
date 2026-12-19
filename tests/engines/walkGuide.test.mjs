@@ -179,7 +179,9 @@ test("canlı konum: kaba ölçüm iyisini ezmez, liste 60 m'de yenilenir, sürü
   o.l.konum({ lat: 41.001, lon: 29, acc: 10 });
   assert.equal(o.tasinan.length, 1);
   assert.equal(o.pan.length, 2);
-  o.harita.dragstart();
+  o.harita.dragstart({ originalEvent: { touches: [1, 2] } });
+  assert.equal(o.l.isFollowing(), true, "iki parmakla yakınlaştırma takibi bırakmaz");
+  o.harita.dragstart({ originalEvent: { touches: [1] } });
   o.ileri(1000);
   o.l.konum({ lat: 41.0011, lon: 29, acc: 10 });
   assert.equal(o.pan.length, 2);

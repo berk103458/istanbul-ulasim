@@ -49,7 +49,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     homeSearch?.syncAreaSearchButton?.();
     try {
       await mc.benimKonum(false);
-      liveLocation?.follow(true, { zoom: 16 });
+      liveLocation?.follow(true, { zoom: 17 });
     } catch (err) {
       store.set({ konumHata: hataMesaji(err) });
     }
