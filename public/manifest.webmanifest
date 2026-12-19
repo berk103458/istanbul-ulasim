@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "İstanbul Ulaşım",
-  "short_name": "İst. Ulaşım",
+  "name": "BeMu İstanbul Ulaşım",
+  "short_name": "BeMu Ulaşım",
   "description": "Canlı İETT otobüs/metrobüs, Metro İstanbul, Marmaray, Şehir Hatları vapur, İSPARK ve akıllı rota planlayıcı",
   "start_url": "./",
   "scope": "./",

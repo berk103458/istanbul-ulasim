@@ -4,7 +4,7 @@
   "appBuild": 6,
   "private": true,
   "type": "module",
-  "description": "İstanbul Ulaşım — Canlı Otobüs, Metrobüs, Metro, Marmaray, Vapur, İSPARK ve Akıllı Rota Planlayıcı",
+  "description": "BeMu İstanbul Ulaşım — Canlı Otobüs, Metrobüs, Metro, Marmaray, Vapur, İSPARK ve Akıllı Rota Planlayıcı",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

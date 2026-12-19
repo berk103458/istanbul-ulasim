@@ -93,7 +93,7 @@ function offlineHtmlResponse() {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f62fe">
-  <title>İstanbul Ulaşım — Çevrimdışı</title>
+  <title>BeMu İstanbul Ulaşım — Çevrimdışı</title>
   <style>
     body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0c1017;color:#f3f6fc}
     main{max-width:360px;width:100%;padding:24px;border-radius:18px;background:#151b24;border:1px solid rgba(255,255,255,.1);text-align:center}

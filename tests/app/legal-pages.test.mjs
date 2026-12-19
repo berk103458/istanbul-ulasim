@@ -143,9 +143,9 @@ test("yayın koruması: tarayıcı, sitemap eşitleyici ve --strict komutu", () 
 });
 
 test("resmî olmama beyanı: Kullanım Şartları, hukuk alt bilgisi, Hakkında, ana sayfa dizini (TR + EN)", () => {
-  assert.match(read("/kullanim-sartlari/"), /Resmî site ya da uygulama değildir\.<\/strong> İstanbul Ulaşım bağımsız bir projedir\. İBB, İETT, Metro İstanbul, Şehir Hatları, İSPARK, Marmaray\/TCDD/);
+  assert.match(read("/kullanim-sartlari/"), /Resmî site ya da uygulama değildir\.<\/strong> BeMu İstanbul Ulaşım bağımsız bir projedir\. İBB, İETT, Metro İstanbul, Şehir Hatları, İSPARK, Marmaray\/TCDD/);
   assert.match(read("/kullanim-sartlari/"), /resmî kaynağı esas alınmalıdır/);
-  assert.match(read("/en/terms/"), /Not an official site or app\.<\/strong> İstanbul Ulaşım is an independent project/);
+  assert.match(read("/en/terms/"), /Not an official site or app\.<\/strong> BeMu İstanbul Ulaşım is an independent project/);
   assert.match(read("/en/terms/"), /official source of the operator always prevails/);
   for (const p of PATHS) {
     const lang = p.startsWith("/en/") ? "en" : "tr";

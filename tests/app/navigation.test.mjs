@@ -34,7 +34,7 @@ test("site directory links are crawlable static anchors next to #icerik", () => 
 
 test("exactly one h1 in the static shell: the site heading", () => {
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
-  assert.match(html, /<h1 id="sayfaBaslik" class="sr-only">İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri<\/h1>/);
+  assert.match(html, /<h1 id="sayfaBaslik" class="sr-only">BeMu İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri<\/h1>/);
   assert.match(html, /<p id="homePlace">/);
 });
 

@@ -6,13 +6,25 @@ import sharp from "sharp";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
 const iconsDir = path.join(root, "public", "icons");
-const assetsMaster = path.join(root, "assets-src", "icon-master.png");
-const masterPath = fs.existsSync(assetsMaster) ? assetsMaster : path.join(iconsDir, "icon-master.png");
+const markSvg = fs.readFileSync(path.join(root, "assets-src", "icon-mark.svg"), "utf8");
+const markInner = markSvg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
 
-if (!fs.existsSync(masterPath)) {
-  console.error("Missing icon-master.png at", masterPath);
-  process.exit(1);
+/** Simge tek kaynaktan çizilir: assets-src/icon-mark.svg (B hattı + Boğaz dalgası). `olcek`: işaretin tuvale oranı. */
+function iconSvg(olcek, zemin) {
+  const kay = (1024 * (1 - olcek)) / 2;
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+      <defs><linearGradient id="zemin" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#0a2a86"/><stop offset="0.55" stop-color="#1246cf"/><stop offset="1" stop-color="#1766ff"/>
+      </linearGradient></defs>
+      ${zemin ? '<rect width="1024" height="1024" fill="url(#zemin)"/>' : ""}
+      <g transform="translate(${kay} ${kay}) scale(${olcek})">${markInner}</g>
+    </svg>`
+  );
 }
+
+const masterPath = path.join(root, "assets-src", "icon-master.png");
+await sharp(iconSvg(0.92, true)).flatten({ background: "#1246cf" }).removeAlpha().png({ compressionLevel: 9 }).toFile(masterPath);
 
 fs.mkdirSync(iconsDir, { recursive: true });
 
@@ -59,53 +71,23 @@ const IPHONE_SPLASH_SPECS = [
 for (const [name, size] of STANDARD_TARGETS) {
   await sharp(masterPath)
     .resize(size, size, { fit: "cover" })
-    .flatten({ background: "#082878" })
+    .flatten({ background: "#1246cf" })
     .png({ compressionLevel: 9 })
     .toFile(path.join(iconsDir, name));
   console.log("Generated", name, `${size}x${size}`);
 }
 
-// Maskable 512x512 icon with >= 20% total safe-area padding (inner icon ~78% = 400px, 56px margin per side)
+// Maskelenebilir 512x512: zemin kenara kadar dolu, işaret güvenli dairenin içinde
 async function generateMaskableIcon() {
   const size = 512;
-  const innerSize = 400; // ~78.1% -> 21.9% total padding (>= 20% safe zone)
-  const offset = Math.round((size - innerSize) / 2);
-  const cornerRadius = Math.round(innerSize * 0.22);
-
-  const maskSvg = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${innerSize}" height="${innerSize}">
-      <rect x="0" y="0" width="${innerSize}" height="${innerSize}" rx="${cornerRadius}" ry="${cornerRadius}" fill="#ffffff"/>
-    </svg>`
-  );
-
-  const innerIcon = await sharp(masterPath)
-    .resize(innerSize, innerSize, { fit: "cover" })
-    .ensureAlpha()
-    .composite([{ input: maskSvg, blend: "dest-in" }])
-    .png()
-    .toBuffer();
-
-  const bgSvg = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
-      <defs>
-        <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#041c64"/>
-          <stop offset="52%" stop-color="#082e8f"/>
-          <stop offset="100%" stop-color="#0c48df"/>
-        </linearGradient>
-      </defs>
-      <rect width="${size}" height="${size}" fill="url(#g)"/>
-    </svg>`
-  );
-
-  await sharp(bgSvg)
-    .composite([{ input: innerIcon, left: offset, top: offset }])
-    .flatten({ background: "#082878" })
+  await sharp(iconSvg(0.7, true))
+    .resize(size, size)
+    .flatten({ background: "#1246cf" })
     .removeAlpha()
     .png({ compressionLevel: 9 })
     .toFile(path.join(iconsDir, "icon-maskable-512.png"));
 
-  console.log("Generated icon-maskable-512.png 512x512 (22% safe-area padding)");
+  console.log("Generated icon-maskable-512.png 512x512");
 }
 
 // Theme A iPhone splash screens (light + dark)
@@ -176,5 +158,24 @@ async function generateSplashImages() {
   }
 }
 
+// Android (klasik + uyarlanabilir ön plan) ve iOS simgeleri
+async function generateNativeIcons() {
+  const res = path.join(root, "android", "app", "src", "main", "res");
+  const onPlan = iconSvg(0.62, false); // 108dp tuvalde 66dp güvenli dairenin içinde kalır
+  for (const [klasor, kat] of [["mdpi", 1], ["hdpi", 1.5], ["xhdpi", 2], ["xxhdpi", 3], ["xxxhdpi", 4]]) {
+    const dir = path.join(res, `mipmap-${klasor}`);
+    const s = 48 * kat;
+    for (const [ad, r] of [["ic_launcher.png", 0.225], ["ic_launcher_round.png", 0.5]]) {
+      const maske = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><rect width="${s}" height="${s}" rx="${s * r}" fill="#fff"/></svg>`);
+      await sharp(iconSvg(r === 0.5 ? 0.74 : 0.92, true)).resize(s, s).composite([{ input: maske, blend: "dest-in" }]).png({ compressionLevel: 9 }).toFile(path.join(dir, ad));
+    }
+    await sharp(onPlan).resize(108 * kat, 108 * kat).png({ compressionLevel: 9 }).toFile(path.join(dir, "ic_launcher_foreground.png"));
+  }
+  await sharp(masterPath).removeAlpha().png({ compressionLevel: 9 })
+    .toFile(path.join(root, "ios", "App", "App", "Assets.xcassets", "AppIcon.appiconset", "AppIcon-512@2x.png"));
+  console.log("Generated Android + iOS icons");
+}
+
+await generateNativeIcons();
 await generateMaskableIcon();
 await generateSplashImages();

@@ -26,7 +26,7 @@ Mobil web (istanbululasim.org), PWA ve Capacitor ile Android/iOS. Masaüstünde 
 - Canlı İETT verisi şu an İBB yetkisi bekliyor; uydurma tarife/veri gösterilmez.
 
 ## Brand Commitments
-- Ad: İstanbul Ulaşım. Alan adı istanbululasim.org.
+- Ad: BeMu İstanbul Ulaşım. Alan adı istanbululasim.org.
 - Kullanıcının istekleri: "AI yapmış" görünüm kesinlikle istenmiyor (mor gradyan, her yerde Inter, blur'lu cam haplar, emoji ikon, her şeye 16-24 px köşe + gölge yok). Profesyonel görünüm.
 - Hava durumuna göre değişen tema sistemi isteniyor; görünen metinler Türkçe.
 

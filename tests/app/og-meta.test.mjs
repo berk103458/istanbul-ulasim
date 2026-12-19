@@ -8,7 +8,7 @@ const meta = (attr, key) => html.match(new RegExp(`<meta ${attr}="${key}" conten
 
 test("Open Graph ve Twitter etiketleri tam ve mutlak adresli", () => {
   assert.equal(meta("property", "og:url"), "https://istanbululasim.org/");
-  assert.match(meta("property", "og:title") || "", /İstanbul Ulaşım/);
+  assert.match(meta("property", "og:title") || "", /BeMu İstanbul Ulaşım/);
   assert.ok((meta("property", "og:description") || "").length > 40);
   assert.equal(meta("property", "og:image"), "https://istanbululasim.org/og-image.png");
   assert.equal(meta("property", "og:image:width"), "1200");
