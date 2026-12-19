@@ -5,19 +5,48 @@
 import { Bridge } from "../core/bridge.js";
 import { Core } from "../core/geo.js";
 import { createPositionFilter } from "../core/positionFilter.js";
-import { hareketYonu, sonYon, yonDinle } from "../core/heading.js";
+import { hareketYonu, pusulaSon, sonYon, yonDinle } from "../core/heading.js";
+import { adimDinle } from "../core/steps.js";
 
 const LISTE_YENILE_M = 60;
 const KOTU_DOGRULUK_M = 150;
 const IYI_OLCUM_OMRU_MS = 12_000;
+const ADIM_M = 0.7;
+// Bu hızın üstünde araçtasın: sarsıntı adım sayılmaz.
+const ARAC_MS = 3.5;
+// GPS bu süre susarsa adımla ilerletme durur (kapalı yerde nokta uzaklaşıp gitmesin).
+const ADIM_OMRU_MS = 20_000;
+const KAMERA_MS = 900;
 
-export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation, izinVar = Bridge.locationGranted, doc = globalThis.document, pusula = yonDinle, now = Date.now }) {
+export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation, izinVar = Bridge.locationGranted, doc = globalThis.document, pusula = yonDinle, adimlar = adimDinle, bakis = pusulaSon, now = Date.now }) {
   let dur = null;
   let izinli = false;
   let takip = false;
   let sonListe = null;
   let sonIyi = 0;
   const suzgec = createPositionFilter();
+  let adimBirak = null;
+  let gps = { at: -Infinity, hiz: 0 };
+  let kameraMs = -Infinity;
+  // Telefon cepte ya da yan tutuluyorsa pusula yürüdüğün yön değildir: fark GPS yönünden öğrenilir.
+  let sapma = 0;
+
+  function izleKamera() {
+    if (!takip || now() - kameraMs < KAMERA_MS) return;
+    kameraMs = now();
+    mc.beniOrtala?.({ kayarak: true });
+  }
+
+  /** İki GPS ölçümü arasında her adım noktayı yürüdüğün yöne ilerletir. */
+  function adim() {
+    const yon = bakis();
+    if (yon == null || !S.ben || gps.hiz > ARAC_MS || now() - gps.at > ADIM_OMRU_MS) return;
+    const yer = suzgec.step((yon + sapma + 360) % 360, ADIM_M, now());
+    if (!yer) return;
+    S.ben = { ...S.ben, ...yer };
+    mc.benCiz?.();
+    izleKamera();
+  }
 
   function konum(p) {
     if (!p || !Core.gecerliKonum(p)) return;
@@ -25,13 +54,18 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
     // Kaba (baz istasyonu) ölçüm, az önceki iyi GPS ölçümünü ezmesin.
     if (acc > KOTU_DOGRULUK_M && now() - sonIyi < IYI_OLCUM_OMRU_MS) return;
     if (acc <= KOTU_DOGRULUK_M) sonIyi = now();
+    gps = { at: now(), hiz: Number.isFinite(p.hiz) ? p.hiz : 0 };
+    const yon = bakis();
+    if (yon != null && Number.isFinite(p.yon) && p.hiz > 0.9 && p.hiz < ARAC_MS && acc <= 20) {
+      sapma += ((((p.yon - yon - sapma) % 360) + 540) % 360 - 180) * 0.25;
+    }
     const yer = suzgec.next({ ...p, acc }, now());
     const kimildadi = !S.ben || Core.mesafe(S.ben, yer) > 0.3;
     S.ben = { ...yer, acc, ...(Number.isFinite(p.yon) && { yon: p.yon }) };
     mc.benCiz?.();
     if (Number.isFinite(p.yon)) hareketYonu(p.yon);
     mc.benYon?.(sonYon());
-    if (takip && kimildadi) mc.beniOrtala?.({ kayarak: true });
+    if (kimildadi) izleKamera();
     if (!sonListe) sonListe = S.ben;
     else if (Core.mesafe(sonListe, S.ben) >= LISTE_YENILE_M) {
       sonListe = S.ben;
@@ -49,9 +83,12 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
 
   function ayarla() {
     const iste = izinli && !doc?.hidden;
-    if (iste && !dur) dur = izle(konum);
-    else if (!iste && dur) {
+    if (iste && !dur) {
+      dur = izle(konum);
+      adimBirak = adimlar(adim);
+    } else if (!iste && dur) {
       dur();
+      adimBirak?.();
       dur = null;
     }
   }

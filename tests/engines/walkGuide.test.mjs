@@ -127,7 +127,7 @@ function konumOrtami() {
   const mc = { benCiz() {}, benYon() {}, beniOrtala: () => pan.push(S.ben.lat), map: { on: (k, f) => (harita[k] = f) } };
   const izin = { var: false };
   const l = createLiveLocation({
-    S, mc, doc, pusula: () => {}, now: () => saat, izinVar: async () => izin.var,
+    S, mc, doc, pusula: () => {}, now: () => saat, izinVar: async () => izin.var, adimlar: () => () => {}, bakis: () => null,
     izle: (f) => ((izlenen = f), () => durdu++), onMoved: (p) => tasinan.push(p),
   });
   return { l, S, izin, doc, olaylar, harita, pan, tasinan, izlenen: () => izlenen, durdu: () => durdu, ileri: (ms) => (saat += ms) };

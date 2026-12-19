@@ -5,6 +5,7 @@
 import { Core } from "./geo.js";
 
 const EN_AZ_HIZ_MS = 3; // iki ölçüm arasında en az bu kadar hareket beklenir (belirsizlik artışı)
+const ADIMLI_HIZ_MS = 1; // adımlar konumu zaten ilerletiyorsa belirsizlik daha az büyür
 const DURUYOR_MS = 0.4;
 const EN_COK_HIZ_MS = 45;
 const SICRAMA_ONAY = 3;
@@ -13,8 +14,18 @@ const UNUT_MS = 30_000;
 export function createPositionFilter() {
   let son = null; // { lat, lon, varyans, at }
   let sicrama = 0;
+  let adimMs = -Infinity;
 
   return {
+    /** Adım: konumu `derece` yönünde `metre` ilerletir; sonraki GPS ölçümü düzeltir. İlk ölçümden önce null. */
+    step(derece, metre, at) {
+      if (!son || at - son.at > UNUT_MS) return null;
+      const r = (derece * Math.PI) / 180;
+      son.lat += (metre * Math.cos(r)) / 111_195;
+      son.lon += (metre * Math.sin(r)) / (111_195 * Math.cos((son.lat * Math.PI) / 180));
+      adimMs = at;
+      return { lat: son.lat, lon: son.lon };
+    },
     /** @returns {{lat:number, lon:number}} süzülmüş konum */
     next({ lat, lon, acc, hiz }, at) {
       const dogruluk = Math.max(3, Number.isFinite(acc) ? acc : 50);
@@ -33,7 +44,7 @@ export function createPositionFilter() {
       sicrama = 0;
       son.at = at;
       if (Number.isFinite(hiz) && hiz < DURUYOR_MS && m < Math.max(10, dogruluk)) return { lat: son.lat, lon: son.lon };
-      son.varyans += dt * Math.max(EN_AZ_HIZ_MS, Number.isFinite(hiz) ? hiz : 0) ** 2;
+      son.varyans += dt * Math.max(at - adimMs < 2000 ? ADIMLI_HIZ_MS : EN_AZ_HIZ_MS, Number.isFinite(hiz) ? hiz : 0) ** 2;
       const k = son.varyans / (son.varyans + dogruluk ** 2);
       son.lat += k * (lat - son.lat);
       son.lon += k * (lon - son.lon);

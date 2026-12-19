@@ -4,9 +4,80 @@ import { createPositionFilter } from "../../src/core/positionFilter.js";
 import { createGlide } from "../../src/map/glide.js";
 import { yolParcasi } from "../../src/engines/walkGuide.js";
 import { Core } from "../../src/core/geo.js";
+import { createStepDetector } from "../../src/core/steps.js";
+import { createLiveLocation } from "../../src/app/liveLocation.js";
 
+const sifir0 = { lat: 41, lon: 29 };
+
+/** 60 Hz ivme kaydı; `ivme(t)` yerçekimine eklenen m/s². */
+function adimSay(ivme, saniye) {
+  let n = 0;
+  const olcum = createStepDetector(() => n++);
+  for (let t = 0; t < saniye * 1000; t += 1000 / 60) olcum(9.81 + ivme(t / 1000), t);
+  return n;
+}
+
+test("adım sayıcı: yürüyüş ritmini sayar; duran telefon, tek sarsıntı ve araç titreşimi adım değildir", () => {
+  const yuru = adimSay((t) => 2.2 * Math.sin(2 * Math.PI * 1.8 * t) + 0.5 * Math.sin(2 * Math.PI * 3.6 * t), 20);
+  assert.ok(yuru >= 31 && yuru <= 36, `20 sn, 1,8 adım/sn: ${yuru}`);
+  assert.equal(adimSay((t) => 0.15 * Math.sin(40 * t), 20), 0);
+  assert.equal(adimSay((t) => (t > 5 && t < 5.2 ? 8 : 0), 10), 0);
+  assert.equal(adimSay((t) => 1.5 * Math.sin(2 * Math.PI * 14 * t), 10), 0);
+});
+
+function adimOrtami(bakis = 90) {
+  const S = { ben: null };
+  let t = 0;
+  let adim;
+  let ver;
+  let cizim = 0;
+  const harita = {};
+  const l = createLiveLocation({
+    S, mc: { benCiz: () => cizim++, benYon() {}, beniOrtala() {}, map: { on: (k, f) => (harita[k] = f) } },
+    doc: { hidden: false, addEventListener() {} }, pusula: () => {}, bakis: () => bakis, now: () => t, izinVar: async () => true,
+    izle: (f) => ((ver = f), () => {}), adimlar: (f) => ((adim = f), () => (adim = null)),
+  });
+  return { l, S, adim: () => adim?.(), gps: (p) => ver(p), ileri: (ms) => (t += ms), cizim: () => cizim };
+}
+
+test("adımlar: GPS susarken nokta pusula yönünde ilerler, GPS gelince düzelir; araçta ve uzun sessizlikte ilerlemez", async () => {
+  const o = adimOrtami(90);
+  await o.l.start();
+  o.adim();
+  assert.equal(o.S.ben, null);
+  o.gps({ ...sifir0, acc: 8, hiz: 0 });
+  for (let i = 0; i < 10; i++) {
+    o.ileri(550);
+    o.adim();
+  }
+  assert.ok(Math.abs(Core.mesafe(sifir0, o.S.ben) - 7) < 0.2);
+  assert.ok(o.S.ben.lon > 29 && Math.abs(o.S.ben.lat - 41) < 1e-6, "doğuya");
+  o.gps({ lat: 41, lon: 29 + 7 / 83_900, acc: 8, hiz: 12 });
+  const once = o.S.ben.lon;
+  o.adim();
+  assert.equal(o.S.ben.lon, once, "araçta adım yok");
+  o.gps({ lat: 41, lon: 29 + 7 / 83_900, acc: 8, hiz: 0 });
+  const yer = o.S.ben.lon;
+  o.ileri(21_000);
+  o.adim();
+  assert.equal(o.S.ben.lon, yer, "GPS uzun süre susunca durur");
+});
+
+test("adımlar: telefon yan tutulursa yürüyüş yönü GPS'ten öğrenilir", async () => {
+  const o = adimOrtami(90); // telefon doğuya bakıyor, kişi kuzeye yürüyor
+  await o.l.start();
+  for (let s = 0; s < 20; s++) {
+    o.gps({ lat: 41 + (s * 1.3) / 111_195, lon: 29, acc: 6, hiz: 1.3, yon: 0 });
+    o.ileri(1000);
+  }
+  const once = { ...o.S.ben };
+  for (let i = 0; i < 4; i++) o.adim();
+  assert.ok(o.S.ben.lat - once.lat > 2.6 / 111_195, "kuzeye ilerler");
+  assert.ok(Math.abs(o.S.ben.lon - once.lon) < 0.6 / 83_900, "doğuya kaymaz");
+});
+
+const sifir = sifir0;
 const M = 1 / 111_195;
-const sifir = { lat: 41, lon: 29 };
 
 test("süzgeç: dururken oynamaz, yürürken geride kalmaz, tek sıçramayı yok sayar", () => {
   const f = createPositionFilter();
@@ -43,6 +114,7 @@ test("kayma: nokta ara karelerden geçer, yeni hedef göründüğü yerden süre
   assert.equal(g.to([0, 0]), 0);
   t = 1000;
   assert.equal(g.to([10, 0]), 1000);
+  // 600 ms alt sınır: adım ve GPS art arda gelse de hız zıplamaz.
   oynat(500);
   assert.equal(g.yer()[0], 5);
   oynat(400);

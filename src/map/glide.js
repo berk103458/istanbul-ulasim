@@ -2,8 +2,9 @@
  * Noktayı iki ölçüm arasında kaydırır (ışınlanma yok): yeni hedef, noktanın o an göründüğü yerden başlar ve
  * ölçümlerin geliş aralığı kadar sürer; böylece sürekli yürüyüşte nokta hiç durmadan ilerler.
  */
-const EN_AZ_MS = 300;
-const EN_COK_MS = 1500;
+// Adım ve GPS art arda gelince hız zıplamasın diye alt sınır geniştir.
+const EN_AZ_MS = 600;
+const EN_COK_MS = 1200;
 
 export function createGlide(draw, { raf = globalThis.requestAnimationFrame?.bind(globalThis), now = () => performance.now() } = {}) {
   let yer = null;

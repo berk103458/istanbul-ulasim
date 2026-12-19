@@ -20,7 +20,7 @@ uygulamalarının sürüm ve derleme numaraları (`appBuild`, `android/`, `ios/`
 - **Rota adımları:** biniş ve iniş ayrı satırda. Kesinti sekmesinde sayı yerine nokta.
 - **Canlı konum:** mavi nokta uygulama açıkken sürekli güncellenir (eskiden yalnız düğmeye basınca), baktığın yönü
   gösterir; konum düğmesine basınca harita seni takip eder.
-- **Akıcı konum:** nokta iki ölçüm arasında kayar (ölçüm saniyede bir istenir, eskiden 7-30 sn), GPS oynaması süzülür;
+- **Akıcı konum:** nokta iki ölçüm arasında adımların (ivme ölçer) ve pusulayla ilerler, kayarak hareket eder (ölçüm saniyede bir istenir, eskiden 7-30 sn), GPS oynaması süzülür;
   yolculuk takibi birleşik konum varken ham GPS ve baz istasyonunu karıştırmaz. Haritada ham iz yerine yürünen sokak boyanır.
 - **Durağa yürüyüş tarifi:** sokak çizgisi (Transitous / OpenStreetMap), dönen yön oku, sıradaki dönüş, yürünen ve
   kalan mesafe; yoldan sapınca yeni tarif. Android'de "Başla" canlı yolculuğu doğrudan başlatır.

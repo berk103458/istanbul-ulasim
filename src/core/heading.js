@@ -37,6 +37,7 @@ function ayarla() {
   const iste = dinleyenler.size > 0 && !document.hidden;
   if (iste === acik) return;
   acik = iste;
+  if (!iste) son = null;
   const tur = "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
   window[iste ? "addEventListener" : "removeEventListener"](tur, olay);
 }
@@ -51,9 +52,15 @@ export function hareketYonu(derece) {
   hareketMs = Date.now();
 }
 
+/**
+ * Yalnız pusula (yürüyüş yönü yerine geçmez). Telefon kıpırdamayınca tarayıcı olay göndermez: sensör açık
+ * olduğu sürece son yön geçerlidir.
+ */
+export const pusulaSon = () => (acik ? son : null);
+
 /** Pusula yönü, yoksa yakın zamandaki yürüyüş yönü; ikisi de yoksa null. */
 export const sonYon = () =>
-  son != null && Date.now() - sonMs < 3000 ? son : hareket != null && Date.now() - hareketMs < 10_000 ? hareket : null;
+  pusulaSon() ?? (hareket != null && Date.now() - hareketMs < 10_000 ? hareket : null);
 
 export function yonDinle(f) {
   dinleyenler.add(f);
