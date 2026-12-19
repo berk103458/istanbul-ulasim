@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# İstanbul Ulaşım — Türkiye'deki VDS'e proxy kurulumu (Ubuntu 22.04 / 24.04).
+# BeMu İstanbul Ulaşım — Türkiye'deki VDS'e proxy kurulumu (Ubuntu 22.04 / 24.04).
 #
 # Neden: İBB servisleri (api.ibb.gov.tr) yurt dışı Cloudflare merkezlerinden gelen bağlantıları
 # kabul etmiyor. Bu sunucu İBB'ye Türkiye'den bağlanır; web sitesi canlı veriyi buradan alır.
@@ -70,7 +70,7 @@ chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 say "systemd servisi"
 cat > "/etc/systemd/system/$SERVICE.service" <<EOF
 [Unit]
-Description=İstanbul Ulaşım proxy (İBB / İETT / Metro)
+Description=BeMu İstanbul Ulaşım proxy (İBB / İETT / Metro)
 After=network-online.target
 Wants=network-online.target
 
@@ -116,7 +116,7 @@ $SITE_ADLARI {
 		reverse_proxy 127.0.0.1:$PORT
 	}
 	handle {
-		respond "İstanbul Ulaşım proxy" 200
+		respond "BeMu İstanbul Ulaşım proxy" 200
 	}
 }
 EOF

@@ -1,4 +1,4 @@
-# İstanbul Ulaşım Gizlilik Politikası ve KVKK Aydınlatma Metni
+# BeMu İstanbul Ulaşım Gizlilik Politikası ve KVKK Aydınlatma Metni
 
 Bu dosya sitedeki hukuk sayfasının kaynağıdır; `npm run build:legal` ile HTML üretilir.
 
@@ -11,7 +11,7 @@ Yürürlük: 19 Aralık 2026
 
 ### 1. Veri sorumlusu
 Berk (“biz”), Çekmeköy/İstanbul. İletişim: info@bemustudio.com.
-Bu metin istanbululasim.org sitesini, PWA'yı ve İstanbul Ulaşım mobil uygulamasını kapsar.
+Bu metin istanbululasim.org sitesini, PWA'yı ve BeMu İstanbul Ulaşım mobil uygulamasını kapsar.
 
 Uygulamayı kullanmak için hesap gerekmez. Reklam göstermiyoruz, reklam kimliği toplamıyoruz, analitik ya da izleme aracı kullanmıyoruz. Uygulama hatalarını gidermek için kendi sunucu ucumuza sınırlı teknik hata kaydı gönderilir (§2.9).
 
@@ -90,7 +90,7 @@ Bağlantılar HTTPS ile şifrelenir; hiçbir sistem tamamen güvenli değildir. 
 Effective: 19 December 2026. If the Turkish and English texts differ, the Turkish text prevails.
 
 ### 1. Controller
-Berk, Çekmeköy/İstanbul. Contact: info@bemustudio.com. This policy covers istanbululasim.org, the PWA and the İstanbul Ulaşım mobile app. No account is required. We show no ads, collect no advertising ID and use no analytics or tracking tools. To fix software errors, limited technical error reports are sent to our own server endpoint (see "Error reports").
+Berk, Çekmeköy/İstanbul. Contact: info@bemustudio.com. This policy covers istanbululasim.org, the PWA and the BeMu İstanbul Ulaşım mobile app. No account is required. We show no ads, collect no advertising ID and use no analytics or tracking tools. To fix software errors, limited technical error reports are sent to our own server endpoint (see "Error reports").
 
 ### 2. What we process and why
 - **Location (with permission):** precise or approximate location, to show nearby stops, plan routes, rank address results and alert you during journey tracking. We keep no location history on our servers. The app works without it. You can withdraw permission in device settings.

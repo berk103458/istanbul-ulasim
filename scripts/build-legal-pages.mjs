@@ -25,20 +25,20 @@ export const PAGES = [
   {
     key: "privacy",
     src: "01-gizlilik-ve-kvkk.md",
-    tr: { path: "/gizlilik/", crumb: "Gizlilik", desc: "İstanbul Ulaşım gizlilik politikası ve KVKK aydınlatma metni: hangi verilerin neden işlendiği, üçüncü taraf servisler, saklama süreleri ve haklarınız." },
-    en: { path: "/en/privacy/", crumb: "Privacy", desc: "İstanbul Ulaşım privacy policy and data protection notice: what data is processed and why, third-party services, international transfers and your rights." },
+    tr: { path: "/gizlilik/", crumb: "Gizlilik", desc: "BeMu İstanbul Ulaşım gizlilik politikası ve KVKK aydınlatma metni: hangi verilerin neden işlendiği, üçüncü taraf servisler, saklama süreleri ve haklarınız." },
+    en: { path: "/en/privacy/", crumb: "Privacy", desc: "BeMu İstanbul Ulaşım privacy policy and data protection notice: what data is processed and why, third-party services, international transfers and your rights." },
   },
   {
     key: "terms",
     src: "02-kullanim-sartlari.md",
-    tr: { path: "/kullanim-sartlari/", crumb: "Kullanım şartları", desc: "İstanbul Ulaşım kullanım şartları: bağımsız ve resmî olmayan bir hizmet olduğumuz, verilerin doğruluğu, güvenli kullanım, sorumluluk ve uygulanacak hukuk." },
-    en: { path: "/en/terms/", crumb: "Terms of use", desc: "İstanbul Ulaşım terms of use: an independent, unofficial service, accuracy of transit data, safe use, permitted use, liability and governing law." },
+    tr: { path: "/kullanim-sartlari/", crumb: "Kullanım şartları", desc: "BeMu İstanbul Ulaşım kullanım şartları: bağımsız ve resmî olmayan bir hizmet olduğumuz, verilerin doğruluğu, güvenli kullanım, sorumluluk ve uygulanacak hukuk." },
+    en: { path: "/en/terms/", crumb: "Terms of use", desc: "BeMu İstanbul Ulaşım terms of use: an independent, unofficial service, accuracy of transit data, safe use, permitted use, liability and governing law." },
   },
   {
     key: "sources",
     src: "03-veri-kaynaklari-ve-atif.md",
-    tr: { path: "/kaynaklar/", crumb: "Veri kaynakları", desc: "İstanbul Ulaşım veri kaynakları ve atıflar: İBB Açık Veri, İETT, Metro İstanbul, Şehir Hatları, TCDD ve harita verileri ile açık kaynak lisansları." },
-    en: { path: "/en/sources/", crumb: "Data sources", desc: "İstanbul Ulaşım data sources and attributions: İBB Open Data, İETT, Metro İstanbul, Şehir Hatları, TCDD and map data, plus open-source licences." },
+    tr: { path: "/kaynaklar/", crumb: "Veri kaynakları", desc: "BeMu İstanbul Ulaşım veri kaynakları ve atıflar: İBB Açık Veri, İETT, Metro İstanbul, Şehir Hatları, TCDD ve harita verileri ile açık kaynak lisansları." },
+    en: { path: "/en/sources/", crumb: "Data sources", desc: "BeMu İstanbul Ulaşım data sources and attributions: İBB Open Data, İETT, Metro İstanbul, Şehir Hatları, TCDD and map data, plus open-source licences." },
   },
 ];
 
@@ -168,7 +168,7 @@ function pageHtml({ lang, path: pathName, title, desc, crumb, body, alternate, f
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${esc(title)} · İstanbul Ulaşım</title>
+  <title>${esc(title)} · BeMu İstanbul Ulaşım</title>
   <meta name="description" content="${esc(desc)}">${robots}
   <link rel="canonical" href="${ORIGIN}${pathName}">${alt}
   <meta name="theme-color" content="#ffffff">
@@ -178,7 +178,7 @@ function pageHtml({ lang, path: pathName, title, desc, crumb, body, alternate, f
 </head>
 <body>
   <main>
-    <nav aria-label="${lang === "tr" ? "Konum" : "Breadcrumb"}"><a href="/">İstanbul Ulaşım</a> › ${esc(crumb)}</nav>
+    <nav aria-label="${lang === "tr" ? "Konum" : "Breadcrumb"}"><a href="/">BeMu İstanbul Ulaşım</a> › ${esc(crumb)}</nav>
 ${body}
     <footer>
       <p class="beyan">${esc(OFFICIAL_DISCLAIMER[lang])}</p>
@@ -250,7 +250,7 @@ const LICENSE_TEXT = {
   tr: {
     title: "Açık kaynak lisans metinleri",
     sub: `<p lang="en">Open-source licences</p>`,
-    desc: "İstanbul Ulaşım web sitesi ve uygulamasında kullanılan açık kaynak yazılım kütüphanelerinin ve yazı tiplerinin tam lisans metinleri ve sürüm bilgileri.",
+    desc: "BeMu İstanbul Ulaşım web sitesi ve uygulamasında kullanılan açık kaynak yazılım kütüphanelerinin ve yazı tiplerinin tam lisans metinleri ve sürüm bilgileri.",
     crumb: "Lisans metinleri",
     software: "Yazılım",
     fonts: "Yazı tipleri (SIL Open Font License 1.1)",
@@ -258,8 +258,8 @@ const LICENSE_TEXT = {
   },
   en: {
     title: "Open-source licences",
-    sub: `<p>Full licence texts and version details of the open-source software libraries and fonts used in the İstanbul Ulaşım website and mobile app. Licence texts are reproduced in their original language.</p>`,
-    desc: "Full licence texts of the open-source software and fonts used in İstanbul Ulaşım.",
+    sub: `<p>Full licence texts and version details of the open-source software libraries and fonts used in the BeMu İstanbul Ulaşım website and mobile app. Licence texts are reproduced in their original language.</p>`,
+    desc: "Full licence texts of the open-source software and fonts used in BeMu İstanbul Ulaşım.",
     crumb: "Licences",
     software: "Software",
     fonts: "Fonts (SIL Open Font License 1.1)",

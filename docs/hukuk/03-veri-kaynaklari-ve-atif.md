@@ -7,7 +7,7 @@ Bu dosya sitedeki hukuk sayfasının kaynağıdır; `npm run build:legal` ile HT
 # TÜRKÇE METİN
 
 ## Veri Kaynakları ve Lisanslar
-İstanbul Ulaşım bağımsız bir projedir; aşağıdaki kurumların resmî sitesi ya da uygulaması değildir, onlarca onaylanmamıştır ve onlarla bağlantılı değildir. Saatler bilgilendirme amaçlıdır, doğruluğu garanti edilmez; resmî kaynak esas alınmalıdır. Veriler uygulama için süzülmüş, birleştirilmiş, sadeleştirilmiş ve bazı durumlarda tahmin üretmek için işlenmiştir.
+BeMu İstanbul Ulaşım bağımsız bir projedir; aşağıdaki kurumların resmî sitesi ya da uygulaması değildir, onlarca onaylanmamıştır ve onlarla bağlantılı değildir. Saatler bilgilendirme amaçlıdır, doğruluğu garanti edilmez; resmî kaynak esas alınmalıdır. Veriler uygulama için süzülmüş, birleştirilmiş, sadeleştirilmiş ve bazı durumlarda tahmin üretmek için işlenmiştir.
 
 ### Ulaşım ve şehir verileri
 **İBB Açık Veri Portalı** (İETT hat, durak ve güzergâhları, canlı otobüs konumları, sefer saatleri ve duyurular; Metro İstanbul hat, istasyon, sefer saati ve duyuru servisleri; İSPARK otopark servisi; raylı sistem ve deniz hattı geometrileri; istasyon ve aktarma bilgileri; minibüs ve taksi-dolmuş verileri; İstanbulkart dolum noktaları (BELBİM A.Ş.); İBB Wi-Fi noktaları; metro ücret listesi)
@@ -67,7 +67,7 @@ Bir atıfta eksik ya da hata görürseniz: info@bemustudio.com
 # ENGLISH VERSION
 
 ## Data Sources and Licences
-İstanbul Ulaşım is an independent project; it is not the official site or app of, endorsed by or affiliated with the bodies below. Timetables are for guidance only and not guaranteed to be accurate; the official source prevails. Data is filtered, combined, simplified and in some cases processed into estimates.
+BeMu İstanbul Ulaşım is an independent project; it is not the official site or app of, endorsed by or affiliated with the bodies below. Timetables are for guidance only and not guaranteed to be accurate; the official source prevails. Data is filtered, combined, simplified and in some cases processed into estimates.
 
 **İBB Open Data Portal** (İETT lines, stops, routes, live bus positions, timetables and notices; Metro İstanbul lines, stations, timetables and notices; İSPARK parking; rail and sea route geometry; station and transfer data; minibus and shared-taxi data; İstanbulkart top-up points (BELBİM A.Ş.); İBB Wi-Fi points; metro fare list): “Contains public sector information licensed under Attribution 4.0 International (CC BY 4.0).” https://data.ibb.gov.tr · Licence: https://data.ibb.gov.tr/license
 

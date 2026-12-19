@@ -1,4 +1,4 @@
-# İstanbul Ulaşım Kullanım Şartları
+# BeMu İstanbul Ulaşım Kullanım Şartları
 
 Bu dosya sitedeki hukuk sayfasının kaynağıdır; `npm run build:legal` ile HTML üretilir.
 
@@ -7,11 +7,11 @@ Bu dosya sitedeki hukuk sayfasının kaynağıdır; `npm run build:legal` ile HT
 # TÜRKÇE METİN
 
 ## Kullanım Şartları
-Yürürlük: 1 Aralık 2026
+Yürürlük: 19 Aralık 2026
 
-**1. Taraf.** İstanbul Ulaşım (istanbululasim.org ve mobil uygulama) Berk, Çekmeköy/İstanbul tarafından işletilir. İletişim: info@bemustudio.com. Uygulamayı kullanarak bu şartları kabul edersiniz.
+**1. Taraf.** BeMu İstanbul Ulaşım (istanbululasim.org ve mobil uygulama) Berk, Çekmeköy/İstanbul tarafından işletilir. İletişim: info@bemustudio.com. Uygulamayı kullanarak bu şartları kabul edersiniz.
 
-**2. Resmî site ya da uygulama değildir.** İstanbul Ulaşım bağımsız bir projedir. İBB, İETT, Metro İstanbul, Şehir Hatları, İSPARK, Marmaray/TCDD, BELBİM (İstanbulkart) veya başka bir kamu kurumunun resmî sitesi ya da uygulaması değildir; bu kurumlarca onaylanmamış, desteklenmemiştir ve onlarla bağlantılı değildir. Gösterilen saatler ve bilgiler yalnız bilgilendirme amaçlıdır; doğruluğu ve güncelliği garanti edilmez, her durumda ilgili kurumun resmî kaynağı esas alınmalıdır. Kurum, hat ve hizmet adları yalnız bilgiyi tanımlamak için kullanılır; kurumların logoları kullanılmaz, markalar sahiplerine aittir.
+**2. Resmî site ya da uygulama değildir.** BeMu İstanbul Ulaşım bağımsız bir projedir. İBB, İETT, Metro İstanbul, Şehir Hatları, İSPARK, Marmaray/TCDD, BELBİM (İstanbulkart) veya başka bir kamu kurumunun resmî sitesi ya da uygulaması değildir; bu kurumlarca onaylanmamış, desteklenmemiştir ve onlarla bağlantılı değildir. Gösterilen saatler ve bilgiler yalnız bilgilendirme amaçlıdır; doğruluğu ve güncelliği garanti edilmez, her durumda ilgili kurumun resmî kaynağı esas alınmalıdır. Kurum, hat ve hizmet adları yalnız bilgiyi tanımlamak için kullanılır; kurumların logoları kullanılmaz, markalar sahiplerine aittir.
 
 **3. Verilerin doğruluğu.** Sefer saatleri, araç konumları, tahmini varışlar, kesinti duyuruları, ücretler, otopark doluluğu, trafik, erişilebilirlik (asansör, yürüyen merdiven) ve hava bilgileri üçüncü taraf kaynaklardan alınır ya da hesaplanır. Gecikmiş, eksik, yanlış ya da güncel olmayabilir; “tahmini” ya da “tarifeye göre” bilgiler gerçek zamanlı değildir. Önemli yolculuklardan (uçuş, sınav, randevu, son sefer) ve erişilebilirlik ihtiyacından önce ilgili kurumun resmi kanallarından teyit edin. Ücretlerde resmi tarife esastır.
 
@@ -34,11 +34,11 @@ Yürürlük: 1 Aralık 2026
 # ENGLISH VERSION
 
 ## Terms of Use
-Effective: 1 December 2026. If the Turkish and English texts differ, the Turkish text prevails.
+Effective: 19 December 2026. If the Turkish and English texts differ, the Turkish text prevails.
 
-**1. Parties.** İstanbul Ulaşım (istanbululasim.org and the mobile app) is operated by Berk, Çekmeköy/İstanbul, info@bemustudio.com. By using it you accept these terms.
+**1. Parties.** BeMu İstanbul Ulaşım (istanbululasim.org and the mobile app) is operated by Berk, Çekmeköy/İstanbul, info@bemustudio.com. By using it you accept these terms.
 
-**2. Not an official site or app.** İstanbul Ulaşım is an independent project. It is not the official website or app of, and is not endorsed by or affiliated with, İBB, İETT, Metro İstanbul, Şehir Hatları, İSPARK, Marmaray/TCDD, BELBİM (İstanbulkart) or any other public body. Timetables and other information are for guidance only; their accuracy and timeliness are not guaranteed, and the official source of the operator always prevails. Names are used only to identify information; operators' logos are not used and marks belong to their owners.
+**2. Not an official site or app.** BeMu İstanbul Ulaşım is an independent project. It is not the official website or app of, and is not endorsed by or affiliated with, İBB, İETT, Metro İstanbul, Şehir Hatları, İSPARK, Marmaray/TCDD, BELBİM (İstanbulkart) or any other public body. Timetables and other information are for guidance only; their accuracy and timeliness are not guaranteed, and the official source of the operator always prevails. Names are used only to identify information; operators' logos are not used and marks belong to their owners.
 
 **3. Accuracy.** Timetables, vehicle positions, arrival estimates, disruption notices, fares, parking availability, traffic, accessibility (lifts, escalators) and weather come from third parties or are computed. They may be late, incomplete, wrong or outdated; estimated or timetable-based information is not real time. Check official channels before important journeys (flights, exams, appointments, last departures) and when you depend on accessibility. Official tariffs prevail for fares.
 

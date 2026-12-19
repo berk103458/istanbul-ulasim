@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <mask id="durak" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <circle cx="376" cy="428" r="44" fill="#000"/>
+    </mask>
+  </defs>
+  <g mask="url(#durak)">
+    <path d="M376 182V690M376 182H534A123 123 0 0 1 534 428H376M534 428H560A131 131 0 0 1 560 690H376" fill="none" stroke="#fff" stroke-width="104" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="376" cy="428" r="88" fill="#fff"/>
+  </g>
+  <path d="M196 846C310 762 418 774 512 820S706 898 828 806" fill="none" stroke="#12dff2" stroke-width="72" stroke-linecap="round"/>
+</svg>

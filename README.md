@@ -1,4 +1,4 @@
-# İstanbul Ulaşım
+# BeMu İstanbul Ulaşım
 
 İstanbul toplu taşıma için canlı, harita tabanlı uygulama: **Canlı Otobüs, Metrobüs, Metro, Marmaray, Vapur, İSPARK ve akıllı rota planlayıcı**. Tek sayfa uygulama (Vite), PWA ve **Capacitor Android** hedefli; veriler İBB/İETT, Metro İstanbul, Şehir Hatları, İBB trafik ve Transitous açık veri kaynaklarından **CORS-güvenli bir proxy** üzerinden çekilir, statik `public/data` yedeği ve tarayıcı önbelleğiyle çevrimdışı dayanıklılık sağlanır. Türkçe/İngilizce (i18n), karanlık tema.
 
@@ -82,7 +82,7 @@ Ek kalite komutları:
 
 | Komut | Karşılık gelen script | Açıklama |
 | --- | --- | --- |
-| `npm run icons` | `icons` | `sharp` ile `assets-src/icon-master.png`'den PWA/Android ikonlarını `public/icons/`'a üretir. |
+| `npm run icons` | `icons` | `sharp` ile `assets-src/icon-mark.svg` dosyasından PWA, Android ve iOS simgelerini üretir. |
 | `node scripts/build-static-data.mjs` | — (npm script yok) | İETT/Vapur/İSPARK verisini çekip `public/data/*.json` statik fallback dosyalarını yeniden üretir (canlı ağ gerekir). |
 
 ---
@@ -92,7 +92,7 @@ Ek kalite komutları:
 Proje **Capacitor 8** (`@capacitor/core`, `@capacitor/android`, `@capacitor/cli`, `@capacitor/app`, `@capacitor/geolocation`, `@capacitor/status-bar`). Yapılandırma `capacitor.config.json` dosyasındadır.
 
 - `appId`: `com.berk.istanbululasim`
-- `appName`: `İstanbul Ulaşım`
+- `appName`: `BeMu İstanbul Ulaşım`
 - `webDir`: `dist`
 - `server.androidScheme`: `https`
 - `SystemBars.initialViewportFitValueHint`: `cover` (HTML'deki `viewport-fit=cover` ile uyumlu)
@@ -202,7 +202,7 @@ cd android
 ├── wrangler.jsonc               # Cloudflare Pages yapılandırması
 │
 ├── android/                      # Capacitor native Android projesi
-├── assets-src/                   # ikon kaynağı (icon-master.png)
+├── assets-src/                   # simge kaynağı (icon-mark.svg) ve ondan üretilen icon-master.png
 ├── tests/                        # verify-all.mjs + benchmark-and-verify.mjs
 └── ...                            # package-lock.json, .gitignore
 ```

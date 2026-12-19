@@ -59,7 +59,7 @@ export const DESIGN_STRINGS = Object.freeze({
     "report.lineTopic": "{hat} hattı",
     "report.stopTopic": "{durak} durağı ({kod})",
     "report.aria": "Hata bildir: e-posta uygulamanızda taslak açılır",
-    "report.subject": "İstanbul Ulaşım hata bildirimi: {konu}",
+    "report.subject": "BeMu İstanbul Ulaşım hata bildirimi: {konu}",
     "report.body": "Konu: {konu}\nSürüm: {surum}\n\nNe yanlış görünüyor?\n\n(Bu e-posta yalnız sizin gönderirseniz gider; uygulama veri göndermez.)",
   }),
   en: Object.freeze({
@@ -117,7 +117,7 @@ export const DESIGN_STRINGS = Object.freeze({
     "report.lineTopic": "line {hat}",
     "report.stopTopic": "{durak} stop ({kod})",
     "report.aria": "Report a problem: opens a draft in your email app",
-    "report.subject": "İstanbul Ulaşım problem report: {konu}",
+    "report.subject": "BeMu İstanbul Ulaşım problem report: {konu}",
     "report.body": "Subject: {konu}\nVersion: {surum}\n\nWhat looks wrong?\n\n(This email is only sent if you send it; the app sends no data.)",
   }),
 });

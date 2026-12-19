@@ -1,4 +1,4 @@
-# İstanbul Ulaşım
+# BeMu İstanbul Ulaşım
 User-agent: *
 Allow: /
 Disallow: /api/

@@ -12,10 +12,10 @@ const LS_KEY = "ulasim.lang";
 const BASE_STRINGS = {
   tr: {
     // App & Shell
-    "app.title": "İstanbul Ulaşım",
-    "app.h1": "İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri",
+    "app.title": "BeMu İstanbul Ulaşım",
+    "app.h1": "BeMu İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri",
     "settings.about": "Hakkında ve veri kaynakları",
-    "app.docTitle": "İstanbul Ulaşım: Canlı Otobüs, Metro, Vapur ve Rota",
+    "app.docTitle": "BeMu İstanbul Ulaşım: Canlı Otobüs, Metro, Vapur ve Rota",
     "appearance.search": "Semt, mahalle veya durak ara",
     "appearance.searchPlaceholder": "Semt, mahalle veya durak ara",
     "appearance.nextDeparture": "Sıradaki kalkış",
@@ -558,9 +558,9 @@ const BASE_STRINGS = {
     "route.showStopOnMap": "{ad} durağını haritada göster",
     "route.walkMinAria": "{min} dk yürüme",
     "route.cardOpenAria": "Rota ayrıntıları: {chain}, {dur}",
-    "route.shareTitle": "İstanbul Ulaşım Rotası",
+    "route.shareTitle": "BeMu İstanbul Ulaşım Rotası",
     "route.shareWalk": "Yürü ({m})",
-    "route.shareText": "İstanbul Ulaşım Rota ({min} dk, {arr} varış): {summary}",
+    "route.shareText": "BeMu İstanbul Ulaşım Rota ({min} dk, {arr} varış): {summary}",
     "route.criteria.onerilen": "Önerilen",
     "route.criteria.fastest": "En Hızlı",
     "route.criteria.fewest_transfers": "Az Aktarma",

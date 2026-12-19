@@ -15,7 +15,7 @@ import { closureText, lineClosure } from "../shared/lineClosures.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ORIGIN = "https://istanbululasim.org";
-const SITE = "İstanbul Ulaşım";
+const SITE = "BeMu İstanbul Ulaşım";
 
 // ---------- metin yardımcıları ----------
 
