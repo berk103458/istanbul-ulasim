@@ -14,6 +14,7 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -22,6 +23,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Sistem bildirimleri (otobüs yaklaşıyor, hat duyurusu). Android WebView'da tarayıcının
@@ -138,6 +141,19 @@ public class AlertsPlugin extends Plugin {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
         }
         call.resolve(new JSObject().put("exact", exact).put("posted", false));
+    }
+
+    /** Arıza/iptal için izlenecek hat kodları; boş liste izlemeyi kapatır. */
+    @PluginMethod
+    public void watchLines(PluginCall call) {
+        JSArray input = call.getArray("lines", new JSArray());
+        Set<String> lines = new HashSet<>();
+        for (int i = 0; input != null && i < input.length(); i++) {
+            String line = input.optString(i, "").trim();
+            if (!line.isEmpty() && line.length() <= 12) lines.add(line);
+        }
+        DisruptionJob.watch(getContext(), lines);
+        call.resolve();
     }
 
     @PluginMethod

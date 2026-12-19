@@ -27,6 +27,7 @@ import { DataProvider } from "../engines/dataProvider.js";
 import { GoogleMapsService } from "../services/googleMapsService.js";
 import { NotificationEngine } from "../engines/notificationEngine.js";
 import { izinDurumu, izinIste, izinYenile } from "../core/systemNotify.js";
+import { arizaBildirimiAcik, arizaBildirimiAyarla, arizaBildirimiVar } from "../app/lineAlerts.js";
 import { esc, raw } from "../ui/html.js";
 import { sectionHeader, statusPill } from "../ui/components/index.js";
 import { summarizeOpenDataLayer } from "../map/mapController.js";
@@ -140,7 +141,14 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
           <div class="alt" id="bildirimAlarmOzet">${esc(t("settings.notifWatches", { n: watches }))}</div>
         </div>
         ${watches ? `<button type="button" class="btn kucuk" id="bildirimTemizleBtn">${esc(t("settings.notifClear"))}</button>` : ""}
-      </div>`;
+      </div>${arizaBildirimiVar() ? `
+      <div class="katman-satir">
+        <div class="katman-bilgi">
+          <div class="katman-baslik"><span id="arizaBaslik">${esc(t("settings.lineAlerts"))}</span></div>
+          <div class="alt">${esc(t("settings.lineAlertsDesc"))}</div>
+        </div>
+        <button type="button" class="btn kucuk" id="arizaBtn" aria-pressed="false" aria-labelledby="arizaBaslik" disabled>…</button>
+      </div>` : ""}`;
   }
 
   function bindNotifications({ yenile = false } = {}) {
@@ -156,6 +164,22 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
       const once = notificationPermission();
       void izinYenile().then((d) => {
         if (d !== once) redraw();
+      });
+    }
+    const ariza = box?.querySelector?.("#arizaBtn");
+    if (ariza) {
+      const goster = (acik) => {
+        ariza.disabled = false;
+        ariza.classList.toggle("birincil", acik);
+        ariza.setAttribute("aria-pressed", String(acik));
+        ariza.textContent = t(acik ? "settings.layerOn" : "settings.layerOff");
+      };
+      void arizaBildirimiAcik().then(goster);
+      ariza.addEventListener("click", async () => {
+        const acik = ariza.getAttribute("aria-pressed") !== "true";
+        if (acik && notificationPermission() !== "granted") await izinIste();
+        await arizaBildirimiAyarla(acik, S);
+        goster(acik);
       });
     }
     box?.querySelector?.("#bildirimIzinBtn")?.addEventListener("click", async () => {

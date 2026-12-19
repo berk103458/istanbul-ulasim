@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="line_alerts_channel">Favori hatlarda arıza ve iptal</string>
+    <string name="line_alert_title">%1$s hattında aksama</string>
     <string name="journey_board">Bindim</string>
     <string name="journey_destination">Varış noktası</string>
     <string name="journey_vehicle">Araç</string>

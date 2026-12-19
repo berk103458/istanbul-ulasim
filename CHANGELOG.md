@@ -18,6 +18,13 @@ uygulamalarının sürüm ve derleme numaraları (`appBuild`, `android/`, `ios/`
 - **Hatlar:** son bakılan hatlar (yalnız cihazda), düz satırlı liste, boş favori bölümü yok; hat
   sayfasında birden çok duyuru tek satıra toplanır.
 - **Rota adımları:** biniş ve iniş ayrı satırda. Kesinti sekmesinde sayı yerine nokta.
+- **İnternetsiz kullanım:** bağlantı yokken ne çalıştığı yazılır; bakılan yerlerin haritası ve görülen metro saatleri
+  cihazda saklanır. Duraklar, tarifeler, vapur ve rota zaten paketle gelir.
+- **Favori hatta arıza bildirimi (Android):** iptal, arıza ve gecikme duyuruları uygulama kapalıyken de haber verilir
+  (yarım saatte bir, gece hariç); Ayarlar > Bildirimler'den kapatılır. Favoriler cihazdan çıkmaz.
+- **Hukuk metinleri:** gizlilik metni yürüyüş tarifi, adım algılama, kilit ekranı ve arıza bildirimini anlatır; İETT, Metro
+  İstanbul ve İSPARK verisi İBB Açık Veri lisansı altında, M12 için OpenStreetMap atfı eklendi.
+- **Vapur tarifesi:** "g&uuml;n" gibi bozuk yazılar düzeltildi.
 - **Canlı konum:** mavi nokta uygulama açıkken sürekli güncellenir (eskiden yalnız düğmeye basınca), baktığın yönü
   gösterir; konum düğmesine basınca harita seni takip eder.
 - **Akıcı konum:** nokta iki ölçüm arasında adımların (ivme ölçer) ve pusulayla ilerler, kayarak hareket eder (ölçüm saniyede bir istenir, eskiden 7-30 sn), GPS oynaması süzülür;

@@ -1,5 +1,6 @@
 import { Bridge } from "./bridge.js";
 import { polylineCoz } from "./geo.js";
+import { kayitliSaatler, saatleriSakla } from "./railTimesStore.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "./budget.js";
 import { perfSpan } from "./perfMarks.js";
 import { KV } from "./storage.js";
@@ -546,6 +547,18 @@ const metroLive = {
 
   async saatler(istId, hatId, yonId) {
     if (tarifesizIstasyon(istId)) throw metroHatasi();
+    try {
+      const canli = await metroLive.saatlerCanli(istId, hatId, yonId);
+      void saatleriSakla({ istId, yonId, ...canli }).catch(() => {});
+      return canli;
+    } catch (e) {
+      const kayitli = await kayitliSaatler({ istId, yonId });
+      if (kayitli) return kayitli;
+      throw e;
+    }
+  },
+
+  async saatlerCanli(istId, hatId, yonId) {
     const j = JSON.parse(
       await http(METRO + "GetTimeTable", {
         method: "POST",

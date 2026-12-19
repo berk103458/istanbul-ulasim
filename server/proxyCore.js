@@ -14,7 +14,7 @@ const ALLOWED_HOSTS = new Set([
   "aviationweather.gov",
 ]);
 
-const DEFAULT_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/5.0";
+const DEFAULT_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/5.0 (+https://istanbululasim.org)";
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 5;
 

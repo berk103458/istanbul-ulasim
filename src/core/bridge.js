@@ -105,9 +105,9 @@ function isIosNative() {
 
 // ---- Platforma göre User-Agent ----
 // Android davranışı korunur; iOS kendi UA'ını gönderir, diğer ortamlar jenerik kalır.
-const ANDROID_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0";
+const ANDROID_USER_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0 (+https://istanbululasim.org)";
 const IOS_USER_AGENT =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 IstanbulUlasim/4.0";
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 IstanbulUlasim/4.0 (+https://istanbululasim.org)";
 
 function nativeUserAgent() {
   const platform = capacitorPlatform();

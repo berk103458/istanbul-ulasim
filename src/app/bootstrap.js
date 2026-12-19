@@ -15,6 +15,8 @@ import { DEFAULT_HUB } from "../views/nearbyView.js";
 import { createAppearance } from "./appearance.js";
 import { createBottomSheet } from "./bottomSheet.js";
 import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
+import { hatlariIzle } from "./lineAlerts.js";
+import { createOfflineStrip } from "./offlineStrip.js";
 import { createJourneyStrip } from "./journeyStrip.js";
 import { createLiveLocation } from "./liveLocation.js";
 import { durakTarifesi, yayinTarifesi } from "../core/scheduledArrivals.js";
@@ -46,6 +48,7 @@ export async function bootstrap() {
     sonSayfa = anahtar;
     const sonuc = panelView.ciz(degisti);
     callbacks.journeyStrip?.refresh();
+    callbacks.offlineStrip?.refresh();
     return sonuc;
   };
   const panelYenile = () => liveUpdates.panelYenile();
@@ -188,6 +191,8 @@ export async function bootstrap() {
     onActive: async () => (await views.routeView.get()).yolculukSurdur(),
   });
   callbacks.journeyStrip = journeyStrip;
+  callbacks.offlineStrip = createOfflineStrip({ onChange: () => ciz(false) });
+  callbacks.offlineStrip.start();
   void journeyStrip.start().catch(() => {});
   bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch, liveLocation });
   bottomSheet.bind();
@@ -213,6 +218,8 @@ export async function bootstrap() {
     KV.onFavoritesSaved(favoriteWidget.save);
     void favoriteWidget.save(S);
   }
+  KV.onFavoritesSaved((f) => void hatlariIzle({ ...S, ...f }).catch(() => {}));
+  void hatlariIzle(S).catch(() => {});
   const pilotLayers = createPilotLayersController({
     map: mc.map,
     storage: KV,
