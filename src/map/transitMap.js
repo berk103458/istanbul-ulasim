@@ -487,11 +487,7 @@ export class TransitMap extends Evented {
     // Daha önce bakılan yerlerin haritası cihazda: internet yokken altlık oradan çizilir.
     this.savedMap = false;
     this.tiles = tileStore();
-    void this.tiles.varMi(BASE_URL).then((var_) => {
-      this.savedMap = var_;
-      if (var_ && !this.online) this.syncBasemap();
-      this.updateStatus();
-    });
+    this.depoyaBak();
     this.appearance = { theme, mode, detail };
     this.status = document.createElement("div");
     this.status.className = "map-availability";
@@ -562,15 +558,21 @@ export class TransitMap extends Evented {
     });
     if (interactive) this.bindInteractions();
     this.networkChanged = () => {
-      // Bu oturumda karo göründüyse depo doludur.
-      this.savedMap ||= this.tileReady;
       this.online = navigator.onLine !== false;
       this.tileFailed = this.tileReady = false;
       this.syncBasemap();
       this.updateStatus();
+      this.depoyaBak();
     };
     window.addEventListener("online", this.networkChanged);
     window.addEventListener("offline", this.networkChanged);
+    this.updateStatus();
+  }
+
+  /** İnternet yokken saklanan harita varsa altlık ondan çizilir. */
+  async depoyaBak() {
+    this.savedMap = await this.tiles.varMi(BASE_URL);
+    if (this.savedMap && !this.online) this.syncBasemap();
     this.updateStatus();
   }
 
