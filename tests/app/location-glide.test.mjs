@@ -81,7 +81,7 @@ test("takipte yürümeye başlayınca bir kez yakınlaşır; araçta ve takip ka
   o.gps({ ...sifir0, acc: 8, hiz: 0 });
   o.adim();
   o.adim();
-  assert.deepEqual(o.zoomlar, [19]);
+  assert.deepEqual(o.zoomlar, [19.5]);
 });
 
 test("adımlar: telefon yan tutulursa yürüyüş yönü GPS'ten öğrenilir", async () => {

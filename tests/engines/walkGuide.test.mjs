@@ -124,7 +124,7 @@ function konumOrtami() {
   let izlenen = null;
   let durdu = 0;
   const tasinan = [];
-  const mc = { benCiz() {}, benYon() {}, beniOrtala: () => pan.push(S.ben.lat), map: { on: (k, f) => (harita[k] = f) } };
+  const mc = { benCiz() {}, benYon() {}, beniOrtala: () => pan.push(S.ben.lat), beniTakipEt: () => pan.push(S.ben.lat), map: { on: (k, f) => (harita[k] = f) } };
   const izin = { var: false };
   const l = createLiveLocation({
     S, mc, doc, pusula: () => {}, now: () => saat, izinVar: async () => izin.var, adimlar: () => () => {}, bakis: () => null,

@@ -482,7 +482,7 @@ export class TransitMap extends Evented {
     try {
       this.native = new MapClass({
         container: this.container, style, center: position(center), zoom: zoom - 1,
-        interactive, attributionControl: false, maxZoom: 18,
+        interactive, attributionControl: false, maxZoom: 20,
         renderWorldCopies: false, dragRotate: false, pitchWithRotate: false,
         touchPitch: false, maxPitch: 0, pixelRatio: Math.min(globalThis.devicePixelRatio || 1, 2),
         cancelPendingTileRequestsWhileZooming: true,
@@ -1195,11 +1195,11 @@ export class TransitMap extends Evented {
     }
   }
 
-  panTo(point, { duration = 0.8, offset, zoom, linear = false, easeId } = {}) {
+  panTo(point, { duration = 0.8, offset, zoom } = {}) {
     const center = position(point);
     if (valid(center)) {
       this._userMoved = false;
-      this.native?.easeTo({ center, duration: duration * 1000, ...(offset && { offset }), ...(linear && { easing: (f) => f }), ...(easeId && { easeId }), ...(Number.isFinite(zoom) && { zoom: zoom - 1 }) });
+      this.native?.easeTo({ center, duration: duration * 1000, ...(offset && { offset }), ...(Number.isFinite(zoom) && { zoom: zoom - 1 }) });
     }
   }
 

@@ -108,6 +108,9 @@ export function summarizeOpenDataLayer(kind, dataset) {
 /** Bu yakınlıktan önce araçlar numaralı hap yerine renkli noktadır. */
 export const ARAC_HAP_ZOOM = 13;
 
+/** Takipte nokta, görünür haritanın ortasından bu orandan çok uzaklaşınca harita kayar. */
+const TAKIP_BOLGE = 0.32;
+
 export function clusterOverlayPoints(points, bounds, zoom, limit = 240) {
   if (!Array.isArray(points) || !points.length) return [];
   const visible = [];
@@ -633,28 +636,31 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     const eski = benKayma.yer();
     const uzak = Core.mesafe({ lat: eski[0], lon: eski[1] }, S.ben) > 400;
     if (eski[0] === ll[0] && eski[1] === ll[1]) return;
-    benSure = benKayma.to(ll, { atla: uzak || globalThis.document?.hidden === true });
+    benKayma.to(ll, { atla: uzak || globalThis.document?.hidden === true });
   }
   let benKayma = null;
-  let benSure = 0;
   let halkaMs = 0;
-  let kameraBitti = 0;
 
   /** Kamerayı sana getirir: nokta panelin ve üst başlığın arasında kalan görünür haritanın ortasında durur. */
-  function beniOrtala({ zoom, duration = 0.6, kayarak = false } = {}) {
+  function beniOrtala({ zoom, duration = 0.6 } = {}) {
     // Sen yakınlaştırırken kamera araya girmez.
     if (!S.ben || map.native?.isZooming?.()) return;
     const p = panelPadding();
-    // Art arda gelen adımlar tek kesintisiz kayma olur; birkaç saniyede bir bitirilir ki harita katmanları yenilensin.
-    const t = Date.now();
-    const surdur = kayarak && t - kameraBitti < 4000;
-    if (!surdur) kameraBitti = t;
-    map.panTo([S.ben.lat, S.ben.lon], {
-      zoom, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2],
-      // Kamera noktayla aynı sürede ve aynı hızda kayar: nokta ekranda sabit, harita altında akar.
-      duration: kayarak && benSure ? benSure / 1000 : duration, linear: kayarak,
-      easeId: surdur ? "takip" : undefined,
-    });
+    map.panTo([S.ben.lat, S.ben.lon], { zoom, duration, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2] });
+  }
+
+  /**
+   * Takip: nokta görünür haritanın orta bölgesinde kendi yürür, kenara yaklaşınca harita onu ortaya alır.
+   * Nokta ortaya çivilenseydi boş (sokaksız) yerde yürüdüğün hiç görünmezdi.
+   */
+  function beniTakipEt() {
+    const kutu = map.getContainer?.()?.getBoundingClientRect?.();
+    const yer = S.ben && kutu?.width ? map.native?.project?.([S.ben.lon, S.ben.lat]) : null;
+    if (!yer || map.native.isMoving()) return;
+    const p = panelPadding();
+    const [w, h] = [kutu.width - p.left - p.right, kutu.height - p.top - p.bottom];
+    const [dx, dy] = [yer.x - (p.left + w / 2), yer.y - (p.top + h / 2)];
+    if (Math.abs(dx) > w * TAKIP_BOLGE || Math.abs(dy) > h * TAKIP_BOLGE) beniOrtala({ duration: 1 });
   }
 
   /** Mavi noktanın baktığı yön (pusula ya da yürüyüş yönü). */
@@ -2005,6 +2011,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     benCiz,
     benYon,
     beniOrtala,
+    beniTakipEt,
     ucIsaret,
     durakPopup,
     stopMapPopup,

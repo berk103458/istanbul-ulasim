@@ -16,8 +16,8 @@ const ADIM_M = 0.7;
 const ARAC_MS = 3.5;
 // GPS bu süre susarsa adımla ilerletme durur (kapalı yerde nokta uzaklaşıp gitmesin).
 const ADIM_OMRU_MS = 20_000;
-// Yürürken bu yakınlığa inilir: 10 metre ekranda ~45 piksel olur.
-const YURUYUS_ZOOM = 19;
+// Yürürken bu yakınlığa inilir: bir adım ekranda ~4, 10 metre ~60 piksel olur.
+const YURUYUS_ZOOM = 19.5;
 
 export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation, izinVar = Bridge.locationGranted, doc = globalThis.document, pusula = yonDinle, adimlar = adimDinle, bakis = pusulaSon, now = Date.now }) {
   let dur = null;
@@ -33,7 +33,7 @@ export function createLiveLocation({ S, mc, onMoved, izle = Bridge.watchLocation
   let sapma = 0;
 
   function izleKamera() {
-    if (takip) mc.beniOrtala?.({ kayarak: true });
+    if (takip) mc.beniTakipEt?.();
   }
 
   function takipAyarla(acik) {
