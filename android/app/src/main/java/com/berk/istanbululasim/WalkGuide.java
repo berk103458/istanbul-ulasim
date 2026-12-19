@@ -18,6 +18,8 @@ final class WalkGuide {
     // sıçrama ancak arka arkaya bu kadar ölçümle kabul edilir.
     private static final double MAX_SPEED_MS = 3;
     private static final int CONFIRM_JUMP = 4;
+    private static final double STEP_M = 0.7;
+    private static final long STEPPING_MS = 2_500;
     private static final double LOOK_AHEAD_M = 15;
     // Dönüş noktasını bu kadar geçince sıradaki dönüşe bakılır.
     private static final double TURN_PASSED_M = 6;
@@ -31,6 +33,7 @@ final class WalkGuide {
     private boolean off;
     private long lastAt = -1;
     private int jumps;
+    private long stepAt = Long.MIN_VALUE / 2;
 
     WalkGuide(JSONArray points, JSONArray turnList) throws JSONException {
         if (points == null || points.length() < 2) throw new JSONException("Expected a walking path");
@@ -62,6 +65,14 @@ final class WalkGuide {
         return done;
     }
 
+    /** İki GPS ölçümü arasında adım: yol boyunca ilerletir, sonraki ölçüm düzeltir. */
+    boolean step(long at) {
+        if (off || lastAt < 0) return false;
+        stepAt = at;
+        done = Math.min(total(), done + STEP_M);
+        return true;
+    }
+
     void position(double lat, double lon, double accuracy, long at) {
         double[] here = { lat, lon };
         double[] gaps = new double[path.length - 1];
@@ -88,7 +99,9 @@ final class WalkGuide {
         }
         jumps = 0;
         lastAt = at;
-        done = near;
+        // Adımlar ilerletirken GPS doğruluğu kadar ağırlık alır: mesafe ileri geri oynamaz.
+        double gain = at - stepAt < STEPPING_MS ? Math.min(0.5, 4 / Math.max(1, accuracy)) : 1;
+        done += gain * (near - done);
     }
 
     /** Ulaşılabilir parçalar içinde en yakın nokta; yoksa NaN. */
