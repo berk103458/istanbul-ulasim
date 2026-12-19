@@ -13,7 +13,7 @@ Yürürlük: 19 Aralık 2026
 Berk (“biz”), Çekmeköy/İstanbul. İletişim: info@bemustudio.com.
 Bu metin istanbululasim.org sitesini, PWA'yı ve BeMu İstanbul Ulaşım mobil uygulamasını kapsar.
 
-Uygulamayı kullanmak için hesap gerekmez. Reklam göstermiyoruz, reklam kimliği toplamıyoruz, analitik ya da izleme aracı kullanmıyoruz. Uygulama hatalarını gidermek için kendi sunucu ucumuza sınırlı teknik hata kaydı gönderilir (§2.9).
+Uygulamayı kullanmak için hesap gerekmez. Şu anda reklam göstermiyoruz, reklam kimliği toplamıyoruz, analitik ya da izleme aracı kullanmıyoruz. İleride reklam eklenirse bu metin önceden güncellenir ve gereken izinler ayrıca istenir. Uygulama hatalarını gidermek için kendi sunucu ucumuza sınırlı teknik hata kaydı gönderilir (§2.9).
 
 ### 2. Hangi veriler, ne için
 
@@ -39,7 +39,7 @@ Yolculuk bildirimi durak, hat ve kalan mesafeyi kilit ekranında gösterir; tele
 
 **2.9 Teknik hata kayıtları.** Sitede ya da uygulamada beklenmeyen bir yazılım hatası olursa, hatayı bulup gidermek için şu bilgiler otomatik olarak sunucumuza gönderilir ve Cloudflare'deki veritabanımızda (D1) saklanır: hatanın türü, adı ve mesajı, hatanın oluştuğu dosya, satır ve çağrı yığını, uygulama sürümü, platform (web ya da mobil uygulama), gün ve tekrar sayısı. Bu kayıtlara IP adresinizi, tarayıcı/cihaz bilginizi ya da bir kullanıcı kimliğini yazmıyoruz. Gönderimden önce adreslerdeki sorgu parametreleri ve koordinata benzeyen sayılar mümkün olduğunca maskelenir; yine de hata metninde istemeden bir bilgi kalabilir. Kayıtlar 30 gün saklanır ve sonra silinir; veritabanı sağlayıcısının otomatik yedeklerinde en çok 30 gün daha kalabilir.
 
-**2.10 Çerezler ve yerel depolama.** Reklam, analitik ya da izleme çerezi kullanmayız. Tercihleriniz, favorileriniz ve çevrimdışı kullanım için önbellek çerezle değil, tarayıcınızın ya da uygulamanın yerel deposunda ve hizmet çalışanı (service worker) önbelleğinde tutulur (§2.4); bunlar bize gönderilmez ve tarayıcı/uygulama verisini temizleyerek silinebilir. Barındırma sağlayıcımız Cloudflare, güvenlik ve kötüye kullanımı önleme amacıyla kesinlikle gerekli teknik çerezler yerleştirebilir.
+**2.10 Çerezler ve yerel depolama.** Şu anda reklam, analitik ya da izleme çerezi kullanmıyoruz. Tercihleriniz, favorileriniz ve çevrimdışı kullanım için önbellek çerezle değil, tarayıcınızın ya da uygulamanın yerel deposunda ve hizmet çalışanı (service worker) önbelleğinde tutulur (§2.4); bunlar bize gönderilmez ve tarayıcı/uygulama verisini temizleyerek silinebilir. Barındırma sağlayıcımız Cloudflare, güvenlik ve kötüye kullanımı önleme amacıyla kesinlikle gerekli teknik çerezler yerleştirebilir.
 
 ### 3. Üçüncü taraf servisler
 Aşağıdaki servislere cihazınız doğrudan ya da aracı sunucumuz üzerinden bağlanır. Doğrudan bağlantıda servis IP adresinizi görür. Her biri kendi koşullarına göre veri işler.
@@ -90,7 +90,7 @@ Bağlantılar HTTPS ile şifrelenir; hiçbir sistem tamamen güvenli değildir. 
 Effective: 19 December 2026. If the Turkish and English texts differ, the Turkish text prevails.
 
 ### 1. Controller
-Berk, Çekmeköy/İstanbul. Contact: info@bemustudio.com. This policy covers istanbululasim.org, the PWA and the BeMu İstanbul Ulaşım mobile app. No account is required. We show no ads, collect no advertising ID and use no analytics or tracking tools. To fix software errors, limited technical error reports are sent to our own server endpoint (see "Error reports").
+Berk, Çekmeköy/İstanbul. Contact: info@bemustudio.com. This policy covers istanbululasim.org, the PWA and the BeMu İstanbul Ulaşım mobile app. No account is required. We currently show no ads, collect no advertising ID and use no analytics or tracking tools. If ads are added later, this policy will be updated beforehand and any required consent will be requested separately. To fix software errors, limited technical error reports are sent to our own server endpoint (see "Error reports").
 
 ### 2. What we process and why
 - **Location (with permission):** precise or approximate location, to show nearby stops, plan routes, rank address results and alert you during journey tracking. We keep no location history on our servers. The app works without it. You can withdraw permission in device settings.
@@ -102,7 +102,7 @@ Berk, Çekmeköy/İstanbul. Contact: info@bemustudio.com. This policy covers ist
 - **Notifications:** generated on your device (including leave and get-off reminders); we store no push identifier. If disruption alerts for favourite lines are on in the Android app, the public announcement lists of İETT and Metro İstanbul are downloaded about every half hour, also when the app is closed; the lines you follow are not sent, filtering happens on your device. You can turn this off in Settings > Notifications.
 - **Emails to us:** used only to answer you.
 - **Error reports:** if an unexpected software error occurs on the site or in the app, the following is sent to our server automatically and stored in our database at Cloudflare (D1) so we can find and fix it: error type, name and message, the file, line and stack trace, app version, platform (web or mobile app), day and number of occurrences. We do not write your IP address, browser/device information or any user identifier into these records. Before sending, query parameters in addresses and coordinate-like numbers are masked as far as possible; some information may still remain in an error message by accident. Records are kept for 30 days and then deleted; they may remain in the database provider's automatic backups for up to 30 more days.
-- **Cookies and local storage:** we use no advertising, analytics or tracking cookies. Your settings, favourites and offline caches are kept in the browser's or app's local storage and service worker cache, not in cookies; they are not sent to us and are deleted when you clear browser/app data. Our hosting provider Cloudflare may set strictly necessary technical cookies for security and abuse prevention.
+- **Cookies and local storage:** we currently use no advertising, analytics or tracking cookies. Your settings, favourites and offline caches are kept in the browser's or app's local storage and service worker cache, not in cookies; they are not sent to us and are deleted when you clear browser/app data. Our hosting provider Cloudflare may set strictly necessary technical cookies for security and abuse prevention.
 
 ### 3. Third-party services
 | Service | What it receives | Purpose |
