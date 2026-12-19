@@ -3,8 +3,25 @@ import {
 } from "../core/favoriteWidget.js";
 
 // Only reuse trips already refreshed by the app. A widget must not start its own polling.
-export function createFavoriteWidgetSync({ plugin, state, map, getReference, isForeground, now = Date.now, onError }) {
+export function createFavoriteWidgetSync({ plugin, state, map, getReference, isForeground, loadSchedule, now = Date.now, onError }) {
   let favorites;
+  // Widget yalnız ilk favori durağı gösterir; onun tarifesi 12 saatte bir yenilenir.
+  let schedule = null;
+
+  async function refreshSchedule() {
+    const stop = (favorites?.favoriDuraklar || []).map(widgetStop).find(Boolean);
+    if (!loadSchedule || stop?.provider !== "iett") return;
+    if (schedule?.id === stop.id && now() - schedule.at < 12 * 60 * 60 * 1000) return;
+    const requested = { id: stop.id, at: now() };
+    schedule = requested;
+    const data = await loadSchedule(stop.id).catch(() => null);
+    if (schedule !== requested) return;
+    if (!data) {
+      schedule = null;
+      return;
+    }
+    await publish(favorites, [], { favorite: stop, schedule: data });
+  }
   const { publish } = createFavoriteWidgetPublisher({ plugin, getFavorites: () => favorites, now, onError });
 
   function collect(hat) {
@@ -42,7 +59,9 @@ export function createFavoriteWidgetSync({ plugin, state, map, getReference, isF
       favoriDuraklar: Array.isArray(stored.favoriDuraklar) ? [...stored.favoriDuraklar] : [...current.favoriDuraklar],
     };
     const loadedLines = new Set([...state.aktifHatlar, ...favorites.favoriler]);
-    return publish(favorites, isForeground() ? [...loadedLines].flatMap(collect) : []);
+    const published = publish(favorites, isForeground() ? [...loadedLines].flatMap(collect) : []);
+    void refreshSchedule();
+    return published;
   }
 
   function refreshVehicles(hat) {
@@ -57,7 +76,10 @@ export function createFavoriteWidgetSync({ plugin, state, map, getReference, isF
   }
 
   function refreshExpiry() {
-    if (favorites && isForeground()) return publish(favorites);
+    if (favorites && isForeground()) {
+      void refreshSchedule();
+      return publish(favorites);
+    }
   }
 
   return { save, refreshVehicles, refreshStopEtas, refreshExpiry };

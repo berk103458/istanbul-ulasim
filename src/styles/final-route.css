@@ -20,53 +20,6 @@
     font-weight: 500;
   }
 
-  /* ---------- Sonuçlar: büyük cevap ---------- */
-  .rota-cevap {
-    margin: var(--sp-1) 0 var(--sp-3);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rota-cevap p { margin: 0; }
-
-  .rota-cevap-satir {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--sp-3);
-    flex-wrap: wrap;
-  }
-
-  .rota-cevap-cikis,
-  .rota-cevap-varis {
-    font-size: var(--fs-lg);
-    font-weight: 500;
-    color: var(--yazi);
-  }
-
-  .rota-cevap-cikis strong {
-    font-size: var(--fs-answer);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.02em;
-  }
-
-  .rota-cevap-varis span { color: var(--soluk); font-size: var(--fs-md); }
-
-  .rota-cevap-varis strong {
-    font-size: var(--fs-2xl);
-    font-weight: 700;
-  }
-
-  .rota-cevap .rota-cevap-ozet {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    column-gap: 2px;
-    margin-top: var(--sp-1);
-    font-size: var(--fs-sm);
-    color: var(--soluk);
-  }
-
   /* Rota bul sonuç varken ikincil kalır: birincil eylem alttaki "Başla". */
   .btn.rota-yeniden {
     min-height: var(--chip-h);
@@ -115,7 +68,21 @@
 
   .rota-secenek.secili .rota-etiket { color: var(--vurgu); }
 
-  .rota-secenek-ust .f-durum { font-size: var(--fs-xs); }
+  /* Binilecek durak ve sonraki kalkışlar. */
+  .rota-kalkis {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 var(--sp-2);
+    font-size: var(--fs-sm);
+    color: var(--soluk);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rota-kalkis .f-durum { align-self: center; }
+  .rota-kalkis .f-durum b { font-size: var(--fs-md); font-weight: 700; }
+  .rota-kalkis .f-durum:not(.canli-durum) b { color: var(--yazi); }
+  .rota-kalkis-durak { min-width: 0; overflow-wrap: anywhere; }
 
   .rota-kart-bas {
     display: grid;
@@ -182,14 +149,15 @@
   }
 
   /* ---------- Sonuçlar: tek birincil "Başla" ---------- */
-  .rota-basla-alan {
-    display: flex;
-    justify-content: flex-end;
-    margin: 0 0 var(--sp-4);
-  }
+  .rota-basla-alan { margin: var(--sp-2) 0 var(--sp-3); }
+
+  .rota-sirala { margin: 0 0 var(--sp-3); }
+  .rota-sirala > summary { min-height: var(--btn-h); display: inline-flex; align-items: center; list-style: none; cursor: pointer; }
+  .rota-sirala > summary::-webkit-details-marker { display: none; }
+  .rota-sirala[open] > summary { margin-bottom: var(--sp-2); }
 
   .btn.rota-basla {
-    min-width: 136px;
+    width: 100%;
     min-height: var(--btn-h);
     padding: 0 var(--sp-6);
     border-radius: calc(var(--btn-h) / 2);
@@ -220,16 +188,35 @@
   .rota-adim {
     display: grid;
     /* Rozet sütunu "Marmaray", "33TE" gibi uzun kodlara yeter; satırlar arası hiza sabit kalır. */
-    grid-template-columns: 48px 66px minmax(0, 1fr) auto;
-    align-items: center;
+    grid-template-columns: 48px 66px minmax(0, 1fr);
+    align-items: start;
     column-gap: var(--sp-2);
     min-height: var(--row-2);
-    padding: var(--sp-2) 0;
-    border-top: 1px solid var(--cizgi);
+    padding: var(--sp-2) 0 var(--sp-3);
+    position: relative;
     font-variant-numeric: tabular-nums;
   }
 
-  .rota-adim:first-child { border-top: 0; }
+  /* Adımlar tek yolculuk çizgisine dizilir: binilen hat kendi renginde, yürüyüş noktalı. */
+  .rota-adim:not(.varis)::after {
+    content: "";
+    position: absolute;
+    left: calc(48px + var(--sp-2) + 16px);
+    top: calc(var(--sp-2) + var(--badge-h) + 4px);
+    bottom: calc(-1 * var(--sp-2) + 4px);
+    width: 4px;
+    border-radius: 2px;
+    background: var(--adim-renk, var(--cizgi));
+  }
+
+  .rota-adim.yuruyus::after {
+    width: 0;
+    border-radius: 0;
+    border-inline-start: 4px dotted var(--soluk);
+    background: none;
+  }
+
+  .adim-saat { line-height: var(--badge-h); }
 
   .adim-saat {
     font-size: var(--fs-md);
@@ -306,8 +293,6 @@
     line-height: 1.4;
   }
 
-  .adim-durum { justify-self: end; }
-
   .rota-adim.varis .adim-bas { font-weight: 700; }
 
   /* ---------- Rota girişi: daraltılmış özet, son aramalar, tercihler (kullanılabilirlik paketi 1) ---------- */
@@ -358,14 +343,7 @@
     font-weight: 600;
   }
 
-  .rota-hizli-bar {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-    margin: 0 0 var(--sp-2);
-  }
-
-  .rota-hizli-bar .segment { margin: 0; }
+  .rota-hizli { margin: 0 0 var(--sp-2); }
   .rota-hizli .cip { min-height: var(--btn-h); }
 
   .rota-gizlenen {
@@ -452,6 +430,37 @@
 
   .rail-siradaki-satir b { font-size: var(--fs-lg); }
   .rail-siradaki-satir .alt { grid-column: 1 / -1; }
+
+  /* Hat listeleri (otobüs, raylı, vapur): kart değil, ince ayraçlı düz satır. */
+  #icerik .liste:has(> .kart.satir:is([data-hat], [data-rhat], [data-vhat]):not(.nearby-line)) { gap: 0; }
+
+  #icerik .liste > .kart.satir:is([data-hat], [data-rhat], [data-vhat]):not(.nearby-line) {
+    min-height: 60px;
+    padding: var(--sp-2) 0;
+    border: 0;
+    border-bottom: 1px solid var(--cizgi);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  #icerik .liste > .kart.satir[data-hat] .fav-btn { border-color: transparent; background: transparent; box-shadow: none; }
+
+  /* Hat sayfasında birden çok duyuru: tek satır, dokununca açılır. */
+  .hat-duyurular { margin: 0 0 var(--sp-3); }
+  .hat-duyurular > summary { align-items: center; min-height: var(--btn-h); list-style: none; cursor: pointer; }
+  .hat-duyurular > summary::-webkit-details-marker { display: none; }
+  /* Hat sayfası: sıradaki üç kalkış, tüm saatler kapalı; iç içe kart yok. */
+  .hat-siradaki { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+  .hat-saatler { margin: 0 0 var(--sp-4); }
+  .hat-saatler > summary { min-height: var(--btn-h); display: inline-flex; align-items: center; gap: var(--sp-2); list-style: none; cursor: pointer; }
+  .hat-saatler > summary::-webkit-details-marker { display: none; }
+  .hat-saatler[open] > summary { margin-bottom: var(--sp-3); }
+  #icerik .kart .nearby-dep { border-width: 0 0 1px; border-style: solid; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
+  #icerik .kart .nearby-dep:last-child { border-bottom: 0; }
+
+  .hat-duyurular-ok { margin-inline-start: auto; display: inline-flex; transition: transform 160ms ease; }
+  .hat-duyurular[open] .hat-duyurular-ok { transform: rotate(90deg); }
 
   /* Rota detayında önceki/sonraki sefer. */
   .rota-kaydir { display: flex; gap: var(--sp-2); margin: 0 0 var(--sp-2); }

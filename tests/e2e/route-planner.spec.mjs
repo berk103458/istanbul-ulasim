@@ -142,6 +142,8 @@ for (const lang of ["en", "tr"]) {
     // Option labels ("Fastest", "By ferry") come from the route data, so they move with their card.
     const cardTexts = () => cards.evaluateAll((els) => els.map((el) => el.textContent.replace(/\s+/g, " ").trim()).sort());
     const before = await cardTexts();
+    // Full sort list and card type sit in a closed disclosure below the options.
+    await page.locator("[data-sirala-ac]").click();
     const cheapest = page.locator("[data-rfiltre=cheapest]");
     await cheapest.focus();
     await page.keyboard.press("Space");
@@ -231,3 +233,15 @@ for (const lang of ["en", "tr"]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("rota planlayıcı: ara durak sonuç ekranından eklenir", async ({ page }) => {
+  const errors = trackPageErrors(page);
+  await openApp(page, { lang: "tr", handlers, storage: { savedPlaces: { ev: end } } });
+  await page.locator("#sekmeler [data-sekme=rota]").click();
+  await page.locator("[data-kayitli]").first().click();
+  await expect(page.locator(".rota-ozet")).toBeVisible();
+  await page.locator("[data-ara-ekle]").click();
+  await expect(page.locator("#yer_ara")).toBeFocused();
+  await expect(page.locator("[data-ara-ekle]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -110,7 +110,8 @@ export function createRouteRefiner({ S, mc, network }) {
     r.canli = `${ilk.hat} · ${ilk.canli}`;
   }
 
-  async function rotaInceltme(r, now) {
+  /** `now`: yolculuğun başladığı dakika; `simdi`: gerçek an (canlı araç tahmini ona göredir). */
+  async function rotaInceltme(r, now, simdi = now) {
     r.bacaklar = r.bacaklar.filter(
       (b, i, l) => !(b.tur === "yuru" && (b.m || 0) < 40 && (i === 0 || i === l.length - 1) && l.length > 1)
     );
@@ -136,7 +137,7 @@ export function createRouteRefiner({ S, mc, network }) {
         continue;
       }
       if (b.iett && b.durakKodlari) {
-        const g = await otobusGelis(b.hat, b.yon, b.durakKodlari[0], curT, desenOfseti(b) ?? 0, now);
+        const g = await otobusGelis(b.hat, b.yon, b.durakKodlari[0], curT, desenOfseti(b) ?? 0, simdi);
         if (!g) {
           r.gecersiz = t("route.noMoreService", { hat: b.hat });
           return r;
@@ -148,7 +149,7 @@ export function createRouteRefiner({ S, mc, network }) {
         b.kaynak = g.kaynak;
         b.canli =
           g.kaynak === "canlı"
-            ? `${g.kapino} ${t("eta.min", { n: Math.max(0, Math.round(g.dk - now)) })}`
+            ? `${g.kapino} ${t("eta.min", { n: Math.max(0, Math.round(g.dk - simdi)) })}`
             : g.kaynak === "tarife"
             ? `${t("common.schedule")} ${saat(g.dk)}`
             : t("common.schedule");

@@ -142,6 +142,7 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
 
   async function setRoutePlace(alan, yer) {
     S.rota[alan] = yer;
+    if (alan === "nereye") S.rota.ara = null;
     if (!S.rota.nereden) S.rota.nereden = { benim: true, ad: t("route.myLocation") };
     S.rota.aktif = null;
     S.rota.formAcik = false;
@@ -157,7 +158,7 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
   function kayitliCiplerHTML(field) {
     const places = S.placeList || [];
     if (!places.length || !field) return "";
-    const fieldLabel = t(field === "nereden" ? "route.fromLabel" : "route.toLabel");
+    const fieldLabel = t(field === "nereden" ? "route.fromLabel" : field === "ara" ? "route.viaLabel" : "route.toLabel");
     return `<div class="route-saved-group" role="group" aria-label="${esc(fieldLabel)}">
           <div class="alt">${esc(fieldLabel)}</div>
           <div class="hizli-yerler route-saved-choices">${places.map((place) => `<button type="button" class="cip"
@@ -166,9 +167,13 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
   }
 
   /** "Şimdi / Tarih seç" anahtarı ve seçiliyse tarih-saat girişi (form ve daraltılmış özet ortak). */
-  function zamanHTML() {
+  function zamanHTML({ kompakt = false } = {}) {
     const R = S.rota;
     const zv = R.zaman || "";
+    // Sonuçların üstünde tek çip: "Şimdi"; dokununca tarih-saat seçimi açılır.
+    if (kompakt && !R.zaman) {
+      return `<button type="button" class="cip" data-zaman="sec" aria-label="${esc(`${t("route.departTime")}: ${t("common.now")}. ${t("route.pickDate")}`)}">${iconSvg("clock", 15)} ${esc(t("common.now"))}</button>`;
+    }
     let html = `
       <div class="segment" role="group" aria-label="${esc(t("route.departTime"))}">
         <button type="button" data-zaman="simdi" class="${R.zaman ? "" : "aktif"}" aria-pressed="${R.zaman ? "false" : "true"}">${esc(t("common.now"))}</button>
@@ -183,6 +188,9 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     return html;
   }
 
+  const araEkleHTML = () => (S.rota.ara || !S.rota.nereden || !S.rota.nereye ? ""
+    : `<button type="button" class="btn kucuk u-mb-10" data-ara-ekle>${iconSvg("konum", 14)} ${esc(t("route.viaAdd"))}</button>`);
+
   /**
    * Sonuç gelince form tek satıra iner: "Konumum → Halkalı" ve Düzenle. Eskiden form kabuğu
    * (kayıtlı yerler, iki çip grubu, zaman, onay kutusu, Rota Bul) sonucu ~900 px aşağı itiyordu.
@@ -190,7 +198,7 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
   function ozetHTML() {
     const R = S.rota;
     const a = yerAdi(R.nereden);
-    const b = yerAdi(R.nereye);
+    const b = [R.ara && yerAdi(R.ara), yerAdi(R.nereye)].filter(Boolean).join(" → ");
     return `
       <div class="rota-ozet">
         <button type="button" class="rota-ozet-dugme" data-rota-duzenle aria-label="${esc(t("route.editRouteAria", { from: a, to: b }))}">
@@ -201,7 +209,7 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
           </span>
           <span class="rota-ozet-duzenle">${iconSvg("edit", 15)} <span>${esc(t("common.edit"))}</span></span>
         </button>
-      </div>`;
+      </div>${araEkleHTML()}`;
   }
 
   /** Nereden/nereye girişleri; alan düzenlenirken öneriler girişlerin hemen altında (klavyenin üstünde kalsın). */
@@ -229,9 +237,12 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     html += `
       <div class="rota-ust">
         ${giris("nereden", "route.fromLabel", "route.fromPlaceholder")}
+        ${R.ara || R.aktif === "ara" ? giris("ara", "route.viaLabel", "route.viaPlaceholder") : ""}
         ${giris("nereye", "route.toLabel", "route.toPlaceholder")}
         <button type="button" class="u-pin-right-center btn ikon" data-degistir title="${esc(t("route.swap"))}" aria-label="${esc(t("route.swap"))}">${iconSvg("swap", 17)}</button>
       </div>`;
+
+    if (!R.aktif) html += araEkleHTML();
 
     if (R.aktif) {
       const satir = (o, i) => `

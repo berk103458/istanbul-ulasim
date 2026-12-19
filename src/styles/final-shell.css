@@ -86,6 +86,12 @@
     color: var(--color-accent);
   }
 
+  /* Harita seni takip ediyor. */
+  :root[data-theme="a"] #konumBtn.takipte {
+    background: var(--color-accent);
+    color: var(--color-surface);
+  }
+
   :root[data-theme="a"] .harita-ust-sag button.aktif {
     background: var(--color-accent-soft);
     color: var(--nav-active-ink);

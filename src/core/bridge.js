@@ -543,6 +543,49 @@ export const Bridge = {
     });
   },
 
+  /** Konum izni daha önce verilmiş mi (izin penceresi açmaz). */
+  async locationGranted() {
+    if (Bridge.runtime === "capacitor") {
+      const { Geolocation } = await import("@capacitor/geolocation");
+      const p = await Geolocation.checkPermissions();
+      return p.location === "granted" || p.coarseLocation === "granted";
+    }
+    if (typeof navigator === "undefined" || !navigator.permissions?.query) return false;
+    return (await navigator.permissions.query({ name: "geolocation" })).state === "granted";
+  },
+
+  /** Konumu sürekli izler; dönen işlev izlemeyi durdurur. İzin önceden alınmış olmalıdır. */
+  watchLocation(onPosition) {
+    let durdu = false;
+    let birak = null;
+    const ver = (p) => {
+      if (durdu || !p?.coords) return;
+      const c = p.coords;
+      onPosition({ lat: c.latitude, lon: c.longitude, acc: c.accuracy, hiz: Number.isFinite(c.speed) ? c.speed : undefined, yon: c.speed > 0.8 && Number.isFinite(c.heading) ? c.heading : undefined });
+    };
+    const web = () => {
+      if (durdu || typeof navigator === "undefined" || !navigator.geolocation?.watchPosition) return;
+      const id = navigator.geolocation.watchPosition(ver, () => {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
+      birak = () => navigator.geolocation.clearWatch(id);
+    };
+    if (Bridge.runtime === "capacitor") {
+      import("@capacitor/geolocation")
+        .then(async ({ Geolocation }) => {
+          const id = await Geolocation.watchPosition({
+            // interval yazılmazsa eklenti timeout değerini kullanır: nokta 7-30 saniyede bir sıçrıyordu.
+            enableHighAccuracy: true, timeout: 30000, maximumAge: 1000, interval: 1000, minimumUpdateInterval: 500,
+          }, ver);
+          birak = () => void Geolocation.clearWatch({ id }).catch(() => {});
+          if (durdu) birak();
+        })
+        .catch(web);
+    } else web();
+    return () => {
+      durdu = true;
+      birak?.();
+    };
+  },
+
   // Android owns JourneyEngine-compatible progress and notification delivery for this session.
   // Start from a visible user action. The legs are in travel order and include both endpoints.
   async startJourney({ legs, alertStops = 1 } = {}) {
@@ -560,6 +603,16 @@ export const Bridge = {
   /** Kullanıcı "Bindim" dedi: Android takibi bu bacağa (ilk durağından) geçer. */
   async boardJourneyLeg(legIndex) {
     return (await androidJourney()?.board({ legIndex })) ?? unsupportedJourney();
+  },
+
+  /** Yürüme bacağının sokak çizgisi ve dönüşleri (walkGuide.yuruyusTarifi). */
+  async setJourneyWalk({ legIndex, path, turns }) {
+    return (await androidJourney()?.setWalk?.({ legIndex, path, turns })) ?? unsupportedJourney();
+  },
+
+  /** Beklenen aracın son bilinen varışı: kilit ekranındaki bildirim için. */
+  async setJourneyArrival(info) {
+    return (await androidJourney()?.setArrival?.(info)) ?? unsupportedJourney();
   },
 
   async onJourneyState(listener) {

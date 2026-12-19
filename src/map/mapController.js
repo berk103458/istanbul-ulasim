@@ -9,6 +9,7 @@ import { KV } from "../core/storage.js";
 import { Bridge } from "../core/bridge.js";
 import { API } from "../core/api.js";
 import { busRouteLatLngs, loadRailGraph, loadSeaGraph, noktaYolda, railPath, raydaNokta, seaPath } from "../core/routeShapes.js";
+import { createGlide } from "./glide.js";
 import { hareketHatti, ilerletS, noktaS, yerS } from "../engines/busMotion.js";
 import { classifyLiveError, runLimited } from "../core/liveError.js";
 import { buildStopsGeoJson, getDirectionForStop } from "../core/stopDiscovery.js";
@@ -103,6 +104,12 @@ export function summarizeOpenDataLayer(kind, dataset) {
     error: dataset.error || null,
   };
 }
+
+/** Bu yakınlıktan önce araçlar numaralı hap yerine renkli noktadır. */
+export const ARAC_HAP_ZOOM = 13;
+
+/** Takipte nokta, görünür haritanın ortasından bu orandan çok uzaklaşınca harita kayar. */
+const TAKIP_BOLGE = 0.32;
 
 export function clusterOverlayPoints(points, bounds, zoom, limit = 240) {
   if (!Array.isArray(points) || !points.length) return [];
@@ -437,6 +444,8 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       map.removeLayer(durakKatmani);
     }
     map.getContainer()?.classList?.toggle?.("uzak", !odak && z < MAP_ZOOM.STOP_POINT_MIN);
+    // Uzaktan bakınca kapı numaralı araç hapları üst üste biniyordu: noktaya iner.
+    map.getContainer()?.classList?.toggle?.("arac-nokta", z < ARAC_HAP_ZOOM);
   }
   map.on("zoomend", zoomAyarla);
 
@@ -597,9 +606,10 @@ export function createMapController(S, callbacks, mapOptions = {}) {
   function benCiz() {
     if (!S.ben) return;
     const ll = [S.ben.lat, S.ben.lon];
+    const acc = S.ben.acc || 30;
     if (!benIsaret) {
       benIsaret = mapGraphics.marker(ll, {
-        icon: mapGraphics.divIcon({ className: "", html: '<div class="ben-ikon"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+        icon: mapGraphics.divIcon({ className: "", html: '<div class="ben-ikon"><i class="ben-yon" hidden></i></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
         zIndexOffset: 2000,
         interactive: false,
       }).addTo(map);
@@ -610,10 +620,55 @@ export function createMapController(S, callbacks, mapOptions = {}) {
         fillOpacity: 0.08,
         interactive: false,
       }).addTo(map);
-    } else {
-      benIsaret.setLatLng(ll);
-      benDaire.setLatLng(ll).setRadius(S.ben.acc || 30);
+      benKayma = createGlide((yer, bitti) => {
+        benIsaret.setLatLng(yer);
+        // Doğruluk halkası harita katmanıdır; her karede değil saniyede birkaç kez taşınır.
+        const t = Date.now();
+        if (bitti || t - halkaMs > 200) {
+          halkaMs = t;
+          benDaire.setLatLng(yer);
+        }
+      });
+      benKayma.to(ll, { atla: true });
+      return;
     }
+    if (Math.abs((benDaire.options.radius || 0) - acc) > 1) benDaire.setRadius(acc);
+    const eski = benKayma.yer();
+    const uzak = Core.mesafe({ lat: eski[0], lon: eski[1] }, S.ben) > 400;
+    if (eski[0] === ll[0] && eski[1] === ll[1]) return;
+    benKayma.to(ll, { atla: uzak || globalThis.document?.hidden === true });
+  }
+  let benKayma = null;
+  let halkaMs = 0;
+
+  /** Kamerayı sana getirir: nokta panelin ve üst başlığın arasında kalan görünür haritanın ortasında durur. */
+  function beniOrtala({ zoom, duration = 0.6 } = {}) {
+    // Sen yakınlaştırırken kamera araya girmez.
+    if (!S.ben || map.native?.isZooming?.()) return;
+    const p = panelPadding();
+    map.panTo([S.ben.lat, S.ben.lon], { zoom, duration, offset: [(p.left - p.right) / 2, (p.top - p.bottom) / 2] });
+  }
+
+  /**
+   * Takip: nokta görünür haritanın orta bölgesinde kendi yürür, kenara yaklaşınca harita onu ortaya alır.
+   * Nokta ortaya çivilenseydi boş (sokaksız) yerde yürüdüğün hiç görünmezdi.
+   */
+  function beniTakipEt() {
+    const kutu = map.getContainer?.()?.getBoundingClientRect?.();
+    const yer = S.ben && kutu?.width ? map.native?.project?.([S.ben.lon, S.ben.lat]) : null;
+    if (!yer || map.native.isMoving()) return;
+    const p = panelPadding();
+    const [w, h] = [kutu.width - p.left - p.right, kutu.height - p.top - p.bottom];
+    const [dx, dy] = [yer.x - (p.left + w / 2), yer.y - (p.top + h / 2)];
+    if (Math.abs(dx) > w * TAKIP_BOLGE || Math.abs(dy) > h * TAKIP_BOLGE) beniOrtala({ duration: 1 });
+  }
+
+  /** Mavi noktanın baktığı yön (pusula ya da yürüyüş yönü). */
+  function benYon(derece) {
+    const el = benIsaret?.element?.querySelector?.(".ben-yon");
+    if (!el) return;
+    el.hidden = !Number.isFinite(derece);
+    if (!el.hidden) el.style.setProperty("--yon", `${Math.round(derece)}deg`);
   }
 
   function ucIsaret(ll, tip = "baslangic") {
@@ -1780,6 +1835,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
       if (p && isFinite(p.lat)) {
         S.ben = p;
         benCiz();
+        map.fire?.("locationgranted");
         return p;
       }
     } catch (e) {
@@ -1953,6 +2009,9 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     odakaSigdir,
     sigdir,
     benCiz,
+    benYon,
+    beniOrtala,
+    beniTakipEt,
     ucIsaret,
     durakPopup,
     stopMapPopup,

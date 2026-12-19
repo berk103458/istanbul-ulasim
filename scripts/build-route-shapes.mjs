@@ -199,6 +199,11 @@ function buildRail(geo, iettGeo) {
 const [iettGeo, railGeo] = await Promise.all([readGeo(arg("--iett"), IETT_URL), readGeo(arg("--rayli"), RAYLI_URL)]);
 const iett = buildIett(iettGeo);
 const rail = buildRail(railGeo, iettGeo);
+// Yeni hatların OpenStreetMap'ten (ODbL) eklenen çizgileri (`o: "osm"`), İBB verisinde hat çıkana kadar korunur.
+const rayFile = path.join(dataDir, "rayli-ag.json");
+const ibbHatlari = new Set(rail.lines.map((l) => l.c));
+if (fs.existsSync(rayFile))
+  rail.lines.push(...JSON.parse(fs.readFileSync(rayFile, "utf8")).lines.filter((l) => l.o === "osm" && !ibbHatlari.has(l.c)));
 const meta = { kaynak: "İBB Açık Veri Portalı", lisans: "İBB Açık Veri Lisansı", uretildi: new Date().toISOString() };
 fs.writeFileSync(path.join(dataDir, "iett-guzergah.json"), JSON.stringify({ _meta: meta, ...iett.out }));
 fs.writeFileSync(path.join(dataDir, "rayli-ag.json"), JSON.stringify({ _meta: meta, lines: rail.lines }));

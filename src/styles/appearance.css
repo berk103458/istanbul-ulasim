@@ -331,9 +331,8 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
 .current-stop-title {
   font-family: var(--heading-font);
   font-weight: var(--heading-weight);
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   line-height: 1.2;
-  letter-spacing: -.02em;
   color: var(--yazi);
   overflow-wrap: anywhere;
 }
@@ -478,8 +477,23 @@ nav#sekmeler button .nav-ikon { border-radius: var(--nav-radius); }
   line-clamp: 2;
   overflow: hidden;
 }
-.modal-stop .stop-next-label { font-size: var(--fs-xs); font-weight: 700; color: var(--soluk); }
-.modal-stop .stop-next-time { display: none; }
+/* Kalkış satırı: dakika sağda, aynı hattın sonraki saatleri hemen altında. */
+.modal-stop .eta-satir .kart-sag { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; }
+/* Rozet solda sabit sütun, son durak ve ayrıntı aynı hizada: her satır aynı yerden okunur. */
+.modal-stop .eta-satir .bas:has(> .rozet) {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--sp-2);
+}
+.modal-stop .eta-satir .bas > .rozet { justify-self: start; max-width: 100%; border-radius: 4px; }
+.modal-stop .eta-satir .bas > .rozet + span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.modal-stop .eta-satir .bas:has(> .rozet) + .alt { padding-inline-start: calc(66px + var(--sp-2)); }
+.modal-stop .eta-satir:not(.eta-tarife, .eta-eski, .eta-eksik, .eta-uyari, .eta-tahmin) .sure { color: var(--iyi); background: var(--iyi-yumusak); }
+.modal-stop #modalBaslik:focus { outline: none; }
+.eta-sonraki { color: var(--soluk); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.modal-stop .eta-satir .durum-rozet.tarife { padding: 0; border: 0; background: transparent; font-weight: 400; }
+.modal-stop #modalGovde > .departures-title:first-child { margin-top: 0; }
 .departures-title { font-size: var(--fs-xl); margin: 13px 0 0; }
 .modal-stop .eta-satir .sure { font-size: var(--fs-md); }
 
@@ -1146,16 +1160,10 @@ nav#sekmeler button.aktif .nav-ikon { background: var(--vurgu-yumusak); color: v
   position: absolute;
   top: 2px;
   left: calc(50% + 10px);
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   background: var(--hata);
-  color: var(--kart);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
 }
 
 /* Hatlar alt sekmeleri (Otobüs / Raylı / Vapur): panelin üstünde, #icerik dışında. */
@@ -1272,7 +1280,10 @@ body[data-page="rdetay"]:not(.genis, .tam) .route-mast { box-shadow: var(--golge
 /* ---------------- Desktop & tablet: fixed side panel ---------------- */
 
 @media (min-width: 900px) {
-  body { --sheet-y: 0px; --float-inset: 16px; --rail-w: 88px; }
+  /* Yatay telefonda kamera çentiği menünün içinde kalır: menü o kadar genişler, yanındaki panel ve
+     arama kutusu çentik boşluğunu ikinci kez eklemez. */
+  body { --sheet-y: 0px; --float-inset: 16px; --rail-w: calc(88px + var(--safe-left)); }
+  #panel, .home-header { --safe-left: 0px; }
 
   body #panel,
   body[data-page] #panel,

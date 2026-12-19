@@ -153,6 +153,9 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   pointer-events: none;
 }
 
+/* Hale yalnız takip edilen araçta: kalabalık hatta (34G, 100+ araç) güzergâhı örtüyordu. */
+.arac:not(.takip) .halka { display: none; }
+
 .arac .govde {
   position: relative;
   min-width: 28px;
@@ -230,6 +233,64 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   border-radius: 50%;
   background: var(--map-location-area);
   animation: gpsPulse 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+/* ---------------- Süren yolculuk şeridi (#yolculukSerit) ve yön oku ---------------- */
+.yon-ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--vurgu);
+  color: var(--vurgu-yazi);
+}
+
+.yon-ok svg {
+  transform: rotate(var(--donus, 0deg));
+  transition: transform 0.15s linear;
+}
+
+.yon-ok[hidden] { display: none; }
+
+.yolculuk-serit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 28px);
+  flex: none;
+  margin: 0 14px var(--sp-3);
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--now-bg);
+  color: var(--now-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.yolculuk-serit[hidden] { display: none; }
+.yolculuk-serit .yon-ok { width: 40px; height: 40px; }
+.yolculuk-serit .yon-ok svg { width: 26px; height: 26px; }
+.yolculuk-serit-metin { display: flex; flex-direction: column; min-width: 0; }
+.yolculuk-serit-metin b { font-size: var(--fs-row); }
+.yolculuk-serit-metin span { font-size: var(--fs-sm); color: var(--now-muted); overflow-wrap: anywhere; }
+
+/* Baktığın yön: noktanın önündeki ışık konisi. */
+.ben-yon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  z-index: -1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--vurgu) 55%, transparent) 18%, transparent 70%);
+  clip-path: polygon(50% 50%, 18% 0, 82% 0);
+  transform: rotate(var(--yon, 0deg));
   pointer-events: none;
 }
 
@@ -448,6 +509,20 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
 .uzak .dolum-pin,
 .uzak .wifi-pin {
   transform: scale(0.78);
+}
+
+/* Uzaktan bakışta araç yalnız renkli noktadır; takip edilen araç hap kalır. */
+.arac-nokta .arac:not(.takip) .govde {
+  min-width: 12px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-width: 2px;
+}
+
+.arac-nokta .arac:not(.takip) .govde > *,
+.arac-nokta .arac:not(.takip) .map-heading-40 {
+  display: none;
 }
 
 .uzak .durak-etiket {

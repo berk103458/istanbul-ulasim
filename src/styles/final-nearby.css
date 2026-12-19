@@ -98,7 +98,7 @@
   :root[data-theme="a"] [data-mode="rayli"] .nearby-mode { --mode-bg: var(--mod-metro); }
   :root[data-theme="a"] [data-mode="marmaray"] .nearby-mode { --mode-bg: var(--mod-marmaray); }
   :root[data-theme="a"] [data-mode="tram"] .nearby-mode { --mode-bg: var(--mod-tram); }
-  :root[data-theme="a"] [data-mode="minibus"] .nearby-mode { --mode-bg: var(--mod-mb); }
+  :root[data-theme="a"] [data-mode="minibus"] .nearby-mode { --mode-bg: var(--mod-aktarma); }
 
   /* ---------- Durak satırı: mod dairesi + ad + "180 m · 3 dk yürüme" ---------- */
   :root[data-theme="a"] .nearby-stops .kart.nearby-stop {
@@ -165,9 +165,12 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .nearby-stop-hat { display: flex; margin-top: 2px; }
   .nearby-eta { display: inline-flex; align-items: center; gap: var(--sp-1); }
   .nearby-eta .rozet { min-height: 0; }
   .nearby-eta b { font-weight: 700; }
+  .nearby-eta .nearby-eta-son { color: var(--uyari); font-size: var(--fs-xs); }
+  .son-sefer-hatlar { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: var(--sp-1) 0; font-variant-numeric: tabular-nums; }
   :root[data-theme="a"] .nearby-stop .kart-sag { color: var(--color-muted); }
 
   :root[data-theme="a"] .nearby-list-title {

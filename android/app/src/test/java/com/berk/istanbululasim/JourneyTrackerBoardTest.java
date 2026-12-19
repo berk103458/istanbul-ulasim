@@ -80,6 +80,15 @@ public class JourneyTrackerBoardTest {
     }
 
     @Test
+    public void walkingBackToTheStopAlongTheLineIsNotBoarding() throws JSONException {
+        JourneyTracker tracker = new JourneyTracker(legs(), 1);
+        tracker.start(0);
+        JSONObject state = tracker.position(41.000, 29.006, 1_000, 10, 4, 1_500);
+        assertEquals(0, state.getJSONObject("progress").getInt("legIndex"));
+        assertEquals(0, state.getJSONArray("boardedLegs").length());
+    }
+
+    @Test
     public void nearStopCountsAsThatStop() throws JSONException {
         JourneyTracker tracker = new JourneyTracker(legs(), 1);
         tracker.start(0);
@@ -96,7 +105,7 @@ public class JourneyTrackerBoardTest {
     public void gpsOnNextLineBoardsAutomatically() throws JSONException {
         JourneyTracker tracker = new JourneyTracker(legs(), 1);
         tracker.start(0);
-        JSONObject state = tracker.position(41.000, 29.008, 1_000, 10, 1_500);
+        JSONObject state = tracker.position(41.000, 29.008, 1_000, 10, 30, 1_500);
         assertEquals(1, state.getJSONObject("progress").getInt("legIndex"));
         assertEquals(1, state.getJSONArray("boardedLegs").getInt(0));
         assertFalse(state.getJSONObject("progress").isNull("nextStop"));

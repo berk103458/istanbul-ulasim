@@ -17,7 +17,7 @@ export function ensureToastContainer() {
 
 /** "Yaklaşınca bildir" düğmesinin metni; busView şablonu ile aynı anahtarlar. */
 export function stopWatchLabel(watched) {
-  return `🔔 ${t(watched ? "eta.notifying" : "eta.notify3m")}`;
+  return t(watched ? "eta.notifying" : "eta.notify3m");
 }
 
 /** Paneli yeniden çizmeden yalnız ilgili düğmeyi günceller (durum, metin, aria-pressed). */

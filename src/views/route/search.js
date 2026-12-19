@@ -13,6 +13,7 @@ import { hataMesaji } from "../../ui/format.js";
 import { withinBudget } from "../../core/budget.js";
 import { closedLineCodes } from "../../../shared/lineClosures.js";
 import { tercihFiltresi } from "../../core/routePrefs.js";
+import { araDurakliRotalar } from "./viaSearch.js";
 
 // Dış servis (Transitous) ve canlı inceltme sonucu bekletmez: kendi ağımız rota bulduysa en çok
 // bu kadar beklenir. Hiç aday yoksa Transitous tek kaynak olduğundan daha uzun beklenir.
@@ -53,6 +54,38 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
     return [...new Set(rotalar.flatMap((r) => r.bacaklar.filter((x) => x.iett).map((x) => x.hat)))].filter((h) => !SEFER.has(on + h));
   }
   const { rotaInceltme, trDonustur } = refiner;
+
+  function durakDizileri(route) {
+    for (const leg of route.bacaklar) {
+      // These parallel arrays come from the graph's ordered stop sequence.
+      if (leg.durakAdlari?.length && leg.durakAdlari.length === leg.yol?.length) {
+        leg.stops = leg.yol.map(([lat, lon], i) => ({
+          lat, lon, name: leg.durakAdlari[i], id: leg.durakKodlari?.[i],
+        }));
+      }
+    }
+  }
+
+  /** Ara duraklı aramanın tek parçası: kendi ağımız ve Transitous adayları, `basla` dakikasından itibaren. */
+  async function parcaAra(x, y, basla, { planOpt, gercek, erisilebilir, kapaliBacak }) {
+    const hesapla = async () =>
+      (await RouteEngine.compute(x, y, basla, { ...planOpt, seferler: seferTablosu() }, 4).catch(() => null))?.sonuc || [];
+    const iso = new Date(PLAN_ZAMAN.tabanMs + (basla - PLAN_ZAMAN.tabanDk) * 60_000).toISOString();
+    const dis = API.transitous.plan(x, y, iso).then((l) => l.map(trDonustur)).catch(() => []);
+    let kendi = await hesapla();
+    const yeni = yeniTarifeHatlari(kendi);
+    if (yeni.length) {
+      await withinBudget(Promise.all(yeni.map(seferHazirla)), TARIFE_BUTCE_MS, undefined);
+      kendi = await hesapla();
+    }
+    const adaylar = kendi
+      .concat(await withinBudget(dis, kendi.length ? TRANSITOUS_BUTCE_MS : TRANSITOUS_TEK_KAYNAK_MS, []))
+      .filter((r) => r?.bacaklar?.length && !r.bacaklar.some(kapaliBacak) && (!erisilebilir || r.accessibility?.status !== "blocked"));
+    await withinBudget(Promise.all(adaylar.map((r) => rotaInceltme(r, basla, gercek()).catch(() => {}))), CANLI_INCELTME_BUTCE_MS, undefined);
+    return adaylar
+      .filter((r) => !r.gecersiz && r.bacaklar.length)
+      .sort((p, q) => p.varis + (p.aktarma || 0) * 12 - (q.varis + (q.aktarma || 0) * 12));
+  }
 
   let rotaNo = 0;
   let searchOptions = {};
@@ -138,7 +171,8 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       const t0 = simdi();
       const nowISO = taban.toISOString();
 
-      const trDirekt = API.transitous.plan(a, b, nowISO).then((l) => l.map(trDonustur)).catch(() => []);
+      const ara = R.ara && Core.gecerliKonum(R.ara) && Core.mesafe(a, R.ara) >= 60 && Core.mesafe(R.ara, b) >= 60 ? R.ara : null;
+      const trDirekt = ara ? null : API.transitous.plan(a, b, nowISO).then((l) => l.map(trDonustur)).catch(() => []);
 
       // Kapalı hatlar (shared/lineClosures.js) rota motoruna yasak hat olarak verilir; Transitous
       // tarifesi kapanışı bilmediği için dış adaylar aşağıda ayrıca süzülür.
@@ -146,6 +180,20 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       const planOpt = kapaliHatlar.size ? { ...options, yasakHat: new Set([...(options.yasakHat || []), ...kapaliHatlar]) } : options;
       const kapaliBacak = (x) => x.tur !== "yuru" && (kapaliHatlar.has(String(x.hat || "").toUpperCase()) || (x.bacaklar || []).some(kapaliBacak));
       let kapaliElendi = false;
+
+      if (ara) {
+        R.durum = t("route.checkingLive");
+        if (!sessiz) callbacks.ciz();
+        const parca = (x, y, basla) => parcaAra(x, y, basla, { planOpt, gercek: simdi, erisilebilir: options.accessible, kapaliBacak });
+        const rotalar = await araDurakliRotalar(a, ara, b, t0, parca);
+        if (no !== rotaNo) return;
+        rotalar.forEach(durakDizileri);
+        R.sonuclar = rotalar.map((r) => ({ ...r, accessibleSearch: options.accessible === true }));
+        R.hesaplandi = Date.now();
+        R.durum = [ileri ? t("route.futureNotice") : "", gecmisSecim ? t("route.pastTimeNotice") : ""].filter(Boolean).join(" ");
+        if (["rota", "rdetay"].includes(callbacks.sayfa().tur)) callbacks.ciz();
+        return;
+      }
 
       let sonuc = [];
       let etiketler = null;
@@ -258,16 +306,7 @@ export function createRouteSearch({ S, mc, callbacks, network, refiner, isAccess
       await withinBudget(Promise.all(tekil0.map((r) => rotaInceltme(r, simdi()).catch(() => {}))), CANLI_INCELTME_BUTCE_MS, undefined);
       if (no !== rotaNo) return;
 
-      for (const route of tekil0) {
-        for (const leg of route.bacaklar) {
-          // These parallel arrays come from the graph's ordered stop sequence.
-          if (leg.durakAdlari?.length && leg.durakAdlari.length === leg.yol?.length) {
-            leg.stops = leg.yol.map(([lat, lon], i) => ({
-              lat, lon, name: leg.durakAdlari[i], id: leg.durakKodlari?.[i],
-            }));
-          }
-        }
-      }
+      tekil0.forEach(durakDizileri);
 
       const yuruDk = (r) => Plan.yurume(r.yurumeM);
       const cikis = (r) => {

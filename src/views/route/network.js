@@ -8,6 +8,7 @@ import { Zaman } from "../../core/time.js";
 import { API, seferGunTablosu } from "../../core/api.js";
 import { Plan } from "../../core/router.js";
 import { RouteEngine } from "../../engines/routeEngine.js";
+import { GUVENILIR_OFSET_DK } from "../../core/scheduledArrivals.js";
 
 export function createRouteNetwork({ S, callbacks, rotaBul }) {
   const AG = { temel: null, otobus: null, vapur: null, kurulma: 0, saatDilimi: null, indirme: null };
@@ -27,6 +28,24 @@ export function createRouteNetwork({ S, callbacks, rotaBul }) {
       gunTablosuOnbellek = { g, veri: AG.sefer, tablo: seferGunTablosu(AG.sefer, g) };
     }
     return gunTablosuOnbellek.tablo;
+  }
+
+  /**
+   * Binişten sonraki tarifeli kalkışlar (biniş durağına göre, gün dakikası). Yalnız İETT bacağında ve
+   * durağın sefere göre dakikası biliniyorsa; canlı araçta aynı seferin tarife saati tekrar yazılmasın
+   * diye biraz daha geniş aralık bırakılır. Birden çok hatla binilebilen bacakta (15T / 15) boş döner:
+   * tek hattın saatleri sıradaki aracı olduğundan geç gösterirdi.
+   */
+  function sonrakiKalkislar(b, adet = 2) {
+    if (!b?.iett || b.ekHat?.length || !(b.desenOfset <= GUVENILIR_OFSET_DK) || !Number.isFinite(b.kalkis)) return [];
+    const l = seferAl(b.hat)?.[b.yon] || gunTablosu()?.[b.hat]?.[b.yon] || [];
+    const enAz = b.kalkis + (b.kaynak === "canlı" ? 5 : 1);
+    return l
+      .map((k) => k + b.desenOfset)
+      .map((v) => (v < b.kalkis - 720 ? v + 1440 : v))
+      .filter((v) => v >= enAz)
+      .sort((x, y) => x - y)
+      .slice(0, adet);
   }
 
   const isoDk = (iso) => {
@@ -79,7 +98,7 @@ export function createRouteNetwork({ S, callbacks, rotaBul }) {
         })
         .catch(() => {});
       AG.indirme = { bitti: 0, toplam: 0 };
-      API.ag
+      AG.tam = API.ag
         .otobus((bitti, toplam) => {
           AG.indirme = { bitti, toplam };
           if (callbacks.sayfa().tur === "rota") callbacks.panelYenile();
@@ -137,5 +156,5 @@ export function createRouteNetwork({ S, callbacks, rotaBul }) {
     return en == null ? null : en - timeMin;
   }
 
-  return { AG, SEFER, PLAN_ZAMAN, gunTipiPlan, seferAl, isoDk, agKur, agHazirla, seferHazirla, seferBekleme };
+  return { AG, SEFER, PLAN_ZAMAN, gunTipiPlan, seferAl, sonrakiKalkislar, isoDk, agKur, agHazirla, seferHazirla, seferBekleme };
 }

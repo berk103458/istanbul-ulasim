@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_tracking_channel">Trip tracking</string>
+    <string name="alerts_channel">Bus approaching alerts</string>
+    <string name="journey_alarm_channel">Get-off alarm</string>
+    <string name="journey_tracking_title">Trip tracking is on</string>
+    <string name="journey_tracking_text">Your location is tracked during the trip.</string>
+    <string name="journey_cancel">Cancel</string>
+    <string name="journey_alarm_title">Your stop is coming up</string>
+    <string name="journey_alarm_at">Get off at: %1$s</string>
+    <string name="journey_alarm_generic">Get ready to get off.</string>
+    <string name="journey_board">I\'m on board</string>
+    <string name="journey_destination">Destination</string>
+    <string name="journey_vehicle">Vehicle</string>
+    <string name="journey_off_route">You left the route</string>
+    <string name="journey_off_route_text">Open the app for a new route</string>
+    <string name="journey_off_path">You left the path</string>
+    <string name="journey_waiting_gps">Waiting for location</string>
+    <string name="journey_wait_at">Wait at: %1$s</string>
+    <string name="journey_stops_away">%1$d stops away</string>
+    <string name="journey_waiting_line">Waiting for %1$s</string>
+    <string name="journey_line_now">%1$s is arriving</string>
+    <string name="journey_line_in">%1$s in ~%2$d min</string>
+    <string name="journey_min">%1$d min</string>
+    <string name="journey_metres">%1$d m</string>
+    <string name="journey_stops_chip">%1$d stops</string>
+    <string name="journey_alight_now">Get off now</string>
+    <string name="journey_alight_next">Get off at the next stop</string>
+    <string name="journey_alight_in">Get off in %1$d stops</string>
+    <string name="journey_next_stop">Next: %1$s</string>
+    <string name="journey_walk_to">Walk to %1$s</string>
+    <string name="journey_walk_left">%1$s · %2$d m, ~%3$d min</string>
+    <string name="journey_walked">%1$d m walked</string>
+    <string name="journey_straight">Go straight, %1$d m</string>
+    <string name="journey_turn_now">Now %1$s</string>
+    <string name="journey_turn_in">In %1$d m %2$s</string>
+    <string name="journey_stop_ahead">The stop is just ahead</string>
+    <string name="journey_destination_ahead">Your destination is just ahead</string>
+    <string name="journey_left">turn left</string>
+    <string name="journey_right">turn right</string>
+    <string name="journey_slight_left">bear left</string>
+    <string name="journey_slight_right">bear right</string>
+    <string name="journey_sharp_left">turn sharp left</string>
+    <string name="journey_sharp_right">turn sharp right</string>
+    <string name="journey_uturn">turn back</string>
+</resources>

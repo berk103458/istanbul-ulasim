@@ -9,6 +9,7 @@
     <string name="favorite_widget_no_eta">No arrival information</string>
     <string name="favorite_widget_stale">Arrival information is out of date</string>
     <string name="favorite_widget_off_route">Vehicle is off route</string>
+    <string name="favorite_widget_next">%1$s\nBy timetable</string>
     <string name="favorite_widget_estimate">Saved estimate · %1$s</string>
     <string name="favorite_widget_schedule">Saved schedule · %1$s</string>
 </resources>

@@ -5,6 +5,8 @@ import { Zaman } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { favoriteFoldersFor } from "../core/favorites.js";
+import { KV } from "../core/storage.js";
+import { readableAnnouncement } from "./stopDetail/announcements.js";
 import { iconSvg } from "../ui/icons.js";
 import { t } from "../i18n/index.js";
 import { EtaEngine } from "../engines/etaEngine.js";
@@ -56,6 +58,19 @@ const gpsClock = new Intl.DateTimeFormat("tr-TR", {
 export function createBusView(S, mc, callbacks) {
   bindKeyboardActivators();
 
+  /** Son bakılan hatlar: yalnız cihazda, en çok 5. */
+  async function sonHatlariOku() {
+    if (!Array.isArray(S.sonHatlar)) {
+      const kayit = await KV.get("sonHatlar").catch(() => null);
+      S.sonHatlar = Array.isArray(kayit) ? kayit.filter((k) => typeof k === "string") : [];
+    }
+    return S.sonHatlar;
+  }
+  async function sonHatEkle(hat) {
+    S.sonHatlar = [hat, ...(await sonHatlariOku()).filter((k) => k !== hat)].slice(0, 5);
+    await KV.set("sonHatlar", S.sonHatlar);
+  }
+
   async function renderList(p, ilk) {
     if (ilk) {
       callbacks.onYukle(t("bus.title"), false);
@@ -85,7 +100,8 @@ export function createBusView(S, mc, callbacks) {
     const countNote = (n) => raw(`<span class="soluk">${esc(t("nearby.linesCount", { n }))}</span>`);
     const foldersBtn = () => raw(`<button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>`);
 
-    let html = callbacks.baslikHTML(esc(t("bus.title")), false);
+    // Üstteki "Otobüs" sekmesi başlığı zaten söylüyor; başlık yalnız ekran okuyucuya kalır.
+    let html = `<div class="sr-only">${callbacks.baslikHTML(esc(t("bus.title")), false)}</div>`;
     html += `
       <div class="arama-kutu">
         <span class="arama-ikon" aria-hidden="true">${iconSvg("search", 17)}</span>
@@ -120,7 +136,6 @@ export function createBusView(S, mc, callbacks) {
               <span>${esc(bas(h.ad))}</span>
             </span>
             ${dVar ? `<span class="hat-duyuru-rozet">${statusPill({ kind: "uyari", text: t("rail.hasAlert") })}</span>` : ""}
-            <span class="alt">${mb ? `${esc(t("bus.catMb"))} · ` : ""}${h.km ? h.km.toFixed(1) + " km · " : ""}${h.dk ? `${Math.round(h.dk)} ${esc(t("unit.minShort"))}` : ""}</span>
             ${folderTags}
           </button>
           <div class="kart-sag">
@@ -184,9 +199,16 @@ export function createBusView(S, mc, callbacks) {
       }
     } else {
       const favs = S.favoriler.map((k) => hatlar.find((h) => h.kod === k) || { kod: k, ad: "" });
-      html += sectionHeader({ title: t("bus.favLines"), trailing: foldersBtn() });
-      // Favori yokken büyük boş kart yerine tek satır ipucu: ilk ekranı hat listesine bırakır.
-      html += favs.length ? `<div class="liste">${favs.map(satir).join("")}</div>` : `<p class="u-mb-8 alt">${esc(t("bus.noFavShort"))}</p>`;
+      const sonlar = (await sonHatlariOku()).filter((k) => !S.favoriler.includes(k)).map((k) => hatlar.find((x) => x.kod === k)).filter(Boolean);
+      // Boş favori bölümü gösterilmez: ilk ekran hat listesine kalır (ekleme, satırdaki yıldızdan).
+      if (favs.length) {
+        html += sectionHeader({ title: t("bus.favLines"), trailing: foldersBtn() });
+        html += `<div class="liste">${favs.map(satir).join("")}</div>`;
+      }
+      if (sonlar.length) {
+        html += sectionHeader({ title: t("bus.recentLines") });
+        html += `<div class="liste">${sonlar.map(satir).join("")}</div>`;
+      }
       const mb = hatlar.filter(metrobusMu).sort((a, b) => a.kod.localeCompare(b.kod, "tr"));
       html += sectionHeader({ title: t("bus.mbLines") });
       html += `<div class="liste">${mb.map(satir).join("")}</div>`;
@@ -237,6 +259,7 @@ export function createBusView(S, mc, callbacks) {
     }
 
     const yonler = Object.keys(v.duraklar).sort();
+    if (ilk && yonler.length) void sonHatEkle(hat).catch(() => {});
     if (!yonler.includes(p.yon)) p.yon = yonler[0];
     if (!p.gun) p.gun = Zaman.gunTipi();
 
@@ -275,7 +298,7 @@ export function createBusView(S, mc, callbacks) {
       liveErr
         ? `${liveErrorPill(liveErr, liveState)}`
         : lineFresh.state === "live"
-        ? `<span class="canli">${esc(t("common.live"))}</span> ${lineAgeHTML}`
+        ? `<span class="canli">${esc(t("common.live"))}</span>`
         : lineFresh.state === "stale"
         ? `${statusPill({ kind: "eski", text: t("eta.status.STALE") })} ${lineAgeHTML}`
         : lineFresh.state === "missing"
@@ -283,10 +306,9 @@ export function createBusView(S, mc, callbacks) {
         : `<span class="durum-rozet soluk">${esc(t("eta.noLiveVehicle"))}</span>`;
 
     html += `<div class="u-mb-8 alt">${[
-      b.km ? b.km.toFixed(1) + " km" : "",
       b.dk ? t("bus.tripDuration", { n: Math.round(b.dk) }) : "",
-      b.tarife ? bas(b.tarife) : "",
-      t("bus.inService", { n: (v.otobusler || []).length }),
+      // Araç yokken yalnız "Canlı araç yok" yazılır; "0 araç seferde" aynı şeyi tekrar ediyordu.
+      v.otobusler?.length ? t("bus.inService", { n: v.otobusler.length }) : "",
     ]
       .filter(Boolean)
       .map(esc)
@@ -295,12 +317,16 @@ export function createBusView(S, mc, callbacks) {
     html += `${liveErrorBanner(liveErr, liveState)}`;
 
     // Announcements banner
-    for (const d of hatDuyurular || []) {
-      const msg = d.mesaj || d.MESAJ || d.tip || "";
-      if (msg) {
-        html += `<div class="duyuru"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(msg)}</span></div>`;
-      }
-    }
+    const duyuruMetinleri = [...new Set((hatDuyurular || []).map((d) => d.mesaj || d.MESAJ || d.tip || "").filter(Boolean))];
+    const duyuruHTML = duyuruMetinleri
+      .map((msg) => `<div class="duyuru"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(readableAnnouncement(msg))}</span></div>`)
+      .join("");
+    // Canlı yenileme sayfayı yeniden çizer: kullanıcının açtığı liste kapanmasın.
+    const duyuruAcik = typeof document !== "undefined" && document.querySelector?.(".hat-duyurular")?.open === true && !ilk;
+    // Birden çok duyuru tek satıra toplanır: yön, sıradaki otobüs ve duraklar ilk ekranda kalsın.
+    html += duyuruMetinleri.length > 1
+      ? `<details class="hat-duyurular"${duyuruAcik ? " open" : ""}><summary class="duyuru"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><b>${esc(t("bus.lineAnnouncements", { n: duyuruMetinleri.length }))}</b><span class="hat-duyurular-ok" aria-hidden="true">${iconSvg("chevronRight", 16)}</span></summary>${duyuruHTML}</details>`
+      : duyuruHTML;
 
     // Timetable metadata (also used for schedule-based fallback estimate during live outage)
     const gunler = v.seferler?.[p.yon] || {};
@@ -342,7 +368,16 @@ export function createBusView(S, mc, callbacks) {
 
     // Timetable
 
+    // Tarife durak listesinin altında durur: yolcu önce sıradaki otobüsü ve durağını arar.
+    const durakOncesi = html;
+    html = "";
     html += sectionHeader({ title: t("bus.timetable"), trailing: raw(`<span class="soluk">${esc(t("bus.departureFrom", { ad: bas(liste[0]?.ad || "") }))}</span>`) });
+    const saatlerAcik = typeof document !== "undefined" && document.querySelector?.(".hat-saatler")?.open === true && !ilk;
+    if (sonraki) {
+      const siradakiler = saatler.slice(saatler.indexOf(sonraki), saatler.indexOf(sonraki) + 3);
+      html += `<div class="hat-siradaki">${siradakiler.map((s, i) => `<time class="sure tarife${i ? "" : " u-next-time"}">${esc(s)}</time>`).join("")}<span class="alt">${esc(t("data.schedule"))}</span></div>`;
+    }
+    html += `<details class="hat-saatler"${saatlerAcik ? " open" : ""}><summary class="btn">${iconSvg("clock", 15)} ${esc(t("bus.allTimes"))}</summary>`;
     html += `<div class="segment" role="group" aria-label="${esc(t("bus.dayTypeAria"))}">${["I", "C", "P"]
       .map((g) => {
         const active = g === p.gun;
@@ -371,7 +406,9 @@ export function createBusView(S, mc, callbacks) {
     } else {
       html += `<div class="alt">${esc(t(v.seferler ? "bus.noSchedule" : "bus.scheduleLoading"))}</div>`;
     }
-    html += `</div>`;
+    html += `</div></details>`;
+    const tarifeHTML = html;
+    html = durakOncesi;
 
     // Interactive Stop Timeline with Live Vehicles
     const durakta = {};
@@ -428,7 +465,8 @@ export function createBusView(S, mc, callbacks) {
 
     const toplam = Object.values(durakta).flat().length + Object.values(arada).flat().length;
     html += sectionHeader({ title: t("bus.stops", { n: liste.length }), trailing: raw(`<span class="soluk">${esc(t("bus.vehiclesOnDir", { n: toplam }))}</span>`) });
-    html += `<div class="kart"><ol class="duraklar">${lis}</ol></div>`;
+    html += `<div class="kart"><ol class="duraklar" style="--hat-renk:${esc(safeColor(v.renk))}">${lis}</ol></div>`;
+    html += tarifeHTML;
     html += hataBildirHTML(t("report.lineTopic", { hat }));
     return html;
   }

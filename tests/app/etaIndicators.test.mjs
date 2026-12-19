@@ -380,8 +380,8 @@ describe("Görünüm entegrasyonu — nearbyView, stopModal ve busView", () => {
       renk: "#e4572e",
     });
     assert.match(liveRow, /class="canli">CANLI</);
-    assert.match(liveRow, /Yüksek güven/);
-    assert.match(liveRow, /GPS .*25 sn önce/);
+    // Güvenilir canlı satır sade kalır; ayrıntı araç sayfasında.
+    assert.doesNotMatch(liveRow, /Yüksek güven|GPS|A-045<\/span>/);
 
     // Eski sinyalli İETT satırı
     const staleEta = EtaEngine.predict(STOPS, { lat: 41.0, lon: 29.011, zaman: FIXED_MS - 420_000 }, 3, {});

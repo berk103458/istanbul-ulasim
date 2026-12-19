@@ -187,3 +187,26 @@ test("uses committed favorites and consumes foreground vehicle refreshes for bot
   await sync.refreshExpiry();
   assert.deepEqual(snapshots.at(-1).favorites[0].eta, schedule);
 });
+
+test("publishes the first favorite stop's timetable once and keeps it on later saves", async () => {
+  const snapshots = [];
+  const plugin = { async replaceSnapshot({ snapshot }) { snapshots.push(snapshot); return { replaced: true }; } };
+  const schedule = { baseMs: start, lines: ["14"], items: [[5, 0]] };
+  const asked = [];
+  let now = start;
+  const state = { aktifHatlar: new Set(), favoriler: ["18K"], favoriDuraklar: [stop, { kod: 43, ad: "Moda" }], hatVeri: {} };
+  const sync = createFavoriteWidgetSync({
+    plugin, state, map: {}, getReference: () => null, isForeground: () => true, now: () => now,
+    loadSchedule: async (id) => { asked.push(id); return schedule; },
+  });
+  await sync.save(state);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(asked, ["42"]);
+  assert.deepEqual(snapshots.at(-1).favorites.map((f) => f.schedule), [schedule, undefined, undefined]);
+  now += 60000;
+  await sync.refreshExpiry();
+  assert.deepEqual(asked, ["42"]);
+  now += 13 * 3600000;
+  await sync.refreshExpiry();
+  assert.deepEqual(asked, ["42", "42"]);
+});

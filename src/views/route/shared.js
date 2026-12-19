@@ -157,18 +157,4 @@ export function kaynakHTML(canliMi, tarifeMetni = t("route.statusSchedule")) {
     : `<span class="f-durum">${fIkon("saat")}${esc(tarifeMetni)}</span>`;
 }
 
-// Sayıların Türkçe okunuşunun son sözcüğüne göre bulunma eki: 3 "üç" → 'te, 40 "kırk" → 'ta.
-const BIRLER_EK = ["da", "de", "de", "te", "te", "te", "da", "de", "de", "da"];
-const ONLAR_EK = ["da", "da", "de", "da", "ta", "de", "ta", "te", "de", "da"];
-
-/**
- * "HH:MM" saatine gelen bulunma eki ("08:43" → "'te", "09:40" → "'ta", "10:00" → "'da").
- * Saat dakikayla okunur; dakika 00 ise saatin kendisi okunur. Sayılar düzenli olduğu için ek hep doğrudur.
- */
-export function saatEki(hhmm) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ""));
-  if (!m) return "";
-  const n = Number(m[2]) || Number(m[1]);
-  const ek = n % 10 ? BIRLER_EK[n % 10] : ONLAR_EK[Math.floor(n / 10) % 10];
-  return `'${ek}`;
-}
+export { saatEki } from "../../ui/format.js";

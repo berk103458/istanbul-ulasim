@@ -220,6 +220,7 @@ try {
       /T3/,
     );
     const prices = await page.locator("[data-rota]").allTextContents();
+    await page.locator("[data-sirala-ac]").click();
     const cheapest = page.locator("[data-rfiltre=cheapest]");
     await cheapest.focus();
     await page.keyboard.press("Space");

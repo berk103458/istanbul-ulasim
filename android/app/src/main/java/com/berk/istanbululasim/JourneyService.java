@@ -2,6 +2,8 @@ package com.berk.istanbululasim;
 
 import android.annotation.SuppressLint;
 import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.BroadcastReceiver;
@@ -10,8 +12,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
-import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -19,6 +21,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.location.LocationListenerCompat;
 import androidx.core.location.LocationManagerCompat;
 import com.getcapacitor.JSObject;
 import java.util.ArrayList;
@@ -28,8 +31,10 @@ import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-public class JourneyService extends Service implements LocationListener {
+public class JourneyService extends Service implements LocationListenerCompat {
     static final String ACTION_CANCEL = "com.berk.istanbululasim.journey.CANCEL";
+    static final String ACTION_BOARD = "com.berk.istanbululasim.journey.BOARD";
+    static final String EXTRA_LEG = "journeyLeg";
     static final String EXTRA_SESSION = "journeySession";
     private static final String ACTION_TICK = "com.berk.istanbululasim.journey.TICK";
     private static final long TICK_MS = 5_000;
@@ -47,6 +52,10 @@ public class JourneyService extends Service implements LocationListener {
         Consumer<JSONObject> onStarted;
         JourneyService service;
         JSONObject lastAlarm;
+        final FixFilter filter = new FixFilter();
+        JourneyText.Arrival arrival;
+        JourneyText.View shown;
+        int shownProgress = -1;
 
         Session(JourneyTracker tracker, Consumer<JSONObject> onStarted) {
             this.tracker = tracker;
@@ -141,6 +150,40 @@ public class JourneyService extends Service implements LocationListener {
         return current.service.boardLeg(legIndex);
     }
 
+    /** Yürüme bacağının sokak çizgisi (uygulama açıkken indirilir, ekran kapalıyken de kullanılır). */
+    static JSONObject setWalk(int legIndex, WalkGuide guide) {
+        if (current == null || current.service == null) return status("failed", "invalid-leg");
+        try {
+            current.tracker.setWalk(legIndex, guide);
+            current.service.update(null);
+            return latest;
+        } catch (JSONException e) {
+            return status("failed", "invalid-leg");
+        }
+    }
+
+    static void setArrival(JourneyText.Arrival arrival) {
+        if (current == null || current.service == null) return;
+        current.arrival = arrival;
+        current.service.update(null);
+    }
+
+    /** Bildirim yalnız yazısı ya da çubuğu değişince yenilenir. */
+    private void showProgress(JSONObject state) {
+        JourneyText.View view = JourneyText.of(state, session.tracker, session.arrival, SystemClock.elapsedRealtime(), this::getString);
+        int progress = session.tracker.overall(state);
+        if (view.equals(session.shown) && Math.abs(progress - session.shownProgress) < 5) return;
+        session.shown = view;
+        session.shownProgress = progress;
+        getSystemService(NotificationManager.class).notify(JourneyNotifications.TRACKING_ID, notification(state, view, progress));
+    }
+
+    private Notification notification(JSONObject state, JourneyText.View view, int progress) {
+        JSONObject detail = state.optJSONObject("progress");
+        return JourneyNotifications.tracking(this, session.id, view, session.tracker.segments(), progress,
+            detail == null ? 0 : detail.optInt("legIndex"));
+    }
+
     private JSONObject boardLeg(int legIndex) {
         if (session == null) return status("failed", "invalid-leg");
         try {
@@ -154,6 +197,7 @@ public class JourneyService extends Service implements LocationListener {
                 JourneyNotifications.clearAlarm(this);
             }
             publish(state);
+            showProgress(state);
             handler.removeCallbacks(tick);
             long deadline = session.tracker.estimatedAlarmAt();
             scheduleWake(deadline, now);
@@ -188,6 +232,11 @@ public class JourneyService extends Service implements LocationListener {
             if (session == null && current == null) stopSelf(startId);
             return START_NOT_STICKY;
         }
+        if (intent != null && ACTION_BOARD.equals(intent.getAction())) {
+            if (session != null && session.id == id) boardLeg(intent.getIntExtra(EXTRA_LEG, -1));
+            if (session == null && current == null) stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         if (current == null || current.id != id) {
             if (session == null && current == null) stopSelf(startId);
             return START_NOT_STICKY;
@@ -197,8 +246,11 @@ public class JourneyService extends Service implements LocationListener {
         session.service = this;
         try {
             JourneyNotifications.createChannels(this);
+            session.tracker.start(SystemClock.elapsedRealtime());
+            JSONObject opening = session.tracker.snapshot(SystemClock.elapsedRealtime());
+            session.shown = JourneyText.of(opening, session.tracker, null, SystemClock.elapsedRealtime(), this::getString);
             ServiceCompat.startForeground(this, JourneyNotifications.TRACKING_ID,
-                JourneyNotifications.tracking(this, id), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+                notification(opening, session.shown, 0), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             if (!gpsEnabled(this)) {
                 finish("failed", "location-disabled");
                 return START_NOT_STICKY;
@@ -214,11 +266,14 @@ public class JourneyService extends Service implements LocationListener {
             receiverRegistered = true;
             wakeIntent = PendingIntent.getBroadcast(this, id, new Intent(ACTION_TICK).setPackage(getPackageName()),
                 PendingIntent.FLAG_IMMUTABLE);
-            session.tracker.start(SystemClock.elapsedRealtime());
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000, 0, this, Looper.getMainLooper());
             // Otobüs içinde GPS zayıflayabilir: ağ konumu da beslenir (doğruluk süzgeci yine geçerli).
             if (locations.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3_000, 0, this, Looper.getMainLooper());
+            }
+            // Birleşik konum (GPS + Wi-Fi + hareket): bina arasında GPS'ten önce ve daha sık gelir.
+            if (Build.VERSION.SDK_INT >= 31 && locations.isProviderEnabled(LocationManager.FUSED_PROVIDER)) {
+                locations.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 1_000, 0, this, Looper.getMainLooper());
             }
             listening = true;
             JSONObject initial = decorate(session.tracker.snapshot(SystemClock.elapsedRealtime()));
@@ -234,7 +289,8 @@ public class JourneyService extends Service implements LocationListener {
 
     @Override
     public void onLocationChanged(Location location) {
-        update(location);
+        // Birleşik konum çalışırken ham GPS ve baz istasyonu karıştırılmaz (ev içinde yıldız gibi gezinme).
+        if (session != null && session.filter.accepts(location.getProvider(), location.getElapsedRealtimeNanos() / 1_000_000)) update(location);
     }
 
     @Override
@@ -253,11 +309,16 @@ public class JourneyService extends Service implements LocationListener {
             }
             long now = SystemClock.elapsedRealtime();
             JourneyTracker tracker = session.tracker;
-            JSONObject state = location == null ? tracker.tick(now)
-                : tracker.position(location.getLatitude(), location.getLongitude(),
-                    location.getElapsedRealtimeNanos() / 1_000_000,
-                    location.hasAccuracy() ? location.getAccuracy() : Double.NaN,
-                    location.hasSpeed() ? location.getSpeed() * 3.6 : Double.NaN, now);
+            JSONObject state;
+            if (location == null) {
+                state = tracker.tick(now);
+            } else {
+                long at = location.getElapsedRealtimeNanos() / 1_000_000;
+                double accuracy = location.hasAccuracy() ? location.getAccuracy() : Double.NaN;
+                double speed = location.hasSpeed() ? location.getSpeed() : Double.NaN;
+                double[] fix = session.filter.next(location.getLatitude(), location.getLongitude(), accuracy, speed, at);
+                state = tracker.position(fix[0], fix[1], at, accuracy, speed * 3.6, now);
+            }
             JSONObject alarm = state.optJSONObject("alarm");
             if (alarm != null) {
                 JourneyNotifications.postAlarm(this, alarm);
@@ -268,6 +329,7 @@ public class JourneyService extends Service implements LocationListener {
                 return;
             }
             publish(decorate(state));
+            showProgress(state);
             long deadline = tracker.estimatedAlarmAt();
             scheduleWake(deadline, now);
             long delay = deadline < 0 ? TICK_MS : Math.min(TICK_MS, Math.max(100, deadline - now));

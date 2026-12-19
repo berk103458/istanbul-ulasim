@@ -67,7 +67,7 @@ test("Transitous kimliği olmayan durak koordinattan eşleşip tarife kalkışla
   try {
     await renderBusBoard(args);
     assert.match(govde.innerHTML, /131Y/);
-    assert.match(govde.innerHTML, /YEŞİLTEPE/);
+    assert.match(govde.innerHTML, /Yeşiltepe/);
   } finally { restore(); API.transitous.yakinDuraklar = saved.y; }
 });
 
@@ -86,7 +86,7 @@ test("kapalı hat (T3) durak panosunda uyarıyla görünür, kalkış satırı v
   try {
     await renderBusBoard(args);
     assert.match(govde.innerHTML, /class="duyuru stop-closure"/);
-    assert.match(govde.innerHTML, /YEŞİLTEPE/);
+    assert.match(govde.innerHTML, /Yeşiltepe/);
     assert.doesNotMatch(govde.innerHTML, /MODA/, "kapalı hattın kalkışı listelenmemeli");
     assert.ok(!istenen.includes("T3"), "kapalı hat için tarife/canlı sorgusu yapılmamalı");
   } finally { restore(); }

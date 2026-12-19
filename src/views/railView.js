@@ -16,11 +16,11 @@ import {
   yonHedefTemizle,
 } from "../core/stopDirection.js";
 import { iconSvg } from "../ui/icons.js";
-import { t } from "../i18n/index.js";
+import { getLang, t } from "../i18n/index.js";
 import { esc, raw } from "../ui/html.js";
 import { emptyState, errorState, lineBadge, listRow, sectionHeader, statusPill } from "../ui/components/index.js";
 import { metre, saat, hataMesaji, kalanSonra } from "../ui/format.js";
-import { bindKeyboardActivators } from "./a11y.js";
+import { bindKeyboardActivators, safeColor } from "./a11y.js";
 import { renderClosureNoticeHTML } from "./stopDetail/announcements.js";
 import { lineClosure } from "../../shared/lineClosures.js";
 import { veriEtiketiHTML } from "../ui/dataLabel.js";
@@ -266,6 +266,7 @@ export function createRailView(S, mc, callbacks) {
       true
     );
     html += renderClosureNoticeHTML(closure ? [closure] : []);
+    if (hat.not) html += `<div class="duyuru bilgi"><span>${esc(hat.not[getLang()] || hat.not.tr)}</span></div>`;
     html += durum
       .map((d) => `<div class="duyuru"><span class="duyuru-ikon">${iconSvg("alert", 18)}</span><span>${esc(d.metin)}</span></div>`)
       .join("");
@@ -283,7 +284,7 @@ export function createRailView(S, mc, callbacks) {
       </div>`;
     }
     html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }), trailing: countNote(t("rail.tapForTimes")) });
-    html += `<div class="kart"><ol class="duraklar">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
+    html += `<div class="kart"><ol class="duraklar" style="--hat-renk:${esc(safeColor(hat.renk))}">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
     html += hataBildirHTML(t("report.lineTopic", { hat: hat.ad }));
     return html;
   }
@@ -310,7 +311,7 @@ export function createRailView(S, mc, callbacks) {
     if (S.ben && ist.length) yakinId = ist[Core.enYakinIndex(ist, S.ben).index].id;
     let html = callbacks.baslikHTML(`${lineBadge({ code: hat.ad, color: hat.renk })} <span class="u-text-md">${esc(hat.uzun)}</span>`, true);
     html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }) });
-    html += `<div class="kart"><ol class="duraklar">${ist
+    html += `<div class="kart"><ol class="duraklar" style="--hat-renk:${esc(safeColor(hat.renk))}">${ist
       .map((s) => {
         const near = s.id === yakinId;
         return `<li class="durak-satir${near ? " aktif" : ""}"><span class="durak-btn"><span>${esc(s.ad)}</span>${
@@ -361,7 +362,7 @@ export function createRailView(S, mc, callbacks) {
     );
     html += `<div class="u-mb-8 alt">${esc(t("rail.marmarayLineMeta", { n: p.trenSayisi ?? 0 }))}</div>`;
     html += sectionHeader({ title: t("rail.stationsHeading", { n: ist.length }), trailing: countNote(t("rail.tapForTimes")) });
-    html += `<div class="kart"><ol class="duraklar">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
+    html += `<div class="kart"><ol class="duraklar" style="--hat-renk:var(--mod-marmaray)">${ist.map((s) => stationItemHTML(s, yakinId, S.ben)).join("")}</ol></div>`;
     return html;
   }
 

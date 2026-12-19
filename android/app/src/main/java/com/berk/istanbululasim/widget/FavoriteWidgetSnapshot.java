@@ -5,7 +5,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -64,7 +66,8 @@ final class FavoriteWidgetSnapshot {
             FavoriteKey key = new FavoriteKey(kind, requiredText(item, "provider"),
                     requiredText(item, "id"), direction);
             Favorite favorite = new Favorite(requiredText(item, "title"),
-                    parseEta(item.optJSONObject("eta"), capturedAt));
+                    parseEta(item.optJSONObject("eta"), capturedAt),
+                    Timetable.parse(item.optJSONObject("schedule")));
             if (!keys.add(key)) {
                 throw new JSONException("Duplicate favorite identity");
             }
@@ -138,15 +141,74 @@ final class FavoriteWidgetSnapshot {
         return ((Number) field).longValue();
     }
 
+    /** A scheduled departure of one line at the favorite stop. */
+    record Departure(String line, long atMs) {}
+
+    /**
+     * Upcoming timetable departures for several days, sorted by time. It outlives the snapshot window:
+     * the widget can advance by itself while the app stays closed. Malformed data is ignored.
+     */
+    static final class Timetable {
+        private final long baseMs;
+        private final String[] lines;
+        private final int[] minutes;
+        private final int[] lineIndexes;
+
+        private Timetable(long baseMs, String[] lines, int[] minutes, int[] lineIndexes) {
+            this.baseMs = baseMs;
+            this.lines = lines;
+            this.minutes = minutes;
+            this.lineIndexes = lineIndexes;
+        }
+
+        static Timetable parse(JSONObject value) {
+            if (value == null) return null;
+            try {
+                long baseMs = positiveTime(value, "baseMs");
+                JSONArray names = value.getJSONArray("lines");
+                JSONArray items = value.getJSONArray("items");
+                String[] lines = new String[names.length()];
+                for (int i = 0; i < lines.length; i++) lines[i] = names.getString(i);
+                int[] minutes = new int[items.length()];
+                int[] lineIndexes = new int[items.length()];
+                for (int i = 0; i < minutes.length; i++) {
+                    JSONArray item = items.getJSONArray(i);
+                    minutes[i] = item.getInt(0);
+                    lineIndexes[i] = item.getInt(1);
+                    if (lineIndexes[i] < 0 || lineIndexes[i] >= lines.length
+                            || (i > 0 && minutes[i] < minutes[i - 1])) return null;
+                }
+                return minutes.length == 0 ? null : new Timetable(baseMs, lines, minutes, lineIndexes);
+            } catch (JSONException malformed) {
+                return null;
+            }
+        }
+
+        /** The next departures after nowMs, at most count. Each line appears once. */
+        List<Departure> next(long nowMs, int count) {
+            List<Departure> result = new ArrayList<>();
+            Set<Integer> seen = new HashSet<>();
+            for (int i = 0; i < minutes.length && result.size() < count; i++) {
+                long atMs = baseMs + minutes[i] * 60_000L;
+                if (atMs > nowMs && seen.add(lineIndexes[i])) {
+                    result.add(new Departure(lines[lineIndexes[i]], atMs));
+                }
+            }
+            return result;
+        }
+    }
+
     private record FavoriteKey(String kind, String provider, String id, String direction) {}
 
     static final class Favorite {
         final String title;
         private final Eta eta;
+        final Timetable timetable;
 
-        private Favorite(String title, Eta eta) {
+        private Favorite(String title, Eta eta, Timetable timetable) {
             this.title = title;
             this.eta = eta;
+            this.timetable = timetable;
         }
 
         long arrivalAtMs() {

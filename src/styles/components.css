@@ -912,8 +912,7 @@ ol.duraklar::before {
   bottom: 12px;
   width: 3px;
   border-radius: 999px;
-  background: var(--vurgu);
-  opacity: 0.35;
+  background: var(--hat-renk, var(--vurgu));
 }
 
 ol.duraklar li {
@@ -939,9 +938,12 @@ ol.duraklar li::before {
   height: 11px;
   border-radius: 50%;
   background: var(--kart);
-  border: 2.5px solid var(--vurgu);
+  border: 2.5px solid var(--hat-renk, var(--vurgu));
   z-index: var(--z-raised);
 }
+
+/* Uç duraklar tabela gibi dolu. */
+ol.duraklar li:is(:first-child, :last-child)::before { background: var(--hat-renk, var(--vurgu)); }
 
 ol.duraklar li.aktif {
   background: var(--vurgu-yumusak);
