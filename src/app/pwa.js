@@ -267,7 +267,8 @@ export function createPwaInstall(
         .then((list) => list.forEach((r) => r.unregister()))
         .catch(() => {});
       win.caches?.keys?.()
-        .then((keys) => keys.forEach((k) => win.caches.delete(k)))
+        // Harita deposu (map/tileStore.js) kalır: çevrimdışı harita ondan açılır.
+        .then((keys) => keys.filter((k) => !k.startsWith("ulasim-harita")).forEach((k) => win.caches.delete(k)))
         .catch(() => {});
     } else if (
       nav &&

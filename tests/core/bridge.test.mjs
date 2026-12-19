@@ -6,7 +6,7 @@ const { Bridge, hostHealth, setTrProxyBase, trProxyState } = await import("../..
 // Sunucu sağlık durumu modül düzeyindedir: bir testin işaretlediği kapalı sunucu ötekine sızmasın.
 beforeEach(() => { hostHealth(true); setTrProxyBase(""); });
 
-const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0";
+const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) IstanbulUlasim/4.0 (+https://istanbululasim.org)";
 
 function snapshotGlobals() {
   return {
@@ -69,7 +69,7 @@ test("Bridge.http iOS native does not send the Android User-Agent", async () => 
     assert.ok(typeof ua === "string" && ua.length > 0, "iOS must send a User-Agent");
     assert.ok(!ua.includes("Android"), `iOS User-Agent must not contain Android: ${ua}`);
     assert.ok(!ua.includes("Linux"), `iOS User-Agent must not contain Linux: ${ua}`);
-    assert.ok(ua.includes("IstanbulUlasim/4.0"), `iOS User-Agent keeps app token: ${ua}`);
+    assert.ok(ua.includes("IstanbulUlasim/4.0 (+https://istanbululasim.org)"), `iOS User-Agent keeps app token: ${ua}`);
     assert.ok(ua.includes("iPhone") || ua.includes("iPad"), `iOS User-Agent should look like iOS: ${ua}`);
   } finally {
     restoreGlobals(snap);

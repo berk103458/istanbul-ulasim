@@ -7,7 +7,7 @@ Bu dosya sitedeki hukuk sayfasının kaynağıdır; `npm run build:legal` ile HT
 # TÜRKÇE METİN
 
 ## Gizlilik Politikası ve Kişisel Verilerin Korunması Aydınlatma Metni
-Yürürlük: 1 Aralık 2026
+Yürürlük: 19 Aralık 2026
 
 ### 1. Veri sorumlusu
 Berk (“biz”), Çekmeköy/İstanbul. İletişim: info@bemustudio.com.
@@ -19,17 +19,21 @@ Uygulamayı kullanmak için hesap gerekmez. Reklam göstermiyoruz, reklam kimli�
 
 **2.1 Konum (izne bağlı).** İzin verirseniz hassas ya da yaklaşık konumunuz; yakındaki durakları göstermek, rota çıkarmak, adres aramasında yakın sonuçları öne almak ve yolculuk takibinde inişi haber vermek için kullanılır. Konum geçmişinizi sunucularımızda saklamayız. İzin vermezseniz uygulama çalışır; başlangıç noktasını elle seçersiniz. İzni cihaz ayarlarından istediğiniz zaman geri alabilirsiniz.
 
-**2.2 Yolculuk takibi (Android).** Takibi siz başlattığınızda uygulama, bildirim görünür durumdayken ekran kapalıyken de konumunuzu kullanır. Bu konum takip hesabı için cihazınızda işlenir. Takibi durdurduğunuzda konum kullanımı sona erer.
+**2.2 Yolculuk takibi (Android).** Takibi siz başlattığınızda uygulama, bildirim görünür durumdayken ekran kapalıyken de konumunuzu kullanır. Takip hesabı cihazınızda yapılır. Yürüyüş tarifi için başlangıç (çoğu kez o anki konumunuz) ve varış koordinatı Transitous servisine gönderilir; yoldan saparsanız yeni konumunuzla tarif yeniden istenir. Takibi durdurduğunuzda konum kullanımı sona erer.
+
+Yürürken konumu akıcı göstermek için cihazın ivme ölçerinden adım algılanır; ekran kapalıyken bu yalnız yolculuk takibinde yapılır. Sensör verisi cihazınızdan çıkmaz, saklanmaz ve sağlık amacıyla kullanılmaz.
+
+Yolculuk bildirimi durak, hat ve kalan mesafeyi kilit ekranında gösterir; telefonunuzu gören kişiler okuyabilir. Son varış noktanızın ve ara durağınızın adı kilit ekranında yazılmaz. Bildirimi telefonun bildirim ayarlarından gizleyebilirsiniz.
 
 **2.3 Arama ve rota sorguları.** Yazdığınız adres/yer metni ile başlangıç, varış ve yakınlık koordinatları, sonuç üretmek için Transitous servisine gönderilir (bkz. §3).
 
-**2.4 Cihazınızda saklananlar.** Favoriler, kayıtlı yerler (ev, iş, özel: ad, adres, koordinat), son aramalar, son durak, tema, dil ve diğer tercihler ile çevrimdışı kullanım için önbellek; tarayıcınızın ya da uygulamanın yerel deposunda tutulur. Bunlar bize gönderilmez. Tarayıcı/uygulama verisini temizleyerek silebilirsiniz. Cihaz yedekleme açıksa (ör. Android yedekleme, iCloud) bu veriler yedeğe dahil olabilir. “Favorileri indir” ile oluşturduğunuz dosya sizin kontrolünüzdedir.
+**2.4 Cihazınızda saklananlar.** Favoriler, kayıtlı yerler (ev, iş, özel: ad, adres, koordinat), son aramalar, son durak, tema, dil ve diğer tercihler ile çevrimdışı kullanım için önbellek (baktığınız harita parçaları ve sefer saatleri dahil); tarayıcınızın ya da uygulamanın yerel deposunda tutulur. Bunlar bize gönderilmez. Tarayıcı/uygulama verisini temizleyerek silebilirsiniz. Cihaz yedekleme açıksa (ör. Android yedekleme, iCloud) bu veriler yedeğe dahil olabilir. “Favorileri indir” ile oluşturduğunuz dosya sizin kontrolünüzdedir.
 
 **2.5 Sunucu istekleri ve günlükler.** Sefer ve konum verileri kaynak servislerden aracı sunucularımız üzerinden alınabilir. Her internet isteğinde IP adresiniz, tarayıcı/cihaz bilgisi, istek zamanı ve istenen adres teknik olarak sunucuya ulaşır. Altyapı: Cloudflare (site ve proxy) ve DEHOST (Türkiye’de kiralık sunucu). Amaç: hizmeti sunmak, güvenlik ve kötüye kullanımı önlemek. Saklama: Cloudflare kayıtları Cloudflare'in saklama sürelerine tabidir; kendi sunucumuzda erişim günlüğü tutulmaz.
 
 **2.6 Eski hesaplar.** Hesap özelliği kaldırılmıştır; yeni kayıt alınmaz. Daha önce hesap açtıysanız e-posta adresiniz, parolanızın geri döndürülemez özeti ve kaydettiğiniz yerler veritabanımızda (Cloudflare D1) kalmış olabilir. Silinmesini info@bemustudio.com adresinden isteyebilirsiniz.
 
-**2.7 Bildirimler.** Bildirim izni verirseniz uyarılar cihazınızda üretilir; bildirim için sunucuya cihaz kimliği kaydetmeyiz.
+**2.7 Bildirimler.** Bildirim izni verirseniz uyarılar (çıkış ve iniş hatırlatmaları dahil) cihazınızda üretilir; bildirim için sunucuya cihaz kimliği kaydetmeyiz. Android uygulamasında favori hatlarınız için arıza bildirimi açıksa, uygulama kapalıyken de yaklaşık yarım saatte bir İETT ve Metro İstanbul'un herkese açık duyuru listesi indirilir; hangi hatları izlediğiniz gönderilmez, süzme cihazınızda yapılır. Bunu Ayarlar > Bildirimler'den kapatabilirsiniz.
 
 **2.8 Bize yazdığınızda** e-posta adresiniz ve mesajınız yalnız başvurunuzu yanıtlamak için işlenir.
 
@@ -83,19 +87,19 @@ Bağlantılar HTTPS ile şifrelenir; hiçbir sistem tamamen güvenli değildir. 
 # ENGLISH VERSION
 
 ## Privacy Policy and Data Protection Notice
-Effective: 1 December 2026. If the Turkish and English texts differ, the Turkish text prevails.
+Effective: 19 December 2026. If the Turkish and English texts differ, the Turkish text prevails.
 
 ### 1. Controller
 Berk, Çekmeköy/İstanbul. Contact: info@bemustudio.com. This policy covers istanbululasim.org, the PWA and the İstanbul Ulaşım mobile app. No account is required. We show no ads, collect no advertising ID and use no analytics or tracking tools. To fix software errors, limited technical error reports are sent to our own server endpoint (see "Error reports").
 
 ### 2. What we process and why
 - **Location (with permission):** precise or approximate location, to show nearby stops, plan routes, rank address results and alert you during journey tracking. We keep no location history on our servers. The app works without it. You can withdraw permission in device settings.
-- **Journey tracking (Android):** once you start it, location is used while a notification is visible, including with the screen off. It is processed on your device for tracking and stops when you stop tracking.
+- **Journey tracking (Android):** once you start it, location is used while a notification is visible, including with the screen off. Tracking is computed on your device. For walking directions, the start point (often your current position) and the destination coordinates are sent to Transitous; if you leave the path, directions are requested again from your new position. Location use stops when you stop tracking. To move your position smoothly while walking, steps are detected from the accelerometer (with the screen off only during journey tracking); sensor data never leaves the device, is not stored and is not used for health purposes. The journey notification shows the stop, line and remaining distance on the lock screen, where anyone who sees your phone can read it; the names of your final destination and of a place on the way are not shown. You can hide it in the phone's notification settings.
 - **Searches and route requests:** the text you type and origin, destination and proximity coordinates are sent to Transitous.
-- **On-device storage:** favourites, saved places (name, address, coordinates), recent searches, last stop, theme, language and other settings, and offline caches. They are not sent to us. Clear browser/app data to delete them. Device backups (Android backup, iCloud) may include them. Favourite export files are under your control.
+- **On-device storage:** favourites, saved places (name, address, coordinates), recent searches, last stop, theme, language and other settings, and offline caches (including map areas and timetables you viewed). They are not sent to us. Clear browser/app data to delete them. Device backups (Android backup, iCloud) may include them. Favourite export files are under your control.
 - **Server requests and logs:** schedule and vehicle data may be fetched through our relay servers. Each request technically exposes your IP address, browser/device information, time and requested URL. Infrastructure: Cloudflare and DEHOST (rented server located in Türkiye). Purpose: providing the service, security, abuse prevention. Retention: Cloudflare's own periods; no access logs are kept on our own server.
 - **Former accounts:** accounts have been discontinued. If you had one, your email, a one-way password hash and saved places may remain in our database (Cloudflare D1). Ask us to delete them at info@bemustudio.com.
-- **Notifications:** generated on your device; we store no push identifier.
+- **Notifications:** generated on your device (including leave and get-off reminders); we store no push identifier. If disruption alerts for favourite lines are on in the Android app, the public announcement lists of İETT and Metro İstanbul are downloaded about every half hour, also when the app is closed; the lines you follow are not sent, filtering happens on your device. You can turn this off in Settings > Notifications.
 - **Emails to us:** used only to answer you.
 - **Error reports:** if an unexpected software error occurs on the site or in the app, the following is sent to our server automatically and stored in our database at Cloudflare (D1) so we can find and fix it: error type, name and message, the file, line and stack trace, app version, platform (web or mobile app), day and number of occurrences. We do not write your IP address, browser/device information or any user identifier into these records. Before sending, query parameters in addresses and coordinate-like numbers are masked as far as possible; some information may still remain in an error message by accident. Records are kept for 30 days and then deleted; they may remain in the database provider's automatic backups for up to 30 more days.
 - **Cookies and local storage:** we use no advertising, analytics or tracking cookies. Your settings, favourites and offline caches are kept in the browser's or app's local storage and service worker cache, not in cookies; they are not sent to us and are deleted when you clear browser/app data. Our hosting provider Cloudflare may set strictly necessary technical cookies for security and abuse prevention.

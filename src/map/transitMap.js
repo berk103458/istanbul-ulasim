@@ -1,7 +1,8 @@
-import { Map as GLMap, Marker, Popup, Evented, LngLatBounds, AttributionControl } from "maplibre-gl";
+import { Map as GLMap, Marker, Popup, Evented, LngLatBounds, AttributionControl, addProtocol } from "maplibre-gl";
+import { SCHEME, createTileStore, depoIstegi } from "./tileStore.js";
 import { getLang } from "../i18n/index.js";
 import { ICONS } from "../ui/icons.js";
-import { BASE_SOURCE, GOOGLE_SOURCE, createBasemap } from "./basemapStyle.js";
+import { BASE_SOURCE, BASE_URL, GOOGLE_SOURCE, createBasemap } from "./basemapStyle.js";
 
 /** Google altlığı yalnız derlemede anahtar verildiyse açılır; modülü ayrı parçada yüklenir. */
 const GOOGLE_TILES_ENABLED = (() => {
@@ -396,6 +397,16 @@ class Graphic {
   }
 }
 
+let store = null;
+/** Harita parçası deposu ve MapLibre protokolü bir kez kurulur. */
+function tileStore() {
+  if (!store) {
+    store = createTileStore();
+    addProtocol?.(SCHEME, store.yukle);
+  }
+  return store;
+}
+
 export const mapGraphics = {
   layerGroup: () => new GraphicsGroup(),
   divIcon: (options) => options,
@@ -473,6 +484,14 @@ export class TransitMap extends Evented {
     this.geometry = new Map();
     this.stopClustersVisible = true;
     this.online = navigator.onLine !== false;
+    // Daha önce bakılan yerlerin haritası cihazda: internet yokken altlık oradan çizilir.
+    this.savedMap = false;
+    this.tiles = tileStore();
+    void this.tiles.varMi(BASE_URL).then((var_) => {
+      this.savedMap = var_;
+      if (var_ && !this.online) this.syncBasemap();
+      this.updateStatus();
+    });
     this.appearance = { theme, mode, detail };
     this.status = document.createElement("div");
     this.status.className = "map-availability";
@@ -486,6 +505,7 @@ export class TransitMap extends Evented {
         renderWorldCopies: false, dragRotate: false, pitchWithRotate: false,
         touchPitch: false, maxPitch: 0, pixelRatio: Math.min(globalThis.devicePixelRatio || 1, 2),
         cancelPendingTileRequestsWhileZooming: true,
+        transformRequest: depoIstegi,
       });
     } catch (error) {
       console.warn("MapLibre başlatılamadı", error);
@@ -503,9 +523,10 @@ export class TransitMap extends Evented {
     if (typeof this.native?.addControl === "function") {
       this.native.addControl(new AttributionControl({ compact: true }), ATTRIBUTION_POSITION);
     }
-    this.native?.once?.("load", () => collapseAttribution(this.container));
-    // MapLibre küçük ekranda ilk karolar gelince kaynakçayı yeniden açabiliyor; ilk boşta da kapat.
-    this.native?.once?.("idle", () => collapseAttribution(this.container));
+    // Atıf ilk 5 saniye (ya da haritaya dokunana kadar) açık durur, sonra ⓘ düğmesine iner (OSMF atıf kuralı).
+    const atifiKapat = () => collapseAttribution(this.container);
+    this.native?.once?.("load", () => setTimeout(atifiKapat, 5000)?.unref?.());
+    this.native?.once?.("dragstart", atifiKapat);
     this.google = null;
     if (this.native && GOOGLE_TILES_ENABLED) this.loadGoogle();
     this.native?.on("style.load", () => {
@@ -541,6 +562,8 @@ export class TransitMap extends Evented {
     });
     if (interactive) this.bindInteractions();
     this.networkChanged = () => {
+      // Bu oturumda karo göründüyse depo doludur.
+      this.savedMap ||= this.tileReady;
       this.online = navigator.onLine !== false;
       this.tileFailed = this.tileReady = false;
       this.syncBasemap();
@@ -553,7 +576,7 @@ export class TransitMap extends Evented {
 
   basemap() {
     const { theme, mode, detail } = this.appearance;
-    return createBasemap(theme, mode, detail, this.online, this.google);
+    return createBasemap(theme, mode, detail, this.online || this.savedMap, this.online ? this.google : null);
   }
 
   /** Google oturumunu açar; başarısızsa OpenFreeMap altlığı yerinde kalır. */
@@ -935,6 +958,7 @@ export class TransitMap extends Evented {
   updateStatus() {
     const en = getLang() === "en";
     this.status.textContent = this.offlineNoticeHidden && !this.unavailable ? ""
+      : !this.online && this.savedMap ? (en ? "Offline · Saved map" : "Çevrimdışı · Kayıtlı harita")
       : !this.online ? (en ? "Map unavailable offline" : "Çevrimdışı · Harita kullanılamıyor")
       : this.unavailable ? (en ? "Map graphics unavailable" : "Harita grafikleri kullanılamıyor")
       : this.tileFailed ? (en ? "Map tiles could not be loaded" : "Harita karoları yüklenemedi") : "";

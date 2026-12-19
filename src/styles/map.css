@@ -279,6 +279,22 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
 .yolculuk-serit-metin b { font-size: var(--fs-row); }
 .yolculuk-serit-metin span { font-size: var(--fs-sm); color: var(--now-muted); overflow-wrap: anywhere; }
 
+/* İnternet yok şeridi (#cevrimdisiSerit). */
+.cevrimdisi-serit {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  margin: 0 14px var(--sp-3);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--kart-2);
+  color: var(--yazi);
+  font-size: var(--fs-sm);
+}
+
+.cevrimdisi-serit[hidden] { display: none; }
+.cevrimdisi-serit span { color: var(--soluk); }
+
 /* Baktığın yön: noktanın önündeki ışık konisi. */
 .ben-yon {
   position: absolute;

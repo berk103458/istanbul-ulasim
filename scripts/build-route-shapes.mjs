@@ -206,7 +206,9 @@ if (fs.existsSync(rayFile))
   rail.lines.push(...JSON.parse(fs.readFileSync(rayFile, "utf8")).lines.filter((l) => l.o === "osm" && !ibbHatlari.has(l.c)));
 const meta = { kaynak: "İBB Açık Veri Portalı", lisans: "İBB Açık Veri Lisansı", uretildi: new Date().toISOString() };
 fs.writeFileSync(path.join(dataDir, "iett-guzergah.json"), JSON.stringify({ _meta: meta, ...iett.out }));
-fs.writeFileSync(path.join(dataDir, "rayli-ag.json"), JSON.stringify({ _meta: meta, lines: rail.lines }));
+const osmVar = rail.lines.some((l) => l.o === "osm");
+const rayMeta = osmVar ? { ...meta, osm: "o:\"osm\" çizgileri © OpenStreetMap katkıcıları, ODbL 1.0" } : meta;
+fs.writeFileSync(path.join(dataDir, "rayli-ag.json"), JSON.stringify({ _meta: rayMeta, lines: rail.lines }));
 const kb = (f) => Math.round(fs.statSync(path.join(dataDir, f)).size / 1024);
 console.log(
   `iett-guzergah.json: ${iett.hat} hat, ${iett.secilen} yön (${iett.varyantSecildi} varyant), ${kb("iett-guzergah.json")} KB`

@@ -10,7 +10,9 @@ const CACHE_PREFIX = "istanbul-ulasim-";
 const APP_CACHE = `${CACHE_PREFIX}shell-v6`;
 const DATA_CACHE = `${CACHE_PREFIX}data-${BUILD.appVersion}`;
 const TILE_CACHE = `${CACHE_PREFIX}tiles-v2`;
-const VALID_CACHES = new Set([APP_CACHE, DATA_CACHE, TILE_CACHE]);
+// Sayfanın kendi harita deposu (src/map/tileStore.js); service worker yalnız silmez.
+const MAP_STORE = "ulasim-harita-v1";
+const VALID_CACHES = new Set([APP_CACHE, DATA_CACHE, TILE_CACHE, MAP_STORE]);
 
 const TILE_MAX_ENTRIES = 2000;
 const TILE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

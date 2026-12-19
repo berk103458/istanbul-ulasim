@@ -72,6 +72,7 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
       } else {
         const first = res.saatler[0];
         const rem = Zaman.kalan(first);
+        if (res.kayitli) html += `<div class="alt">${esc(t("rail.savedTimes"))}</div>`;
         html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(kalanSonra(rem))}` : ""}</div>`;
         html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${res.saatler
           .slice(0, 8)

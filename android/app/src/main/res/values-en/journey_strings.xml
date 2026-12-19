@@ -9,6 +9,8 @@
     <string name="journey_alarm_title">Your stop is coming up</string>
     <string name="journey_alarm_at">Get off at: %1$s</string>
     <string name="journey_alarm_generic">Get ready to get off.</string>
+    <string name="line_alerts_channel">Disruptions on favourite lines</string>
+    <string name="line_alert_title">Disruption on %1$s</string>
     <string name="journey_board">I\'m on board</string>
     <string name="journey_destination">Destination</string>
     <string name="journey_vehicle">Vehicle</string>

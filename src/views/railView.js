@@ -412,6 +412,7 @@ export function createRailView(S, mc, callbacks) {
       } else if (!tt.saatler.length) {
         html += `<div class="alt">${esc(t("rail.noUpcoming"))}</div>`;
       } else {
+        if (tt.kayitli) html += `<div class="alt">${esc(t("rail.savedTimes"))}</div>`;
         html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(tt.saatler[0])}</b> · ${esc(kalanSonra(Zaman.kalan(tt.saatler[0])))}</div>`;
         html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${tt.saatler
           .map((x, i) => `<span class="sure ${i === 0 ? "" : "tarife"}">${esc(x)}</span>`)

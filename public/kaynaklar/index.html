@@ -36,15 +36,13 @@
     <h1>Veri Kaynakları ve Lisanslar</h1>
     <p>İstanbul Ulaşım bağımsız bir projedir; aşağıdaki kurumların resmî sitesi ya da uygulaması değildir, onlarca onaylanmamıştır ve onlarla bağlantılı değildir. Saatler bilgilendirme amaçlıdır, doğruluğu garanti edilmez; resmî kaynak esas alınmalıdır. Veriler uygulama için süzülmüş, birleştirilmiş, sadeleştirilmiş ve bazı durumlarda tahmin üretmek için işlenmiştir.</p>
     <h2>Ulaşım ve şehir verileri</h2>
-    <p><strong>İBB Açık Veri Portalı</strong> (İETT hat, durak ve güzergâhları; raylı sistem ve deniz hattı geometrileri; istasyon ve aktarma bilgileri; minibüs ve taksi-dolmuş verileri; İstanbulkart dolum noktaları (BELBİM A.Ş.); İBB Wi-Fi noktaları; metro ücret listesi)<br>
+    <p><strong>İBB Açık Veri Portalı</strong> (İETT hat, durak ve güzergâhları, canlı otobüs konumları, sefer saatleri ve duyurular; Metro İstanbul hat, istasyon, sefer saati ve duyuru servisleri; İSPARK otopark servisi; raylı sistem ve deniz hattı geometrileri; istasyon ve aktarma bilgileri; minibüs ve taksi-dolmuş verileri; İstanbulkart dolum noktaları (BELBİM A.Ş.); İBB Wi-Fi noktaları; metro ücret listesi)<br>
     “Atıf 4.0 Uluslararası (CC BY 4.0) kapsamında lisanslanan kamu sektörü bilgilerini içerir.”<br>
-    Kaynak: <a href="https://data.ibb.gov.tr">https://data.ibb.gov.tr</a> · Lisans: İstanbul Büyükşehir Belediyesi Açık Veri Lisansı, <a href="https://data.ibb.gov.tr/license">https://data.ibb.gov.tr/license</a></p>
+    Kaynak: <a href="https://data.ibb.gov.tr">https://data.ibb.gov.tr</a> · Lisans: İstanbul Büyükşehir Belediyesi Açık Veri Lisansı, <a href="https://data.ibb.gov.tr/license">https://data.ibb.gov.tr/license</a><br>
+    Veriyi üreten kurumlar: İETT (<a href="https://iett.istanbul">https://iett.istanbul</a>), Metro İstanbul A.Ş. (<a href="https://www.metro.istanbul">https://www.metro.istanbul</a>), İSPARK A.Ş. (<a href="https://ispark.istanbul">https://ispark.istanbul</a>)</p>
     <p><strong>Diğer kaynaklar</strong></p>
     <ul>
-    <li>Canlı otobüs konumları, sefer saatleri ve duyurular: İETT web servisleri, <a href="https://iett.istanbul">https://iett.istanbul</a></li>
-    <li>Metro, tramvay, füniküler, teleferik: Metro İstanbul A.Ş., <a href="https://www.metro.istanbul">https://www.metro.istanbul</a></li>
     <li>Vapur tarifeleri ve iskeleler: Şehir Hatları A.Ş., <a href="https://sehirhatlari.istanbul">https://sehirhatlari.istanbul</a></li>
-    <li>Otopark doluluğu: İSPARK A.Ş., <a href="https://ispark.istanbul">https://ispark.istanbul</a></li>
     <li>Trafik bilgisi: İBB Ulaşım Yönetim Merkezi (TKM)</li>
     <li>Marmaray: TCDD Taşımacılık A.Ş., <a href="https://www.tcddtasimacilik.gov.tr">https://www.tcddtasimacilik.gov.tr</a></li>
     </ul>
@@ -52,6 +50,8 @@
     <p><strong>Transitous</strong> topluluk servisi (MOTIS). Kullanılan veri kaynakları ve lisansları: <a href="https://transitous.org/sources/">https://transitous.org/sources/</a> · © OpenStreetMap katkıcıları (ODbL), <a href="https://www.openstreetmap.org/copyright">https://www.openstreetmap.org/copyright</a></p>
     <h2>İstasyon giriş ve çıkış kapıları</h2>
     <p>Rota adımlarındaki “Giriş 2'den gir / Giriş 3'ten çık” önerileri OpenStreetMap verisinden üretilir: © OpenStreetMap katkıcıları, Open Database License (ODbL) 1.0, <a href="https://www.openstreetmap.org/copyright">https://www.openstreetmap.org/copyright</a>. Kapılar istasyonlarla eşleştirilip sadeleştirilmiştir; bu türetilmiş veritabanı da ODbL altındadır ve <a href="https://istanbululasim.org/data/istasyon-girisleri.json">https://istanbululasim.org/data/istasyon-girisleri.json</a> adresinden indirilebilir. Haritada olmayan ya da numarası girilmemiş kapılar için öneri gösterilmez; istasyondaki yönlendirme esas alınmalıdır.</p>
+    <h2>M12 hattı ve yürüyüş tarifi</h2>
+    <p>M12 istasyon konumları ve hat çizgisi: © OpenStreetMap katkıcıları, Open Database License (ODbL) 1.0. Bu kayıtlar <a href="https://istanbululasim.org/data/metro-ag.json">https://istanbululasim.org/data/metro-ag.json</a> ve <a href="https://istanbululasim.org/data/rayli-ag.json">https://istanbululasim.org/data/rayli-ag.json</a> dosyalarında ODbL altındadır. Yürüyüş tarifindeki sokak çizgileri Transitous üzerinden OpenStreetMap'ten gelir; dönüşler uygulamada hesaplanır.</p>
     <h2>Harita</h2>
     <p><a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><br>
     Harita verisi Open Database License (ODbL) altındadır.</p>
@@ -83,7 +83,7 @@
     <p>Lisansların tam metinleri: <a href="/kaynaklar/lisans-metinleri/">Açık kaynak lisans metinleri</a></p>
     <p>Bir atıfta eksik ya da hata görürseniz: <!--email_off--><a href="mailto:info@bemustudio.com">info@bemustudio.com</a><!--/email_off--></p>
     <footer>
-      <p class="beyan">İstanbul Ulaşım bağımsız bir projedir; İBB, İETT, Metro İstanbul, Şehir Hatları, Marmaray/TCDD veya başka bir kamu kurumunun resmî sitesi ya da uygulaması değildir ve onlarla bağlantılı değildir. Saatler bilgilendirme amaçlıdır, doğruluğu garanti edilmez; resmî kaynak esas alınmalıdır.</p>
+      <p class="beyan">İstanbul Ulaşım bağımsız bir projedir; İBB, İETT, Metro İstanbul, Şehir Hatları, İSPARK, BELBİM, Marmaray/TCDD veya başka bir kamu kurumunun resmî sitesi ya da uygulaması değildir ve onlarla bağlantılı değildir. Saatler bilgilendirme amaçlıdır, doğruluğu garanti edilmez; resmî kaynak esas alınmalıdır.</p>
       <a href="/">Uygulamaya dön</a> · <a href="/gizlilik/">Gizlilik</a> · <a href="/kullanim-sartlari/">Kullanım şartları</a> · <a href="/kaynaklar/">Veri kaynakları ve atıf</a> · <a href="/kaynaklar/lisans-metinleri/">Açık kaynak lisansları</a> · <a href="/hakkinda/">Hakkında</a> · <a href="/en/sources/" hreflang="en">English</a>
     </footer>
   </main>
