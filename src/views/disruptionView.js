@@ -213,14 +213,15 @@ function renderNightService(at) {
 
 /**
  * Alt menüdeki Kesinti rozeti: yalnız zaten yüklenmiş sonuçtan (ek istek yok).
- * Sayı 0 ya da bilinmiyorsa rozet gizlenir.
+ * Sayı 0 ya da bilinmiyorsa rozet gizlenir. Şehirde her gün yüzlerce duyuru olduğundan menüde sayı
+ * yazılmaz (hep "99" görünüyordu); küçük nokta gösterilir, sayı düğmenin açıklamasındadır.
  */
 export function updateAlertsBadge(count, doc = typeof document !== "undefined" ? document : null) {
   const badge = doc?.querySelector?.("#kesintiRozet");
   if (!badge) return;
-  const n = Number.isFinite(count) && count > 0 ? Math.min(count, 99) : 0;
+  const n = Number.isFinite(count) && count > 0 ? count : 0;
   badge.hidden = n === 0;
-  badge.textContent = n ? String(n) : "";
+  badge.textContent = "";
   const button = badge.closest?.("button");
   if (button) {
     if (n) button.setAttribute("title", t("nav.alertsBadge", { n }));

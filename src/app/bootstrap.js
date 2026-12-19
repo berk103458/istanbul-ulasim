@@ -15,6 +15,9 @@ import { DEFAULT_HUB } from "../views/nearbyView.js";
 import { createAppearance } from "./appearance.js";
 import { createBottomSheet } from "./bottomSheet.js";
 import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
+import { createJourneyStrip } from "./journeyStrip.js";
+import { createLiveLocation } from "./liveLocation.js";
+import { durakTarifesi, yayinTarifesi } from "../core/scheduledArrivals.js";
 import { createHomeSearch } from "./homeSearch.js";
 import { createLiveUpdates } from "./liveUpdates.js";
 import { createNavigation } from "./navigation.js";
@@ -34,7 +37,17 @@ export async function bootstrap() {
   setWorkerCount(2);
   const store = createAppStore();
   const S = store.get();
-  const ciz = (degisti) => panelView.ciz(degisti);
+  let sonSayfa = "";
+  const ciz = (degisti) => {
+    // Başka sayfa açıldı: harita takibi bırakılır, yoksa açılan hattan sana geri kaçardı.
+    const p = navigation.sayfa();
+    const anahtar = [p.tur, p.hat, p.id, p.kapino, p.url, S.yigin.length].join("|");
+    if (sonSayfa && anahtar !== sonSayfa) callbacks.liveLocation?.follow(false);
+    sonSayfa = anahtar;
+    const sonuc = panelView.ciz(degisti);
+    callbacks.journeyStrip?.refresh();
+    return sonuc;
+  };
   const panelYenile = () => liveUpdates.panelYenile();
   const savedPlaces = createSavedPlaces(store, { redraw: () => ciz(false) });
   let accountReady;
@@ -60,6 +73,7 @@ export async function bootstrap() {
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
     openSettings: async () => (await views.modal.get()).openSettings(),
     setRoutePlace: async (alan, yer) => (await views.routeView.get()).setRoutePlace(alan, yer),
+    yolSuresi: async (a, b) => (await views.routeView.get()).yolSuresi(a, b),
     applyTheme: (mode) => {
       const result = appearance.setColorMode(mode);
       const state = store.get();
@@ -105,6 +119,24 @@ export async function bootstrap() {
     map: mc,
     getReference: () => S.kesifBolge || S.semt || S.ben || DEFAULT_HUB,
     isForeground: () => !document.hidden,
+    // Widget uygulama açılmadan da sıradaki kalkışları gösterir: önce durağın yayınlanmış saatleri, kaynak
+    // yoksa son alınanlar, o da yoksa gömülü tarife (yalnız hat başına yakın durakta).
+    loadSchedule: async (kod) => {
+      const ag = await API.loadIettAg();
+      const konum = ag?.duraklar?.[kod];
+      const saatler = !konum ? [] : await API.transitous.yakinDuraklar(konum[0], konum[1], 80)
+        .then((l) => l.find((d) => String(d.kod) === String(kod)))
+        .then((d) => (d?.stopId ? API.transitous.durakSaatleri(d.stopId, 400) : []))
+        .catch(() => []);
+      const yayin = yayinTarifesi(saatler);
+      if (yayin) {
+        void KV.set("widgetTarife", { kod, yayin });
+        return yayin;
+      }
+      const eski = await KV.get("widgetTarife").catch(() => null);
+      if (eski?.kod === kod && eski.yayin?.items?.some(([dk]) => eski.yayin.baseMs + dk * 60_000 > Date.now())) return eski.yayin;
+      return durakTarifesi({ ag, sefer: await API.ag.sefer(), kod });
+    },
     onError: (error) => console.warn("Favorite widget snapshot could not be saved", error),
   });
   if (favoriteWidget) {
@@ -132,7 +164,32 @@ export async function bootstrap() {
   });
   homeSearch.bind();
   settings.bind();
-  bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch });
+  const liveLocation = createLiveLocation({
+    S, mc,
+    onMoved() {
+      const p = navigation.sayfa();
+      if (p.tur === "yakin" && !S.semt && !S.kesifBolge && !views.modal.peek()?.isOpen?.()) ciz(false);
+    },
+  });
+  callbacks.liveLocation = liveLocation;
+  // Panel tam açıksa yarıya iner: canlı yolculukta harita da görünür.
+  callbacks.panelNormal = () => {
+    if (navigation.panelKonum?.() !== "normal") navigation.panelAyarla?.("normal");
+  };
+  void liveLocation.start();
+  const journeyStrip = createJourneyStrip({
+    sayfa: navigation.sayfa,
+    openJourney() {
+      navigation.selectTab("rota");
+      ciz(true);
+      liveLocation.follow(true);
+    },
+    // Uygulama yolculuk sürerken yeniden açıldı: varış bilgisi ve sapma düzeltmesi sekme beklemeden sürer.
+    onActive: async () => (await views.routeView.get()).yolculukSurdur(),
+  });
+  callbacks.journeyStrip = journeyStrip;
+  void journeyStrip.start().catch(() => {});
+  bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch, liveLocation });
   bottomSheet.bind();
   createLineFocusUi(S, mc, { odakKapat: navigation.odakKapat }).bind();
   bindPlatformEvents({

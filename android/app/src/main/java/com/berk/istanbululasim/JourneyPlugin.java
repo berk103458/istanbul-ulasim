@@ -3,6 +3,7 @@ package com.berk.istanbululasim;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.Lifecycle;
 import com.getcapacitor.JSObject;
@@ -137,6 +138,35 @@ public class JourneyPlugin extends Plugin {
                 return;
             }
             call.resolve(asResult(JourneyService.board(legIndex)));
+        });
+    }
+
+    @PluginMethod
+    public void setWalk(PluginCall call) {
+        Integer legIndex = call.getInt("legIndex");
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (legIndex == null) throw new JSONException("legIndex");
+                WalkGuide guide = new WalkGuide(call.getArray("path"), call.getArray("turns"));
+                call.resolve(asResult(JourneyService.setWalk(legIndex, guide)));
+            } catch (JSONException e) {
+                failure(call, "invalid-leg");
+            }
+        });
+    }
+
+    /** `inMs`: aracın durağa gelmesine kalan süre; yoksa bilgi silinir. */
+    @PluginMethod
+    public void setArrival(PluginCall call) {
+        Integer legIndex = call.getInt("legIndex");
+        Integer inMs = call.getInt("inMs");
+        Integer stops = call.getInt("stops", 0);
+        long now = SystemClock.elapsedRealtime();
+        JourneyText.Arrival arrival = legIndex == null || inMs == null ? null : new JourneyText.Arrival(legIndex,
+            call.getString("line", ""), now + inMs, stops == null ? 0 : stops, Boolean.TRUE.equals(call.getBoolean("live", false)), now);
+        getActivity().runOnUiThread(() -> {
+            JourneyService.setArrival(arrival);
+            call.resolve();
         });
     }
 

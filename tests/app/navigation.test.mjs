@@ -75,7 +75,7 @@ test("'hatlar' resolves to the last used line tab and never becomes S.sekme", ()
   assert.equal(navGroup("kesinti"), "kesinti");
 });
 
-test("alerts badge shows only a loaded, positive count", async () => {
+test("alerts badge is a dot for a loaded, positive count", async () => {
   const { updateAlertsBadge } = await import("../../src/views/disruptionView.js");
   const attrs = {};
   const button = { setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } };
@@ -83,11 +83,12 @@ test("alerts badge shows only a loaded, positive count", async () => {
   const doc = { querySelector: (sel) => (sel === "#kesintiRozet" ? badge : null) };
   updateAlertsBadge(3, doc);
   assert.equal(badge.hidden, false);
-  assert.equal(badge.textContent, "3");
-  assert.ok(attrs.title);
+  assert.equal(badge.textContent, "");
+  assert.match(attrs.title, /3/);
   updateAlertsBadge(0, doc);
   assert.equal(badge.hidden, true);
   assert.equal(attrs.title, undefined);
   updateAlertsBadge(250, doc);
-  assert.equal(badge.textContent, "99");
+  assert.equal(badge.hidden, false);
+  assert.match(attrs.title, /250/);
 });

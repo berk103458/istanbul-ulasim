@@ -487,3 +487,18 @@
 .jp-transfer-detail { font-size: var(--fs-sm); }
 .jp-transfer--good .jp-transfer-detail b { color: var(--iyi); }
 .jp-transfer--warn .jp-transfer-detail b { color: var(--uyari, var(--hata)); }
+
+/* ---- Yürüyüş: solda dönen yön oku, sağda sıradaki hareket ---- */
+.jp-now.jp-now--ok {
+  position: relative;
+  padding-left: 78px;
+}
+
+.jp-now--ok .yon-ok {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+}
+
+.jp-now .jp-bar { background: var(--cizgi); }
+.jp-now .jp-bar > i { background: var(--vurgu); }

@@ -16,6 +16,7 @@ export function yeniRotaGirisi(R) {
   const son = R.nereye && R.nereden ? { nereden: R.nereden, nereye: R.nereye } : null;
   if (son) R.sonRota = son;
   R.nereden = null;
+  R.ara = null;
   R.nereye = null;
   R.sonuclar = null;
   R.gosterilenSonuclar = null;

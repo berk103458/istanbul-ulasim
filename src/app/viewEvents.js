@@ -21,7 +21,7 @@ export function bindHomeProfile(button, openPlaces) {
   button.addEventListener("click", openPlaces);
 }
 
-export function bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch }) {
+export function bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch, liveLocation = null }) {
   const S = store.get();
   const { sayfa, git, geri, aracAc, selectTab } = navigation;
   let rotaDurakReveal = null;
@@ -49,7 +49,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     homeSearch?.syncAreaSearchButton?.();
     try {
       await mc.benimKonum(false);
-      if (S.ben) mc.map.setView([S.ben.lat, S.ben.lon], 15);
+      liveLocation?.follow(true, { zoom: 16 });
     } catch (err) {
       store.set({ konumHata: hataMesaji(err) });
     }
@@ -124,7 +124,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
 
     const el = e.target.closest(
-      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup],[data-rota-duzenle],[data-son-rota],[data-son-yer],[data-tercih],[data-tercih-tumu],[data-tercih-sifirla],[data-sefer-kaydir]"
+      "[data-sekme],[data-geri],[data-yenile],[data-fav],[data-fav-klasor],[data-klasor-yonet],[data-klasor-yonet-hat],[data-hat],[data-yon],[data-gun],[data-durak],[data-odakla],[data-rhat],[data-ist],[data-vhat],[data-ac],[data-tumu],[data-oneri],[data-temizle],[data-ara-ekle],[data-degistir],[data-rotabul],[data-rotabul-alt],[data-rota],[data-zaman],[data-rfiltre],[data-kart-tipi],[data-ucret-gizle],[data-ucret-goster],[data-bacak-durak],[data-rota-durak],[data-rota-paylas],[data-kayitli],[data-kayitli-duzenle],[data-semt],[data-semt-temizle],[data-bulundugum-durak],[data-en-yakin-durak],[data-yakin-durak],[data-fav-durak],[data-akilli-rota],[data-filo-toggle],[data-bildir-hat],[data-bus-kat],[data-vapur-grup],[data-rota-duzenle],[data-son-rota],[data-son-yer],[data-tercih],[data-tercih-tumu],[data-tercih-sifirla],[data-sefer-kaydir]"
     );
     if (!el) return;
     const d = el.dataset;
@@ -148,7 +148,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     if ("sonRota" in d) {
       const sr = S.rota.sonRota;
       if (!sr?.nereye) return;
-      Object.assign(S.rota, { nereden: sr.nereden, nereye: sr.nereye, aktif: null, formAcik: false });
+      Object.assign(S.rota, { nereden: sr.nereden, ara: null, nereye: sr.nereye, aktif: null, formAcik: false });
       await ciz(true);
       return (await routeView.get()).rotaBul();
     }
@@ -235,6 +235,20 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     if (d.oneri != null) {
       const y = S.rota.gosterilen?.[+d.oneri];
       if (y) (await routeView.get()).yerSec(y);
+      return;
+    }
+    if ("araEkle" in d) {
+      S.rota.aktif = "ara";
+      S.rota.metin = "";
+      S.rota.oneriler = [];
+      await ciz(false);
+      document.querySelector("#yer_ara")?.focus?.({ preventScroll: true });
+      return;
+    }
+    if (d.temizle === "ara") {
+      Object.assign(S.rota, { ara: null, aktif: null, metin: "", sonuclar: null });
+      await ciz(false);
+      if (S.rota.nereden && S.rota.nereye) return (await routeView.get()).rotaBul();
       return;
     }
     if (d.temizle) {

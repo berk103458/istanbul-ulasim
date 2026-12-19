@@ -1,4 +1,5 @@
 import { Bridge } from "./bridge.js";
+import { polylineCoz } from "./geo.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "./budget.js";
 import { perfSpan } from "./perfMarks.js";
 import { KV } from "./storage.js";
@@ -44,6 +45,8 @@ const METRO = "https://api.ibb.gov.tr/MetroIstanbul/api/MetroMobile/V2/";
 const VAPUR = "https://sehirhatlari.istanbul";
 const TKM = "https://tkmservices.ibb.gov.tr/web/api/";
 const TR = "https://api.transitous.org/api/v1/";
+/** Yürüme planına gidecek koordinat: ~1 m hassasiyet. */
+const koordinat = (x) => Number(x).toFixed(5);
 const ISPARK_URL = "https://api.ibb.gov.tr/ispark/Park";
 const GUN = 864e5;
 // Proxy İETT'yi 20 sn bekler (server/proxyCore.js); istemci biraz daha uzun bekler ki proxy'nin
@@ -451,10 +454,36 @@ async function metroStatic(key) {
   return list;
 }
 
+/**
+ * Yeni açılan hat (metro-ag.json `yeni: true`, ör. M12): Metro İstanbul API'si hattı bir süre kapalı
+ * (IsActive: false) ve istasyonsuz döndürüyor. Canlı listede yoksa yerel kayıttan tamamlanır; API
+ * hattı ve istasyonlarını yayımlayınca canlı kayıt geçerli olur.
+ */
+async function yeniHatlarla(liste, key) {
+  if (!Array.isArray(liste)) return liste;
+  const data = await fetchStaticJson("metro-ag.json");
+  const alan = key === "hatlar" ? "id" : "hatId";
+  const eksik = new Set(
+    (data?.hatlar || []).filter((h) => h.yeni && !liste.some((x) => x[alan] === h.id)).map((h) => h.id)
+  );
+  if (!eksik.size) return liste;
+  const sonuc = liste.concat((data[key] || []).filter((x) => eksik.has(x[alan])));
+  return key === "hatlar" ? sonuc.sort((a, b) => a.sira - b.sira) : sonuc;
+}
+
+// Yerel kayıttaki yeni hat istasyonlarının kimliği geçicidir (API'de karşılığı yok); tarife sorulmaz.
+const GECICI_ISTASYON_ID = 912000;
+export const tarifesizIstasyon = (id) => Number(id) >= GECICI_ISTASYON_ID;
+
 const metro = {
   // Yerel envanter önce; canlı liste arka planda alınıp önbelleğe yazılır.
-  hatlar: () => staticFirst("metro.hatlar", GUN, () => metroLive.hatlar(), () => metroStatic("hatlar")),
-  istasyonlar: () => staticFirst("metro.istasyonlar.2", GUN, () => metroLive.istasyonlar(), () => metroStatic("istasyonlar")),
+  hatlar: async () =>
+    yeniHatlarla(await staticFirst("metro.hatlar", GUN, () => metroLive.hatlar(), () => metroStatic("hatlar")), "hatlar"),
+  istasyonlar: async () =>
+    yeniHatlarla(
+      await staticFirst("metro.istasyonlar.2", GUN, () => metroLive.istasyonlar(), () => metroStatic("istasyonlar")),
+      "istasyonlar"
+    ),
   // Metro İstanbul API'sinde olmayan hatlar (M11, T6, F2, F3): istasyonlar İBB Açık Veri'den.
   // Sefer saati doğrulanmamıştır; uydurulmaz, yalnız istasyon listesi gösterilir. Marmaray ayrı ele alınır.
   ekHatlar: async () => {
@@ -516,6 +545,7 @@ const metroLive = {
     ),
 
   async saatler(istId, hatId, yonId) {
+    if (tarifesizIstasyon(istId)) throw metroHatasi();
     const j = JSON.parse(
       await http(METRO + "GetTimeTable", {
         method: "POST",
@@ -833,6 +863,20 @@ const transitous = {
     )}&numItineraries=5&maxPreTransitTime=1200&maxPostTransitTime=1200`;
     const j = JSON.parse(await http(u));
     return j.itineraries || [];
+  },
+
+  /** Sokak sokak yürüyüş: çizgi ve her parçanın sokak adı. Yol yoksa null. */
+  async yuru(a, b) {
+    const u = `${TR}plan?fromPlace=${koordinat(a.lat)},${koordinat(a.lon)}&toPlace=${koordinat(b.lat)},${koordinat(b.lon)}&transitModes=&directModes=WALK&maxDirectTime=5400`;
+    const leg = JSON.parse(await http(u)).direct?.[0]?.legs?.find((l) => l.mode === "WALK");
+    if (!leg?.legGeometry?.points) return null;
+    let m = 0;
+    const sokaklar = [];
+    for (const s of leg.steps || []) {
+      if (s.streetName && sokaklar[sokaklar.length - 1]?.ad !== s.streetName) sokaklar.push({ m, ad: s.streetName });
+      m += Number(s.distance) || 0;
+    }
+    return { noktalar: polylineCoz(leg.legGeometry.points, leg.legGeometry.precision || 7), sokaklar };
   },
 
   async yerAra(metin, yakin) {

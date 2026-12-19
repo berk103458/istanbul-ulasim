@@ -9,6 +9,7 @@
     <string name="favorite_widget_no_eta">Varış bilgisi yok</string>
     <string name="favorite_widget_stale">Varış bilgisi güncel değil</string>
     <string name="favorite_widget_off_route">Araç güzergâh dışında</string>
+    <string name="favorite_widget_next">%1$s\nTarifeye göre</string>
     <string name="favorite_widget_estimate">Kayıtlı tahmin · %1$s</string>
     <string name="favorite_widget_schedule">Kayıtlı tarife · %1$s</string>
 </resources>

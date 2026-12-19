@@ -64,8 +64,8 @@ describe("Veri şeması, lisans ve çapraz referans bütünlüğü (public/data)
     const res = validateMetroNetworkData(metroAg);
     assert.equal(res.ok, true, `metro-ag doğrulama hataları: ${res.errors.join("; ")}`);
     assert.equal(metroAg.schemaVersion, SCHEMA_VERSION);
-    assert.equal(res.stats.metroLines, 18);
-    assert.equal(res.stats.metroStations, 248);
+    assert.equal(res.stats.metroLines, 19);
+    assert.equal(res.stats.metroStations, 257);
     assert.equal(res.stats.supplementalLines, 5);
     assert.equal(res.stats.supplementalStations, 71);
 
@@ -87,7 +87,8 @@ describe("Veri şeması, lisans ve çapraz referans bütünlüğü (public/data)
     }
 
     // Resmi kaynak ve İBB Açık Veri Lisansı atfı
-    assert.ok(metroAg.sources.every((src) => src.licenseUrl === "https://data.ibb.gov.tr/license"));
+    // M12 istasyon konumları geçici olarak OpenStreetMap'ten (ODbL) gelir.
+    assert.ok(metroAg.sources.every((src) => src.licenseUrl === (src.id === "osm-m12" ? "https://opendatacommons.org/licenses/odbl/1-0/" : "https://data.ibb.gov.tr/license")));
     assert.ok(metroAg.eksikHatlar.some((x) => x.ad === "T2"), "T2 eksikliği açıkça işaretlenmeli");
     assert.ok(metroAg.dataGaps.some((g) => g.code === "offline-timetables-missing"));
     assert.ok(metroAg.dataGaps.some((g) => g.code === "non-metro-istanbul-live-api-missing"));

@@ -1,5 +1,6 @@
 package com.berk.istanbululasim.widget;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -16,10 +17,17 @@ import com.berk.istanbululasim.R;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.List;
 
-/** Renders only the last local snapshot whenever the host or the app requests an update. */
+/**
+ * Renders only the last local snapshot: it never starts a network request. When the snapshot carries a
+ * timetable, the widget redraws itself after each departure passes (inexact, does not wake the device).
+ */
 public final class FavoriteWidgetProvider extends AppWidgetProvider {
     private static final String APPEARANCE = "appearance";
+    private static final String ACTION_ADVANCE = "com.berk.istanbululasim.widget.ADVANCE";
+    private static final int DEPARTURES = 3;
+    private static final long MIN_ADVANCE_MS = 60_000L;
     private static final int[] PRIMARY_TEXT = {
         R.id.favorite_widget_heading, R.id.favorite_widget_empty,
         R.id.favorite_widget_stop_title, R.id.favorite_widget_line_title
@@ -82,10 +90,43 @@ public final class FavoriteWidgetProvider extends AppWidgetProvider {
         update(context, manager, widgetIds);
     }
 
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (ACTION_ADVANCE.equals(intent.getAction())) {
+            refreshAll(context);
+            return;
+        }
+        super.onReceive(context, intent);
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        AlarmManager alarms = context.getSystemService(AlarmManager.class);
+        if (alarms != null) alarms.cancel(advanceIntent(context));
+    }
+
     private static void update(Context context, AppWidgetManager manager, int[] widgetIds) {
         if (widgetIds.length == 0) return;
         FavoriteWidgetSnapshot snapshot = new FavoriteWidgetStore(context).read();
-        manager.updateAppWidget(widgetIds, render(context, snapshot, System.currentTimeMillis()));
+        long nowMs = System.currentTimeMillis();
+        manager.updateAppWidget(widgetIds, render(context, snapshot, nowMs));
+        scheduleAdvance(context, snapshot, nowMs);
+    }
+
+    private static PendingIntent advanceIntent(Context context) {
+        Intent intent = new Intent(context, FavoriteWidgetProvider.class).setAction(ACTION_ADVANCE);
+        return PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void scheduleAdvance(Context context, FavoriteWidgetSnapshot snapshot, long nowMs) {
+        if (snapshot == null || snapshot.stop == null || snapshot.stop.timetable == null) return;
+        List<FavoriteWidgetSnapshot.Departure> next = snapshot.stop.timetable.next(nowMs, 1);
+        AlarmManager alarms = context.getSystemService(AlarmManager.class);
+        if (next.isEmpty() || alarms == null) return;
+        // RTC without WAKEUP: delivered the next time the device is awake, so it costs no battery.
+        alarms.set(AlarmManager.RTC, Math.max(next.get(0).atMs() + 1000L, nowMs + MIN_ADVANCE_MS),
+                advanceIntent(context));
     }
 
     static RemoteViews render(Context context, FavoriteWidgetSnapshot snapshot, long nowMs) {
@@ -122,7 +163,23 @@ public final class FavoriteWidgetProvider extends AppWidgetProvider {
             int titleId, int etaId, int titleFormatId) {
         if (favorite == null) return;
         views.setTextViewText(titleId, context.getString(titleFormatId, favorite.title));
-        String status = switch (snapshot.state(favorite, nowMs)) {
+        FavoriteWidgetSnapshot.State state = snapshot.state(favorite, nowMs);
+        // A live estimate wins while it is fresh; otherwise the timetable gives the next departures.
+        if (state != FavoriteWidgetSnapshot.State.ESTIMATE && favorite.timetable != null) {
+            List<FavoriteWidgetSnapshot.Departure> next = favorite.timetable.next(nowMs, DEPARTURES);
+            if (!next.isEmpty()) {
+                DateFormat clock = DateFormat.getTimeInstance(DateFormat.SHORT,
+                        context.getResources().getConfiguration().getLocales().get(0));
+                StringBuilder text = new StringBuilder();
+                for (FavoriteWidgetSnapshot.Departure departure : next) {
+                    if (text.length() > 0) text.append("  ·  ");
+                    text.append(departure.line()).append(' ').append(clock.format(new Date(departure.atMs())));
+                }
+                views.setTextViewText(etaId, context.getString(R.string.favorite_widget_next, text));
+                return;
+            }
+        }
+        String status = switch (state) {
             case ESTIMATE -> context.getString(R.string.favorite_widget_estimate,
                     format.format(new Date(favorite.arrivalAtMs())));
             case SCHEDULE -> context.getString(R.string.favorite_widget_schedule,

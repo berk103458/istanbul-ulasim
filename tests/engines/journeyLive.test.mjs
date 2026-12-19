@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { yolculukCanli } from "../../src/engines/journeyLive.js";
+import { Zaman } from "../../src/core/time.js";
 
 const NOW = new Date(2026, 11, 15, 8, 0, 0).getTime();
 const st = (lat, lon, name) => ({ lat, lon, name });
@@ -20,7 +21,18 @@ const legMeta = [
   { kind: "walk", mode: "yuru", line: "", toName: "Durak D" },
   { kind: "transit", mode: "otobus", line: "500T", iett: true, yon: "D", durakKod: "9", fromName: "Durak D", toName: "Durak E" },
 ];
-const dayMin = (ms) => (ms - new Date(2026, 11, 15).getTime()) / 60_000;
+const dayMin = (ms) => Zaman.simdi(new Date(ms));
+
+test("gece yarısından sonra bekleme 24 saat fazla çıkmaz", () => {
+  const now = Date.parse("2026-12-20T00:01:00+03:00");
+  const live = yolculukCanli({
+    now, legMeta, legs,
+    state: { status: "active", boardedLegs: [], progress: { legIndex: 1, source: "gps", stopIndex: 0, remainingStops: 2, remainingMeters: 1680, progressValue: 0 } },
+    deps: { gelis: () => ({ dk: 1447, kaynak: "plan" }) },
+  });
+  assert.equal(live.bekleme.dk, 6);
+  assert.equal(live.bekleme.at, now + 6 * 60_000);
+});
 
 test("durakta beklerken otobüsün gelişi ve 'durağındasın' gösterilir", () => {
   const live = yolculukCanli({

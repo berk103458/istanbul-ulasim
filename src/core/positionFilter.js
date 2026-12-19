@@ -1,0 +1,44 @@
+/**
+ * GPS oynamasını süzer: her ölçüm doğruluğu kadar ağırlık alır, dururken nokta yerinde kalır, tek seferlik
+ * uzak sıçrama yok sayılır. Android yolculuk takibi aynı kuralları FixFilter.java'da uygular.
+ */
+import { Core } from "./geo.js";
+
+const EN_AZ_HIZ_MS = 3; // iki ölçüm arasında en az bu kadar hareket beklenir (belirsizlik artışı)
+const DURUYOR_MS = 0.4;
+const EN_COK_HIZ_MS = 45;
+const SICRAMA_ONAY = 3;
+const UNUT_MS = 30_000;
+
+export function createPositionFilter() {
+  let son = null; // { lat, lon, varyans, at }
+  let sicrama = 0;
+
+  return {
+    /** @returns {{lat:number, lon:number}} süzülmüş konum */
+    next({ lat, lon, acc, hiz }, at) {
+      const dogruluk = Math.max(3, Number.isFinite(acc) ? acc : 50);
+      const basla = () => {
+        son = { lat, lon, varyans: dogruluk ** 2, at };
+        sicrama = 0;
+        return { lat, lon };
+      };
+      if (!son || at - son.at > UNUT_MS) return basla();
+      const dt = Math.max(0, at - son.at) / 1000;
+      const m = Core.mesafe(son, { lat, lon });
+      if (m > EN_COK_HIZ_MS * dt + 2 * dogruluk + 20) {
+        if (++sicrama >= SICRAMA_ONAY) return basla();
+        return { lat: son.lat, lon: son.lon };
+      }
+      sicrama = 0;
+      son.at = at;
+      if (Number.isFinite(hiz) && hiz < DURUYOR_MS && m < Math.max(10, dogruluk)) return { lat: son.lat, lon: son.lon };
+      son.varyans += dt * Math.max(EN_AZ_HIZ_MS, Number.isFinite(hiz) ? hiz : 0) ** 2;
+      const k = son.varyans / (son.varyans + dogruluk ** 2);
+      son.lat += k * (lat - son.lat);
+      son.lon += k * (lon - son.lon);
+      son.varyans *= 1 - k;
+      return { lat: son.lat, lon: son.lon };
+    },
+  };
+}

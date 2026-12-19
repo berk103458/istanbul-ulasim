@@ -89,11 +89,13 @@ export function createFavoriteWidgetPublisher({ plugin, getFavorites, now = Date
   const estimates = new Map();
   let pending = Promise.resolve();
   let lastPublished;
+  let timetable = null;
 
-  function publish(favorites, updates = []) {
+  function publish(favorites, updates = [], newTimetable = null) {
     if (!plugin) return pending;
     const entries = widgetFavorites(favorites ?? getFavorites());
     const capturedAtMs = now();
+    if (newTimetable) timetable = { key: keyOf(newTimetable.favorite), schedule: newTimetable.schedule };
     for (const key of estimates.keys()) {
       if (!entries.has(key)) estimates.delete(key);
     }
@@ -112,7 +114,8 @@ export function createFavoriteWidgetPublisher({ plugin, getFavorites, now = Date
 
     const items = [...entries].map(([key, entry]) => {
       const eta = chooseEta(estimates.get(key), capturedAtMs);
-      return eta ? { ...entry, eta } : entry;
+      const schedule = timetable?.key === key ? timetable.schedule : null;
+      return { ...entry, ...(eta && { eta }), ...(schedule && { schedule }) };
     });
     const freshness = items.map(({ eta }) => eta ? expired(eta, capturedAtMs) : null);
     const signature = JSON.stringify([items, freshness]);

@@ -52,7 +52,6 @@ export function createStopDetail({
     const favLabel = favStop ? t("modal.favStopRemove") : t("modal.favStopAdd");
     const hasMap = Number.isFinite(stop.lat) && Number.isFinite(stop.lon);
     const mapHTML = hasMap ? `<div id="stopContextMap" role="region" aria-label="${esc(t("appearance.stopMap"))}"></div>` : "";
-    const mapAfterDepartures = S.appearance?.theme === "b";
     const subtitle = stop.kod ? t("common.stopCode", { kod: stop.kod }) : (stop.alt || t("modal.stopBoard"));
     const initialDirObj = getDirectionForStop(stop, S);
     const stopForMap = initialDirObj && stop.yonAci == null ? { ...stop, ...initialDirObj } : stop;
@@ -61,7 +60,7 @@ export function createStopDetail({
     renderBox(`
       <div class="modal-baslik">
         <div class="modal-baslik-metin">
-          <h2 id="modalBaslik" title="${baslikAd}">${baslikAd}</h2>
+          <h2 id="modalBaslik" tabindex="-1" title="${baslikAd}">${baslikAd}</h2>
           <div id="modalDurakYon" class="stop-detail-dir"${initialDirLabel ? "" : " hidden"}>${initialDirLabel ? `<span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(initialDirLabel)}</span>` : ""}</div>
           <div class="alt">${esc(subtitle)}${mesafeYazi}</div>
         </div>
@@ -74,18 +73,17 @@ export function createStopDetail({
       </div>
       <div id="durakKlasorBar" class="klasor-durak-serit" ${favStop ? "" : "hidden"}></div>
       <div class="stop-content">
-        ${mapAfterDepartures ? "" : mapHTML}
         <div id="modalGovde">
           <div class="skeleton skeleton-kart"></div>
           <div class="skeleton skeleton-kart"></div>
         </div>
-        ${mapAfterDepartures ? mapHTML : ""}
+        ${mapHTML}
       </div>
       <div class="u-flex u-gap-8 u-mt-12">
         <button type="button" class="u-grow btn" data-durak-rota="nereden">${iconSvg("rota", 16)} ${esc(t("modal.routeFrom"))}</button>
         <button type="button" class="u-grow btn birincil" data-durak-rota="nereye">${iconSvg("konum", 16)} ${esc(t("modal.routeTo"))}</button>
       </div>
-    `, { kind: "stop" });
+    `, { kind: "stop", focusSelector: "#modalBaslik" });
     const stopMap = document.querySelector("#stopContextMap");
     if (stopMap) setDisposer(mc.mountStopMap?.(stopMap, stopForMap));
 

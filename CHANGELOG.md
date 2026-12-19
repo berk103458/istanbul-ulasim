@@ -5,6 +5,36 @@ uygulamalarının sürüm ve derleme numaraları (`appBuild`, `android/`, `ios/`
 
 ## Yayımlanmamış
 
+- **M12 Göztepe-Ataşehir-Ümraniye:** 19 Aralık 2026'da açılan hat ve açık 9 istasyonu listede, haritada
+  ve rotada. Metro İstanbul API'si istasyonları yayımlayınca canlı kayıt kullanılır; o zamana kadar
+  istasyon panosunda sefer saati gösterilmez. Konumlar ve ray çizgisi OpenStreetMap'ten (ODbL).
+- **Yatay telefon:** sol menü kamera çentiği kadar genişler; sekme adları kesilmez.
+- **Rota sonuçları sadeleşti:** ilk kartı tekrar eden büyük özet kalktı, zaman ve süzgeç tek satırda,
+  tercihler listenin altında. Kartta binilecek durak ve İETT hatlarında sonraki iki tarifeli kalkış yazar.
+- **Yakınımda dakikaları:** canlı varışı bilinmeyen durakta en yakın seferler durağın yayınlanmış saatlerinden gösterilir (durak panosuyla aynı kaynak; yoksa hat başına yakın durakta gömülü tarifeden "~" ile)
+  ("tarifeye göre" etiketli); yeni İETT isteği atılmaz.
+- **Durak panosu:** aynı hattın aynı yöne kalkışları tek satırda (sonraki saatler altında), harita
+  kalkışların altında, güvenilir canlı satırda yalnız "CANLI".
+- **Hatlar:** son bakılan hatlar (yalnız cihazda), düz satırlı liste, boş favori bölümü yok; hat
+  sayfasında birden çok duyuru tek satıra toplanır.
+- **Rota adımları:** biniş ve iniş ayrı satırda. Kesinti sekmesinde sayı yerine nokta.
+- **Canlı konum:** mavi nokta uygulama açıkken sürekli güncellenir (eskiden yalnız düğmeye basınca), baktığın yönü
+  gösterir; konum düğmesine basınca harita seni takip eder.
+- **Akıcı konum:** nokta iki ölçüm arasında kayar (ölçüm saniyede bir istenir, eskiden 7-30 sn), GPS oynaması süzülür;
+  yolculuk takibi birleşik konum varken ham GPS ve baz istasyonunu karıştırmaz. Haritada ham iz yerine yürünen sokak boyanır.
+- **Durağa yürüyüş tarifi:** sokak çizgisi (Transitous / OpenStreetMap), dönen yön oku, sıradaki dönüş, yürünen ve
+  kalan mesafe; yoldan sapınca yeni tarif. Android'de "Başla" canlı yolculuğu doğrudan başlatır.
+- **Kilit ekranında canlı yolculuk (Android):** yön oku, beklenen araç, inilecek durak ve bacak renklerinde ilerleme
+  çubuğu; "Bindim" ve "İptal et" düğmeleri. Son yürüyüşün hedefi kilit ekranında adıyla yazılmaz.
+- **Ara durak:** rotaya uğranacak bir yer eklenebilir. **Çıkış hatırlatması:** çıkma zamanı gelince bildirim (Android).
+- **Yakınımda metro:** en yakın iki istasyonun sıradaki seferi. Uzaktan bakışta araçlar haritada noktadır.
+- **Widget:** ilk favori durağın bir haftalık tarifesini taşır; uygulama kapalıyken ve internetsiz de
+  sıradaki kalkışları gösterir, kalkış geçtikçe kendini ilerletir (cihazı uyandırmaz).
+- **Ev/İş:** kartlarda yolculuk süresi ve çıkış saati (kendi rota ağımız ve tarife; dış istek yok).
+- **Son sefer:** günün son seferine 90 dakika kala durak panosunda uyarı, Yakınımda'da "son sefer".
+- **Renk ve düzen:** otobüsler tek renk, metrobüs kırmızı; renk yalnız raylı hatlarda hat anlamı taşır.
+  Durak listeleri hat renginde, rota adımları tek yolculuk çizgisinde, hat sayfasında duraklar saatlerden önce.
+- **Yer araması:** birbirinden uzak aynı adlı istasyonlar (Kazım Karabekir M7 ve M12) ayrı gösterilir.
 - **Kapalı hat uyarısı (T3):** `shared/lineClosures.js` kaynaklı kapanış kaydı; durak panoları
   (İETT ve metro istasyonu), Hatlar → Raylı, Yakınımda, rota planlayıcı ve statik SEO sayfaları
   (`/metro/t3/`, `/otobus/t3/`, `/metro/`) aynı kaydı kullanır. Kapalı hat için tarife kalkışı

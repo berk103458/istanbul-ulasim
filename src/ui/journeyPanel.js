@@ -9,6 +9,8 @@
  */
 import { Bridge } from "../core/bridge.js";
 import { JOURNEY_LIVE_STRINGS } from "../i18n/journeyLive.js";
+import { okAcisi, yuruyusYonergesi } from "../engines/walkGuide.js";
+import { sonYon } from "../core/heading.js";
 import { Core } from "../core/geo.js";
 import { getLang as defaultGetLang, hasKey, t } from "../i18n/index.js";
 import { iconSvg } from "./icons.js";
@@ -371,6 +373,8 @@ export function convertRouteToJourneyLegs(route, { graph = null, alertStops = 1 
       durakKod: Array.isArray(rawLeg.durakKodlari) ? rawLeg.durakKodlari[0] ?? null : null,
       desen: rawLeg.desen ?? null,
       kalkisDk: Number.isFinite(rawLeg.kalkis) ? rawLeg.kalkis : null,
+      ...(!rawLeg.iett && (["tarife", "transitous"].includes(rawLeg.kaynak) || rawLeg.tur === "vapur") && { saatli: true }),
+      ...(rawLeg.araVaris && { araVaris: true }),
       desenI: Number.isInteger(rawLeg.i) ? rawLeg.i : null,
       sureMs: Number.isFinite(rawLeg.varis) && Number.isFinite(rawLeg.kalkis) && rawLeg.varis > rawLeg.kalkis
         ? Math.round((rawLeg.varis - rawLeg.kalkis) * 60_000)
@@ -458,6 +462,24 @@ export function buildLiveView(live, code) {
       sub: Number.isFinite(b.metre) ? m("now.walkSub", { m: formatDistance(b.metre), n: b.dk }) : "",
       tone: "walk",
     };
+    const yon = b.yuru && b.yuru.exact !== false ? yuruyusYonergesi(b.yuru, !b.son) : null;
+    if (b.yuru) {
+      const aci = okAcisi(b.yuru, sonYon());
+      // Yürürken en iri satır sıradaki harekettir; hedef ve kalan yol altında.
+      now = {
+        pre: m("walk.to", { stop: b.stop }),
+        title: yon ? m(yon.key, yon.vars) : aci != null ? m("walk.byArrow") : formatDistance(b.yuru.remainingM),
+        sub: [
+          b.yuru.turn?.name && b.yuru.turn.m <= 250 ? b.yuru.turn.name : "",
+          m("walk.remaining", { m: formatDistance(b.yuru.remainingM), n: b.dk }),
+          b.yuru.doneM >= 10 ? m("walk.done", { m: formatDistance(b.yuru.doneM) }) : "",
+        ].filter(Boolean).join(" · "),
+        tone: "walk",
+        ok: aci != null ? { aci, yon: b.yuru.bearing } : null,
+        yuruyor: true,
+        pct: b.yuru.doneM + b.yuru.remainingM > 0 ? Math.round((100 * b.yuru.doneM) / (b.yuru.doneM + b.yuru.remainingM)) : 0,
+      };
+    }
   } else if (b.tip === "wait") {
     const w = live.bekleme;
     let sub = m("now.busWaiting", { line: b.line || "" });
@@ -758,6 +780,10 @@ export function createJourneyPanelModel({
   };
 }
 
+/** Yön oku: pusulayla döner (routeView), yoksa sıradaki dönüşü gösterir. */
+export const YON_OK_SVG =
+  '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4.5 12H9.5v10h5V12h5z"/></svg>';
+
 /** Zil ikonu (FINAL.md: 1.9 px çizgili satır içi SVG). */
 const BELL_SVG =
   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>';
@@ -788,10 +814,12 @@ function renderLiveHTML(lv) {
       </div>`;
   }
   if (lv.now) {
-    html += `<div class="jp-now jp-now--${escHtml(lv.now.tone)}" data-jp-now role="status" aria-live="polite">
+    html += `<div class="jp-now jp-now--${escHtml(lv.now.tone)}${lv.now.ok ? " jp-now--ok" : ""}" data-jp-now role="status" aria-live="polite">
+        ${lv.now.ok ? `<span class="yon-ok" data-yon-ok data-yon="${Number(lv.now.ok.yon)}" style="--donus:${Number(lv.now.ok.aci)}deg" aria-hidden="true">${YON_OK_SVG}</span>` : ""}
         <div class="jp-now-pre">${escHtml(lv.now.pre)}</div>
         <div class="jp-now-title" data-jp-now-title>${escHtml(lv.now.title)}</div>
         ${lv.now.sub ? `<div class="jp-now-sub" data-jp-now-sub>${escHtml(lv.now.sub)}</div>` : ""}
+        ${lv.now.yuruyor ? `<div class="jp-bar" aria-hidden="true"><i style="--jp-pct:${Number(lv.now.pct)}%"></i></div>` : ""}
       </div>`;
   }
   if (lv.soon) html += `<div class="jp-soon" data-jp-soon role="alert">${iconSvg("alert", 16)} <span>${escHtml(lv.soon)}</span></div>`;
@@ -833,7 +861,7 @@ export function renderJourneyPanelHTML(model) {
     // iniş durağı, altında "2 durak sonra · 1.3 km" ve (gerçek veriden hesaplanabiliyorsa) ilerleme çubuğu.
     if (model.liveView) bodyHTML += renderLiveHTML(model.liveView);
 
-    if (model.progressView) {
+    if (model.progressView && !model.liveView?.now?.yuruyor) {
       const pv = model.progressView;
       const estClass = pv.source === "estimated" ? " jp-progress--estimated" : "";
       const legTitleHTML = pv.legLine
@@ -1276,7 +1304,13 @@ export function createJourneyPanel(options = {}) {
     render();
 
     try {
-      const res = await bridge.startJourney({ legs: legsToStart, alertStops: stopsCount });
+      // Hat adı ve rengi kilit ekranındaki bildirim içindir; takip hesabı kullanmaz.
+      const res = await bridge.startJourney({
+        legs: legsToStart.map((leg, i) => (metaForSession[i]?.line
+          ? { ...leg, line: metaForSession[i].line, ...(metaForSession[i].color && { color: metaForSession[i].color }) }
+          : leg)),
+        alertStops: stopsCount,
+      });
       if (destroyed) return;
 
       // Another operation (e.g. user clicked Cancel while start was pending) superseded this start.
@@ -1641,6 +1675,8 @@ export function createJourneyPanel(options = {}) {
     setAlertStops,
     setLang,
     refresh: () => syncState(),
+    /** Görünür bir dokunuşla (sonuçlardaki "Başla") yolculuğu başlatır. */
+    start: () => handleStartUserAction(null),
     render,
     getState: () => ({
       bridgeState: { ...bridgeState },

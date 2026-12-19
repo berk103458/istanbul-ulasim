@@ -312,8 +312,9 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
     const farHtml = await nearbyView.render({}, false, 1);
     assert.match(farHtml, /<h2>Yakınımda<\/h2>/);
     assert.doesNotMatch(farHtml, /data-bulundugum-durak/);
-    assert.match(farHtml, /data-en-yakin-durak/);
-    assert.match(farHtml, /En yakın durak: Köy İçi · 180 m/);
+    // En yakın durak listenin ilk satırıdır; üstte ayrıca tekrarlanmaz.
+    assert.doesNotMatch(farHtml, /data-en-yakin-durak/);
+    assert.match(farHtml, /nearby-stop-ad">Köy İçi<[\s\S]{0,120}180 m/);
     assert.equal(S.bulundugumDurak, null);
   });
 

@@ -15,12 +15,14 @@ import { withinBudget } from "../../core/budget.js";
 import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../../core/favoriteWidget.js";
 import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
+import { iconSvg } from "../../ui/icons.js";
 import { emptyState, lineBadge, statusPill } from "../../ui/components/index.js";
 import { bas, saat, renkKod } from "../../ui/format.js";
 import { renderAnnouncementsHTML, renderClosureNoticeHTML } from "./announcements.js";
 import { closedLinesForStop, lineClosure } from "../../../shared/lineClosures.js";
 import { renderPassingLinesHTML, renderStopBoardRowHTML } from "./rows.js";
 import { varisKaydet } from "../../core/arrivalCache.js";
+import { sonSeferler } from "../../core/scheduledArrivals.js";
 import { NotificationEngine } from "../../engines/notificationEngine.js";
 import { stopWatchLabel } from "../../app/notifications.js";
 import { accessibleBadgeStyle } from "../a11y.js";
@@ -59,6 +61,38 @@ export function panoVarislari(tekil, now = Date.now()) {
       const yas = Number.isFinite(k.eta?.sonGuncellemeSn) ? k.eta.sonGuncellemeSn : 0;
       return { hat: k.hat, dk: k.kalan, kaynak: canli ? "canli" : "tarife", veriMs: now - yas * 1000 };
     });
+}
+
+/** Günün son seferi yaklaşan hatlar (90 dk içinde), gömülü tarifeden. */
+export function renderLastServiceHTML(rows) {
+  if (!rows?.length) return "";
+  return `
+        <div class="duyuru son-sefer" role="note">
+          <span class="duyuru-ikon">${iconSvg("clock", 16)}</span>
+          <div class="u-min-w-0 u-grow">
+            <b>${esc(t("stop.lastServiceTitle"))}</b>
+            <div class="son-sefer-hatlar">${rows
+    .slice(0, 6)
+    .map((r) => `<span><span class="rozet" style="${accessibleBadgeStyle(renkKod(r.hat))}">${esc(r.hat)}</span> <b>${esc(saat(r.kalkisDk))}</b>${r.cikti ? ` <span class="alt">${esc(t("stop.lastServiceLeft"))}</span>` : ""}</span>`)
+    .join("")}</div>
+            <div class="alt">${esc(t("stop.lastServiceNote"))}</div>
+          </div>
+        </div>`;
+}
+
+/**
+ * Aynı hattın aynı yöne kalkışları tek satırda toplanır: en yakını büyük, sonraki ikisinin saati altında.
+ * Girdi yakından uzağa sıralıdır. Yönü farklı kalkış (başka son durak) ayrı satır kalır.
+ */
+export function hatBasinaGrupla(kalkislar) {
+  const gruplar = new Map();
+  for (const k of kalkislar || []) {
+    const key = `${k.ferry ? "v" : "o"}|${k.hat}|${bas(k.yon)}`;
+    const g = gruplar.get(key);
+    if (!g) gruplar.set(key, { ilk: k, sonraki: [] });
+    else if (k.saatStr && k.saatStr !== g.ilk.saatStr && !g.sonraki.includes(k.saatStr) && g.sonraki.length < 2) g.sonraki.push(k.saatStr);
+  }
+  return [...gruplar.values()];
 }
 
 /**
@@ -201,6 +235,14 @@ export async function renderBusBoard({
   ].slice(0, 6);
   const stopAlerts = filterStopAnnouncements(duyurular, stop, allPassingLines);
   const uyariHatlari = [];
+  let sonSeferHTML = "";
+  if (stop.kod) {
+    const [ag, sefer] = await withinBudget(Promise.all([API.loadIettAg?.(), API.ag?.sefer?.()]).catch(() => []), budget.catalog, []);
+    if (isStale()) return;
+    if (ag?.hatlar && sefer?.hatlar) {
+      sonSeferHTML = renderLastServiceHTML(sonSeferler({ ag, sefer, kod: stop.kod, hatlar: openLines, simdi, gunTipi: Zaman.gunTipi() }));
+    }
+  }
 
   const tekilKalkislar = () => {
     const sirali = [...kalkislar].sort((a, b) => (a.kalan ?? Infinity) - (b.kalan ?? Infinity));
@@ -214,13 +256,12 @@ export async function renderBusBoard({
     }
     return tekil;
   };
-  const departuresListHTML = (tekil) => `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
-            ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
-            ${tekil.slice(1, 15).map((departure) => renderStopBoardRowHTML(departure)).join("")}</div>`;
+  const departuresListHTML = (tekil) => `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>
+            <div class="liste">${hatBasinaGrupla(tekil).slice(0, 15).map(({ ilk, sonraki }) => renderStopBoardRowHTML(ilk, sonraki)).join("")}</div>`;
   const paint = (departuresHTML) => {
     if (isStale()) return;
     varisKaydet(stop, panoVarislari(tekilKalkislar()));
-    govde.innerHTML = renderClosureNoticeHTML(closures) + departuresHTML + renderStopAlertsHTML(stop, uyariHatlari) + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts) + hataBildirHTML(t("report.stopTopic", { durak: stop.ad || stop.kod || "", kod: stop.kod || "-" }));
+    govde.innerHTML = renderClosureNoticeHTML(closures) + sonSeferHTML + departuresHTML + renderStopAlertsHTML(stop, uyariHatlari) + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts) + hataBildirHTML(t("report.stopTopic", { durak: stop.ad || stop.kod || "", kod: stop.kod || "-" }));
     bindModalNavigation(govde);
   };
 

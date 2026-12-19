@@ -1,8 +1,8 @@
 /**
  * Durak başına son bilinen varışlar (yalnız bellekte). Yakınımda listesi durak satırında en yakın
  * 1-2 varışı bu önbellekten gösterir: liste için yeni canlı istek BAŞLATILMAZ (İETT istek bütçesi,
- * server/iettBudget.js). Kaynaklar: açılmış durak panosunun hesapladığı kalkışlar ve haritada zaten
- * çekilmiş hat konumları. Veri yoksa ya da bayatsa hiçbir şey gösterilmez (uydurma yok).
+ * server/iettBudget.js). Kaynaklar: açılmış durak panosunun hesapladığı kalkışlar, haritada zaten
+ * çekilmiş hat konumları ve gömülü İETT tarifesi (scheduledArrivals.js). Veri yoksa ya da bayatsa hiçbir şey gösterilmez (uydurma yok).
  *
  * Kayıt: { hat, dk (kayıt anındaki kalan dakika), kaynak: "canli" | "tarife", veriMs (verinin
  * kendi zamanı: GPS ya da hesap anı) }.
@@ -37,7 +37,7 @@ export function varisKaydet(stop, satirlar, now = Date.now()) {
   if (!key) return;
   const temiz = (satirlar || [])
     .filter((r) => r && r.hat && Number.isFinite(r.dk) && r.dk >= 0 && (r.kaynak === "canli" || r.kaynak === "tarife"))
-    .map((r) => ({ hat: String(r.hat), dk: r.dk, kaynak: r.kaynak, veriMs: Number.isFinite(r.veriMs) ? r.veriMs : now }));
+    .map((r) => ({ hat: String(r.hat), dk: r.dk, kaynak: r.kaynak, veriMs: Number.isFinite(r.veriMs) ? r.veriMs : now, ...(r.son && { son: true }), ...(r.tahmini && { tahmini: true }) }));
   kayitlar.set(key, { at: now, satirlar: temiz });
   if (kayitlar.size > 200) kayitlar.delete(kayitlar.keys().next().value);
   for (const fn of dinleyiciler) {
@@ -61,7 +61,7 @@ export function varisOku(stop, now = Date.now(), adet = 2) {
   const gor = new Set();
   return e.satirlar
     .filter((r) => (r.kaynak === "canli" ? now - r.veriMs <= CANLI_EN_COK_MS : now - e.at <= TARIFE_EN_COK_MS))
-    .map((r) => ({ hat: r.hat, dk: Math.round(r.dk - gecenDk), kaynak: r.kaynak, yasSn: Math.max(0, Math.round((now - r.veriMs) / 1000)) }))
+    .map((r) => ({ hat: r.hat, dk: Math.round(r.dk - gecenDk), kaynak: r.kaynak, yasSn: Math.max(0, Math.round((now - r.veriMs) / 1000)), ...(r.son && { son: true }), ...(r.tahmini && { tahmini: true }) }))
     .filter((r) => r.dk >= 0)
     .sort((a, b) => a.dk - b.dk)
     .filter((r) => (gor.has(r.hat) ? false : (gor.add(r.hat), true)))

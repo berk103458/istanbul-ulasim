@@ -14,7 +14,12 @@ import { legLatLngs } from "../../core/routeShapes.js";
 import { ayrilmaEki, girisVerisiYukle, rotaKapilari } from "../../core/stationEntrances.js";
 import { renderFareDetailCardHTML, renderFareHiddenHTML } from "./fare.js";
 import { aktifYolculuk } from "../../core/activeJourney.js";
-import { accessibilityHTML, yolculukDk, bacakDuraklari, bacakRozet, durakAdiHTML, fIkon, hatSayfasiVar, kaynakHTML, yerAdi, zincirHTML } from "./shared.js";
+import { API } from "../../core/api.js";
+import { Core } from "../../core/geo.js";
+import { Zaman } from "../../core/time.js";
+import { yerelMi } from "../../core/systemNotify.js";
+import { sokakYollari } from "./walkPaths.js";
+import { accessibilityHTML, yolculukDk, bacakDuraklari, bacakRozet, cikisAni, durakAdiHTML, fIkon, hatSayfasiVar, kaynakHTML, yerAdi, zincirHTML } from "./shared.js";
 
 /** Çeviri metnini kaçışlar; {ad} yer tutucusunun yerine hazır HTML (ör. durak düğmesi) koyar. */
 function icindeHTML(key, ad, parcaHTML) {
@@ -54,17 +59,22 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       mc.aktifHatlarAyarla(otobusHatlari);
       const pts = [];
       // Otobüs/metrobüs/raylı bacaklar durak-durak değil, gerçek güzergâh üzerinden çizilir.
+      const yuruCizgileri = (p.yuruCizgileri = []);
       const yollar = await Promise.all(r.bacaklar.map((b) => legLatLngs(b)));
       for (const [k, b] of r.bacaklar.entries()) {
         const yol = yollar[k];
         pts.push(...yol);
         if (b.tur === "yuru") {
-          mapGraphics.polyline(yol, { color: "#6b7280", weight: 4, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(mc.katman);
+          yuruCizgileri.push([b, mapGraphics.polyline(b.sokak?.path || yol, { color: "#6b7280", weight: 4, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(mc.katman)]);
         } else {
           mapGraphics.polyline(yol, { color: "#fff", weight: 7, opacity: 0.9, interactive: false }).addTo(mc.katman);
           mapGraphics.polyline(yol, { color: b.renk || "#0a56e0", weight: 4, interactive: false }).addTo(mc.katman);
         }
       }
+      // Yürüme bacakları önce düz çizilir, sokak çizgisi gelince yerine oturur.
+      p.sokakHazir = sokakYollari(r, { yuru: API.transitous.yuru, mesafe: Core.mesafe }).then(() => {
+        for (const [b, cizgi] of yuruCizgileri) if (b.sokak) cizgi.setLatLng(b.sokak.path);
+      }).catch(() => {});
       // Şehir durak kümeleri bu sayfada gizli (panelView → setLineView); yalnız rotanın
       // durakları çizilir. Biniş/iniş büyük, ara duraklar küçük nokta; adı dokununca görünür.
       for (const b of r.bacaklar) {
@@ -118,18 +128,26 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
     const kapilar = rotaKapilari(r.bacaklar, await girisVerisiYukle());
     const minUnit = esc(t("unit.minShort"));
     const zamanHTML = (dk) => (Number.isFinite(dk) ? `<time class="adim-saat">${saat(dk)}</time>` : `<span class="adim-saat"></span>`);
+    // Yolculuk sürerken ilk görünen şey canlı paneldir; özet ve adımlar altında.
+    const suruyor = suruyorMu(p);
     let html = `
       <div class="route-sheet-tools">
         ${callbacks.baslikHTML(esc(t("appearance.routeResult")), true,
           `<button type="button" class="btn kucuk" data-rota-paylas="${p.i}">${iconSvg("share", 14)} ${esc(t("common.share"))}</button>`)}
       </div>
+      ${suruyor ? '<div data-route-journey="detail"></div>' : ""}
       <div class="route-result-summary">
         <div><strong>${yolculukDk(r)} <small>${minUnit}</small></strong>${zincirHTML(r)}</div>
         <div><time>${saat(r.varis)}</time><span>${esc(t("route.arrival"))}</span></div>
       </div>`;
     html += delayBanner;
     // Aynı güzergâhın önceki/sonraki seferi (tarifeyle yeniden arama; bulunamazsa söylenir).
-    if (!suruyorMu(p) && r.bacaklar.some((b) => b.tur !== "yuru")) {
+    if (!suruyorMu(p) && yerelMi() && cikisAni(r) - Zaman.simdi() >= 4) {
+      html += p.hatirlatma
+        ? `<div class="u-mb-8 alt" role="status">${iconSvg("check", 14)} ${esc(p.hatirlatma)} <button type="button" class="btn kucuk" data-cikis-vazgec>${esc(t("common.cancel"))}</button></div>`
+        : `<button type="button" class="btn u-w-full u-mb-8" data-cikis-hatirlat>${fIkon("saat", 16)} ${esc(t("route.leaveRemind"))}</button>`;
+    }
+    if (!suruyorMu(p) && !r.bacaklar.some((b) => b.araVaris) && r.bacaklar.some((b) => b.tur !== "yuru")) {
       html += `<div class="rota-kaydir" role="group" aria-label="${esc(t("route.shiftAria"))}">
         <button type="button" class="btn" data-sefer-kaydir="onceki">${iconSvg("chevronLeft", 16)} ${esc(t("route.shiftPrev"))}</button>
         <button type="button" class="btn" data-sefer-kaydir="sonraki">${esc(t("route.shiftNext"))} ${iconSvg("chevronRight", 16)}</button>
@@ -137,12 +155,17 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       if (p.kaydirMesaj) html += `<div class="u-mb-8 alt" role="status">${esc(p.kaydirMesaj)}</div>`;
     }
     html += accessibilityHTML(r);
-    // Yolculuk sürerken canlı panel adımların üstünde (koyu "şimdi" bloğu ilk görünen şey); sürmüyorsa
-    // adımlar önce okunur, "Yolculuğu Başlat" ve zil seçimi adımların altına iner.
-    const suruyor = suruyorMu(p);
-    if (suruyor) html += `<div data-route-journey="detail"></div>`;
+    // Sürmüyorsa adımlar önce okunur, "Yolculuğu Başlat" ve zil seçimi adımların altına iner.
     html += `<ol class="route-legs rota-adimlar">`;
 
+    const araHTML = (b) => (b.araVaris
+      ? `
+          <li class="rota-adim yuruyus rota-ara">
+            ${zamanHTML(b.varis)}
+            <span class="adim-rozet adim-yuru">${iconSvg("konum", 16)}</span>
+            <div class="adim-govde"><div class="adim-bas">${esc(t("route.viaReached", { ad: b.araVaris }))}</div></div>
+          </li>`
+      : "");
     r.bacaklar.forEach((b, i) => {
       if (b.tur === "yuru") {
         const ayniDurak = (b.m || 0) < 40 && i > 0 && i < r.bacaklar.length - 1;
@@ -156,8 +179,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
               <div class="adim-bas">${ayniDurak ? esc(t("route.sameStopTransfer")) : esc(t("route.walkTo", { to: hedef || "" }))}</div>
               <div class="adim-alt">${esc(`${sureDk} ${t("unit.minShort")}`)}${b.m ? ` · ${esc(metre(b.m))}` : ""}</div>
             </div>
-            <span class="adim-durum"></span>
-          </li>`;
+          </li>${araHTML(b)}`;
         return;
       }
 
@@ -166,12 +188,17 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       const ara = b.araDuraklar || [];
       const acik = p.acikBacak === i;
       const durakSayisi = b.durakSayisi || (ara.length ? ara.length + 1 : 0);
-      const altParcalar = [
-        yon ? icindeHTML("route.boardAt", "stop", durakAdiHTML(b, i, "from", 0, b.from.ad)) : "",
-        durakSayisi ? esc(durakSayisi === 1 ? t("journey.remainingStopsOne") : t("journey.remainingStopsMany", { n: durakSayisi })) : "",
-        icindeHTML("route.alightAt", "stop", durakAdiHTML(b, i, "to", 0, b.to.ad, { strong: true })),
-        b.bekleme ? esc(t("route.waitMin", { min: Math.round(b.bekleme) })) : "",
-      ].filter(Boolean);
+      // Biniş ve iniş ayrı satırda: nerede binip nerede ineceği tek bakışta okunur.
+      const altSatirlar = [
+        [
+          yon ? icindeHTML("route.boardAt", "stop", durakAdiHTML(b, i, "from", 0, b.from.ad)) : "",
+          b.bekleme ? esc(t("route.waitMin", { min: Math.round(b.bekleme) })) : "",
+        ],
+        [
+          icindeHTML("route.alightAt", "stop", durakAdiHTML(b, i, "to", 0, b.to.ad, { strong: true })),
+          durakSayisi ? esc(durakSayisi === 1 ? t("journey.remainingStopsOne") : t("journey.remainingStopsMany", { n: durakSayisi })) : "",
+        ],
+      ].map((s) => s.filter(Boolean).join(" · ")).filter(Boolean);
       const baslik = yon
         ? esc(t("route.boardToward", { dir: bas(yon) }))
         : icindeHTML("route.boardAt", "stop", durakAdiHTML(b, i, "from", 0, b.from.ad));
@@ -183,14 +210,14 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
           <div class="adim-govde">
             <div class="adim-bas">${baslik}</div>
             ${kapiHTML(kapilar[i]?.giris, "giris")}
-            <div class="adim-alt">${altParcalar.join(" · ")}</div>
+            ${altSatirlar.map((s) => `<div class="adim-alt">${s}</div>`).join("")}
+            ${b.canli && canliMi ? "" : `<div class="adim-alt">${kaynakHTML(canliMi)}</div>`}
             ${kapiHTML(kapilar[i]?.cikis, "cikis")}
             ${b.canli ? `<div class="adim-alt${canliMi ? " canli-durum" : ""}">${esc(b.canli)}</div>` : ""}
             ${ara.length ? `<button type="button" class="u-self-start btn kucuk adim-ara" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
             ${acik && ara.length ? `<div class="u-col u-items-start u-gap-2 adim-alt adim-ara-liste">${ara.map((ad, k) => `<span>· ${durakAdiHTML(b, i, "ara", k, ad)}</span>`).join("")}</div>` : ""}
           </div>
-          <span class="adim-durum">${kaynakHTML(canliMi)}</span>
-        </li>`;
+        </li>${araHTML(b)}`;
     });
 
     html += `
@@ -201,7 +228,6 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
           <div class="adim-bas">${esc(t("route.destination"))}</div>
           <div class="adim-alt">${esc(yerAdi(S.rota.nereye))}</div>
         </div>
-        <span class="adim-durum"><span class="f-durum">${fIkon("bayrak")}${esc(t("route.arrival"))}</span></span>
       </li>
     </ol>
     ${suruyor ? "" : '<div data-route-journey="detail"></div>'}

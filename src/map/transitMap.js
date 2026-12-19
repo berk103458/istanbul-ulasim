@@ -1195,11 +1195,11 @@ export class TransitMap extends Evented {
     }
   }
 
-  panTo(point, { duration = 0.8 } = {}) {
+  panTo(point, { duration = 0.8, offset, zoom, linear = false } = {}) {
     const center = position(point);
     if (valid(center)) {
       this._userMoved = false;
-      this.native?.easeTo({ center, duration: duration * 1000 });
+      this.native?.easeTo({ center, duration: duration * 1000, ...(offset && { offset }), ...(linear && { easing: (f) => f }), ...(Number.isFinite(zoom) && { zoom: zoom - 1 }) });
     }
   }
 

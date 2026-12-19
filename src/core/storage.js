@@ -5,7 +5,7 @@ const DB_NAME = "istanbul-ulasim-v4";
 const STORE_NAME = "kv";
 const LS_PREFIX = "ulasim.";
 const PREF_KEYS = new Set([
-  FAVORITES_KEY, ...FAVORITE_FIELDS, "durak", "sonYerler", "savedPlaces",
+  FAVORITES_KEY, ...FAVORITE_FIELDS, "durak", "sonYerler", "sonHatlar", "savedPlaces",
   "tema", "theme", "appearance", "mapStyle", "proxyUrl", "trafik", "ispark", "dolum", "wifi", "kartTipi", "lang", "pilotLayers", "rotaTercih", "sonRota",
 ]);
 const APPEARANCE_KEYS = new Set(["theme", "appearance"]);

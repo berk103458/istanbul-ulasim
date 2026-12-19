@@ -7,6 +7,7 @@
  * - rotadan çıktıysan (farklı durakta indiysen) aktarmaya / varışa kalan yürüme.
  */
 import { bacakHizi } from "./liveSim.js";
+import { Zaman } from "../core/time.js";
 
 const YURUME_MS = 1.33; // ~4.8 km/sa
 const SOKAK_KATSAYI = 1.3; // kuş uçuşu → sokak
@@ -47,16 +48,12 @@ function planKalanMs(leg, ilerleme) {
   return ms;
 }
 
-function gunBasi(nowMs) {
-  const d = new Date(nowMs);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-/** gelis() sonucu (gün dakikası) → epoch ms. */
+/** gelis() sonucu (hizmet günü dakikası, 04:00 öncesi 1440+) → epoch ms. */
 function gelisMs(g, nowMs) {
   if (!g || !Number.isFinite(g.dk)) return null;
-  return gunBasi(nowMs) + g.dk * 60_000;
+  const d = new Date(nowMs);
+  const kalan = g.dk - (Zaman.simdi(d) + d.getSeconds() / 60);
+  return nowMs + (kalan < -720 ? kalan + 1440 : kalan) * 60_000;
 }
 
 /**
@@ -97,8 +94,9 @@ export function yolculukCanli({ state, legMeta, legs, now = Date.now(), deps = {
   // Bu bacakta kalan süre.
   let legKalanMs;
   if (!transit) {
-    const m = kalanM ?? (pos ? mesafe(pos, dest) : bacakUzunluk(leg));
-    legKalanMs = ((m || 0) * SOKAK_KATSAYI) / YURUME_MS * 1000;
+    // Sokak çizgisi biliniyorsa mesafe gerçektir; yoksa kuş uçuşuna sokak payı eklenir.
+    const m = p.walk?.remainingM ?? ((kalanM ?? (pos ? mesafe(pos, dest) : bacakUzunluk(leg))) || 0) * SOKAK_KATSAYI;
+    legKalanMs = m / YURUME_MS * 1000;
   } else if (TRAFIKLI_MODLAR.has(meta.mode) && kalanM != null) {
     const planMs = bacakSuresiMs(leg, meta);
     const uz = bacakUzunluk(leg);
@@ -123,6 +121,8 @@ export function yolculukCanli({ state, legMeta, legs, now = Date.now(), deps = {
     if (at != null) {
       bekleme.dk = Math.max(0, Math.round((at - now) / 60_000));
       bekleme.kaynak = g.kaynak || null;
+      bekleme.at = at;
+      bekleme.durak = Number.isFinite(g.durak) ? g.durak : null;
       legKalanMs += Math.max(0, at - now);
     }
   }
@@ -158,6 +158,7 @@ export function yolculukCanli({ state, legMeta, legs, now = Date.now(), deps = {
       if (at != null) {
         aktarma.otobusDk = Math.max(0, Math.round((at - now) / 60_000));
         aktarma.kaynak = g.kaynak || null;
+        aktarma.at = at;
         aktarma.durum = at >= varis + 60_000 ? "yetisir" : at >= varis - 30_000 ? "zor" : "kacar";
         if (at > t) t = at;
       }
@@ -168,7 +169,7 @@ export function yolculukCanli({ state, legMeta, legs, now = Date.now(), deps = {
   // Şu an neredesin.
   let burada;
   if (!transit) {
-    burada = { tip: "walk", stop: dest?.name || meta.toName || "", metre: kalanM, dk: Math.max(1, Math.round(legKalanMs / 60_000)) };
+    burada = { tip: "walk", stop: dest?.name || meta.toName || "", metre: p.walk?.remainingM ?? kalanM, dk: Math.max(1, Math.round(legKalanMs / 60_000)), yuru: state.gpsStatus === "stale" ? null : p.walk || null, son: i === legs.length - 1 };
   } else if (bekliyor) {
     burada = { tip: "wait", stop: leg.stops[0]?.name || meta.fromName || "", line: meta.line };
   } else if (p.atStop?.name) {

@@ -1,6 +1,6 @@
 // Metro/tramvay "tahmini tren" seferleri: yalnız Metro İstanbul'un resmî kalkış saatlerinden.
 // Tarife gelmezse sefer uydurulmaz (kalkmamış tren yolda gösterilmez). Raylı ekranda tembel yüklenir.
-import { API } from "../core/api.js";
+import { API, tarifesizIstasyon } from "../core/api.js";
 import { Plan } from "../core/router.js";
 import { Zaman } from "../core/time.js";
 
@@ -21,7 +21,7 @@ export async function rayliTahminiHazirla(hat, istasyonlar) {
       );
     });
     let kalkislar = [];
-    if (y) {
+    if (y && !tarifesizIstasyon(d[0].istId)) {
       try {
         const geri = new Date(Date.now() - (toplam + 3) * 60000);
         const p2 = (n) => String(n).padStart(2, "0");

@@ -22,7 +22,8 @@ test("gruplanmış yakın durak satırından durak detayı açılır", async ({ 
   const group = page.locator("details.durak-grup").first();
   // Başlık durak adı + "10 m · 1 dk yürüme" mesafe satırını taşır.
   await expect(group.locator("summary .bas")).toHaveText(/^Köyiçi/);
-  await expect(group.locator("summary")).toContainText("4 durak");
+  // Dakikalar satırda, kaynağı etiketli; durak ve hat listesi yalnız dakika yokken yazılır.
+  await expect(group.locator("summary .nearby-stop-eta")).toContainText(/\d+ dk[\s\S]*tarifeye göre/);
   await expect(group).not.toHaveAttribute("open", "");
 
   // The summary is a native disclosure: keyboard opens it and reveals one row per direction.
@@ -42,8 +43,9 @@ test("gruplanmış yakın durak satırından durak detayı açılır", async ({ 
   // Lines passing the stop (static catalogue) and the mocked live vehicle.
   await expect(modal.locator('[data-modal-hat-chip="9ÇN"]')).toBeVisible();
   await expect(modal.locator("#modalGovde")).toContainText("9ÇN");
-  await expect(modal.locator("#modalGovde")).toContainText("C-1907");
-  await expect(modal.locator("#modalGovde")).toContainText(/~\d+ dk/);
+  // Güvenilir canlı satır sade: kapı no yazılmaz, satır o aracın sayfasını açar.
+  await expect(modal.locator('#modalGovde [data-modal-arac="C-1907"]')).toBeVisible();
+  await expect(modal.locator('[data-modal-arac="C-1907"] .sure')).toHaveText(/^\d+ dk$/);
   await expect(modal.locator("#modalGovde .stop-schedule-fallback")).toHaveCount(0);
 
   // Escape closes the dialog and returns focus to the row that opened it.

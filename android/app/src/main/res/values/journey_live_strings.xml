@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_board">Bindim</string>
+    <string name="journey_destination">Varış noktası</string>
+    <string name="journey_vehicle">Araç</string>
+    <string name="journey_off_route">Rotadan çıktın</string>
+    <string name="journey_off_route_text">Yeni rota için uygulamayı aç</string>
+    <string name="journey_off_path">Yoldan saptın</string>
+    <string name="journey_waiting_gps">Konum bekleniyor</string>
+    <string name="journey_wait_at">Bekle: %1$s</string>
+    <string name="journey_stops_away">%1$d durak uzakta</string>
+    <string name="journey_waiting_line">%1$s bekleniyor</string>
+    <string name="journey_line_now">%1$s geliyor</string>
+    <string name="journey_line_in">%1$s ~%2$d dk sonra</string>
+    <string name="journey_min">%1$d dk</string>
+    <string name="journey_metres">%1$d m</string>
+    <string name="journey_stops_chip">%1$d durak</string>
+    <string name="journey_alight_now">Şimdi in</string>
+    <string name="journey_alight_next">Sonraki durakta in</string>
+    <string name="journey_alight_in">%1$d durak sonra in</string>
+    <string name="journey_next_stop">Sıradaki: %1$s</string>
+    <string name="journey_walk_to">Yürü: %1$s</string>
+    <string name="journey_walk_left">%1$s · %2$d m, ~%3$d dk</string>
+    <string name="journey_walked">%1$d m yürüdün</string>
+    <string name="journey_straight">Düz git, %1$d m</string>
+    <string name="journey_turn_now">Şimdi %1$s</string>
+    <string name="journey_turn_in">%1$d m sonra %2$s</string>
+    <string name="journey_stop_ahead">Durak hemen ileride</string>
+    <string name="journey_destination_ahead">Varış noktan hemen ileride</string>
+    <string name="journey_left">sola dön</string>
+    <string name="journey_right">sağa dön</string>
+    <string name="journey_slight_left">hafif sola dön</string>
+    <string name="journey_slight_right">hafif sağa dön</string>
+    <string name="journey_sharp_left">keskin sola dön</string>
+    <string name="journey_sharp_right">keskin sağa dön</string>
+    <string name="journey_uturn">geri dön</string>
+</resources>

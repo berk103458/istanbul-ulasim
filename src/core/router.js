@@ -28,7 +28,7 @@ export const Plan = (() => {
     otobus: "Otobüs",
     yuru: "Yürüme",
   };
-  const HAT_TOPLAM = { M1A: 33, M1B: 22, M2: 29, M4: 46, M5: 43, M6: 6, M7: 32, M8: 24, T1: 60, T4: 42, T5: 34, F1: 2.5, F4: 2.5 };
+  const HAT_TOPLAM = { M1A: 33, M1B: 22, M2: 29, M4: 46, M5: 43, M6: 6, M7: 32, M8: 24, M12: 21, T1: 60, T4: 42, T5: 34, F1: 2.5, F4: 2.5 };
   const HAT_RENK = {
     M1A: "#e11d48",
     M1B: "#e11d48",
@@ -41,6 +41,7 @@ export const Plan = (() => {
     M8: "#2563eb",
     M9: "#ca8a04",
     M11: "#9333ea",
+    M12: "#c1d32f",
     Marmaray: "#0ea5e9",
     Metrobüs: "#ea580c",
     Vapur: "#0d9488",
@@ -89,6 +90,21 @@ export const Plan = (() => {
     if (hi && ((s >= 7 && s < 10) || (s >= 17 && s < 20))) return { sehir: 15, yol: 32 };
     if (s >= 21) return { sehir: 21, yol: 52 };
     return { sehir: 18, yol: 42 };
+  }
+
+  /** Otobüs/metrobüs hattının ilk durağından her durağa tahmini dakika. */
+  function durakSureleri(noktalar, mb, hiz) {
+    const t = [0];
+    for (let k = 1; k < noktalar.length; k++) {
+      const m = Core.mesafe(noktalar[k - 1], noktalar[k]) * 1.15;
+      const sehir = mb ? 32 : hiz.sehir;
+      const yol = mb ? 50 : hiz.yol;
+      const dk =
+        (Math.min(m, 900) / 1000 / sehir + Math.max(0, m - 900) / 1000 / yol) * 60 +
+        (mb ? 0.5 : 0.35);
+      t.push(t[k - 1] + dk);
+    }
+    return t;
   }
 
   // Metro İstanbul GetLines "FirstTime" alanı bazı hatlarda ilk sefer değil gece yarısı sonrası bir
@@ -315,16 +331,7 @@ export const Plan = (() => {
         for (const [yon, kodlar] of Object.entries(h.yon || {})) {
           const di = dizi(kodlar).map(durakIdx).filter((x) => x >= 0);
           if (di.length < 2) continue;
-          const t = [0];
-          for (let k = 1; k < di.length; k++) {
-            const m = Core.mesafe(duraklar[di[k - 1]], duraklar[di[k]]) * 1.15;
-            const sehir = mb ? 32 : hiz.sehir;
-            const yol = mb ? 50 : hiz.yol;
-            const dk =
-              (Math.min(m, 900) / 1000 / sehir + Math.max(0, m - 900) / 1000 / yol) * 60 +
-              (mb ? 0.5 : 0.35);
-            t.push(t[k - 1] + dk);
-          }
+          const t = durakSureleri(di.map((i) => duraklar[i]), mb, hiz);
           if (mb) di.forEach((i) => { duraklar[i].tur = "mb"; });
           desenler.push({
             id: `${h.kod}:${yon}`,
@@ -1083,6 +1090,7 @@ export const Plan = (() => {
     const q = norm(metin);
     if (q.length < 2) return [];
     const gor = new Set();
+    const rayli = new Map();
     const out = [];
     ag.duraklar.forEach((d, i) => {
       const n = norm(d.ad);
@@ -1090,14 +1098,22 @@ export const Plan = (() => {
       const otobus = d.tur === "otobus" || (d.tur === "mb" && d.kod);
       const y = otobus ? durakYonu(ag, i) : null;
       const k = n + "|" + d.tur + "|" + (y ? y.yon.join(",") : "");
-      if (gor.has(k)) return;
+      // Aynı adlı raylı istasyon yakındaysa aktarma durağıdır (Yenisahra M4/M12): tek satırda hatları
+      // birleşir. Uzaktaysa başka yerdir (Kazım Karabekir M7 ve M12): ikisi de gösterilir.
+      if (!otobus) {
+        const ayni = (rayli.get(k) || []).find((o) => Core.mesafe(o, d) < 1000);
+        if (ayni) {
+          if (d.hat && ayni.hatli && !ayni.alt.split(/ · | /).includes(d.hat)) ayni.alt += ` · ${d.hat}`;
+          return;
+        }
+      } else if (gor.has(k)) return;
       gor.add(k);
       const alt = otobus
         ? `${d.tur === "mb" ? "Metrobüs" : "Durak"}${y.yon.length ? " · → " + y.yon.join(" / ") : ""}${
             y.hat.length ? " · " + y.hat.slice(0, 5).join(", ") + (y.hat.length > 5 ? "…" : "") : ""
           }`
         : TUR_ADI[d.tur] + (d.hat && !["vapur", "mb", "otobus"].includes(d.tur) ? " " + d.hat : "");
-      out.push({
+      const satir = {
         ad: d.ad,
         alt,
         lat: d.lat,
@@ -1106,11 +1122,14 @@ export const Plan = (() => {
         kod: otobus ? d.kod : undefined,
         durak: true,
         hatsiz: Boolean(y && !y.hat.length),
-      });
+        hatli: Boolean(!otobus && d.hat && !["vapur", "mb"].includes(d.tur)),
+      };
+      out.push(satir);
+      if (!otobus) rayli.set(k, [...(rayli.get(k) || []), satir]);
     });
     // Ortak arama sıralaması (core/placeRank.js); hattı olmayan (seferi kalkmış) duraklar en alta.
     const sirali = yerSirala(metin, out);
-    return sirali.filter((x) => !x.hatsiz).concat(sirali.filter((x) => x.hatsiz)).slice(0, adet).map(({ hatsiz: _h, ...x }) => x);
+    return sirali.filter((x) => !x.hatsiz).concat(sirali.filter((x) => x.hatsiz)).slice(0, adet).map(({ hatsiz: _h, hatli: _r, ...x }) => x);
   }
 
   /**
@@ -1218,6 +1237,7 @@ export const Plan = (() => {
     norm,
     bas,
     otobusHiz,
+    durakSureleri,
     otobusAralik,
     tarifeBekleme,
     ucretHesapla,

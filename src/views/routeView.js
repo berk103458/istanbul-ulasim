@@ -25,7 +25,16 @@ import { createRouteRefiner } from "./route/refine.js";
 import { createRouteResults } from "./route/results.js";
 import { createRouteSearch } from "./route/search.js";
 import { sonucBayatMi } from "./route/staleness.js";
+import { cikisAni, yerAdi, yolculukDk } from "./route/shared.js";
+import { Zaman } from "../core/time.js";
+import { RouteEngine } from "../engines/routeEngine.js";
+import { closedLineCodes } from "../../shared/lineClosures.js";
 import { sonAramalarHTML, tercihHTML } from "./route/entry.js";
+import { sokakYolu } from "./route/walkPaths.js";
+import { okAcisi, yolParcasi } from "../engines/walkGuide.js";
+import { yonDinle } from "../core/heading.js";
+import { bildirimKimligi, iptal, izinIste, zamanla } from "../core/systemNotify.js";
+import { saat } from "../ui/format.js";
 
 export {
   FARE_CARD_TYPES,
@@ -133,12 +142,11 @@ export function createRouteView(S, mc, callbacks) {
 
   // ── Canlı Yolculuk: anlık bilgi (araç, süreler, aktarma), konum çizimi, kalıcılık ──
   const gelisOnbellek = new Map();
-  const gunDk = (ms) => {
-    const d = new Date(ms);
-    return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
-  };
+  /** Hizmet günü dakikası (04:00 öncesi 1440+): plan ve tarife saatleriyle aynı ölçek. */
+  const gunDk = (ms) => Zaman.simdi(new Date(ms)) + new Date(ms).getSeconds() / 60;
   /** Hattın bu durağa sıradaki aracı (canlı ya da tarife); ilk istekte undefined döner, gelince panel yenilenir. */
   function siradakiArac(meta, enErkenMs = Date.now()) {
+    if (meta?.saatli) return planli(meta, gunDk(enErkenMs));
     if (!meta?.iett || !meta.line || !meta.yon || !meta.durakKod) return null;
     const enErken = gunDk(enErkenMs);
     const key = `${meta.line}|${meta.yon}|${meta.durakKod}|${Math.floor(enErken / 2)}`;
@@ -184,23 +192,150 @@ export function createRouteView(S, mc, callbacks) {
     }
     return best;
   }
-  let iz = [];
-  let izCizgi = null;
+  let pusulaAyarla = () => {};
+  let yuruCizgi = null;
   function konumCiz(state) {
     const pos = state?.status === "active" ? state.position : null;
-    if (!pos) return;
-    S.ben = { lat: pos.lat, lon: pos.lon, acc: pos.accuracy || 20 };
-    mc.benCiz?.();
-    const son = iz[iz.length - 1];
-    if (!son || Core.mesafe({ lat: son[0], lon: son[1] }, pos) > 6) iz.push([pos.lat, pos.lon]);
-    if (iz.length > 2000) iz = iz.slice(-2000);
-    if (iz.length < 2 || callbacks.sayfa().tur !== "rdetay" || !mc.katman) return;
-    if (!izCizgi || !mc.katman.items?.has(izCizgi)) {
-      izCizgi = mapGraphics.polyline(iz, { color: "#1a73e8", weight: 5, opacity: 0.85, lineCap: "round", interactive: false }).addTo(mc.katman);
-    } else {
-      izCizgi.setLatLng(iz);
+    // Eski ölçüm (GPS zayıf) mavi noktayı geri çekmesin: canlı konum zaten izleniyor.
+    if (!pos || pos.ageMs > 5_000) return;
+    // Nokta tek kaynaktan çizilir: canlı izleme açıksa takibin ölçümü karışmaz (iki yer arasında gidip gelmesin).
+    if (!callbacks.liveLocation?.isWatching()) {
+      S.ben = { lat: pos.lat, lon: pos.lon, acc: pos.accuracy || 20 };
+      mc.benCiz?.();
     }
+    yurunenCiz(state.progress);
   }
+  /** Sokak çizgisinin yürünen kısmı boyanır; ham GPS izi çizilmez. */
+  function yurunenCiz(p) {
+    if (callbacks.sayfa().tur !== "rdetay" || !mc.katman) return;
+    const w = p?.walk;
+    const sokak = w?.exact && Number.isFinite(w.pathM) ? yuruBacagi(p.legIndex)?.sokak : null;
+    const yol = sokak ? yolParcasi(sokak.path, w.pathM) : [];
+    const duruyor = yuruCizgi && mc.katman.items?.has(yuruCizgi);
+    if (yol.length < 2) {
+      if (duruyor) mc.katman.removeLayer(yuruCizgi);
+      yuruCizgi = null;
+    } else if (duruyor) yuruCizgi.setLatLng(yol);
+    else yuruCizgi = mapGraphics.polyline(yol, { color: "#1a73e8", weight: 6, opacity: 0.9, lineCap: "round", interactive: false }).addTo(mc.katman);
+  }
+  /** Süren yolculuğun `legIndex` yürüyüşünün rota bacağı (sokak çizgisi onda saklıdır). */
+  function yuruBacagi(legIndex) {
+    const kayit = aktifYolculuk();
+    const hedef = kayit?.legs?.[legIndex]?.stops?.at(-1);
+    return hedef && kayit.route?.bacaklar?.find((b) => b.tur === "yuru" && b.to && Core.mesafe(b.to, hedef) < 5);
+  }
+  let paneliKur = () => {};
+  let araGecildi = false;
+  // ── Sokak tarifi: bacakların çizgisi Android takibine verilir, yoldan sapınca buradan yenisi istenir ──
+  let sapma = { ilk: 0, deneme: 0 };
+  // Her yolculukta değişir: iptal edilen yolculuğun geç gelen tarifi yenisine yazılmaz.
+  let oturum = 0;
+  /** Yeni tarif Android'e gider, kayda yazılır ve açık rota haritasında çizilir. */
+  async function tarifGonder(legIndex, sokak, no = oturum) {
+    if (!sokak || no !== oturum) return;
+    const kayit = aktifYolculuk();
+    const hedef = kayit?.legs?.[legIndex]?.stops?.at(-1);
+    const ayni = (b) => b.tur === "yuru" && hedef && b.to && Core.mesafe(b.to, hedef) < 5;
+    const bacak = kayit?.route?.bacaklar?.find(ayni);
+    if (bacak) bacak.sokak = sokak;
+    const p = callbacks.sayfa();
+    if (p.tur === "rdetay") {
+      for (const [b, cizgi] of p.yuruCizgileri || []) {
+        if (!ayni(b)) continue;
+        b.sokak = sokak;
+        cizgi.setLatLng(sokak.path);
+      }
+    }
+    await Bridge.setJourneyWalk({ legIndex, path: sokak.path, turns: sokak.turns }).catch(() => {});
+  }
+  const sokakIste = (a, b) => sokakYolu(a, b, API.transitous.yuru);
+  async function yuruyusleriHazirla({ route, legs }) {
+    const no = oturum;
+    await callbacks.sayfa().sokakHazir;
+    const yurumeler = (route?.bacaklar || []).filter((b) => b.tur === "yuru" && b.sokak);
+    await Promise.all(legs.map(async (leg, i) => {
+      if (leg.kind !== "walk") return;
+      const [a, b] = [leg.stops[0], leg.stops[leg.stops.length - 1]];
+      const hazir = yurumeler.find((x) => Core.mesafe(x.from, a) < 5 && Core.mesafe(x.to, b) < 5)?.sokak;
+      // İlk yürüyüş, başladığın yerden tarif edilir.
+      const bas = i === 0 && S.ben && Core.mesafe(S.ben, a) > 30 && Core.mesafe(S.ben, a) < 3000 ? S.ben : a;
+      const sokak = bas === a && hazir ? hazir : await sokakIste(bas, b).catch(() => null);
+      await tarifGonder(i, sokak || hazir, no);
+    }));
+  }
+  function sapmaIzle(state) {
+    const p = state?.progress;
+    // Yoldan sapıldı ya da tarif hiç gelmedi (başlarken internet yoktu).
+    if (!(p?.walk?.offPath || p?.walk?.exact === false) || !state.position) {
+      sapma.ilk = 0;
+      return;
+    }
+    const now = Date.now();
+    sapma.ilk ||= now;
+    if (now - sapma.ilk < 8_000 || now - sapma.deneme < 30_000 || !p.destination) return;
+    sapma.deneme = now;
+    const no = oturum;
+    void sokakIste(state.position, p.destination).then((s) => tarifGonder(p.legIndex, s, no)).catch(() => {});
+  }
+
+  /** Beklenen aracın varışı kilit ekranındaki bildirime yazılır (en çok 10 sn'de bir). */
+  let sonCanli = null;
+  let varisGonderildi = { at: 0, anahtar: "" };
+  function varisBildir(state) {
+    if (state.status !== "active" || !sonCanli) return;
+    const b = sonCanli.bekleme;
+    const a = sonCanli.aktarma;
+    const bilgi = Number.isFinite(b?.at)
+      ? { legIndex: sonCanli.legIndex, line: b.line || "", at: b.at, stops: b.durak || 0, live: b.kaynak === "canlı" }
+      : sonCanli.burada?.tip === "walk" && Number.isFinite(a?.at) && a.legIndex === sonCanli.legIndex + 1
+      ? { legIndex: a.legIndex, line: a.line || "", at: a.at, stops: 0, live: a.kaynak === "canlı" }
+      : null;
+    const anahtar = bilgi ? `${bilgi.legIndex}|${Math.round(bilgi.at / 30_000)}|${bilgi.stops}` : "";
+    const now = Date.now();
+    if (!bilgi || now - varisGonderildi.at < 10_000 || (anahtar === varisGonderildi.anahtar && now - varisGonderildi.at < 60_000)) return;
+    varisGonderildi = { at: now, anahtar };
+    const { at, ...kalan } = bilgi;
+    void Bridge.setJourneyArrival({ ...kalan, inMs: Math.max(0, Math.round(at - now)) }).catch(() => {});
+  }
+
+  // Ok telefonun baktığı yöne göre döner; panel her saniye yeniden çizilse de son açı korunur.
+  if (typeof document !== "undefined" && typeof window !== "undefined") {
+    let birak = null;
+    const ayarla = () => {
+      const ok = document.querySelector("[data-yon-ok]");
+      if (ok && !birak) {
+        birak = yonDinle((bakis) => {
+          const el = document.querySelector("[data-yon-ok]");
+          if (!el) return ayarla();
+          el.style.setProperty("--donus", `${okAcisi({ bearing: Number(el.dataset.yon) }, bakis)}deg`);
+        });
+      } else if (!ok && birak) {
+        birak();
+        birak = null;
+      }
+    };
+    pusulaAyarla = ayarla;
+  }
+
+  /** "Çıkınca haber ver": çıkış anında sistem bildirimi (uygulama kapalıyken de gelir). */
+  async function cikisHatirlat() {
+    const p = callbacks.sayfa();
+    const r = p.route;
+    if (!r) return;
+    const cikis = cikisAni(r);
+    const kalan = cikis - (Zaman.simdi() + new Date().getSeconds() / 60);
+    if ((await izinIste()) !== "granted") p.hatirlatma = t("route.leaveRemindDenied");
+    else {
+      const ilk = r.bacaklar.find((b) => b.tur !== "yuru");
+      const metin = ilk
+        ? t("route.leaveNowBody", { hat: ilk.hat || t("nav.vapur"), time: saat(ilk.kalkis), stop: ilk.from?.ad || "" })
+        : t("route.leaveNowWalk", { to: yerAdi(S.rota.nereye) });
+      zamanla(bildirimKimligi("cikis"), Date.now() + kalan * 60_000, t("route.leaveNowTitle"), metin);
+      p.hatirlatma = t("route.leaveRemindOn", { time: saat(cikis) });
+    }
+    callbacks.ciz(false);
+  }
+
   // Yolculuk sürerken canlı bilgiler (araç, süreler, sıradaki otobüs) 15 sn'de bir tazelenir.
   let yenileTimer = null;
   function yenilemeAyarla(aktif) {
@@ -215,14 +350,8 @@ export function createRouteView(S, mc, callbacks) {
   // controller and its native subscription when moving between route pages.
   const panel = document.querySelector("#icerik");
   if (panel && typeof MutationObserver !== "undefined") {
-    new MutationObserver(() => {
-      mountParkRide(panel.querySelector("[data-route-park-ride]"));
-      const host = panel.querySelector("[data-route-journey]");
-      if (host === journeyHost) return;
-      journeyHost = host;
-      const page = callbacks.sayfa();
-      const detail = host && page.tur === "rdetay";
-      if (!journeyPanel && (detail || (host && window.Capacitor?.getPlatform?.() === "android"))) {
+    paneliKur = () => {
+      if (!journeyPanel) {
         loadRouteStyles(new URL("../styles/journeyPanel.css", import.meta.url));
         journeyPanel = createJourneyPanel({
           onStateChange(state, model) {
@@ -230,10 +359,15 @@ export function createRouteView(S, mc, callbacks) {
               journeyHost.hidden = state.status !== "active" && !model.isStarting && !model.isCancelling;
             }
             konumCiz(state);
+            sapmaIzle(state);
+            varisBildir(state);
+            pusulaAyarla();
             yenilemeAyarla(state.status === "active");
           },
-          liveInfo: ({ state, legMeta, legs }) =>
-            yolculukCanli({
+          liveInfo({ state, legMeta, legs }) {
+            const araBacak = legMeta.findIndex((m) => m.araVaris);
+            araGecildi = araBacak >= 0 && state.progress?.legIndex > araBacak;
+            sonCanli = yolculukCanli({
               state,
               legMeta,
               legs,
@@ -242,32 +376,57 @@ export function createRouteView(S, mc, callbacks) {
                 gelis: siradakiArac,
                 koridorKmSa: (a, b) => TrafficEngine.getCorridorSpeed(a, b)?.speedKmH ?? null,
               },
-            }),
+            });
+            return sonCanli;
+          },
           restoreActive: () => aktifYolculuk(),
           beforeStart: () => !bayatsaYenile(),
           onJourneyStart({ route, legMeta, legs }) {
-            iz = [];
+            oturum++;
+            iptal(bildirimKimligi("cikis"));
+            varisGonderildi = { at: 0, anahtar: "" };
+            sapma = { ilk: 0, deneme: 0 };
             aktifYolculukKaydet({ route, legMeta, legs });
+            void yuruyusleriHazirla({ route, legs });
+            // Takip başladı: harita seni izler, panel "şimdi" bloğuyla baştan açılır.
+            callbacks.panelNormal?.();
+            callbacks.liveLocation?.follow(true, { zoom: 17 });
+            if (callbacks.sayfa().tur === "rdetay") callbacks.ciz(false);
           },
           onJourneyEnd() {
-            iz = [];
+            if (sonCanli) oturum++;
+            sonCanli = null;
+            callbacks.liveLocation?.follow(false);
             aktifYolculukSil();
           },
           async onReroute(pos) {
             S.ben = { lat: pos.lat, lon: pos.lon, acc: pos.accuracy || 20 };
             S.rota.nereden = { benim: true, ad: t("route.myLocation") };
+            if (araGecildi) S.rota.ara = null;
             if (callbacks.sayfa().tur === "rdetay") callbacks.geri();
             await rotaBul();
           },
         });
       }
+    };
+    new MutationObserver(() => {
+      mountParkRide(panel.querySelector("[data-route-park-ride]"));
+      const host = panel.querySelector("[data-route-journey]");
+      if (host === journeyHost) return;
+      journeyHost = host;
+      const page = callbacks.sayfa();
+      const detail = host && page.tur === "rdetay";
+      if (detail || (host && window.Capacitor?.getPlatform?.() === "android")) paneliKur();
       if (!journeyPanel) return;
       if (detail && page.route !== journeyRoute) {
         journeyRoute = page.route;
         journeyPanel.setRoute(journeyRoute);
       }
-      if (host) void journeyPanel.mount(host);
-      else journeyPanel.unmount();
+      if (host) {
+        const basla = detail && page.basla;
+        if (basla) page.basla = false;
+        void journeyPanel.mount(host).then(() => basla && journeyPanel.start());
+      } else journeyPanel.unmount();
     }).observe(panel, { childList: true });
   }
 
@@ -275,7 +434,15 @@ export function createRouteView(S, mc, callbacks) {
   // data-rota yalnız seçenek satırlarında kalsın diye düğme kendi kancasını taşır.
   panel?.addEventListener?.("click", (event) => {
     const start = event.target?.closest?.("[data-rota-basla]");
-    if (start && !bayatsaYenile()) callbacks.git?.({ tur: "rdetay", i: Number(start.dataset.rotaBasla) || 0 });
+    // Android'de "Başla" doğrudan canlı yolculuğu başlatır; takip olmayan yerde ayrıntıyı açar.
+    const basla = typeof window !== "undefined" && window.Capacitor?.getPlatform?.() === "android";
+    if (start && !bayatsaYenile()) callbacks.git?.({ tur: "rdetay", i: Number(start.dataset.rotaBasla) || 0, ...(basla && { basla: true }) });
+    if (event.target?.closest?.("[data-cikis-hatirlat]")) void cikisHatirlat();
+    if (event.target?.closest?.("[data-cikis-vazgec]")) {
+      iptal(bildirimKimligi("cikis"));
+      callbacks.sayfa().hatirlatma = null;
+      callbacks.ciz(false);
+    }
   });
 
   // Modüller bağımlılıklarını açıkça alır. rotaBul ↔ form/ağ hazırlığı döngüseldir; bu yüzden
@@ -294,8 +461,27 @@ export function createRouteView(S, mc, callbacks) {
     isAccessibilityPreferred: form.isAccessibilityPreferred,
   });
   // Form daraltılmışken zaman seçimi sonuç listesinin üstündeki hızlı çubukta durur.
-  const { resultsHTML } = createRouteResults({ S, mc, routeFare, zamanHTML: () => (S.rota.formAcik ? "" : form.zamanHTML()) });
+  const { resultsHTML } = createRouteResults({
+    S, mc, routeFare,
+    zamanHTML: () => (S.rota.formAcik || S.rota.zaman ? "" : form.zamanHTML({ kompakt: true })),
+    sonrakiKalkislar: network.sonrakiKalkislar,
+  });
   const { renderDetail, shareRoute } = createRouteDetail({ S, mc, callbacks, routeFare });
+
+  /**
+   * İki nokta arasında şimdi çıkılırsa yolculuk süresi (Yakınımda'daki Ev/İş kartları). Yalnız kendi rota
+   * ağımız ve tarife: dış istek yok, ekrandaki arama durumuna dokunmaz. Rota yoksa null.
+   */
+  async function yolSuresi(a, b) {
+    await agHazirla();
+    await AG.tam;
+    const simdiMs = Date.now();
+    const t0 = Zaman.simdi(new Date(simdiMs)) + new Date(simdiMs).getSeconds() / 60;
+    const { sonuc } = await RouteEngine.compute(a, b, t0, { yasakHat: closedLineCodes(new Date(simdiMs)), seferler: {} }, 4);
+    const en = (sonuc || []).filter((r) => !r.gecersiz && r.bacaklar?.length).sort((x, y) => x.varis - y.varis)[0];
+    if (!en) return null;
+    return { dk: yolculukDk(en), cikisMs: simdiMs + Math.round((cikisAni(en) - t0) * 60_000) };
+  }
 
   async function render(p, ilk) {
     const R = S.rota;
@@ -321,13 +507,14 @@ export function createRouteView(S, mc, callbacks) {
       html += `<div class="u-mb-8 alt">${esc(t("route.busGraphProgress", { done: AG.indirme.bitti, total: AG.indirme.toplam, pct }))}</div>`;
     }
 
-    if (!R.aktif) {
-      html += tercihHTML(S, { acik: R.tercihAcik, erisilebilirHTML: accessibilityPreferenceHTML() });
-    }
-
-    if (R.nereden && R.nereye && !R.aktif) {
-      html += resultsHTML();
-    } else if (!R.aktif) {
+    // Sonuç varken önce seçenekler okunur; tercihler listenin altına iner.
+    const sonucVar = Boolean(R.nereden && R.nereye && !R.aktif);
+    const tercih = R.aktif ? "" : tercihHTML(S, { acik: R.tercihAcik, erisilebilirHTML: accessibilityPreferenceHTML() });
+    if (sonucVar) {
+      if (R.zaman && !R.formAcik) html += form.zamanHTML();
+      html += resultsHTML() + tercih;
+    } else html += tercih;
+    if (!sonucVar && !R.aktif) {
       html += sonAramalarHTML(R);
       html += `<div class="alt">${esc(t("route.emptyHint"))}</div>`;
     }
@@ -352,5 +539,11 @@ export function createRouteView(S, mc, callbacks) {
     secimBitir,
     shareRoute,
     setRoutePlace,
+    yolSuresi,
+    /** Takip sürerken uygulama açıldı: panel ekrana konmadan dinlemeye başlar. */
+    async yolculukSurdur() {
+      paneliKur();
+      if (journeyPanel && !journeyHost) await journeyPanel.mount(null);
+    },
   };
 }
