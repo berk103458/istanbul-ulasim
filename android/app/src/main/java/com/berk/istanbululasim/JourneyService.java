@@ -11,12 +11,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import androidx.core.app.ServiceCompat;
@@ -31,13 +36,18 @@ import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-public class JourneyService extends Service implements LocationListenerCompat {
+public class JourneyService extends Service implements LocationListenerCompat, SensorEventListener {
     static final String ACTION_CANCEL = "com.berk.istanbululasim.journey.CANCEL";
     static final String ACTION_BOARD = "com.berk.istanbululasim.journey.BOARD";
     static final String EXTRA_LEG = "journeyLeg";
     static final String EXTRA_SESSION = "journeySession";
     private static final String ACTION_TICK = "com.berk.istanbululasim.journey.TICK";
     private static final long TICK_MS = 5_000;
+    // Yürürken kilit ekranı en çok saniyede bir yenilenir.
+    private static final long SHOW_MS = 900;
+    private static final long WALK_TICK_MS = 1_000;
+    // Bu kadar süre adım ve hareket yoksa işlemci uyumaya bırakılır; yeni konum ölçümü yeniden uyandırır.
+    private static final long AWAKE_MS = 180_000;
     private static final String TAG = "JourneyService";
 
     // All service state, commands and observers are confined to the Android main thread.
@@ -56,6 +66,7 @@ public class JourneyService extends Service implements LocationListenerCompat {
         JourneyText.Arrival arrival;
         JourneyText.View shown;
         int shownProgress = -1;
+        long shownAt;
 
         Session(JourneyTracker tracker, Consumer<JSONObject> onStarted) {
             this.tracker = tracker;
@@ -78,6 +89,10 @@ public class JourneyService extends Service implements LocationListenerCompat {
             update(null);
         }
     };
+    private final StepDetector steps = new StepDetector();
+    private PowerManager.WakeLock awake;
+    private boolean sensing;
+    private long awakeUntil;
     private LocationManager locations;
     private boolean listening;
     private boolean receiverRegistered;
@@ -173,6 +188,10 @@ public class JourneyService extends Service implements LocationListenerCompat {
         JourneyText.View view = JourneyText.of(state, session.tracker, session.arrival, SystemClock.elapsedRealtime(), this::getString);
         int progress = session.tracker.overall(state);
         if (view.equals(session.shown) && Math.abs(progress - session.shownProgress) < 5) return;
+        // Arada kalan değişiklik bir sonraki tıkta yazılır.
+        boolean samePlace = session.shown != null && session.shown.title().equals(view.title());
+        if (samePlace && SystemClock.elapsedRealtime() - session.shownAt < SHOW_MS) return;
+        session.shownAt = SystemClock.elapsedRealtime();
         session.shown = view;
         session.shownProgress = progress;
         getSystemService(NotificationManager.class).notify(JourneyNotifications.TRACKING_ID, notification(state, view, progress));
@@ -201,7 +220,8 @@ public class JourneyService extends Service implements LocationListenerCompat {
             handler.removeCallbacks(tick);
             long deadline = session.tracker.estimatedAlarmAt();
             scheduleWake(deadline, now);
-            handler.postDelayed(tick, deadline < 0 ? TICK_MS : Math.min(TICK_MS, Math.max(100, deadline - now)));
+            sense(now);
+            handler.postDelayed(tick, tickDelay(deadline, now));
             return state;
         } catch (JSONException e) {
             JSObject failed = status("failed", "invalid-leg");
@@ -276,6 +296,8 @@ public class JourneyService extends Service implements LocationListenerCompat {
                 locations.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 1_000, 0, this, Looper.getMainLooper());
             }
             listening = true;
+            awakeUntil = SystemClock.elapsedRealtime() + AWAKE_MS;
+            sense(SystemClock.elapsedRealtime());
             JSONObject initial = decorate(session.tracker.snapshot(SystemClock.elapsedRealtime()));
             publish(initial);
             session.resolveStart(initial);
@@ -316,6 +338,7 @@ public class JourneyService extends Service implements LocationListenerCompat {
                 long at = location.getElapsedRealtimeNanos() / 1_000_000;
                 double accuracy = location.hasAccuracy() ? location.getAccuracy() : Double.NaN;
                 double speed = location.hasSpeed() ? location.getSpeed() : Double.NaN;
+                if (speed > 0.5) awakeUntil = now + AWAKE_MS;
                 double[] fix = session.filter.next(location.getLatitude(), location.getLongitude(), accuracy, speed, at);
                 state = tracker.position(fix[0], fix[1], at, accuracy, speed * 3.6, now);
             }
@@ -332,12 +355,55 @@ public class JourneyService extends Service implements LocationListenerCompat {
             showProgress(state);
             long deadline = tracker.estimatedAlarmAt();
             scheduleWake(deadline, now);
-            long delay = deadline < 0 ? TICK_MS : Math.min(TICK_MS, Math.max(100, deadline - now));
-            handler.postDelayed(tick, delay);
+            sense(now);
+            handler.postDelayed(tick, tickDelay(deadline, now));
         } catch (SecurityException | IllegalStateException | JSONException e) {
             Log.w(TAG, "Could not update journey tracking", e);
             finish("failed", "tracking-unavailable");
         }
+    }
+
+    /**
+     * Yürüyüş bacağında ivme ölçer açılır ve işlemci uyanık tutulur: ekran kapalıyken de adım sayılır, bildirim
+     * ilerler. Araçta, beklerken ve uzun süre durunca kapanır (pil).
+     */
+    private void sense(long now) {
+        boolean want = session != null && session.tracker.isWalking() && now < awakeUntil;
+        if (want == sensing) return;
+        sensing = want;
+        SensorManager sensors = getSystemService(SensorManager.class);
+        if (!want) {
+            sensors.unregisterListener(this);
+            if (awake != null && awake.isHeld()) awake.release();
+            return;
+        }
+        Sensor accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (accelerometer != null) sensors.registerListener(this, accelerometer, 20_000, handler);
+        if (awake == null) {
+            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IstanbulUlasim:yuruyus");
+            awake.setReferenceCounted(false);
+        }
+        // Güvenlik sınırı: servis beklenmedik biçimde takılırsa kilit kendiliğinden bırakılır.
+        awake.acquire(2 * 60 * 60_000L);
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (session == null) return;
+        double magnitude = Math.sqrt(event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2]);
+        if (!steps.sample(magnitude, event.timestamp / 1_000_000)) return;
+        long now = SystemClock.elapsedRealtime();
+        awakeUntil = now + AWAKE_MS;
+        session.filter.stepped(now);
+        if (session.tracker.step(now) && now - session.shownAt >= SHOW_MS) update(null);
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+    private long tickDelay(long deadline, long now) {
+        long usual = sensing ? WALK_TICK_MS : TICK_MS;
+        return deadline < 0 ? usual : Math.min(usual, Math.max(100, deadline - now));
     }
 
     private void scheduleWake(long deadline, long now) {
@@ -372,6 +438,7 @@ public class JourneyService extends Service implements LocationListenerCompat {
         session = null;
         if (current == finished) current = null;
         handler.removeCallbacks(tick);
+        sense(SystemClock.elapsedRealtime());
         if (listening) {
             locations.removeUpdates(this);
             listening = false;

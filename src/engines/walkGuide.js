@@ -142,7 +142,7 @@ export function seritYonergesi(state) {
     const w = p.walk;
     if (!w || state.gpsStatus === "stale") return { bas: { key: "walk.to", vars: { stop: durak } }, alt: { key: "walk.gps", vars: {} }, ok: false };
     const yon = w.exact === false ? { key: "walk.to", vars: { stop: durak } } : yuruyusYonergesi(w);
-    return { bas: yon, alt: { key: "walk.left", vars: { stop: durak, m: yuvarla(w.remainingM), n: yuruDk(w.remainingM) } }, ok: true };
+    return { bas: yon, alt: { key: "walk.left", vars: { stop: durak, m: Math.round(w.remainingM), n: yuruDk(w.remainingM) } }, ok: true };
   }
   const binildi = (state.boardedLegs || []).includes(p.legIndex);
   if (!binildi && !p.stopIndex) return { bas: { key: "strip.wait", vars: {} }, alt: { key: "strip.tapBoard", vars: {} }, ok: false };
@@ -153,7 +153,7 @@ export function seritYonergesi(state) {
   return { bas, alt: { key: "strip.alightAt", vars: { stop: durak } }, ok: false };
 }
 
-/** Yakında 5, uzakta 10 metreye yuvarlanır: sayı her saniye oynamasın. */
+/** 200 metreye kadar 5, uzakta 10 metreye yuvarlanır: sayı okunur hızda değişsin. */
 export function yuvarla(m) {
-  return m < 50 ? Math.max(5, Math.round(m / 5) * 5) : Math.round(m / 10) * 10;
+  return m < 200 ? Math.max(5, Math.round(m / 5) * 5) : Math.round(m / 10) * 10;
 }

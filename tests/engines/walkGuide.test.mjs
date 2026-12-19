@@ -36,7 +36,7 @@ test("düz yol, küçük kırık ve aynı köşenin parçaları fazladan dönü�
 
 test("yönerge: uzaktaki dönüş düz git, yakındaki metre, dibindeki şimdi; her anahtarın TR ve EN metni var", () => {
   const w = (o) => ({ offPath: false, remainingM: 300, turn: null, ...o });
-  assert.deepEqual(yuruyusYonergesi(w({ turn: { dir: "left", m: 83 } })), { key: "walk.in.left", vars: { m: 80 } });
+  assert.deepEqual(yuruyusYonergesi(w({ turn: { dir: "left", m: 83 } })), { key: "walk.in.left", vars: { m: 85 } });
   assert.equal(yuruyusYonergesi(w({ turn: { dir: "left", m: 12 } })).key, "walk.now.left");
   assert.deepEqual(yuruyusYonergesi(w({ turn: { dir: "left", m: 400 } })), { key: "walk.straight", vars: { m: 400 } });
   assert.equal(yuruyusYonergesi(w({ remainingM: 40 })).key, "walk.stopAhead");

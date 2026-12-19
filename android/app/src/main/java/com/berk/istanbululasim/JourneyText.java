@@ -104,9 +104,9 @@ final class JourneyText {
                 : s.get(last ? R.string.journey_destination_ahead : R.string.journey_stop_ahead);
         }
         StringBuilder text = new StringBuilder(
-            s.get(R.string.journey_walk_left, stop, round(left), minutes(Math.round(left / 1.33 * 1000))));
+            s.get(R.string.journey_walk_left, stop, (int) left, minutes(Math.round(left / 1.33 * 1000))));
         if (arrival != null && arrival.at >= now) text.append(" · ").append(wait(arrival.line, arrival, now, s));
-        else if (w.optLong("doneM") >= 20) text.append(" · ").append(s.get(R.string.journey_walked, round(w.optLong("doneM"))));
+        else if (w.optLong("doneM") >= 20) text.append(" · ").append(s.get(R.string.journey_walked, w.optInt("doneM")));
         return new View(title, text.toString(), chip, icon, angle, false);
     }
 
@@ -122,7 +122,7 @@ final class JourneyText {
     }
 
     static int round(long m) {
-        return m < 50 ? Math.max(5, Math.round(m / 5f) * 5) : Math.round(m / 10f) * 10;
+        return m < 200 ? Math.max(5, Math.round(m / 5f) * 5) : Math.round(m / 10f) * 10;
     }
 
     static int turnAngle(String dir) {

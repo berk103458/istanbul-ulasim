@@ -25,7 +25,7 @@ uygulamalarının sürüm ve derleme numaraları (`appBuild`, `android/`, `ios/`
 - **Durağa yürüyüş tarifi:** sokak çizgisi (Transitous / OpenStreetMap), dönen yön oku, sıradaki dönüş, yürünen ve
   kalan mesafe; yoldan sapınca yeni tarif. Android'de "Başla" canlı yolculuğu doğrudan başlatır.
 - **Kilit ekranında canlı yolculuk (Android):** yön oku, beklenen araç, inilecek durak ve bacak renklerinde ilerleme
-  çubuğu; "Bindim" ve "İptal et" düğmeleri. Son yürüyüşün hedefi kilit ekranında adıyla yazılmaz.
+  çubuğu; "Bindim" ve "İptal et" düğmeleri. Ekran kapalıyken de adım sayılır, mesafe saniyede bir yenilenir. Son yürüyüşün hedefi kilit ekranında adıyla yazılmaz.
 - **Ara durak:** rotaya uğranacak bir yer eklenebilir. **Çıkış hatırlatması:** çıkma zamanı gelince bildirim (Android).
 - **Yakınımda metro:** en yakın iki istasyonun sıradaki seferi. Uzaktan bakışta araçlar haritada noktadır.
 - **Widget:** ilk favori durağın bir haftalık tarifesini taşır; uygulama kapalıyken ve internetsiz de

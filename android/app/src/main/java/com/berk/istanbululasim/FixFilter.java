@@ -24,6 +24,11 @@ final class FixFilter {
     private int source = Integer.MAX_VALUE;
     private long sourceAt;
 
+    /** Adım atılıyor: hız 0 bildirilse de konum yerinde tutulmaz. */
+    void stepped(long time) {
+        movedAt = time;
+    }
+
     private static int rank(String provider) {
         return switch (provider == null ? "" : provider) {
             case "gps" -> 1;

@@ -8,6 +8,7 @@ import org.json.JSONObject;
 final class JourneyTracker {
     private static final long MAX_FIX_AGE_MS = 45_000;
     private static final double MAX_ACCURACY_M = 100;
+    private static final long STEP_FIX_AGE_MS = 30_000;
     private static final double CORRIDOR_M = 120;
     private static final double MATCH_TOLERANCE_M = 15;
     private static final double ARRIVAL_RADIUS_M = 40;
@@ -303,6 +304,17 @@ final class JourneyTracker {
         return new JSONObject().put("doneM", Double.isNaN(walkStart) ? 0 : Math.round(Math.max(0, walkStart - left)))
             .put("offPath", false).put("exact", false).put("remainingM", Math.round(left * 1.3)).put("turn", JSONObject.NULL)
             .put("bearing", Math.round(WalkGuide.bearing(new double[] { lastLat, lastLon }, new double[] { to.lat, to.lon })));
+    }
+
+    /** Yürüyüşte adım; son ölçüm eskiyse (GPS yok) ilerletilmez. */
+    boolean step(long now) {
+        Leg leg = legs[legIndex];
+        return status.equals("active") && leg.kind.equals("walk") && leg.guide != null && lastFixAt >= 0 &&
+            now - lastFixAt <= STEP_FIX_AGE_MS && leg.guide.step(now);
+    }
+
+    boolean isWalking() {
+        return status.equals("active") && legs[legIndex].kind.equals("walk");
     }
 
     int legCount() {
