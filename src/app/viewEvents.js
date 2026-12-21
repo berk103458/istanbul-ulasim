@@ -574,9 +574,15 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   document.addEventListener("focusout", (e) => {
     if (yazmaAlani(e.target)) yazmayiBitir();
   });
+  // Ekran klavyesindeki "Ara/Git": öneri seçimi girişin kendi dinleyicisinde işlendi, yazma biter.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && yazmaOncesi && yazmaAlani(e.target)) e.target.blur();
+  });
 
   document.addEventListener("focusin", (e) => {
     if (yazmaAlani(e.target)) {
+      // Dokunmatik olmayan cihazda ekran klavyesi yoktur: yerleşim değişmez.
+      if (!navigator.maxTouchPoints) return;
       clearTimeout(yazmaZaman);
       yazmaOncesi ??= { konum: navigation.panelKonum?.() };
       document.body.classList.add("rota-yaziyor");

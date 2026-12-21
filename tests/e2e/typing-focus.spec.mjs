@@ -38,6 +38,13 @@ test("çevrimdışı şema: kutuya dokununca klavyeye yer açılır, dokunulan �
   await page.locator(".offline-rail-screen h2").tap();
   await expect(nav(page)).toBeVisible();
 
+  // Klavyedeki "Git" (Enter) öneriyi seçer ve yazmayı bitirir.
+  await station.tap();
+  await station.fill("levent");
+  await station.press("Enter");
+  await expect(station).not.toHaveAttribute("data-value", "node:taksim");
+  await expect(nav(page)).toBeVisible();
+
   // Odak kutudayken geri gidilirse gezinme gizli kalmaz.
   await station.tap();
   await expect(nav(page)).toBeHidden();
