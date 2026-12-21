@@ -6,6 +6,9 @@ import { bindViewEvents } from "../../src/app/viewEvents.js";
 import { Zaman } from "../../src/core/time.js";
 import { setLang } from "../../src/i18n/index.js";
 
+// Formdaki tarih-saat cihazın yerel saatidir; test İstanbul'daki bir cihazı anlatır (CI UTC'dedir).
+process.env.TZ = "Europe/Istanbul";
+
 const YURU = 5;
 const dkYaz = (s) => Zaman.dk(s);
 
