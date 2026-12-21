@@ -270,7 +270,8 @@ export const DataProvider = (() => {
         }
         if (!res.ok) return [];
         const data = await res.json();
-        return Array.isArray(data) ? data : data?.vehicles || [];
+        // Sunucu (server/localServer.js) listeyi `buses` alanında verir.
+        return Array.isArray(data) ? data : data?.buses || data?.vehicles || [];
       } catch {
         return [];
       }
