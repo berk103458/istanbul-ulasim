@@ -412,53 +412,102 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     }
   });
 
+  const aracBacaklari = (x) => (x?.bacaklar || []).filter((b) => b.tur !== "yuru");
+  const binisDk = (x) => aracBacaklari(x)[0]?.kalkis;
+  /** Aynı araç dizisi mi; birleşik gösterilen hatlar ("18D / 18K") aynı güzergâh sayılır. */
+  function ayniGuzergah(x, y) {
+    const hatlar = (b) => [b.hat || "", ...(b.ekHat || [])];
+    const [a, c] = [aracBacaklari(x), aracBacaklari(y)];
+    return a.length === c.length && a.every((b, i) => b.tur === c[i].tur && hatlar(b).some((h) => hatlar(c[i]).includes(h)));
+  }
+
+  let kaydiriliyor = false;
   /**
-   * Rota detayında aynı güzergâhın önceki/sonraki seferi: arama ilk binişin bir dakika sonrasından
-   * (ya da yarım saat öncesinden) tarifeyle yinelenir, aynı hat dizisini izleyen seçenek seçilir.
-   * Bulunamazsa söylenir; sefer uydurulmaz.
+   * Rota detayında aynı güzergâhın önceki/sonraki seferi: arama, ilk araca yetişecek yürüyüş payı
+   * düşülerek (bekleme değil) tarifeyle yinelenir. Bulunamazsa söylenir; sefer uydurulmaz. Arama
+   * yalnız bu sayfa içindir: bitince formun zaman modu ve sonuç listesi eski hâline döner.
    */
   async function seferKaydir(yon) {
     const p = sayfa();
-    const r = p.route;
-    const ilk = r?.bacaklar?.find((b) => b.tur !== "yuru");
-    if (!ilk || !Number.isFinite(ilk.kalkis)) return;
-    const imza = (x) => (x.bacaklar || []).filter((b) => b.tur !== "yuru").map((b) => `${b.tur}:${b.hat || ""}`).join(">");
-    const hedefImza = imza(r);
-    const yuruOnce = Math.max(0, ilk.kalkis - r.kalkis);
-    const simdiDk = Zaman.simdi();
-    const hedefDk = yon === "sonraki" ? ilk.kalkis + 1 - yuruOnce : Math.max(simdiDk + 1, ilk.kalkis - 30 - yuruOnce);
-    if (yon === "onceki" && ilk.kalkis - yuruOnce <= simdiDk + 1) {
+    const ilk = aracBacaklari(p.route)[0];
+    if (kaydiriliyor || !ilk || !Number.isFinite(ilk.kalkis)) return;
+    const R = S.rota;
+    const bacaklar = p.route.bacaklar;
+    const yuru = bacaklar.slice(0, bacaklar.indexOf(ilk)).reduce((dk, b) => dk + (b.varis - b.kalkis), 0);
+    // Rota dakikaları aramanın yapıldığı güne göredir (ileri tarih seçildiyse o gün).
+    const taban = R.zaman ? new Date(R.zaman) : new Date();
+    taban.setSeconds(0, 0);
+    const tabanDk = Zaman.simdi(taban);
+    const enErken = tabanDk + Math.floor((Date.now() - taban.getTime()) / 60e3) + 1;
+    const goster = (route, zaman) => {
+      p.route = route;
+      p.kaydirZaman = zaman;
+      p.kaydirMesaj = t("route.shiftShown", { time: saat(binisDk(route)) });
+      return ciz(true);
+    };
+
+    if (yon === "onceki") {
+      // "Sonraki" ile geçilen sefere aramadan dönülür (hâlâ yetişilebiliyorsa).
+      const onceki = p.kaydirGecmis?.pop();
+      if (onceki && binisDk(onceki.route) - yuru >= enErken - 1) return goster(onceki.route, onceki.zaman);
+      p.kaydirGecmis = [];
+      if (ilk.kalkis - yuru <= enErken) {
+        p.kaydirMesaj = t("route.shiftNone");
+        return ciz(false);
+      }
+    }
+
+    kaydiriliyor = true;
+    const { zaman, zamanKesin, sonuclar, durum, hesaplandi, filtre, tumunuGoster } = R;
+    let aranan = null;
+    let secim = null;
+    try {
+      p.kaydirMesaj = t("route.shiftSearching");
+      await ciz(false);
+      const rota = await routeView.get();
+      const ara = async (dk) => {
+        const z = new Date(taban.getTime() + (dk - tabanDk) * 60e3);
+        const p2 = (n) => String(n).padStart(2, "0");
+        aranan = `${z.getFullYear()}-${p2(z.getMonth() + 1)}-${p2(z.getDate())}T${p2(z.getHours())}:${p2(z.getMinutes())}`;
+        R.zaman = aranan;
+        R.zamanKesin = true;
+        await rota.rotaBul();
+        return (R.sonuclar || [])
+          .filter((x) => !x.gecersiz && ayniGuzergah(x, p.route) && (yon === "sonraki" ? binisDk(x) > ilk.kalkis : binisDk(x) < ilk.kalkis))
+          .sort((a, b) => binisDk(a) - binisDk(b))
+          .map((route) => ({ route, zaman: aranan }));
+      };
+      if (yon === "sonraki") {
+        secim = (await ara(Math.max(enErken, Math.ceil(ilk.kalkis + 1 - yuru))))[0];
+      } else {
+        // Arama verilen andan sonraki ilk seferi bulur: geriye genişleyen pencereyle bir önceki sefer aranır.
+        for (const geriDk of [15, 30, 60, 180]) {
+          const dk = Math.max(enErken, Math.floor(ilk.kalkis - geriDk - yuru));
+          secim = (await ara(dk)).at(-1);
+          if (secim || dk === enErken || sayfa() !== p) break;
+        }
+        // Pencerede birden çok sefer varsa şimdikinin hemen öncesine kadar ilerlenir.
+        const tarifeli = ilk.iett || ilk.kaynak === "transitous" || ilk.tur === "vapur";
+        for (let i = 0; tarifeli && secim && i < 3 && sayfa() === p; i++) {
+          const dk = Math.ceil(binisDk(secim.route) + 1 - yuru);
+          const daha = dk < ilk.kalkis - yuru ? (await ara(dk)).at(-1) : null;
+          if (!daha || binisDk(daha.route) <= binisDk(secim.route)) break;
+          secim = daha;
+        }
+      }
+    } finally {
+      kaydiriliyor = false;
+      // Kullanıcı bu sırada başka bir zaman seçtiyse onun seçimi kalır.
+      if (R.zaman === aranan) Object.assign(R, { zaman, zamanKesin, sonuclar, durum, hesaplandi, filtre, tumunuGoster });
+    }
+    if (sayfa() !== p) return sayfa().tur === "rota" ? ciz(false) : undefined;
+    if (!secim) {
       p.kaydirMesaj = t("route.shiftNone");
       return ciz(false);
     }
-    const d0 = new Date();
-    d0.setHours(0, 0, 0, 0);
-    if (simdiDk >= 1440 && new Date().getHours() < 4) d0.setDate(d0.getDate() - 1);
-    const z = new Date(d0.getTime() + Math.round(hedefDk) * 60e3);
-    const p2 = (n) => String(n).padStart(2, "0");
-    const R = S.rota;
-    R.zaman = `${z.getFullYear()}-${p2(z.getMonth() + 1)}-${p2(z.getDate())}T${p2(z.getHours())}:${p2(z.getMinutes())}`;
-    R.zamanKesin = true;
-    p.kaydirMesaj = t("route.shiftSearching");
-    await ciz(false);
-    await (await routeView.get()).rotaBul();
-    if (sayfa() !== p) return;
-    const adaylar = (R.sonuclar || []).filter((x) => !x.gecersiz && imza(x) === hedefImza);
-    const binis = (x) => x.bacaklar.find((b) => b.tur !== "yuru")?.kalkis;
-    const secim =
-      yon === "sonraki"
-        ? adaylar.filter((x) => binis(x) > ilk.kalkis).sort((a, b) => binis(a) - binis(b))[0]
-        : adaylar.filter((x) => binis(x) < ilk.kalkis).sort((a, b) => binis(b) - binis(a))[0];
-    if (secim) {
-      p.route = secim;
-      p.i = R.sonuclar.indexOf(secim);
-      p.kaydirMesaj = t("route.shiftShown", { time: saat(binis(secim)) });
-      return ciz(true);
-    }
-    p.kaydirMesaj = t("route.shiftNone");
-    return ciz(false);
+    if (yon === "sonraki") p.kaydirGecmis = [...(p.kaydirGecmis || []), { route: p.route, zaman: p.kaydirZaman }];
+    return goster(secim.route, secim.zaman);
   }
-
   /** Rota tercihi değişti: cihazda saklanır, sonuç listesi yeni tercihle yeniden sıralanıp süzülür. */
   function tercihKaydet(p) {
     const n = tercihNormalize(p);
