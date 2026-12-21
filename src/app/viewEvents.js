@@ -553,7 +553,36 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     else ciz(false);
   });
 
+  // Çevrimdışı şemanın hat/istasyon kutuları ve otobüs araması: rota alanındaki gibi, yazarken alt
+  // sayfa tam açılır ve alt gezinme gizlenir; odak çıkınca ikisi de eski hâline döner.
+  const yazmaAlani = (el) => el?.id === "ara" || /^rail-combo-\d+-input$/.test(el?.id || "");
+  let yazmaOncesi = null;
+  let yazmaZaman = null;
+  function yazmayiBitir() {
+    clearTimeout(yazmaZaman);
+    // Gecikme: dokunulan düğmenin click'i yerleşim değişmeden işlensin; yeniden çizim odağı geri verebilsin.
+    yazmaZaman = setTimeout(() => {
+      const etkin = document.activeElement;
+      if (!yazmaOncesi || yazmaAlani(etkin)) return;
+      const { konum } = yazmaOncesi;
+      yazmaOncesi = null;
+      if (etkin?.dataset?.alan) return;
+      document.body.classList.remove("rota-yaziyor");
+      if (konum && konum !== "genis" && navigation.panelKonum?.() === "genis") navigation.panelAyarla?.(konum);
+    }, 150);
+  }
+  document.addEventListener("focusout", (e) => {
+    if (yazmaAlani(e.target)) yazmayiBitir();
+  });
+
   document.addEventListener("focusin", (e) => {
+    if (yazmaAlani(e.target)) {
+      clearTimeout(yazmaZaman);
+      yazmaOncesi ??= { konum: navigation.panelKonum?.() };
+      document.body.classList.add("rota-yaziyor");
+      if (navigation.panelKonum?.() !== "genis") navigation.panelAyarla?.("genis");
+      return;
+    }
     const alan = e.target.dataset?.alan;
     if (!alan) return;
     const R = S.rota;

@@ -211,7 +211,10 @@ function combobox({ input, label, list, items, onPick, emptyText, signal }) {
   list.addEventListener("mousedown", (event) => event.preventDefault?.(), opts);
   list.addEventListener("click", (event) => {
     const option = event.target?.closest?.("[role=option]");
-    if (option) pick(Number(option.id.slice(id.length + 1)));
+    if (!option) return;
+    pick(Number(option.id.slice(id.length + 1)));
+    // Seçim işlendi: klavye kapansın, istasyon rehberi görünsün.
+    input.blur?.();
   }, opts);
 }
 
