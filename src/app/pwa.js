@@ -5,10 +5,9 @@ import { iconSvg } from "../ui/icons.js";
 export const IOS_INSTALL_DISMISSED_KEY = "istanbul-ulasim.iosInstallDismissed";
 
 export const THEME_CHROME = {
-  a: {
-    light: { themeColor: "#ffffff", statusBarStyle: "default" },
-    dark: { themeColor: "#131314", statusBarStyle: "black-translucent" },
-  },
+  iskele: { themeColor: "#f7f6f2", statusBarStyle: "default" },
+  harita: { themeColor: "#faf9f6", statusBarStyle: "default" },
+  peron: { themeColor: "#0e1114", statusBarStyle: "black-translucent" },
 };
 
 export function isIosSafari(nav = globalThis.navigator) {
@@ -45,16 +44,14 @@ export async function requestPersistentStorage(nav = globalThis.navigator) {
 }
 
 export function syncThemeMeta({
-  theme = "a",
+  theme = "iskele",
   colorMode = "light",
   modePreference = "system",
   doc = globalThis.document,
   getComputedStyleFn = globalThis.getComputedStyle,
 } = {}) {
-  const themeKey = THEME_CHROME[theme] ? theme : "a";
   const modeKey = colorMode === "dark" ? "dark" : "light";
-  const themeSpec = THEME_CHROME[themeKey];
-  const activeSpec = themeSpec[modeKey];
+  const activeSpec = THEME_CHROME[modeKey === "dark" ? "peron" : theme] || THEME_CHROME.iskele;
 
   let activeColor = activeSpec.themeColor;
   if (doc?.documentElement && typeof getComputedStyleFn === "function") {
@@ -73,9 +70,9 @@ export function syncThemeMeta({
       let content = activeColor;
       if (modePreference === "system") {
         if (/prefers-color-scheme\s*:\s*light/i.test(media)) {
-          content = modeKey === "light" ? activeColor : themeSpec.light.themeColor;
+          content = modeKey === "light" ? activeColor : THEME_CHROME.iskele.themeColor;
         } else if (/prefers-color-scheme\s*:\s*dark/i.test(media)) {
-          content = modeKey === "dark" ? activeColor : themeSpec.dark.themeColor;
+          content = modeKey === "dark" ? activeColor : THEME_CHROME.peron.themeColor;
         }
       }
       meta.setAttribute("content", content);

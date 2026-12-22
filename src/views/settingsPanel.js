@@ -15,7 +15,7 @@ export const LEGAL_LINKS = {
 
 const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 import { KV } from "../core/storage.js";
-import { exportFavoriteBackup, importFavoriteBackup } from "../state/store.js";
+import { GORUNUM_SECENEKLERI, exportFavoriteBackup, importFavoriteBackup } from "../state/store.js";
 import { applyMapStyle, saveProxyUrl } from "../app/settings.js";
 import { iconSvg } from "../ui/icons.js";
 import { t, getLang, setLang } from "../i18n/index.js";
@@ -112,6 +112,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
     return `<section class="ayar-grup" data-ayar-grup="${id}" aria-label="${esc(title)}">${sectionHeader({ title, level: 3, trailing })}${body}</section>`;
   }
 
+  const ornek = (id) => `<span class="gorunum-ornek" data-theme="${id}" aria-hidden="true"><i></i><i></i><i></i></span>`;
   const label = (id, text) => `<p class="ayar-etiket" id="${id}">${esc(text)}</p>`;
 
   function notificationPermission() {
@@ -194,7 +195,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
   }
 
   function openSettings(options = {}) {
-    const tema = S.theme || "system";
+    const gorunum = S.gorunum || "otomatik";
     const havaAcik = Boolean(callbacks.weatherTheme?.isEnabled());
     const stil = S.mapStyle || "standart";
     const proxy = S.proxyUrl || "";
@@ -219,11 +220,14 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
 
       ${group("gorunum", t("settings.groupAppearance"), `
 
-      ${label("ayarRenkModu", t("appearance.colorMode"))}
-      <div class="segment" id="temaSegment" role="group" aria-labelledby="ayarRenkModu">
-        <button type="button" data-tema="system" class="${tema === "system" ? "aktif" : ""}" aria-pressed="${tema === "system" ? "true" : "false"}">${esc(t("settings.themeSystem"))}</button>
-        <button type="button" data-tema="light" class="${tema === "light" ? "aktif" : ""}" aria-pressed="${tema === "light" ? "true" : "false"}">${iconSvg("sun", 15)} ${esc(t("settings.themeLight"))}</button>
-        <button type="button" data-tema="dark" class="${tema === "dark" ? "aktif" : ""}" aria-pressed="${tema === "dark" ? "true" : "false"}">${iconSvg("moon", 15)} ${esc(t("settings.themeDark"))}</button>
+      <div class="gorunum-secenekler" id="gorunumSecenekler" role="group" aria-label="${esc(t("gorunum.baslik"))}">
+        ${GORUNUM_SECENEKLERI.map((id) => `<button type="button" class="gorunum-secenek" data-gorunum="${id}" aria-pressed="${gorunum === id}">
+          ${id === "otomatik"
+            ? `<span class="gorunum-ornek-cift" aria-hidden="true">${ornek("iskele")}${ornek("peron")}</span>`
+            : ornek(id)}
+          <span><b>${esc(t(`gorunum.${id}`))}</b><small>${esc(t(`gorunum.${id}Alt`))}</small></span>
+          ${iconSvg("check", 20)}
+        </button>`).join("")}
       </div>
 
       ${callbacks.weatherTheme ? `${label("ayarHavaTema", t("settings.weatherTheme"))}
@@ -370,14 +374,10 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
       });
     });
 
-    document.querySelectorAll("#temaSegment button").forEach((b) => {
+    document.querySelectorAll("#gorunumSecenekler button").forEach((b) => {
       b.addEventListener("click", () => {
-        callbacks.applyTheme?.(b.dataset.tema);
-        document.querySelectorAll("#temaSegment button").forEach((x) => {
-          const active = x === b;
-          x.classList.toggle("aktif", active);
-          x.setAttribute("aria-pressed", active ? "true" : "false");
-        });
+        callbacks.applyTheme?.(b.dataset.gorunum);
+        document.querySelectorAll("#gorunumSecenekler button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       });
     });
 
@@ -511,7 +511,7 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
         }
         updateBackupSummary();
         showBackupStatus(t("settings.backupImportDone", backupCounts(S)), false);
-        callbacks.ciz?.(callbacks.sayfa?.()?.tur === "yakin");
+        callbacks.ciz?.(["yakin", "duraklar"].includes(callbacks.sayfa?.()?.tur));
       } catch (err) {
         showBackupStatus(backupErrorMessage(err), true);
       } finally {

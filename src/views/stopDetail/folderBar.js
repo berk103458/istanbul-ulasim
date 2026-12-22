@@ -62,7 +62,7 @@ export function createStopFoldersBar({ S, stop, resolvedStore, callbacks, openFa
         try {
           await saveFavoriteFolders(resolvedStore, nextFolders);
           renderStopFoldersBar(`[data-durak-klasor="${escapeAttrValue(folderId)}"]`);
-          if (callbacks.sayfa?.()?.tur === "yakin") callbacks.panelYenile?.();
+          if (["yakin", "duraklar"].includes(callbacks.sayfa?.()?.tur)) callbacks.panelYenile?.();
         } catch {
           const errEl = bar.querySelector("#durakKlasorHata");
           if (errEl) {

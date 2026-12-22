@@ -1,7 +1,8 @@
 /*
  * Three-detent bottom sheet (Faz 12).
  *
- * Detents: "kapali" (~22% — handle + current stop row), "yarim" (~50%), "tam" (~90%).
+ * Detents: "kapali" (~22% — handle + current stop row), "yarim" (depends on the look, see
+ * gorunumYerlesimi.js yarimPay; the map keeps at least 35%), "tam" (~90%).
  * Legacy body classes are kept so older callers keep working:
  *   kapali -> body.tam   (map fills the screen)
  *   yarim  -> no class   ("normal")
@@ -44,25 +45,25 @@ export function legacyName(detent) {
 }
 
 /** Sheet offset (px from its fully open position) for a detent in a viewport of height H. */
-export function detentOffset(detent, H) {
-  return Math.round(H * (SHEET_DETENTS.tam - (SHEET_DETENTS[detent] ?? SHEET_DETENTS.yarim)));
+export function detentOffset(detent, H, yarim = SHEET_DETENTS.yarim) {
+  return Math.round(H * (SHEET_DETENTS.tam - (detent === "yarim" ? yarim : SHEET_DETENTS[detent] ?? yarim)));
 }
 
 /**
  * Chooses the detent a drag settles on: a fast flick moves one step in its
  * direction, otherwise the nearest detent to the released position wins.
  */
-export function settleDetent(startDetent, dy, H, velocity = 0) {
+export function settleDetent(startDetent, dy, H, velocity = 0, yarim = SHEET_DETENTS.yarim) {
   const start = ORDER.indexOf(startDetent) < 0 ? 1 : ORDER.indexOf(startDetent);
   if (Math.abs(velocity) > 0.55 && Math.abs(dy) > 12) {
     const step = velocity < 0 ? 1 : -1; // upward (negative) opens
     return ORDER[Math.max(0, Math.min(ORDER.length - 1, start + step))];
   }
-  const pos = detentOffset(ORDER[start], H) + dy;
+  const pos = detentOffset(ORDER[start], H, yarim) + dy;
   let best = ORDER[start];
   let bestDist = Infinity;
   for (const d of ORDER) {
-    const dist = Math.abs(detentOffset(d, H) - pos);
+    const dist = Math.abs(detentOffset(d, H, yarim) - pos);
     if (dist < bestDist) {
       best = d;
       bestDist = dist;
@@ -83,7 +84,7 @@ export function shouldReveal(detent, sidePanel = false) {
   return !sidePanel && (detent === "kapali" || detent === "tam");
 }
 
-export function createBottomSheet(mc, { storage = safeStorage(), win = typeof window !== "undefined" ? window : null, getFocus = null, t = translate } = {}) {
+export function createBottomSheet(mc, { storage = safeStorage(), win = typeof window !== "undefined" ? window : null, getFocus = null, t = translate, getHalf = () => SHEET_DETENTS.yarim } = {}) {
   const panelEl = () => document.querySelector("#panel");
   const handleEl = () => document.querySelector("#tutamak");
   let detent = normalizeDetent(storage?.getItem?.(STORAGE_KEY) || "yarim", false);
@@ -187,7 +188,7 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
         iptal = false;
         k0 = detent;
         H = win?.innerHeight || 800;
-        base = detentOffset(k0, H);
+        base = detentOffset(k0, H, getHalf());
         const ic = document.querySelector("#icerik");
         ust0 = !ic || ic.scrollTop <= 0;
         const ust = touch.clientY - panel.getBoundingClientRect().top < 64;
@@ -226,7 +227,7 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
       frame = 0;
       panel.classList.remove("suruk");
       panel.style.transform = "";
-      if (surukle) setDetent(settleDetent(k0, dy, H, vel));
+      if (surukle) setDetent(settleDetent(k0, dy, H, vel, getHalf()));
       y0 = null;
       surukle = false;
     };

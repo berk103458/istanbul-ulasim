@@ -59,7 +59,7 @@ export function panoVarislari(tekil, now = Date.now()) {
     .map((k) => {
       const canli = !k.scheduled;
       const yas = Number.isFinite(k.eta?.sonGuncellemeSn) ? k.eta.sonGuncellemeSn : 0;
-      return { hat: k.hat, dk: k.kalan, kaynak: canli ? "canli" : "tarife", veriMs: now - yas * 1000 };
+      return { hat: k.hat, dk: k.kalan, kaynak: canli ? "canli" : "tarife", veriMs: now - yas * 1000, ...(k.yon && { hedef: k.yon }) };
     });
 }
 

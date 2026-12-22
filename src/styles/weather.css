@@ -181,52 +181,22 @@
     --map-water: #0f1417;
   }
 
-  /* ---------- Ortak kabuk: hap ve gölge yerine ince çizgi, küçük köşe ---------- */
+  /* ---------- Kabuk: yalnız renk ve yazı tipi. Yerleşim seçilen görünümden gelir ---------- */
   [data-wx] body { font-family: var(--wx-body, "Public Sans", system-ui, sans-serif); }
   [data-wx="standart"] body { --wx-body: -apple-system, "SF Pro Text", "Segoe UI Variable", system-ui, sans-serif; }
   [data-wx] :is(h1, h2, .modal-baslik h2) { font-family: var(--wx-head); font-weight: var(--wx-head-weight); }
-  [data-wx] .home-search-row { border-radius: 8px; box-shadow: none; border: 1px solid var(--color-border); background: var(--color-surface); }
-  [data-wx] .home-search-row .home-search { border-radius: 6px; }
-  [data-wx] .home-search-row .home-profile { border-radius: 6px; box-shadow: none; background: var(--color-surface-2); border: 0; }
-  [data-wx] .harita-ust-sag { box-shadow: none; border: 1px solid var(--color-border); border-radius: 8px; overflow: hidden; background: var(--color-surface); }
-  [data-wx] .harita-ust-sag button { border-radius: 0; box-shadow: none; }
-  [data-wx] :is(#konumBtn, .harita-konum button) { border-radius: 8px; box-shadow: none; border: 1px solid var(--color-border); }
-  [data-wx] #panel { border-radius: 10px 10px 0 0; box-shadow: none; border-top: 1px solid var(--color-border); background: var(--color-surface); }
-  [data-wx] nav#sekmeler { box-shadow: none; border-top: 1px solid var(--color-border); background: var(--color-surface); }
-  [data-wx] .cip { border-radius: 6px; }
-  [data-wx] .kart { box-shadow: none; }
-  [data-wx] :is(.alt-sekmeler, .alt-sekmeler button) { border-radius: 6px; }
+  :root[data-wx] {
+    --color-frame: var(--color-border);
+    --panel-bg: var(--color-bg);
+    --giris-bg: var(--color-surface);
+    --nav-bg: var(--color-surface); --nav-ink: var(--color-muted); --nav-active: var(--color-accent); --nav-line: var(--color-accent);
+  }
 
-  /* Koyu kabuklu görünümlerde gezinme çubuğu */
-  :is([data-wx="tramvay"], [data-wx="afis"], [data-wx="bilet"]) nav#sekmeler { background: var(--wx-shell); border-top: 0; }
-  :is([data-wx="tramvay"], [data-wx="afis"], [data-wx="bilet"]) nav#sekmeler button { color: color-mix(in srgb, var(--wx-shell-ink) 72%, transparent); }
-  :is([data-wx="tramvay"], [data-wx="afis"], [data-wx="bilet"]) nav#sekmeler button.aktif { color: var(--wx-shell-ink); }
-
-  /* Açık hava — Taksim–Tünel tramvayı: kırmızı kabuk, krem iç */
-  [data-wx="tramvay"] nav#sekmeler button.aktif .nav-ikon { background: color-mix(in srgb, var(--wx-shell-ink) 18%, transparent); }
-  [data-wx="tramvay"] .home-search-row { background: var(--wx-shell); border-color: var(--wx-shell); }
-  [data-wx="tramvay"] .home-search-row .home-search { background: var(--color-surface); }
-
-  /* Bulutlu — Cumhuriyet afişi: petrol kabuk, renk bloğu başlık */
-  [data-wx="afis"] nav#sekmeler button.aktif .nav-ikon { background: var(--color-accent); color: var(--color-accent-ink); border-radius: 999px; }
-  [data-wx="afis"] h2 { padding-left: 14px; box-shadow: inset 6px 0 0 var(--color-accent); line-height: 1.1; }
-  [data-wx="afis"] #panel { border-radius: 0; }
-
-  /* Sis — bilet koçanı: lacivert kabuk, delik çizgisi */
-  [data-wx="bilet"] nav#sekmeler button.aktif .nav-ikon { background: var(--color-accent); color: #fff; border-radius: 3px; }
-  [data-wx="bilet"] #panel { border-radius: 0; border-top: 2px dashed var(--color-border); }
-  [data-wx="bilet"] .kart.satir { border-bottom: 1.5px dashed var(--color-border); }
-  [data-wx="bilet"] h2 { text-transform: uppercase; letter-spacing: 0.02em; }
-
-  /* Gece, fırtına — konsol: grafit, kıl çizgisi, altı çizili seçim */
-  [data-wx="konsol"] :is(.home-search-row, .harita-ust-sag, #konumBtn, .cip, .alt-sekmeler, .alt-sekmeler button) { border-radius: 4px; }
-  [data-wx="konsol"] #panel { border-radius: 0; }
-  [data-wx="konsol"] .alt-sekmeler button[aria-current="page"] { background: transparent; box-shadow: inset 0 -2px 0 var(--color-text); border-radius: 0; }
-  [data-wx="konsol"] nav#sekmeler button.aktif .nav-ikon { background: transparent; box-shadow: inset 0 -2px 0 var(--color-text); border-radius: 0; }
-
-  /* Yağmur, kar — standart: sade, sistem yazısı */
-  [data-wx="standart"] #panel { border-radius: 12px 12px 0 0; }
-  [data-wx="standart"] h2 { letter-spacing: -0.02em; }
+  /* Tramvay (açık hava), afiş (bulutlu), bilet (sis): alt çubuk kabuk renginde */
+  :root:is([data-wx="tramvay"], [data-wx="afis"], [data-wx="bilet"]) {
+    --nav-bg: var(--wx-shell); --nav-ink: var(--wx-shell-ink); --nav-active: var(--wx-shell-ink); --nav-line: var(--wx-shell-ink);
+  }
+  [data-wx="bilet"] #panel { border-top: 2px dashed var(--color-border); }
 
   /* ---------- Harita üstü hava bilgisi ---------- */
   .hava-bilgi {

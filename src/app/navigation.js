@@ -5,7 +5,8 @@ export const LINE_TABS = Object.freeze(["otobus", "rayli", "vapur"]);
 
 /** Menüde etkin görünecek düğme: hat sekmeleri "hatlar" altında toplanır. */
 export function navGroup(sekme) {
-  return LINE_TABS.includes(sekme) ? "hatlar" : sekme;
+  // Rota ayrı bir sekme değil: Ana'nın içinden açılır.
+  return LINE_TABS.includes(sekme) ? "hatlar" : sekme === "rota" ? "yakin" : sekme;
 }
 
 /** "hatlar" seçimini gerçek sekmeye çevirir; S.sekme hiçbir zaman "hatlar" olmaz. */
@@ -54,7 +55,14 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
   }
 
   function geri(fromPop = false) {
-    if (!S.yigin.length) return;
+    if (!S.yigin.length) {
+      // Rota formunun geri düğmesi Ana'ya döner.
+      if (S.sekme === "rota") {
+        selectTab("yakin");
+        ciz(true);
+      }
+      return;
+    }
     store.set({ yigin: S.yigin.slice(0, -1) });
     if (!fromPop) {
       try {
@@ -91,5 +99,5 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     return mc.exitLineFocus();
   }
 
-  return { sayfa, syncNav, selectTab, git, geri, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0, panelKonum, panelAyarla };
+  return { sayfa, syncNav, selectTab, git, geri, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0 || S.sekme === "rota", panelKonum, panelAyarla };
 }

@@ -1,6 +1,6 @@
 import { App } from "@capacitor/app";
 
-export function bindPlatformEvents({ getModalInstance, hasHistory, geri, panelKonum, panelAyarla, dismissWelcome }) {
+export function bindPlatformEvents({ getModalInstance, hasHistory, geri, panelKonum, panelAyarla, aramaKapat }) {
   window.addEventListener("popstate", () => {
     const modal = getModalInstance();
     if (modal?.isOpen()) {
@@ -18,12 +18,12 @@ export function bindPlatformEvents({ getModalInstance, hasHistory, geri, panelKo
   if (isIosNative) return;
 
   App.addListener("backButton", () => {
-    if (dismissWelcome?.()) return;
     const modal = getModalInstance();
     if (modal?.isOpen()) {
       modal.close();
       return;
     }
+    if (aramaKapat?.()) return;
     if (panelKonum() === "genis") {
       panelAyarla("normal");
       return;

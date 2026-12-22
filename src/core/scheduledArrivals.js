@@ -126,9 +126,9 @@ export function durakTarifesi({ ag, sefer, kod, now = Date.now(), gun = 7, enCok
  * @param {{ag:object, sefer:object, kod:string, hatlar:string[], simdi:number, gunTipi:string, ufuk?:number}} g
  *   `simdi`: hizmet günü dakikası (Zaman.simdi()).
  * @returns {Array<{hat:string, dk:number, kaynak:"tarife", tahmini:true, son?:true}>} yakından uzağa, hat başına en
- *   yakın sefer; `son`: o yönde günün son seferi; `tahmini`: yol süresi bizim hesabımız ("~")
+ *   yakın sefer (`yonBasina` verilirse her yönün o kadar seferi, `hedef` = son durak adıyla); `son`: o yönde günün son seferi; `tahmini`: yol süresi bizim hesabımız ("~")
  */
-export function tarifeVarislari({ ag, sefer, kod, hatlar, simdi, gunTipi, ufuk = TARIFE_UFUK_DK }) {
+export function tarifeVarislari({ ag, sefer, kod, hatlar, simdi, gunTipi, ufuk = TARIFE_UFUK_DK, yonBasina = 0 }) {
   if (!ag?.hatlar || !sefer?.hatlar || !hatlar?.length || !Number.isFinite(simdi)) return [];
   const gun = gunTablosu(sefer, gunTipi);
   const out = [];
@@ -144,6 +144,16 @@ export function tarifeVarislari({ ag, sefer, kod, hatlar, simdi, gunTipi, ufuk =
       const ofset = durakOfseti(ag, h, kodlar, kod, simdi, gunTipi === "I");
       if (ofset == null || ofset > GUVENILIR_OFSET_DK) continue;
       const son = gununSonu(kalkislar);
+      if (yonBasina) {
+        const hedef = ag.duraklar?.[kodlar.at(-1)]?.[2] || "";
+        out.push(...kalkislar
+          .map((k) => ({ k, v: k + ofset - simdi < -720 ? k + ofset - simdi + 1440 : k + ofset - simdi }))
+          .filter(({ v }) => v >= 0 && v <= ufuk)
+          .sort((a, b) => a.v - b.v)
+          .slice(0, yonBasina)
+          .map(({ k, v }) => ({ hat, dk: Math.round(v), kaynak: "tarife", tahmini: true, hedef, ...(k === son && { son: true }) })));
+        continue;
+      }
       for (const k of kalkislar) {
         let v = k + ofset - simdi;
         if (v < -720) v += 1440;

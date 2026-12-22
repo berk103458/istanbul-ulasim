@@ -6,6 +6,17 @@ import {
 import { setLang } from "../i18n/index.js";
 import { tercihFiltresi, tercihNormalize, varsayilanTercih } from "../core/routePrefs.js";
 
+/** Ayarlar > Görünüm seçenekleri. */
+export const GORUNUM_SECENEKLERI = Object.freeze(["otomatik", "iskele", "harita", "peron"]);
+
+/**
+ * 2.x'in açık/koyu/sistem ayarından geçiş. Eski kayıt (theme) silinmez; yeni seçim yapılana kadar
+ * her açılışta aynı sonuca çevrilir.
+ */
+export function eskiTemadanGorunum(theme) {
+  return theme === "light" ? "iskele" : theme === "dark" ? "peron" : "otomatik";
+}
+
 export function createStore(initial = {}) {
   // Existing view and map controllers keep a mutable reference to this state.
   const state = { ...initial };
@@ -60,8 +71,8 @@ export function createAppStore() {
     ucretOzetiGizli: false,
     rotaTercih: varsayilanTercih(),
     filoRadar: false,
-    theme: "system",
-    appearance: { theme: "a", onboarded: false },
+    // "otomatik" | "iskele" | "harita" | "peron" (src/app/appearance.js)
+    gorunum: "otomatik",
     mapStyle: "standart",
     proxyUrl: "",
     arama: "",
@@ -95,14 +106,14 @@ export function createAppStore() {
 export async function restorePreferences(store) {
   const [
     favorites, durak, sonYerler, savedPlaces,
-    theme, appearance, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang, ucretOzetiGizli, rotaTercih, sonRota,
+    gorunum, theme, mapStyle, proxyUrl, trafik, ispark, dolum, wifi, kartTipi, lang, ucretOzetiGizli, rotaTercih, sonRota,
   ] = await Promise.all([
     KV.getFavorites(),
     KV.get("durak"),
     KV.get("sonYerler"),
     KV.get("savedPlaces"),
+    KV.get("gorunum"),
     KV.get("theme"),
-    KV.get("appearance"),
     KV.get("mapStyle"),
     KV.get("proxyUrl"),
     KV.get("trafik"),
@@ -127,12 +138,7 @@ export async function restorePreferences(store) {
   if (sonRota?.nereye?.ad) patch.rota = { ...(patch.rota || store.get().rota), sonRota };
   patch.rota = { ...(patch.rota || store.get().rota), filtre: tercihFiltresi(patch.rotaTercih) };
   if (savedPlaces && typeof savedPlaces === "object") patch.savedPlaces = savedPlaces;
-  if (["light", "dark", "system"].includes(theme)) patch.theme = theme;
-  // Tek sabit tasarım var: eski sürümlerde seçilmiş "b" teması artık uygulanmaz (yeni tasarıma geçer).
-  patch.appearance = {
-    theme: "a",
-    onboarded: appearance?.onboarded === true,
-  };
+  patch.gorunum = GORUNUM_SECENEKLERI.includes(gorunum) ? gorunum : eskiTemadanGorunum(theme);
   if (mapStyle) patch.mapStyle = mapStyle;
   if (proxyUrl) patch.proxyUrl = proxyUrl;
   if (typeof dolum === "boolean") patch.dolum = dolum;
@@ -146,10 +152,10 @@ export async function restorePreferences(store) {
   return { trafik: Boolean(trafik), ispark: Boolean(ispark) };
 }
 
-export function selectAppearance(store) {
-  const appearance = { theme: "a", onboarded: true };
-  store.set({ appearance });
-  return KV.set("appearance", appearance);
+export function selectAppearance(store, gorunum) {
+  if (!GORUNUM_SECENEKLERI.includes(gorunum)) return Promise.resolve(false);
+  store.set({ gorunum });
+  return KV.set("gorunum", gorunum);
 }
 
 function withStoredFavorites(state, stored) {

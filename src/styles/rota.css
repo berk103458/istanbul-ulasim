@@ -1,6 +1,4 @@
-/* Final tasarım: route ekranı (design/konseptler/_kit/FINAL.md).
-   f-rota: büyük cevap, etiketli seçenekler, tek 48 px "Başla".
-   Rota detayı: saat sütunlu adım listesi (f-yolculuk / f-web). */
+/* Rota formu, sonuç kartları, adım listesi; hat sayfası listeleri. */
 @layer views {
   /* ---------- Ortak: canlı / tarife durumu ---------- */
   .f-durum {
@@ -46,7 +44,7 @@
 
   .rota-secenekler > .kart.rota-secenek.secili {
     border-bottom-color: transparent;
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--vurgu-yumusak);
   }
 
@@ -89,7 +87,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--sp-3);
-    min-height: 40px;
+    min-height: 48px;
   }
 
   .rota-kart-bas .rota-kart-ac { justify-self: start; }
@@ -111,7 +109,7 @@
     letter-spacing: 0;
   }
 
-  /* Kompakt zincir: ikonsuz hat rozetleri (yalnız kod), FINAL f-rota. */
+  /* Kompakt zincir: ikonsuz hat rozetleri (yalnız kod). */
   :is(.zincir.kompakt, .adim-rozet) .rozet > svg { display: none; }
 
   .rota-kart-zincir .zincir {
@@ -138,7 +136,7 @@
   :is(.rota-secenek, .rota-adim, .route-result-summary) .rozet {
     min-height: var(--badge-h);
     padding: 0 6px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     font-size: var(--fs-sm);
     font-weight: 700;
   }
@@ -160,7 +158,7 @@
     width: 100%;
     min-height: var(--btn-h);
     padding: 0 var(--sp-6);
-    border-radius: calc(var(--btn-h) / 2);
+    border-radius: var(--radius);
     font-size: var(--fs-row);
     font-weight: 700;
   }
@@ -247,7 +245,7 @@
     justify-content: center;
     width: 36px;
     height: var(--badge-h);
-    border-radius: 4px;
+    border-radius: var(--radius);
     background: var(--kart-2);
     color: var(--yazi);
   }
@@ -276,7 +274,7 @@
 
   .adim-ara { margin-top: var(--sp-1); }
 
-  /* İstasyon giriş/çıkış kapısı önerisi (OSM). Sabit sarı zemin + koyu yazı: iki temada da ≥ 12:1. */
+  /* İstasyon giriş/çıkış kapısı önerisi (OSM). */
   .adim-kapi {
     align-self: flex-start;
     display: inline-flex;
@@ -284,10 +282,10 @@
     gap: var(--sp-1);
     margin-top: var(--sp-1);
     padding: 2px 8px;
-    border-radius: 6px;
-    background: #fdd663;
-    color: #202124;
-    border: 1px solid #e2b93b;
+    border-radius: var(--radius);
+    background: var(--vurgu-yumusak);
+    color: var(--yazi);
+    border: 1px solid var(--color-frame);
     font-size: var(--fs-sm);
     font-weight: 600;
     line-height: 1.4;

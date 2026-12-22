@@ -6,6 +6,7 @@ import { PILOT_I18N_STRINGS } from "./pilot.js";
 import { PARK_RIDE_STRINGS } from "./parkRide.js";
 import { JOURNEY_STRINGS } from "./journey.js";
 import { DESIGN_STRINGS } from "./design.js";
+import { GORUNUM_STRINGS } from "./gorunum.js";
 
 const LS_KEY = "ulasim.lang";
 
@@ -16,15 +17,15 @@ const BASE_STRINGS = {
     "app.h1": "BeMu İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri",
     "settings.about": "Hakkında ve veri kaynakları",
     "app.docTitle": "BeMu İstanbul Ulaşım: Canlı Otobüs, Metro, Vapur ve Rota",
-    "appearance.search": "Semt, mahalle veya durak ara",
-    "appearance.searchPlaceholder": "Semt, mahalle veya durak ara",
+    "appearance.search": "Nereye? Yer, durak, hat veya iskele ara",
+    "appearance.searchPlaceholder": "Nereye? Durak, hat, iskele",
     "appearance.nextDeparture": "Sıradaki kalkış",
     "appearance.departures": "Kalkışlar",
     "appearance.routeResult": "Rota sonucu",
     "appearance.stopMap": "Durağın haritadaki konumu",
     "appearance.colorMode": "Renk modu",
     "nav.mainMenu": "Ana menü",
-    "nav.yakin": "Yakınımda",
+    "nav.yakin": "Ana",
     "nav.rota": "Rota",
     "nav.otobus": "Otobüs",
     "nav.rayli": "Raylı",
@@ -151,7 +152,7 @@ const BASE_STRINGS = {
     "common.timeoutError": "Sunucu zamanında yanıt vermedi. Lütfen tekrar deneyin.",
 
     // Nearby View
-    "nearby.title": "Yakınımda",
+    "nearby.title": "Yakındaki duraklar",
     "nearby.quickHubsTitle": "Hızlı Semtler",
     "nearby.quickHubsAria": "Hızlı Semt Seç",
     "nearby.thisArea": "Bu bölge",
@@ -805,15 +806,15 @@ const BASE_STRINGS = {
     "app.h1": "Istanbul Transit: Live Bus Tracking, Metro and Ferry Times",
     "settings.about": "About and data sources",
     "app.docTitle": "Istanbul Transit: Live Bus, Metro, Ferry and Route Planner",
-    "appearance.search": "Search district, neighborhood or stop",
-    "appearance.searchPlaceholder": "Search area or stop",
+    "appearance.search": "Where to? Search a place, stop, line or pier",
+    "appearance.searchPlaceholder": "Where to? Stop, line, pier",
     "appearance.nextDeparture": "Next departure",
     "appearance.departures": "Departures",
     "appearance.routeResult": "Route result",
     "appearance.stopMap": "Stop location on the map",
     "appearance.colorMode": "Color mode",
     "nav.mainMenu": "Main navigation",
-    "nav.yakin": "Nearby",
+    "nav.yakin": "Home",
     "nav.rota": "Route",
     "nav.otobus": "Bus",
     "nav.rayli": "Rail",
@@ -940,7 +941,7 @@ const BASE_STRINGS = {
     "common.timeoutError": "The server did not respond in time. Please try again.",
 
     // Nearby View
-    "nearby.title": "Nearby",
+    "nearby.title": "Nearby stops",
     "nearby.quickHubsTitle": "Quick Hubs",
     "nearby.quickHubsAria": "Quick district hubs",
     "nearby.thisArea": "This area",
@@ -1592,7 +1593,7 @@ const BASE_STRINGS = {
 
 // Tek sözlük: temel metinler + ad alanlı özellik sözlükleri (pilot.*, pr.*, journey.*).
 // Anahtar çakışması tests/app/i18n.test.mjs ile engellenir.
-const NAMESPACES = [PILOT_I18N_STRINGS, PARK_RIDE_STRINGS, JOURNEY_STRINGS, DESIGN_STRINGS];
+const NAMESPACES = [PILOT_I18N_STRINGS, PARK_RIDE_STRINGS, JOURNEY_STRINGS, DESIGN_STRINGS, GORUNUM_STRINGS];
 const STRINGS = {
   tr: Object.assign({}, BASE_STRINGS.tr, ...NAMESPACES.map((d) => d.tr)),
   en: Object.assign({}, BASE_STRINGS.en, ...NAMESPACES.map((d) => d.en)),
@@ -1620,7 +1621,7 @@ function syncDomLang() {
 
   const navMap = {
     yakin: "nav.yakin",
-    rota: "nav.rota",
+    duraklar: "nav.duraklar",
     hatlar: "nav.hatlar",
     otobus: "nav.otobus",
     rayli: "nav.rayli",
@@ -1648,6 +1649,10 @@ function syncDomLang() {
   setLabel("#katmanBtn", "map.layersTitle", true);
   setLabel("#konumBtn", "map.locationTitle", true);
   setLabel("#homeProfile", "places.title", true);
+  setLabel("#semaBtn", "ana.semaAria", true);
+  setLabel("#aramaKapat", "ara.geri", true);
+  setLabel("#evIs", "ana.evIsAria", false);
+  setLabel("#anaSecim", "ana.secimAria", false);
 
   const secimYazi = document.querySelector("#secimBandiYazi");
   if (secimYazi) secimYazi.textContent = t("route.tapMapHint");
@@ -1656,7 +1661,7 @@ function syncDomLang() {
   const homeSearchInput = document.querySelector("#homeSearchInput");
   if (homeSearchInput) {
     const label = t("appearance.search");
-    homeSearchInput.placeholder = t("appearance.searchPlaceholder");
+    homeSearchInput.placeholder = t(document.documentElement?.dataset?.theme === "harita" ? "ara.ornek" : "ara.nereye");
     homeSearchInput.setAttribute?.("aria-label", label);
   }
   const homeSearchClear = document.querySelector("#homeSearchClear");

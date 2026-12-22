@@ -60,6 +60,6 @@ export function createViews(S, mc, callbacks) {
     railView: lazyView(() => import("../views/railView.js"), (m) => m.createRailView(S, mc, callbacks)),
     offlineRailView: lazyView(() => import("../views/offlineRailScreen.js")),
     ferryView: lazyView(() => import("../views/ferryView.js"), (m) => m.createFerryView(S, mc, callbacks)),
-    disruptionView: lazyView(() => import("../views/disruptionView.js"), (m) => m.createDisruptionView(callbacks)),
+    disruptionView: lazyView(() => import("../views/disruptionView.js"), (m) => m.createDisruptionView({ ...callbacks, state: S })),
   };
 }

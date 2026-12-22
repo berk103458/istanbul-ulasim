@@ -7,6 +7,7 @@ import { getLang, t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
 import { button, chip, emptyState, lineBadge, statusPill } from "../ui/components/index.js";
 import { iconSvg } from "../ui/icons.js";
+import { ilgiliKesintiler, kesintiRozetiCiz } from "../app/ilgiliKesinti.js";
 import { activeClosures, closureText } from "../../shared/lineClosures.js";
 
 const SOURCES = ["iett", "metro", "tkm"];
@@ -211,28 +212,10 @@ function renderNightService(at) {
   </section>`;
 }
 
-/**
- * Alt menüdeki Kesinti rozeti: yalnız zaten yüklenmiş sonuçtan (ek istek yok).
- * Sayı 0 ya da bilinmiyorsa rozet gizlenir. Şehirde her gün yüzlerce duyuru olduğundan menüde sayı
- * yazılmaz (hep "99" görünüyordu); küçük nokta gösterilir, sayı düğmenin açıklamasındadır.
- */
-export function updateAlertsBadge(count, doc = typeof document !== "undefined" ? document : null) {
-  const badge = doc?.querySelector?.("#kesintiRozet");
-  if (!badge) return;
-  const n = Number.isFinite(count) && count > 0 ? count : 0;
-  badge.hidden = n === 0;
-  badge.textContent = "";
-  const button = badge.closest?.("button");
-  if (button) {
-    if (n) button.setAttribute("title", t("nav.alertsBadge", { n }));
-    else button.removeAttribute("title");
-  }
-}
-
 const FIRST_SEEN_KEY = "duyuruIlkGorulme";
 const MUTED_KEY = "duyuruSessiz";
 
-export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
+export function createDisruptionView({ baslikHTML, panelYenile, sayfa, state = {} }, {
   load = loadDisruptions,
   now = () => new Date(),
   storage = KV,
@@ -287,7 +270,7 @@ export function createDisruptionView({ baslikHTML, panelYenile, sayfa }, {
       async (data) => {
         await remember(data?.items ?? []);
         result = data;
-        updateAlertsBadge(data?.items?.length ?? 0);
+        kesintiRozetiCiz(ilgiliKesintiler(state, data?.items, now()).length);
       },
       () => { result = NO_RESULTS; },
     ).finally(() => {

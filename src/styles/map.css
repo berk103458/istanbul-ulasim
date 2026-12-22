@@ -161,7 +161,7 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   min-width: 28px;
   height: 28px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--vurgu);
   color: var(--simge-beyaz);
   border: 2.5px solid var(--simge-beyaz);
@@ -265,7 +265,7 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   margin: 0 14px var(--sp-3);
   padding: 10px 14px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--now-bg);
   color: var(--now-ink);
   text-align: left;
@@ -286,7 +286,7 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   flex: none;
   margin: 0 14px var(--sp-3);
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--kart-2);
   color: var(--yazi);
   font-size: var(--fs-sm);
@@ -351,7 +351,7 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   min-width: 28px;
   height: 28px;
   padding: 0 6px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--iyi);
   color: var(--pin-yazi);
   border: 2px solid var(--simge-beyaz);
@@ -380,7 +380,7 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
   min-width: 28px;
   height: 28px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   border: 2px solid var(--simge-beyaz);
   color: var(--simge-beyaz);
   box-shadow: var(--map-pin-shadow);
@@ -498,12 +498,10 @@ body:has(#panel.suruk) #harita .maplibregl-ctrl-bottom-left {
 
 /* ---------------- Stop Tooltip (.durak-etiket) & Zoom-out Scaling (.uzak) ---------------- */
 .durak-etiket {
-  background: var(--cam-bg);
+  background: var(--color-surface);
   color: var(--yazi);
-  border: 1px solid var(--cam-cizgi);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-radius: 8px;
+  border: 1px solid var(--color-frame);
+  border-radius: var(--radius);
   padding: 4px 8px;
   font-size: var(--fs-xs);
   font-weight: 600;

@@ -118,9 +118,11 @@ function contextOrigin(context) {
  */
 export async function openApp(page, options = {}) {
   const {
-    theme = "a", mode = "light", lang = "tr", storage = {}, raw = {}, handlers = [], clock = true, path = "/", log,
+    gorunum = null, mode = "light", lang = "tr", storage = {}, raw = {}, handlers = [], clock = true, path = "/", log,
     baseURL,
   } = options;
+  // Seçim verilmezse eski "theme" kaydı yazılır: açık → İskele Tabelası, koyu → Koyu Peron geçişi sınanır.
+  const theme = !gorunum || gorunum === "otomatik" ? (mode === "dark" ? "peron" : "iskele") : gorunum;
   const context = page.context();
   const origin = baseURL || process.env.E2E_BASE_URL || `http://127.0.0.1:${process.env.E2E_PORT || 4319}`;
   origins.set(context, origin);
@@ -132,7 +134,7 @@ export async function openApp(page, options = {}) {
     for (const [key, d] of Object.entries(entries)) localStorage.setItem(`ulasim.${key}`, JSON.stringify({ t, d }));
     for (const [key, value] of Object.entries(raw)) localStorage.setItem(key, value);
   }, {
-    entries: { appearance: { theme, onboarded: true }, theme: mode, ...storage },
+    entries: { ...(gorunum ? { gorunum } : { theme: mode }), ...storage },
     raw: { "ulasim.lang": lang, ...raw },
     t: FIXED_MS,
   });

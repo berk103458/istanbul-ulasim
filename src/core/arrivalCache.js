@@ -37,7 +37,7 @@ export function varisKaydet(stop, satirlar, now = Date.now()) {
   if (!key) return;
   const temiz = (satirlar || [])
     .filter((r) => r && r.hat && Number.isFinite(r.dk) && r.dk >= 0 && (r.kaynak === "canli" || r.kaynak === "tarife"))
-    .map((r) => ({ hat: String(r.hat), dk: r.dk, kaynak: r.kaynak, veriMs: Number.isFinite(r.veriMs) ? r.veriMs : now, ...(r.son && { son: true }), ...(r.tahmini && { tahmini: true }) }));
+    .map((r) => ({ hat: String(r.hat), dk: r.dk, kaynak: r.kaynak, veriMs: Number.isFinite(r.veriMs) ? r.veriMs : now, ...(r.hedef && { hedef: String(r.hedef) }), ...(r.son && { son: true }), ...(r.tahmini && { tahmini: true }) }));
   kayitlar.set(key, { at: now, satirlar: temiz });
   if (kayitlar.size > 200) kayitlar.delete(kayitlar.keys().next().value);
   for (const fn of dinleyiciler) {
@@ -66,6 +66,33 @@ export function varisOku(stop, now = Date.now(), adet = 2) {
     .sort((a, b) => a.dk - b.dk)
     .filter((r) => (gor.has(r.hat) ? false : (gor.add(r.hat), true)))
     .slice(0, adet);
+}
+
+/**
+ * Aynı kayıttan pano satırları: hat + yön (hedef) başına sıradaki kalkışlar, yakından uzağa. Canlı
+ * dakika bilinen yönde, aynı aracın tarife satırı ikinci kalkış gibi yazılmasın diye en az 3 dakika
+ * sonraki tarife kalkışı alınır.
+ * @returns {Array<{hat:string, hedef:string, kalkis:Array<{dk:number, kaynak:string}>}>}
+ */
+export function varisSatirlari(stop, now = Date.now(), adet = 2) {
+  const e = kayitlar.get(durakAnahtari(stop));
+  if (!e) return [];
+  const gecenDk = (now - e.at) / 60_000;
+  const gruplar = new Map();
+  const sirali = e.satirlar
+    .filter((r) => (r.kaynak === "canli" ? now - r.veriMs <= CANLI_EN_COK_MS : now - e.at <= TARIFE_EN_COK_MS))
+    .map((r) => ({ ...r, dk: Math.round(r.dk - gecenDk) }))
+    .filter((r) => r.dk >= 0)
+    .sort((a, b) => a.dk - b.dk);
+  for (const r of sirali) {
+    const key = `${r.hat}|${String(r.hedef || "").toLocaleLowerCase("tr")}`;
+    if (!gruplar.has(key)) gruplar.set(key, { hat: r.hat, hedef: r.hedef || "", kalkis: [] });
+    const { kalkis } = gruplar.get(key);
+    const onceki = kalkis.at(-1);
+    if (kalkis.length >= adet || (onceki && onceki.kaynak !== r.kaynak && r.dk - onceki.dk < 3) || (onceki && onceki.dk === r.dk)) continue;
+    kalkis.push({ dk: r.dk, kaynak: r.kaynak, ...(r.son && { son: true }), ...(r.tahmini && { tahmini: true }) });
+  }
+  return [...gruplar.values()];
 }
 
 /** Testler için. */

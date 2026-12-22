@@ -688,6 +688,9 @@ const marmaray = {
 };
 
 const vapur = {
+  /** Uygulamayla gelen tarife: { hatlar, tarifeler }. Canlı istek atmaz. */
+  paket: () => fetchStaticJson("vapur.json"),
+
   hatlar: () =>
     cached("vapur.hatlar", GUN, async () => {
       try {

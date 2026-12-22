@@ -1,4 +1,4 @@
-﻿import { mapTokens } from "./mapTokens.js";
+﻿import { mapTokens, paletAnahtari } from "./mapTokens.js";
 import { weatherMapPalette } from "../core/weather.js";
 
 export const BASE_SOURCE = "openfreemap";
@@ -15,12 +15,13 @@ export function googleSource({ session, key }) {
   return { type: "raster", tiles: [`${GOOGLE_HOST}/v1/2dtiles/{z}/{x}/{y}?${q}`], tileSize: 256, maxzoom: 22 };
 }
 
-// Altlık tonları (kara, park, yol, etiket) dört tema × mod için elle ayarlıdır ve
+// Altlık tonları (kara, park, yol, etiket) her görünüm için elle ayarlıdır ve
 // tokens.css'te karşılıkları yoktur. Su ve vurgu ise tokenlardan okunur
 // (--map-water, --color-accent); buradaki değerler yalnızca yedek/başvurudur.
 const palettes = {
-  "a-light": { land: "#f3f3f1", park: "#cfe8d2", water: "#a9d2f3", street: "#ffffff", edge: "#dcdcd8", road: "#ffffff", text: "#5d6064", nautical: "#4a7fae", accent: "#1a73e8" },
-  "a-dark": { land: "#1d1e20", park: "#1f3326", water: "#17263c", street: "#3a3b3e", edge: "#28292c", road: "#45464a", text: "#b5b8bc", nautical: "#9fc3ea", accent: "#8ab4f8" },
+  "iskele-light": { land: "#efede6", park: "#dbe5cf", water: "#c6dde6", street: "#ffffff", edge: "#dad6cb", road: "#ffffff", text: "#4e5a65", nautical: "#2f6076", accent: "#0b3954" },
+  "harita-light": { land: "#efece6", park: "#d8e3cd", water: "#b8cfd8", street: "#fbfaf7", edge: "#d6d1c6", road: "#ffffff", text: "#525b62", nautical: "#2b5866", accent: "#0f5c5c" },
+  "peron-dark": { land: "#14191e", park: "#17241d", water: "#0c2233", street: "#232a31", edge: "#1a2026", road: "#2e3740", text: "#9ba6b2", nautical: "#6fa3c0", accent: "#f2c94c" },
 };
 
 const name = ["coalesce", ["get", "name:tr"], ["get", "name"]];
@@ -33,7 +34,7 @@ const activeWeather = () =>
   (typeof document !== "undefined" && document.documentElement?.dataset?.weather) || "";
 
 export function mapPalette(theme, mode) {
-  const base = palettes[`${theme}-${mode}`] || palettes["a-light"];
+  const base = palettes[paletAnahtari(theme, mode)];
   const tokens = mapTokens(theme, mode);
   // Hava teması açıksa altlık havaya göre boyanır; vurgu yine tokenlardan gelir.
   const wx = weatherMapPalette(activeWeather(), mode === "dark");

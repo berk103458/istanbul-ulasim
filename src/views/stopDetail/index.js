@@ -127,7 +127,7 @@ export function createStopDetail({
       favBtn.title = nextLabel;
       favBtn.innerHTML = iconSvg(nowFav ? "starFill" : "star", 15);
       renderStopFoldersBar();
-      if (callbacks.sayfa?.()?.tur === "yakin") callbacks.panelYenile?.();
+      if (["yakin", "duraklar"].includes(callbacks.sayfa?.()?.tur)) callbacks.panelYenile?.();
     });
 
     const box = modalEl();

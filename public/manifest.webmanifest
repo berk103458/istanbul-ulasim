@@ -9,8 +9,8 @@
   "orientation": "portrait-primary",
   "lang": "tr",
   "dir": "ltr",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#f7f6f2",
+  "theme_color": "#f7f6f2",
   "categories": ["navigation", "travel", "utilities"],
   "icons": [
     {
@@ -34,10 +34,10 @@
   ],
   "shortcuts": [
     {
-      "name": "Yakınımda",
-      "short_name": "Yakınımda",
-      "description": "Yakındaki duraklar, favori hatlar ve canlı varış süreleri",
-      "url": "./?tab=yakin",
+      "name": "Duraklar",
+      "short_name": "Duraklar",
+      "description": "Yakındaki duraklar ve sıradaki kalkışlar",
+      "url": "./?tab=duraklar",
       "icons": [
         {
           "src": "./icons/icon-192.png",
