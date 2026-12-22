@@ -12,6 +12,17 @@ import { accessibleBadgeStyle, badgeColors } from "../a11y.js";
 /** Bir durakta gösterilen en çok satır. */
 export const SATIR_SINIRI = 3;
 
+/**
+ * Liste görünümleri: duraklar yakından uzağa verildikçe aynı hat ve yönün yalnız ilk (en yakın) durağını bırakır.
+ */
+export function yakinSatirlar() {
+  const gor = new Set();
+  return (satirlar) => satirlar.filter((r) => {
+    const key = `${r.hat}|${String(r.hedef || "").toLocaleLowerCase("tr")}`;
+    return !gor.has(key) && gor.add(key);
+  });
+}
+
 const kaynakAdi = (k) => t(k.kaynak === "canli" ? "ana.canli" : "ana.tarife");
 const dakika = (k) => `${k.tahmini ? "~" : ""}${k.dk}`;
 

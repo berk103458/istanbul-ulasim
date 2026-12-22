@@ -7,7 +7,8 @@ import { aramaSirala } from "../../src/app/homeSearch.js";
 import { varisKaydet, varisSatirlari } from "../../src/core/arrivalCache.js";
 import { gelecekSaatler } from "../../src/core/time.js";
 import { getLang, setLang } from "../../src/i18n/index.js";
-import { SATIR_SINIRI, panoBasHTML, panoHTML, panoSatiriHTML } from "../../src/views/ana/pano.js";
+import { SATIR_SINIRI, panoBasHTML, panoHTML, panoSatiriHTML, yakinSatirlar } from "../../src/views/ana/pano.js";
+import { distanceWalkText, nearbyEtaHTML } from "../../src/views/nearbyView.js";
 import { bogazDuraklari, tabloUclari, vapurKalkislari } from "../../src/views/ana/bogaz.js";
 import { yonSatiriHTML, yonSekmeleriHTML } from "../../src/views/stopDetail/yonSekmeleri.js";
 
@@ -154,4 +155,24 @@ test("raylı saat listesinde dakikası geçmiş sefer sıradaki sayılmaz", (t) 
   t.mock.timers.enable({ apis: ["Date"], now: CARSAMBA });
   assert.deepEqual(gelecekSaatler(["11:58", "11:59", "12:00", "12:06"]), ["12:00", "12:06"]);
   assert.deepEqual(gelecekSaatler(null), []);
+});
+
+test("liste görünümü: aynı hat ve yön yalnız en yakın durakta kalır, karşı yön kalır", () => {
+  const ele = yakinSatirlar();
+  const satir = (hat, hedef, durak) => ({ hat, hedef, durak });
+  assert.equal(ele([satir("14ES", "Kadıköy", "yakın"), satir("16D", "Pendik", "yakın")]).length, 2);
+  assert.deepEqual(ele([satir("14ES", "KADIKÖY", "uzak"), satir("14ES", "Sarıgazi", "uzak")]).map((r) => r.hedef), ["Sarıgazi"]);
+});
+
+test("uzaklık: 3 km'ye kadar yürüme süresi, üstünde yalnız uzaklık", (t) => {
+  turkce(t);
+  assert.match(distanceWalkText(2900), /dk yürüme$/);
+  assert.match(distanceWalkText(10_900), /^10[.,]9 km$/);
+});
+
+test("durak satırı: erken tarife kalkışının ardından canlı araç kendi etiketiyle yazılır", (t) => {
+  turkce(t);
+  const html = nearbyEtaHTML([{ hat: "14ES", dk: 6, kaynak: "tarife", tahmini: true, yasSn: 0, sonra: { dk: 40, kaynak: "canli", yasSn: 5 } }], 1);
+  assert.match(html, /<b>~6<\/b>[\s\S]*tarifeye göre[\s\S]*· 40 dk[\s\S]*canlı/);
+  assert.match(html, /aria-label="14ES: 6 dakika, [^"]*; 14ES: 40 dakika, canlı/);
 });
