@@ -2,7 +2,6 @@
 export const GORUNUM_STRINGS = Object.freeze({
   tr: Object.freeze({
     "nav.duraklar": "Duraklar",
-    "ana.baslik": "Yakınındaki kalkışlar",
     "ana.sutunHat": "Hat · yön · durak",
     "ana.sutunSira": "Sıradaki",
     "ana.varsayilan": "{ad} çevresi · konum yok",
@@ -33,7 +32,6 @@ export const GORUNUM_STRINGS = Object.freeze({
     "ana.kapaliHat": "{hat} hattı kapalı",
     "ara.nereye": "Nereye?",
     "ara.ornek": "Nereye? Durak, hat, iskele",
-    "ara.etiket": "Nereye? Yer, durak, hat veya iskele ara",
     "ara.geri": "Aramayı kapat",
     "ara.grupHat": "Hatlar",
     "ara.grupYer": "Yerler",
@@ -63,7 +61,6 @@ export const GORUNUM_STRINGS = Object.freeze({
   }),
   en: Object.freeze({
     "nav.duraklar": "Stops",
-    "ana.baslik": "Departures near you",
     "ana.sutunHat": "Line · direction · stop",
     "ana.sutunSira": "Next",
     "ana.varsayilan": "Around {ad} · no location",
@@ -94,7 +91,6 @@ export const GORUNUM_STRINGS = Object.freeze({
     "ana.kapaliHat": "Line {hat} is closed",
     "ara.nereye": "Where to?",
     "ara.ornek": "Where to? Stop, line, pier",
-    "ara.etiket": "Where to? Search a place, stop, line or pier",
     "ara.geri": "Close search",
     "ara.grupHat": "Lines",
     "ara.grupYer": "Places",

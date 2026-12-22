@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createAppearance, etkinGorunum } from "../../src/app/appearance.js";
+import { aktifYolculuk, aktifYolculukKaydet, aktifYolculukSil } from "../../src/core/activeJourney.js";
 import { yarimPay } from "../../src/app/gorunumYerlesimi.js";
 import { KV } from "../../src/core/storage.js";
 import { GORUNUM_SECENEKLERI, createAppStore, eskiTemadanGorunum, restorePreferences } from "../../src/state/store.js";
@@ -112,8 +113,15 @@ test("kullanıcı verisi görünüm geçişinde ve değişiminde aynen kalır", 
     trafik: true,
     theme: "dark",
   };
+  const yolculuk = { route: { bacaklar: [{ tur: "metro", hat: "M4" }] }, legMeta: [], legs: [{ id: 1 }] };
+  aktifYolculukKaydet(yolculuk);
+  t.after(aktifYolculukSil);
+  const kayit = localStorage.getItem("ulasim.aktifYolculuk.v1");
   const { store, appearance } = await acilis(veri);
   for (const id of GORUNUM_SECENEKLERI) await appearance.select(id);
+  assert.ok(kayit);
+  assert.equal(localStorage.getItem("ulasim.aktifYolculuk.v1"), kayit, "süren yolculuk kaydı değişmedi");
+  assert.deepEqual(aktifYolculuk().route.bacaklar, yolculuk.route.bacaklar);
   for (const [k, v] of Object.entries(veri)) assert.deepEqual(await KV.get(k), v, `${k} kaydı değişmedi`);
   const s = store.get();
   assert.deepEqual(s.favoriler, veri.favoriler);
