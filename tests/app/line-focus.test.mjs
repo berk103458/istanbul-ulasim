@@ -523,9 +523,9 @@ describe("Hat odağı — şerit, klavye ve i18n", () => {
     const index = read("index.html");
     assert.match(index, /<div id="hatOdakSerit" role="group" aria-label="[^"]+"><\/div>/);
     assert.match(read("src/views/busView.js"), /data-ak="takip"/, "kamera takibi düğmesi ayrı bir kontrol");
-    const layout = read("src/styles/layout.css");
+    const layout = read("src/styles/kabuk.css");
     assert.match(layout, /#hatOdakSerit\.acik\s*\{\s*display: inline-flex;/);
-    assert.match(read("src/styles/appearance.css"), /\.btn\.hat-odak-kapat \{[^}]*min-height: var\(--tap\)/, "dokunma hedefi ≥ 44 px");
+    assert.match(read("src/styles/kabuk.css"), /\.btn\.hat-odak-kapat \{[^}]*min-height: var\(--tap\)/, "dokunma hedefi ≥ 48 px");
   });
 });
 

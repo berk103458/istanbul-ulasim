@@ -18,13 +18,7 @@ import {
   settleDetent,
 } from "../../src/app/bottomSheet.js";
 
-// Faz 4: eski spacious.css; sıradan kurallar appearance.css'in "ferah düzen" bölümünde,
-// zorlamalı olanlar layout.css'in shell katmanında.
-const appearanceCss = readFileSync(new URL("../../src/styles/appearance.css", import.meta.url), "utf8");
-const layoutCss = readFileSync(new URL("../../src/styles/layout.css", import.meta.url), "utf8");
-const themePart = appearanceCss.slice(appearanceCss.indexOf("Uygulama kabuğu — ferah düzen"));
-const shellPart = layoutCss.slice(layoutCss.indexOf("@layer shell {"), layoutCss.lastIndexOf("@layer utilities {"));
-const css = themePart + "\n" + shellPart;
+const css = ["kabuk", "ekranlar", "ana"].map((f) => readFileSync(new URL(`../../src/styles/${f}.css`, import.meta.url), "utf8")).join("\n");
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 // Faz 2: boşluk/ölçü tokenları tokens.css'te tek kaynakta.
 const tokensCss = readFileSync(new URL("../../src/styles/tokens.css", import.meta.url), "utf8");
@@ -61,9 +55,12 @@ test("sheet has three detents at ~22%, ~50% and ~90%", () => {
 
 test("CSS detent offsets match the JS detents", () => {
   assert.match(tokensCss, /--sheet-top:\s*10dvh/);
-  assert.match(css, /body\s*\{\s*--sheet-y:\s*40dvh/);
+  // Yarım pay görünüme göre değişir: --yarim (gorunumYerlesimi.js yarimPay) hem CSS'i hem sürüklemeyi besler.
+  assert.match(css, /body \{[^}]*--sheet-y:\s*calc\(\(0\.9 - var\(--yarim, 0\.57\)\) \* 100dvh\)/);
+  assert.equal(detentOffset("yarim", 1000, 0.57), 330);
+  assert.equal(detentOffset("tam", 1000, 0.57), 0);
   assert.match(css, /body\.genis\s*\{\s*--sheet-y:\s*0px/);
-  assert.match(css, /body\.tam,[\s\S]*?--sheet-y:\s*68dvh/);
+  assert.match(css, /body\.tam\s*\{\s*--sheet-y:\s*68dvh/);
 });
 
 test("legacy names map onto detents and back", () => {
@@ -108,13 +105,11 @@ test("sheet state drives legacy body classes and persists", async () => {
 });
 
 test("sheet moves with transform, not top/height", () => {
-  // Faz 2: sıradan kurallar theme katmanında, eskiden !important olanlar shell katmanında.
-  const movePanel = themePart.match(/body #panel,[\s\S]*?\{([\s\S]*?)\}/)[1];
-  assert.match(movePanel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
-  const shellPanel = shellPart.match(/\n#panel \{([\s\S]*?)\}/)[1];
-  assert.match(shellPanel, /transition:\s*transform/);
-  assert.doesNotMatch(shellPanel, /transition:[^;]*\btop\b/);
-  assert.match(shellPart, /#harita[\s\S]*?inset:\s*0;/);
+  const panel = css.match(/\n#panel \{([\s\S]*?)\}/)[1];
+  assert.match(panel, /transform:\s*translate3d\(0,\s*var\(--sheet-y\),\s*0\)/);
+  assert.match(panel, /transition:\s*transform/);
+  assert.doesNotMatch(panel, /transition:[^;]*\btop\b/);
+  assert.match(css, /#harita \{[^}]*inset:\s*0;/);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /!important/);
 });
 
@@ -137,20 +132,18 @@ test("map controls are one group, locate is separate, pilot pill is hidden", () 
   for (const id of ["trafikBtn", "isparkBtn", "katmanBtn"]) assert.ok(group.includes(`id="${id}"`), id);
   assert.ok(!group.includes('id="konumBtn"'));
   assert.match(html, /class="harita-konum">\s*<button type="button" id="konumBtn"/);
-  // Faz 2: shell katmanı views'tan (pilot stilleri) sonra gelir.
-  assert.match(shellPart, /\.pilot-trigger\s*\{\s*display:\s*none/);
+  // utilities katmanı pilot stillerinden sonra gelir.
+  assert.match(css.slice(css.indexOf("@layer utilities {")), /\.pilot-trigger\s*\{\s*display:\s*none/);
   assert.match(css, /\.harita-ust-sag button \+ button\s*\{\s*border-top/);
 });
 
-test("spacing scale: 20px edges, >=64px rows, >=44px targets, chips scroll in one row", () => {
-  assert.match(tokensCss, /--edge:\s*var\(--sp-5\)/);
-  assert.match(tokensCss, /--sp-5:\s*20px/);
-  assert.match(css, /\.kart\.satir\s*\{[^}]*min-height:\s*64px/);
-  assert.match(tokensCss, /--tap:\s*44px/);
-  const chips = css.match(/\.places-shortcuts,\s*\.nearby-stops \.places-shortcuts\s*\{([^}]*)\}/)[1];
-  assert.match(chips, /flex-wrap:\s*nowrap/);
-  assert.match(chips, /overflow-x:\s*auto/);
-  assert.match(css, /\.home-wordmark\s*\{\s*display:\s*none/);
+test("spacing scale: 16px edges, >=56px board rows, >=48px targets", () => {
+  assert.match(tokensCss, /--edge:\s*var\(--sp-4\)/);
+  assert.match(tokensCss, /--sp-4:\s*16px/);
+  assert.match(css, /\.pano-satir\s*\{[^}]*min-height:\s*64px/);
+  assert.match(css, /\[data-theme="harita"\] \.pano-satir \{ min-height: 56px/);
+  assert.match(css, /\.kart\.satir\s*\{[^}]*min-height:\s*60px/);
+  assert.match(tokensCss, /--tap:\s*48px/);
 });
 
 test("map recentres only when settling on kapali/tam, once, with a short pan", async () => {
@@ -198,14 +191,13 @@ test("revealPoint pans only when the point is hidden", async () => {
   assert.equal(proto.revealPoint.call(self, { lat: 1, lon: 80 }, { top: 76, bottom: 760 }), false, "band too small (tam) → no pan");
 });
 
-test("floating search bar keeps 20px side insets in both themes (shell layer beats the #harita :is() rule)", () => {
-  const rule = css.match(/\nbody\[data-page="yakin"\] \.home-header\s*\{([^}]*)\}/)[1];
-  assert.match(rule, /left:\s*calc\(var\(--edge\) \+ var\(--safe-left\)\);/);
-  assert.match(rule, /right:\s*calc\(var\(--edge\) \+ var\(--safe-right\)\);/);
-  assert.match(rule, /margin:\s*0;/);
-  // appearance.css (theme) shell'den önce gelmeli ki id özgüllüğü kazanmasın.
+test("Harita Öncelikli'de arama haritanın üstünde sabit bar; kenar boşluğu ve güvenli alan korunur", () => {
+  const bar = css.match(/\[data-theme="harita"\] \.home-header \{([^}]*)\}/)[1];
+  assert.match(bar, /position:\s*fixed;/);
+  assert.match(css, /\.home-search-row \{[^}]*padding:\s*0 calc\(var\(--edge\) \+ var\(--safe-right\)\) var\(--sp-2\) calc\(var\(--edge\) \+ var\(--safe-left\)\);/);
+  assert.match(css, /\[data-theme="harita"\] \.home-search-row \{ padding-top: calc\(var\(--safe-top\)/);
   const order = readFileSync(new URL("../../src/styles/index.css", import.meta.url), "utf8").match(/@layer ([^;{]+);/)[1].split(/,\s*/);
-  assert.ok(order.indexOf("theme") < order.indexOf("shell"));
+  assert.deepEqual(order.slice(-3), ["theme", "views", "utilities"]);
 });
 
 // ---- Faz 4: tutamak erişilebilirliği ----

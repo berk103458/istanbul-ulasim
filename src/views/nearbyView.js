@@ -1074,21 +1074,15 @@ export function createNearbyView(S, mc, callbacks) {
     yakinHTML += `</section>`;
 
     // Favorite Lines
-    const favLineFilterHTML = !hasAnyFavStops ? buildFolderFilterHTML(folders, activeFolder) : "";
-    const activeBadgeHTML =
-      activeFolder && hasAnyFavStops
-        ? `<button type="button" class="btn kucuk" data-fav-klasor="" aria-label="${esc(t("favorites.clearFilter"))}">${iconSvg("folder", 13)} ${esc(activeFolder.name)} ×</button>`
-        : "";
     let favHTML = `
       <div class="baslik-satir">
         <h2>${esc(t("nearby.favLines"))}</h2>
         <span class="u-flex u-items-center u-gap-8 u-wrap">
-          ${activeBadgeHTML}
           <span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span>
           <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
         </span>
       </div>
-      ${favLineFilterHTML}`;
+      ${buildFolderFilterHTML(folders, activeFolder)}`;
     if (!favs.length) {
       if (activeFolder) {
         const emptyText =

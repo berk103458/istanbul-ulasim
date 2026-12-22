@@ -1240,7 +1240,7 @@ describe("Faz 6C Pilot UI — Strict geometry-only guard & standalone assets", (
 
   test("Standalone CSS uses shared tokens, focus-visible, reduced-motion, and scoped .pilot-* selectors", () => {
     const css = readFileSync(path.join(rootDir, "src/map/pilotLayersStyles.css"), "utf8");
-    assert.match(css, /var\(--cam-bg/);
+    assert.match(css, /var\(--color-surface/);
     assert.match(css, /var\(--vurgu/);
     assert.match(css, /var\(--odak/);
     assert.match(css, /:focus-visible/);

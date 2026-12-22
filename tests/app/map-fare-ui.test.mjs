@@ -717,7 +717,7 @@ describe("Faz 6A — Dolum Noktaları, İBB Wi-Fi Katmanı ve Ücret Arayüzü R
       setLang(prev);
     }
 
-    const layoutCss = readFileSync(new URL("../../src/styles/layout.css", import.meta.url), "utf8");
+    const layoutCss = readFileSync(new URL("../../src/styles/kabuk.css", import.meta.url), "utf8");
     const mapCss = readFileSync(new URL("../../src/styles/map.css", import.meta.url), "utf8");
     const compCss = readFileSync(new URL("../../src/styles/components.css", import.meta.url), "utf8");
     assert.match(layoutCss, /#dolumBilgi[\s\S]*#wifiBilgi/);
