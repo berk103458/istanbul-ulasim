@@ -1,6 +1,6 @@
 import { App } from "@capacitor/app";
 
-export function bindPlatformEvents({ getModalInstance, hasHistory, geri, panelKonum, panelAyarla, aramaKapat }) {
+export function bindPlatformEvents({ getModalInstance, hasHistory, geri, panelKonum, panelAyarla, aramaKapat, anayaDon }) {
   window.addEventListener("popstate", () => {
     const modal = getModalInstance();
     if (modal?.isOpen()) {
@@ -32,6 +32,7 @@ export function bindPlatformEvents({ getModalInstance, hasHistory, geri, panelKo
       geri(true);
       return;
     }
+    if (anayaDon?.()) return;
     App.exitApp();
   }).catch(() => {});
 }

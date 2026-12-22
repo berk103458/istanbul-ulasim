@@ -304,8 +304,14 @@
   .rota-ozet > .btn { flex: none; width: 48px; min-height: 48px; border-color: transparent; background: transparent; }
   .rota-ozet > .rota-ozet-dugme { flex: 1 1 auto; min-width: 0; }
 
-  /* "Yolculuğu Başlat" panelin altına yapışık; takip desteklenmeyen yerde açıklama akışta kalır. */
-  .rota-baslat:has([data-jp-action="start"]) { position: sticky; bottom: 0; z-index: 2; margin-inline: calc(-1 * var(--edge)); padding: var(--sp-2) var(--edge); border-top: 1px solid var(--color-frame); background: var(--panel-bg, var(--bg)); }
+  /* Yalnız "Yolculuğu Başlat" düğmesi panelin altına yapışık; başlık, iniş hatırlatması ve uyarı adımların
+     altında, akışta durur. "contents": yapışma sınırı kutunun kendisi değil bütün sayfa olur.
+     Negatif bottom #icerik'in alt boşluğunu geri alır: düğme alt menüye bitişik durur, altından adım sızmaz. */
+  .rota-baslat:has([data-jp-action="start"]), .rota-baslat:has([data-jp-action="start"]) .jp-panel { display: contents; }
+  .rota-baslat:has([data-jp-action="start"]) .jp-panel > * { margin-top: var(--sp-3); }
+  .rota-baslat .jp-notice { scroll-margin-bottom: calc(var(--btn-h) + var(--sp-5)); }
+  .rota-baslat .jp-panel > .jp-actions:has([data-jp-action="start"]) { position: sticky; bottom: calc(-1 * var(--sp-8)); z-index: 2; flex-flow: row nowrap; margin-inline: calc(-1 * var(--edge)); padding: var(--sp-2) var(--edge); border-top: 1px solid var(--color-frame); background: var(--panel-bg, var(--bg)); }
+  .rota-baslat .jp-actions .jp-btn { flex: 1 1 0; width: auto; min-width: 0; }
   .rota-baslat:empty { display: none; }
 
   .rota-ozet-dugme {

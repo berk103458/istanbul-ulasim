@@ -88,6 +88,8 @@ export function createBottomSheet(mc, { storage = safeStorage(), win = typeof wi
   const panelEl = () => document.querySelector("#panel");
   const handleEl = () => document.querySelector("#tutamak");
   let detent = normalizeDetent(storage?.getItem?.(STORAGE_KEY) || "yarim", false);
+  // Soğuk açılışta tam panel haritayı ve ayar düğmesini örter: yarımla başlanır.
+  if (detent === "tam") detent = "yarim";
   let revealTimer = null;
 
   function apply(prev = null) {

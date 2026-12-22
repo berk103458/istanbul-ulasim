@@ -342,11 +342,11 @@
   flex-wrap: wrap;
 }
 
-/* Görünüm ortak .btn / .btn.birincil / .btn.tehlike sınıflarından gelir; FINAL.md: 48 px, 24 px yuvarlak. */
+/* Görünüm ortak .btn / .btn.birincil / .btn.tehlike sınıflarından gelir; köşe tasarımın köşesidir. */
 .jp-btn {
   flex: 1 1 160px;
   min-height: var(--btn-h);
-  border-radius: calc(var(--btn-h) / 2);
+  border-radius: var(--radius);
   font-size: var(--fs-row);
   font-weight: 700;
 }

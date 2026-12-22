@@ -19,7 +19,6 @@ import { createBottomSheet } from "./bottomSheet.js";
 import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
 import { hatlariIzle } from "./lineAlerts.js";
 import { createOfflineStrip } from "./offlineStrip.js";
-import { createJourneyStrip } from "./journeyStrip.js";
 import { createLiveLocation } from "./liveLocation.js";
 import { durakTarifesi, yayinTarifesi } from "../core/scheduledArrivals.js";
 import { createHomeSearch } from "./homeSearch.js";
@@ -87,6 +86,8 @@ export async function bootstrap() {
     applyTheme: (gorunum) => {
       const result = appearance.select(gorunum);
       syncChrome();
+      // Ana panosu Harita Öncelikli'de durak durak, diğerlerinde hat + yön başına tek satırdır.
+      if (navigation.sayfa().tur === "yakin") ciz(false);
       return result;
     },
     setNearbyCache: (list) => panelView.setNearbyCache(list),
@@ -188,20 +189,24 @@ export async function bootstrap() {
     if (navigation.panelKonum?.() !== "normal") navigation.panelAyarla?.("normal");
   };
   void liveLocation.start();
-  const journeyStrip = createJourneyStrip({
-    sayfa: navigation.sayfa,
-    openJourney() {
-      navigation.selectTab("rota");
-      ciz(true);
-      liveLocation.follow(true);
-    },
-    // Uygulama yolculuk sürerken yeniden açıldı: varış bilgisi ve sapma düzeltmesi sekme beklemeden sürer.
-    onActive: async () => (await views.routeView.get()).yolculukSurdur(),
-  });
-  callbacks.journeyStrip = journeyStrip;
+  // Süren yolculuk şeridi yalnız Android uygulamasında çalışır: kodu ayrı parçada, yalnız orada yüklenir.
+  if (window.Capacitor?.getPlatform?.() === "android") {
+    void import("./journeyStrip.js").then(({ createJourneyStrip }) => {
+      callbacks.journeyStrip = createJourneyStrip({
+        sayfa: navigation.sayfa,
+        openJourney() {
+          navigation.selectTab("rota");
+          ciz(true);
+          liveLocation.follow(true);
+        },
+        // Uygulama yolculuk sürerken yeniden açıldı: varış bilgisi ve sapma düzeltmesi sekme beklemeden sürer.
+        onActive: async () => (await views.routeView.get()).yolculukSurdur(),
+      });
+      return callbacks.journeyStrip.start();
+    }).catch(() => {});
+  }
   callbacks.offlineStrip = createOfflineStrip({ onChange: () => ciz(false) });
   callbacks.offlineStrip.start();
-  void journeyStrip.start().catch(() => {});
   bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch, liveLocation });
   bottomSheet.bind();
   kisayollariBagla(S, { ciz, sema: () => navigation.git({ tur: "raysem" }), kesinti: () => callbacks.sekmeAc("kesinti") });
@@ -211,6 +216,7 @@ export async function bootstrap() {
     aramaKapat: homeSearch.aramaKapat,
     hasHistory: navigation.hasHistory,
     geri: navigation.geri,
+    anayaDon: navigation.anayaDon,
     panelKonum: bottomSheet.panelKonum,
     panelAyarla: bottomSheet.panelAyarla,
   });

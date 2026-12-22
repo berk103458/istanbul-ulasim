@@ -393,7 +393,10 @@ export function createRouteView(S, mc, callbacks) {
             // Takip başladı: harita seni izler, panel "şimdi" bloğuyla baştan açılır.
             callbacks.panelNormal?.();
             callbacks.liveLocation?.follow(true, { zoom: 17 });
-            if (callbacks.sayfa().tur === "rdetay") callbacks.ciz(false);
+            if (callbacks.sayfa().tur === "rdetay") {
+              panel.scrollTop = 0;
+              callbacks.ciz(false);
+            }
           },
           onJourneyEnd() {
             if (sonCanli) oturum++;

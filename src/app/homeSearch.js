@@ -142,7 +142,17 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
     const acikti = tamEkran();
     document.body?.classList?.remove("arama-acik");
     closeDropdown();
-    if (acikti) inputEl()?.blur?.();
+    if (acikti) {
+      // Süren arama listeyi yeniden açmasın; yarım kalan yazı kutuda kalmasın (seçili bölgenin adı kalır).
+      searchSeq++;
+      clearTimeout(remoteTimer);
+      const inp = inputEl();
+      if (inp) {
+        inp.value = S.kesifBolge?.kaynak === "arama" ? S.kesifBolge.ad || "" : "";
+        inp.blur?.();
+      }
+      updateClearButton();
+    }
     return acikti;
   }
 

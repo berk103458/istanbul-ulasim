@@ -109,3 +109,23 @@ test("Android native: backButton closes modal / shrinks panel / navigates before
     assert.equal(appStub.exitAppCalls, 0);
   });
 });
+
+test("Android native: with no history the back button returns to Ana first, then exits; web back is unchanged", () => {
+  withWindow("android", (win) => {
+    let sekme = "duraklar";
+    const anayaDon = () => {
+      if (sekme === "yakin") return false;
+      sekme = "yakin";
+      return true;
+    };
+    bindPlatformEvents({ ...baseArgs(), anayaDon });
+    const backButton = appStub.addListenerCalls.find((a) => a[0] === "backButton")[1];
+    win.__listeners.popstate();
+    assert.equal(sekme, "duraklar", "browser back does not switch tabs");
+    backButton();
+    assert.equal(sekme, "yakin");
+    assert.equal(appStub.exitAppCalls, 0);
+    backButton();
+    assert.equal(appStub.exitAppCalls, 1);
+  });
+});

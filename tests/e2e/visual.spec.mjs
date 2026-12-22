@@ -113,10 +113,13 @@ for (const viewport of VIEWPORTS) {
           await openApp(page, {
             gorunum, mode,
             handlers: [fonts, announcements, ...metroHandlers({ statuses: metroStatus })],
-            // Phone: the sheet is fully open so the screenshot shows the screen, not the map.
-            raw: { "iu.sheetDetent": screen.sheet || "tam" },
             storage: { favorites: { favoriler: ["34", "500T"], favoriDuraklar: [], favoriteFolders: [] } },
           });
+          // Phone: the sheet is fully open so the screenshot shows the screen, not the map (a cold start is always half).
+          if (viewport.width < 900 && screen.sheet !== "yarim") {
+            await page.locator("#tutamak").press("Home");
+            await page.locator("#tutamak").blur();
+          }
           await quiet(page, activity);
           await screen.open(page);
           await quiet(page, activity);

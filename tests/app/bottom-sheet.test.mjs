@@ -100,7 +100,10 @@ test("sheet state drives legacy body classes and persists", async () => {
   sheet.setDetent("tam");
   assert.equal(dom.storage.getItem("iu.sheetDetent"), "tam");
   const restored = createBottomSheet(dom.mc, { storage: dom.storage, win: dom.win });
-  assert.equal(restored.sheetDetent(), "tam");
+  // Cold start: a fully open sheet would cover the map and its buttons, so the app opens at half.
+  assert.equal(restored.sheetDetent(), "yarim");
+  restored.setDetent("kapali");
+  assert.equal(createBottomSheet(dom.mc, { storage: dom.storage, win: dom.win }).sheetDetent(), "kapali", "other states are restored");
   delete globalThis.document;
 });
 

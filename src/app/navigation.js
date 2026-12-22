@@ -83,6 +83,14 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     ciz(true);
   }
 
+  /** Android geri tuşu, geçmiş boşken: başka sekmedeyse Ana'ya döner; zaten Ana'daysa false (uygulamadan çıkılır). */
+  function anayaDon() {
+    if (S.sekme === "yakin") return false;
+    selectTab("yakin");
+    ciz(true);
+    return true;
+  }
+
   function aracAc(hat, kapino) {
     if (panelKonum() === "tam") panelAyarla("normal");
     const yeni = { tur: "arac", hat, kapino };
@@ -108,5 +116,5 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     return mc.exitLineFocus();
   }
 
-  return { sayfa, syncNav, selectTab, git, geri, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0 || S.sekme === "rota", panelKonum, panelAyarla };
+  return { sayfa, syncNav, selectTab, git, geri, anayaDon, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0 || S.sekme === "rota", panelKonum, panelAyarla };
 }
