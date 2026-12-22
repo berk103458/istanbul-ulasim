@@ -5,6 +5,7 @@ uygulamalarının sürüm ve derleme numaraları (`appBuild`, `android/`, `ios/`
 
 ## Yayımlanmamış
 
+- **Açılış animasyonu takılmıyor:** BeMu introsu ayrı iş parçacığında çizilir; harita ve veriler yüklenirken kareler akmaya devam eder.
 - **M12 Göztepe-Ataşehir-Ümraniye:** 19 Aralık 2026'da açılan hat ve açık 9 istasyonu listede, haritada
   ve rotada. Metro İstanbul API'si istasyonları yayımlayınca canlı kayıt kullanılır; o zamana kadar
   istasyon panosunda sefer saati gösterilmez. Konumlar ve ray çizgisi OpenStreetMap'ten (ODbL).

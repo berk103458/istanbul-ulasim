@@ -16,10 +16,11 @@ import { installErrorReporting } from "./core/errorReport.js";
 import { shouldPlayIntro } from "./app/bemuIntroGate.js";
 
 // BeMu Studio introsu: yalnız yerel uygulamada, soğuk açılışta bir kez. Uygulama arkada yüklenir.
+let introStarted = null;
 if (shouldPlayIntro()) {
   // Ayrı parça: web sitesi ziyaretçisi intro kodunu ve yazı tiplerini hiç indirmez.
-  import("./app/bemuIntro.js")
-    .then(({ playIntro }) => playIntro())
+  introStarted = import("./app/bemuIntro.js")
+    .then(({ playIntro }) => playIntro().started)
     .catch((error) => {
       document.documentElement.classList.remove("bemu-intro-on");
       console.error("Intro oynatılamadı", error);
@@ -76,7 +77,13 @@ function afterFirstPaint() {
   });
 }
 
-afterFirstPaint()
+// With the intro on, the page's own first paint is the intro. It is drawn in a worker, but its canvas
+// is attached to the page by the main thread, so the heavy chunks start right after its first frame.
+function afterIntroStarts(started) {
+  return Promise.race([started, new Promise((resolve) => setTimeout(resolve, 1000))]);
+}
+
+(introStarted ? afterIntroStarts(introStarted) : afterFirstPaint())
   .then(() => import("./app/bootstrap.js"))
   .then(({ bootstrap }) => bootstrap())
   .catch((error) => {
