@@ -324,7 +324,7 @@ body.tam { --sheet-y: 68dvh; }
   user-select: text;
 }
 
-body:not([data-page="yakin"], [data-page="duraklar"]) #icerik { padding-top: var(--sp-3); }
+body:not([data-page="yakin"], [data-page="duraklar"], [data-page="raysem"]) #icerik { padding-top: var(--sp-3); }
 
 /* JS'siz ilk ekran: #icerik yalnız #ilkEkran'ı taşırken içeriği kadar yer kaplar, hat dizini
    (#siteDizin) hemen altında görünür. Uygulamanın ilk çizimi #ilkEkran'ı kaldırınca kural düşer. */

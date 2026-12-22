@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 // detail and Park & Ride. English runs with a delayed worker answer, Turkish with the route
 // worker unavailable (main-thread fallback).
 import { expect, test } from "@playwright/test";
-import { json, openApp, trackPageErrors } from "./helpers.mjs";
+import { json, openApp, trackPageErrors, openRoute } from "./helpers.mjs";
 
 const start = { ad: "Fixture Origin", lat: 41.01, lon: 28.93 };
 const end = { ad: "Fixture Destination", lat: 41.01, lon: 28.95 };
@@ -105,7 +105,7 @@ for (const lang of ["en", "tr"]) {
     }, lang);
     await openApp(page, { lang, handlers, storage: { savedPlaces: { ev: end } } });
 
-    await page.locator("#sekmeler [data-sekme=rota]").click();
+    await openRoute(page);
     // Erişilebilir rota tercihi "Tercihler" panelinde; panel açık kalır (yeniden çizimde korunur).
     await page.locator("[data-tercih-ac]").click();
     const check = page.locator("#route-accessibility-preference");
@@ -169,7 +169,7 @@ for (const lang of ["en", "tr"]) {
     // The card's keyboard target is the real button inside it; the detail has a back button.
     await cards.filter({ hasText: "T1" }).first().locator("button.kart-dugme").focus();
     await page.keyboard.press("Enter");
-    const back = page.locator("[data-geri]:visible");
+    const back = page.locator("#routeMast [data-geri]");
     await expect(back).toBeVisible();
     await expect(page.locator(".route-accessibility-summary p").first()).toContainText(verified);
     expect(await page.locator(".route-accessibility-summary a").count()).toBeGreaterThanOrEqual(3);
@@ -237,8 +237,8 @@ for (const lang of ["en", "tr"]) {
 test("rota planlayıcı: ara durak sonuç ekranından eklenir", async ({ page }) => {
   const errors = trackPageErrors(page);
   await openApp(page, { lang: "tr", handlers, storage: { savedPlaces: { ev: end } } });
-  await page.locator("#sekmeler [data-sekme=rota]").click();
-  await page.locator("[data-kayitli]").first().click();
+  await openRoute(page);
+  await page.locator("#icerik [data-kayitli]").first().click();
   await expect(page.locator(".rota-ozet")).toBeVisible();
   await page.locator("[data-ara-ekle]").click();
   await expect(page.locator("#yer_ara")).toBeFocused();

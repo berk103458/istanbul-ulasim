@@ -1,10 +1,11 @@
 // Aynı sayfa yeniden çiziminde (canlı yenileme, filo düğmesi) odak ve kaydırma konumu korunur.
 import { expect, test } from "@playwright/test";
-import { openApp } from "./helpers.mjs";
+import { openApp, openTab } from "./helpers.mjs";
 
-test("Yakınımda yeniden çizilince odak ve kaydırma yerinde kalır", async ({ page }) => {
+test("Duraklar yeniden çizilince odak ve kaydırma yerinde kalır", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
+  await openTab(page, "duraklar");
   const panel = page.locator("#icerik");
   const group = page.locator("details.durak-grup").first();
   await group.locator("summary").click();

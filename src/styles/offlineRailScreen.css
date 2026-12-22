@@ -1,7 +1,7 @@
 @layer views {
 .offline-rail-screen {
   display: grid;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   color: var(--yazi);
 }
 
@@ -26,7 +26,7 @@
 .offline-rail-screen .offline-rail-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--sp-3);
+  gap: var(--sp-2);
 }
 
 /* Hat ve istasyon: uygulamanın arama kutusu (.arama-kutu + input.giris) ve yazarak süzülen liste. */

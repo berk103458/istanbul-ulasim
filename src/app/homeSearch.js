@@ -64,7 +64,7 @@ export function aramaSirala(items) {
   return [...items].sort((a, b) => sira.indexOf(grupAdi(a)) - sira.indexOf(grupAdi(b)));
 }
 
-export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, openRail, rotaKur, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
+export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, openRail, rotaKur, rotaAc, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
   let hatListesi = null;
   // Otobüs hatları + raylı hatlar (M2, T1, M11…): raylı olanlar raylı hat sayfasına açılır.
   const hatlariYukle = () =>
@@ -158,17 +158,20 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
 
   /** Yazılmadan önce: kayıtlı yerler ve son aranan yerler; dokununca doğrudan rota. */
   function baslangicOgeleri() {
+    // Kayıtlı yer kaydı boylamı `lng` diye saklar; rota ucu biçimine (lat/lon) routePlace çevirir.
     const kayitli = (S.placeList || [])
-      .filter((p) => Core.gecerliKonum(p))
       .map((p) => {
         const ad = placeLabel(p.type, p.name);
-        return { kind: "area", grup: "ara.kayitli", ikon: p.type === "ev" ? "home" : p.type === "is" ? "work" : p.icon, ad, alt: p.address || "", lat: p.lat, lon: p.lon, yer: routePlace(p, ad) };
-      });
+        return { kind: "area", grup: "ara.kayitli", ikon: p.type === "ev" ? "home" : p.type === "is" ? "work" : p.icon, ad, alt: p.address || "", lat: p.lat, lon: p.lng, yer: routePlace(p, ad) };
+      })
+      .filter((p) => Core.gecerliKonum(p));
     const son = (S.rota?.son || [])
       .filter((p) => Core.gecerliKonum(p))
       .slice(0, 6)
       .map((p) => ({ kind: "area", grup: "ara.son", ikon: "clock", ad: p.ad, alt: p.alt || "", lat: p.lat, lon: p.lon, yer: p }));
-    return [...kayitli, ...son];
+    // Başlangıcı, saati ve Park Et ve Devam Et'i seçmek isteyen için boş rota formu.
+    const planla = rotaAc ? [{ kind: "planla", grup: "ara.planla", ikon: "rota", ad: t("ara.planlaAd"), alt: t("ara.planlaAlt") }] : [];
+    return [...kayitli, ...son, ...planla];
   }
 
   function ikinciEylem(item) {
@@ -307,6 +310,10 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
   /** Satıra dokunma: yer → rota, durak → pano, hat → hat sayfası. `ikinci`: satırın sağındaki düğme. */
   async function sonucSec(item, ikinci = false) {
     if (!item) return;
+    if (item.kind === "planla") {
+      aramaKapat();
+      return rotaAc();
+    }
     const rota = rotaKur && (item.kind === "area") !== ikinci && item.kind !== "line";
     if (!rota) {
       const sonuc = await selectResult(item);

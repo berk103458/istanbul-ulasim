@@ -54,7 +54,11 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     ciz(true);
   }
 
+  // geri() tarayıcı geçmişini de bir adım geri alır; o adımın popstate'i ikinci bir geri sayılmaz.
+  let kendiPop = false;
+
   function geri(fromPop = false) {
+    if (fromPop && kendiPop) return;
     if (!S.yigin.length) {
       // Rota formunun geri düğmesi Ana'ya döner.
       if (S.sekme === "rota") {
@@ -66,7 +70,12 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     store.set({ yigin: S.yigin.slice(0, -1) });
     if (!fromPop) {
       try {
-        if (history.state?.depth > 0) history.back();
+        if (history.state?.depth > 0) {
+          kendiPop = true;
+          // platformEvents'in dinleyicisi daha önce kayıtlıdır: önce o çalışır, sonra işaret iner.
+          globalThis.addEventListener?.("popstate", () => { kendiPop = false; }, { once: true });
+          history.back();
+        }
       } catch {
         // ignore
       }

@@ -10,7 +10,7 @@ import { emptyState } from "../../ui/components/index.js";
 import { metre, saat } from "../../ui/format.js";
 import { renderCardTypeSelectorHTML, renderFareCardLineHTML } from "./fare.js";
 import { tercihSuz } from "../../core/routePrefs.js";
-import { cikisAni, fIkon, saatEki, yolculukDk, zincirHTML, zincirMetni } from "./shared.js";
+import { accessibilityHTML, cikisAni, fIkon, saatEki, yolculukDk, zincirHTML, zincirMetni } from "./shared.js";
 
 export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "" }) {
   function filtreleSirala(sonuclar, filtre) {
@@ -126,6 +126,7 @@ export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "" }) {
         <div class="alt" id="rotaOzet${i}">
           ${cikisMetni}${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : ""}${aktarmaHTML} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))}
         </div>
+        ${yalnizYuru ? "" : accessibilityHTML(r, true)}
         ${yalnizYuru ? "" : renderFareCardLineHTML(fare, { gizli: S.ucretOzetiGizli })}
       </div>`;
   }

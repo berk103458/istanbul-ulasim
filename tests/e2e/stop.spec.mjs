@@ -1,6 +1,6 @@
-// Yakınımda → grouped stop row → stop detail dialog, with a mocked live İETT vehicle.
+// Duraklar → grouped stop row → stop detail dialog, with a mocked live İETT vehicle.
 import { expect, test } from "@playwright/test";
-import { openApp, soapJson, trackPageErrors } from "./helpers.mjs";
+import { openApp, openTab, soapJson, trackPageErrors } from "./helpers.mjs";
 
 // One 9ÇN bus three stops before Köyiçi (214431) on the "G" direction; coordinates are the
 // ÖZLEM SOKAK stop of the bundled public/data/iett-ag.json.
@@ -16,6 +16,7 @@ const liveBus = ({ soapMethod, body }) => {
 test("gruplanmış yakın durak satırından durak detayı açılır", async ({ page }) => {
   const errors = trackPageErrors(page);
   await openApp(page, { handlers: [liveBus] });
+  await openTab(page, "duraklar");
 
   // The device stands on the Köyiçi stop: heading and grouped row come from the static network.
   await expect(page.locator(".current-stop-title")).toContainText("Köyiçi");

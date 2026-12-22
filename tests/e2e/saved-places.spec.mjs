@@ -1,6 +1,6 @@
 // Saved places on the device (there is no account or sign-in any more).
 import { expect, test } from "@playwright/test";
-import { json, openApp, openTab, settle, trackPageErrors } from "./helpers.mjs";
+import { json, openApp, openRoute, openTab, settle, trackPageErrors } from "./helpers.mjs";
 
 const placeName = "Okul";
 const address = "Merkez Mahallesi Yunus Emre Caddesi 9/1";
@@ -26,18 +26,20 @@ test("misafir: adres arama, pin sürükleme, kayıt ve tek dokunuşla rota", asy
   const control = (name) => modal.getByRole("button", { name, exact: true });
   const close = () => modal.locator("[data-modal-kapat]").click();
 
-  // Search-row button: a 44px target that opens saved places (no sign-in).
+  // Search-row button (visible while searching): a 48px target that opens saved places (no sign-in).
+  await page.locator("#homeSearchInput").click();
   const profile = page.locator("#homeProfile");
   await expect(profile).toHaveAttribute("aria-label", "Kayıtlı yerler");
   const target = await profile.boundingBox();
-  expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(45);
   await profile.click();
   await expect(heading("Kayıtlı yerler")).toBeVisible();
   await expect(modal.getByRole("button", { name: /Giriş|Kayıt ol/ })).toHaveCount(0);
   await close();
+  await page.locator("#aramaKapat").click();
 
   // Rota → manage places → add a place from a street result (no house number in the data).
-  await openTab(page, "rota");
+  await openRoute(page);
   await page.locator("[data-yeri-yonet]").click();
   await expect(heading("Kayıtlı yerler")).toBeVisible();
   await control("Yer ekle").click();
@@ -72,12 +74,14 @@ test("misafir: adres arama, pin sürükleme, kayıt ve tek dokunuşla rota", asy
   expect(stored[0]).toMatchObject({ type: "ozel", name: placeName, address: "Yunus Emre Caddesi, Merkez, Çekmeköy, İstanbul" });
   expect(Math.abs(stored[0].lat - markerLat)).toBeLessThan(1e-5);
 
-  // Home: Ev, İş and the custom shortcut; one tap opens Rota with the destination filled.
+  // Home: Ev and İş are buttons; the custom place is offered as soon as the search opens. One tap
+  // opens the route with the destination filled.
   await openTab(page, "yakin");
-  const shortcuts = page.locator(".nearby-stops .places-shortcuts");
-  await expect(shortcuts.locator('[data-kayitli="ev"]')).toBeVisible();
-  await expect(shortcuts.locator('[data-kayitli="is"]')).toBeVisible();
-  await shortcuts.getByRole("button", { name: placeName, exact: true }).click();
+  await expect(page.locator('#evIs [data-kayitli="ev"]')).toBeVisible();
+  await expect(page.locator('#evIs [data-kayitli="is"]')).toBeVisible();
+  const saved = page.locator("#homeSearchResults [data-home-result]").filter({ hasText: placeName });
+  await page.locator("#homeSearchInput").click();
+  await saved.click();
   // Both ends set: the form folds into one "Konumum → place" line.
   await expect(page.locator(".rota-ozet-varis")).toHaveText(placeName);
 
@@ -97,8 +101,10 @@ test("misafir: adres arama, pin sürükleme, kayıt ve tek dokunuşla rota", asy
   // The place survives a reload.
   await page.reload();
   await settle(page);
-  await expect(page.locator(".nearby-stops .places-shortcuts").getByRole("button", { name: placeName, exact: true })).toBeVisible();
-  await openTab(page, "rota");
+  await page.locator("#homeSearchInput").click();
+  await expect(saved).toBeVisible();
+  await page.locator("#aramaKapat").click();
+  await openRoute(page);
   await expect(page.locator('[data-kayitli-alan="nereye"]').filter({ hasText: placeName })).toBeVisible();
   expect(errors).toEqual([]);
 });

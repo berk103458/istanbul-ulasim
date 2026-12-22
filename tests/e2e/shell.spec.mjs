@@ -10,12 +10,12 @@ test("dört sekme, Hatlar alt sekmeleri ve her ekranda tek h1", async ({ page })
   await openApp(page, { handlers: metroHandlers() });
 
   const tabs = page.locator("#sekmeler button[data-sekme]");
-  await expect(tabs).toHaveText([/Yakınımda/, /Rota/, /Hatlar/, /Kesinti/]);
+  await expect(tabs).toHaveText([/Ana/, /Duraklar/, /Hatlar/, /Kesinti/]);
   await expect(page.locator('#sekmeler button[data-sekme="yakin"]')).toHaveAttribute("aria-current", "page");
   await expect(visibleH1(page)).toHaveCount(1);
 
   const titles = new Set([await visibleH1(page).innerText()]);
-  for (const name of ["rota", "hatlar", "kesinti"]) {
+  for (const name of ["duraklar", "hatlar", "kesinti"]) {
     await openTab(page, name);
     await expect(page.locator(`#sekmeler button[data-sekme="${name}"]`)).toHaveAttribute("aria-current", "page");
     await expect(visibleH1(page)).toHaveCount(1);
@@ -79,5 +79,5 @@ test("Ayarlar penceresi sürümü gösterir ve dil değişir", async ({ page }) 
   await expect(modal.getByText("Version 2.0", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
-  await expect(page.locator('#sekmeler button[data-sekme="yakin"]')).toContainText("Nearby");
+  await expect(page.locator('#sekmeler button[data-sekme="yakin"]')).toContainText("Home");
 });

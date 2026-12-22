@@ -157,6 +157,14 @@ export async function openTab(page, name) {
   await settle(page);
 }
 
+/** Boş rota formu ayrı sekme değildir: "Nereye?" aramasındaki "Rota planla" satırından açılır. */
+export async function openRoute(page) {
+  await page.locator("#homeSearchInput").click();
+  await page.locator("#homeSearchResults [data-home-result]").filter({ hasText: /Rota planla|Plan a route/ }).click();
+  await page.locator("#yer_nereye").waitFor();
+  await settle(page);
+}
+
 export async function openLineTab(page, name) {
   await openTab(page, "hatlar");
   await page.locator(`#altSekmeler button[data-sekme="${name}"]`).click();

@@ -32,7 +32,7 @@ import { locationParams, parseDeepLink } from "./deepLink.js";
 import { bindPlatformEvents } from "./platformEvents.js";
 import { createPwaInstall, syncThemeMeta } from "./pwa.js";
 import { createSettings } from "./settings.js";
-import { bindViewEvents } from "./viewEvents.js";
+import { bindViewEvents, yeniRota } from "./viewEvents.js";
 import { createViews } from "./views.js";
 
 export async function bootstrap() {
@@ -74,6 +74,7 @@ export async function bootstrap() {
     aracAc: (hat, kapino) => navigation.aracAc(hat, kapino),
     odakKapat: () => navigation.odakKapat(),
     sekmeAc: (sekme) => {
+      yeniRota(S, sekme);
       navigation.selectTab(sekme);
       return ciz(true);
     },
@@ -166,6 +167,7 @@ export async function bootstrap() {
   const homeSearch = createHomeSearch(store, mc, {
     ciz,
     openStopBoard: callbacks.openStopBoard,
+    rotaAc: () => callbacks.sekmeAc("rota"),
     rotaKur: (yer) => callbacks.setRoutePlace("nereye", yer),
     openLine: (hat) => navigation.git({ tur: "hat", hat }),
     openRail: (id) => navigation.git({ tur: "rhat", id }),
