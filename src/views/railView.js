@@ -2,7 +2,7 @@
  * İstanbul Ulaşım v5.0 — Raylı Sistem (Marmaray 43 İstasyon, Metro, Tramvay, Füniküler, Teleferik)
  */
 import { mapGraphics } from "../map/transitMap.js";
-import { Zaman } from "../core/time.js";
+import { Zaman, gelecekSaatler } from "../core/time.js";
 import { Core } from "../core/geo.js";
 import { API } from "../core/api.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
@@ -406,15 +406,16 @@ export function createRailView(S, mc, callbacks) {
     html += renderClosureNoticeHTML(closure ? [closure] : []);
 
     for (const { y, t: tt, e } of ss) {
+      const saatler = gelecekSaatler(tt?.saatler);
       html += `<div class="baslik-satir"><h2>→ ${esc(tt?.hedef || y.ad.split("->").pop())}</h2></div><div class="u-mb-10 kart">`;
       if (e) {
         html += `<div class="duyuru hata" role="alert"><span class="duyuru-ikon">${iconSvg("alert", 16)}</span><span>${esc(hataMesaji(e))}</span></div>`;
-      } else if (!tt.saatler.length) {
+      } else if (!saatler.length) {
         html += `<div class="alt">${esc(t("rail.noUpcoming"))}</div>`;
       } else {
         if (tt.kayitli) html += `<div class="alt">${esc(t("rail.savedTimes"))}</div>`;
-        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(tt.saatler[0])}</b> · ${esc(kalanSonra(Zaman.kalan(tt.saatler[0])))}</div>`;
-        html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${tt.saatler
+        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(saatler[0])}</b> · ${esc(kalanSonra(Zaman.kalan(saatler[0])))}</div>`;
+        html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${saatler
           .map((x, i) => `<span class="sure ${i === 0 ? "" : "tarife"}">${esc(x)}</span>`)
           .join("")}</div>`;
       }

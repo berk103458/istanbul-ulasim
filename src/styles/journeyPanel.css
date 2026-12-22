@@ -288,23 +288,6 @@
   cursor: not-allowed;
 }
 
-.jp-help {
-  padding-left: 30px;
-  font-size: var(--fs-sm);
-  color: var(--soluk);
-}
-
-/* display değiştirilmez: yerel açılır ok (disclosure marker) görünür kalmalı. */
-.jp-help > summary {
-  padding: var(--sp-1) 0;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.jp-help > .jp-hint {
-  margin: var(--sp-1) 0 0;
-}
-
 .jp-hint {
   font-size: var(--fs-sm);
   line-height: 1.4;
@@ -329,7 +312,6 @@
   color: var(--yazi);
   border: 0;
 }
-
 .jp-notice--good { background: var(--iyi-yumusak); }
 .jp-notice--warn { background: var(--uyari-yumusak); }
 .jp-notice--error { background: var(--hata-yumusak); }
@@ -370,8 +352,7 @@
 }
 
 .jp-btn:focus-visible,
-.jp-segment-btn:focus-visible,
-.jp-help > summary:focus-visible {
+.jp-segment-btn:focus-visible {
   outline: 2.5px solid var(--odak);
   outline-offset: 2px;
   box-shadow: 0 0 0 4px var(--odak-halka);

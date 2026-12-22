@@ -192,8 +192,8 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     : `<button type="button" class="btn kucuk u-mb-10" data-ara-ekle>${iconSvg("konum", 14)} ${esc(t("route.viaAdd"))}</button>`);
 
   /**
-   * Sonuç gelince form tek satıra iner: "Konumum → Halkalı" ve Düzenle. Eskiden form kabuğu
-   * (kayıtlı yerler, iki çip grubu, zaman, onay kutusu, Rota Bul) sonucu ~900 px aşağı itiyordu.
+   * Sonuç gelince form tek satıra iner: "Konumum → Halkalı" ve Düzenle. Geri ve
+   * yön değiştirme düğmeleri aynı satırdadır.
    */
   function ozetHTML() {
     const R = S.rota;
@@ -201,14 +201,16 @@ export function createRouteForm({ S, mc, callbacks, rotaBul, agHazirla = null })
     const b = [R.ara && yerAdi(R.ara), yerAdi(R.nereye)].filter(Boolean).join(" → ");
     return `
       <div class="rota-ozet">
+        <button type="button" class="btn ikon" data-geri aria-label="${esc(t("common.back"))}">${iconSvg("chevronLeft", 20)}</button>
         <button type="button" class="rota-ozet-dugme" data-rota-duzenle aria-label="${esc(t("route.editRouteAria", { from: a, to: b }))}">
           <span class="rota-ozet-uclar">
             <span class="rota-ozet-uc">${esc(a)}</span>
             <span class="rota-ozet-ok" aria-hidden="true">→</span>
             <span class="rota-ozet-uc rota-ozet-varis">${esc(b)}</span>
           </span>
-          <span class="rota-ozet-duzenle">${iconSvg("edit", 15)} <span>${esc(t("common.edit"))}</span></span>
+          <span class="rota-ozet-duzenle">${iconSvg("edit", 16)}<span class="sr-only">${esc(t("common.edit"))}</span></span>
         </button>
+        <button type="button" class="btn ikon" data-degistir title="${esc(t("route.swap"))}" aria-label="${esc(t("route.swap"))}">${iconSvg("swap", 18)}</button>
       </div>${araEkleHTML()}`;
   }
 

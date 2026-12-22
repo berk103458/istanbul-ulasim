@@ -64,8 +64,7 @@ time,
 .eta,
 .mesafe,
 .sayac,
-table.tarife td,
-.tabular {
+table.tarife td {
   font-variant-numeric: tabular-nums;
 }
 
@@ -196,6 +195,8 @@ table.tarife td,
 /* Kısa ekranda panelin üstündeki konum düğmesi düğme grubunun altında kalmasın: soluna alınır. */
 @media (max-height: 740px) and (max-width: 899px) {
   .harita-konum { right: calc(var(--sp-3) + var(--safe-right) + 48px + var(--sp-2)); }
+  /* Rota başlığı da yer kapladığından yalnız katman düğmesi kalır. */
+  body[data-page="rdetay"] .harita-ust-sag button:not(#katmanBtn) { display: none; }
 }
 
 @media (max-height: 520px) and (max-width: 899px) {
@@ -322,6 +323,8 @@ body.tam { --sheet-y: 68dvh; }
   padding: 0 calc(var(--edge) + var(--safe-right)) calc(var(--sheet-y) + var(--sekme) + var(--safe-bottom) + var(--sp-8)) calc(var(--edge) + var(--safe-left));
   user-select: text;
 }
+
+body:not([data-page="yakin"], [data-page="duraklar"]) #icerik { padding-top: var(--sp-3); }
 
 /* JS'siz ilk ekran: #icerik yalnız #ilkEkran'ı taşırken içeriği kadar yer kaplar, hat dizini
    (#siteDizin) hemen altında görünür. Uygulamanın ilk çizimi #ilkEkran'ı kaldırınca kural düşer. */
@@ -456,8 +459,6 @@ body:is([data-page="yakin"], [data-page="duraklar"]) .home-header { display: blo
 /* Arama açıkken panelde yalnız arama ve liste kalır. */
 .arama-acik .home-header { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .arama-acik .home-search-results { flex: 1 1 auto; min-height: 0; }
-.arama-acik #panel > :not(#homeHeader, #sayfaBaslik, #disruptionStatus),
-.arama-acik :is(#evIs, #kisayollar, #homeSearchRow .sema-btn) { display: none; }
 
 @media (max-width: 899px) {
   .arama-acik #panel { top: 0; transform: none; transition: none; border-top: 0; z-index: var(--z-nav); }
@@ -707,6 +708,13 @@ nav#sekmeler button:focus-visible { outline-color: var(--nav-active); outline-of
 }
 
 @layer utilities {
+/* Arama açıkken panelde yalnız arama satırı ve liste kalır. */
+.arama-acik #panel > :not(#homeHeader, #sayfaBaslik, #disruptionStatus),
+.arama-acik :is(#evIs, #kisayollar, #homeSearchRow .sema-btn) { display: none; }
+
+/* Pilot katman paneli Ayarlar > Harita'dan açılır; haritada ayrı düğmesi yok. */
+.pilot-trigger { display: none; }
+
 /* iOS Safari odakta yakınlaştırmasın diye form alanları en az 16 px. */
 input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: var(--fs-input); }
 }

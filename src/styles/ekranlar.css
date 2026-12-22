@@ -1,9 +1,5 @@
 /* Ekranlar: durak panosu, rota başlığı, kayıtlı yerler, ayarlar, hesap ve ortak bölüm ritmi. */
 @layer theme {
-:is(.baslik-satir h2, .baslik-satir h3, .modal-baslik :is(h2, h3), .appearance-options legend, .departures-title) {
-  font-family: var(--heading-font);
-  font-weight: var(--heading-weight);
-}
 
 .baslik-satir { margin: var(--sp-6) 0 var(--sp-3); gap: var(--sp-3); }
 .baslik-satir h2 { font-size: var(--fs-xl); line-height: 1.2; overflow-wrap: anywhere; }
@@ -39,11 +35,6 @@
 .stop-announcements .duyuru { margin: 0; }
 
 /* Rota sonuç kartı: bacak şeridi ve önerilen seçenek (Faz 6) */
-.rota-serit { display: flex; gap: 2px; height: 6px; margin-top: var(--sp-2); border-radius: var(--radius); overflow: hidden; }
-.rota-serit > span { flex: var(--w, 1) 1 0; background: var(--bg, var(--vurgu)); }
-.rota-serit > .rota-serit-yuru { background: repeating-linear-gradient(90deg, var(--cizgi) 0 4px, transparent 4px 7px); }
-.rota-kart-oneri { border-color: color-mix(in srgb, var(--vurgu) 45%, var(--cizgi)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--vurgu) 25%, transparent); }
-.rota-oneri-etiket { margin-bottom: var(--sp-1); }
 
 /* Durak panosu alt bilgisi ve tarife yedeği (Faz 5) */
 .durak-guncelleme { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); }
@@ -123,11 +114,19 @@
 .yon-sekmeler button[aria-pressed="true"] { color: var(--vurgu); font-weight: 700; box-shadow: inset 0 -3px 0 var(--vurgu); }
 .yon-sekmeler button:focus-visible { outline-offset: -3px; }
 
+.yon-satir[hidden] { display: none; }
+.yon-ilk { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.yon-ilk .sure { padding: 0; background: none; color: var(--yazi); font: var(--num-weight) 26px/1.1 var(--num-font); }
+.yon-sonra { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-1); }
+
 /* ---------------- Rota detayı başlığı ---------------- */
 .route-mast { display: none; }
-body[data-page="rdetay"] { --ust-bar: 60px; }
-body[data-page="rdetay"]:not(.genis, .tam) .route-mast,
-body[data-page="rdetay"].tam .route-mast { display: flex; }
+@media (max-width: 899px) { body[data-page="rdetay"] { --ust-bar: 60px; } }
+/* Telefonda başlık haritanın üstündeki çubuktur; panel tam açıkken ve masaüstünde sayfanın içindedir. */
+@media (max-width: 899px) {
+  body[data-page="rdetay"]:not(.genis) .route-mast { display: flex; }
+  body[data-page="rdetay"]:not(.genis) .route-sheet-tools { display: none; }
+}
 .route-mast {
   position: fixed;
   z-index: var(--z-mast);
@@ -248,15 +247,11 @@ body[data-page="rdetay"].tam .route-mast { display: flex; }
 .places-body .btn { min-height: 48px; }
 .places-actions, .places-coordinate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .places-coordinate { margin-top: 8px; font-size: var(--fs-xs); }
-.places-caption, .place-main small, .place-conflict small { color: var(--soluk); font-size: var(--fs-sm); }
+.places-caption, .place-main small { color: var(--soluk); font-size: var(--fs-sm); }
 .places-feedback:empty, .places-results:empty { display: none; }
 .places-feedback, .places-results { overflow-wrap: anywhere; }
 .places-error, .places-body .places-danger { color: var(--hata); }
 .places-body .places-danger { border-color: var(--hata); }
-.places-email { font-weight: 650; overflow-wrap: anywhere; }
-.account-places { display: grid; gap: 8px; padding-block: 12px; border-block: 1px solid var(--cizgi); }
-.account-places :is(h4, p) { margin: 0; }
-.account-places h4 { font-family: var(--heading-font); font-weight: var(--heading-weight); }
 .place-list { list-style: none; padding: 0; margin: 0; }
 .place-row { display: flex; align-items: center; border-bottom: 1px solid var(--cizgi); }
 .places-results { display: grid; }
@@ -276,7 +271,7 @@ body[data-page="rdetay"].tam .route-mast { display: flex; }
   border: 0;
   cursor: pointer;
 }
-.place-main span, .place-main small, .place-conflict small { display: block; overflow-wrap: anywhere; }
+.place-main span, .place-main small { display: block; overflow-wrap: anywhere; }
 .place-main svg, .place-symbol { flex-shrink: 0; }
 .place-main .place-symbol {
   display: grid;
@@ -302,9 +297,6 @@ body[data-page="rdetay"].tam .route-mast { display: flex; }
 .places-map-area .places-caption { margin: 0 0 6px; }
 .places-map-coordinates { margin-top: 8px; color: var(--soluk); font-size: var(--fs-sm); }
 .places-map-coordinates summary { cursor: pointer; }
-.place-conflict { border: 1px solid var(--cizgi); border-radius: var(--r-kucuk); }
-.place-conflict legend { padding-inline: 6px; font-weight: 700; }
-.place-conflict label { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .route-saved-choices.hizli-yerler { margin: 0 0 8px; }
 .route-saved-group { margin: 8px 0 12px; }
 .route-saved-group > .alt { margin-bottom: 4px; }
@@ -353,24 +345,6 @@ body[data-page="rdetay"].tam .route-mast { display: flex; }
 
 .alt-modal-kutu .liste { gap: var(--sp-2); }
 
-
-.settings-pilot-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  min-height: 56px;
-  margin-block: 0 var(--sp-6);
-}
-
-.settings-pilot-row span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.settings-pilot-row small { color: var(--soluk); font-size: var(--fs-xs); }
-
 /* ---------------- Faz 7: Vapur iskele kartları ---------------- */
 .iskele-kart { border-left: 4px solid var(--mod-vapur); }
 .iskele-tarife { display: grid; gap: var(--sp-2); }
@@ -392,22 +366,4 @@ body[data-page="rdetay"].tam .route-mast { display: flex; }
 
 /* ---------------- Faz 7: Hesap formu ve silme onayı ---------------- */
 .places-form > label + .giris { margin-top: calc(-1 * var(--sp-2)); }
-.places-form > .giris + .account-rule { margin-top: calc(-1 * var(--sp-2)); }
-.account-rule::before { content: "ⓘ "; }
-.account-data { display: grid; gap: var(--sp-2); }
-.account-data h4, .account-dialog h4 { margin: 0; font: var(--heading-weight) var(--fs-lg)/1.25 var(--heading-font); }
-.account-data .btn { margin: 0; }
-.account-dialog {
-  width: min(calc(100vw - 2 * var(--sp-4)), 400px);
-  padding: var(--sp-5);
-  border: 1px solid var(--cizgi);
-  border-radius: var(--radius-lg);
-  background: var(--kart);
-  color: var(--yazi);
-  box-shadow: var(--golge);
-}
-.account-dialog[open] { display: grid; gap: var(--sp-3); }
-.account-dialog::backdrop { background: var(--backdrop); }
-.account-dialog p { margin: 0; line-height: 1.5; }
-.account-dialog .btn { margin: 0; }
 }

@@ -46,7 +46,6 @@
 .durak-grup > summary::-webkit-details-marker { display: none; }
 .durak-grup-ok { display: inline-flex; transition: transform var(--dur-fast) var(--ease-standard); }
 .durak-grup[open] .durak-grup-ok { transform: rotate(90deg); }
-.nearby-mode-coklu { display: inline-flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1px; }
 .durak-grup-secenekler { margin: var(--sp-1) 0 var(--sp-2) var(--sp-6); }
 /* ---------------- Interactive Press Feedback ---------------- */
 .tik {
@@ -186,6 +185,11 @@
   align-items: center;
   cursor: pointer;
 }
+
+.disruption-card > details > summary { min-height: 48px; cursor: pointer; list-style: none; }
+.disruption-card > details > summary::-webkit-details-marker { display: none; }
+.disruption-card > details > summary > svg { margin-left: auto; }
+.disruption-card > details[open] > summary > svg { transform: rotate(90deg); }
 
 .disruption-card[data-severity] {
   border-left-width: 4px;

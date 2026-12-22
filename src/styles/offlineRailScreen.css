@@ -183,7 +183,7 @@
   flex-wrap: wrap;
 }
 
-.offline-rail-screen :is(.offline-rail-note, .rail-gap-note, .rail-static-disclaimer) {
+.offline-rail-screen :is(.rail-gap-note, .rail-static-disclaimer) {
   color: var(--soluk);
 }
 

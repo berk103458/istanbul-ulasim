@@ -14,6 +14,7 @@ import { esc } from "../../ui/html.js";
 import { bas, metre, hataMesaji, saat } from "../../ui/format.js";
 import { button, errorState } from "../../ui/components/index.js";
 import { Zaman } from "../../core/time.js";
+import { yonDinleyici } from "./yonSekmeleri.js";
 import { renderBusBoard } from "./bus.js";
 import { findFavStopIndex, isFavStop, normalizeStopForFavorites } from "./favorites.js";
 import { renderFerryBoard } from "./ferry.js";
@@ -164,6 +165,7 @@ export function createStopDetail({
       bindModalNavigation: (rootEl) => bindModalNavigation(rootEl, { close, mc, callbacks }),
     };
 
+    yonDinleyici(govde);
     // Panonun altında "Son güncelleme · Yenile"; hata durumunda yeniden dene.
     govde.addEventListener?.("click", (e) => {
       if (e.target.closest?.("[data-durak-yenile]")) void openStopBoard(stop);

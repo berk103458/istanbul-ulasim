@@ -7,6 +7,7 @@ import { getLang, t } from "../i18n/index.js";
 import { esc } from "../ui/html.js";
 import { button, chip, emptyState, lineBadge, statusPill } from "../ui/components/index.js";
 import { iconSvg } from "../ui/icons.js";
+import { renkKod } from "../ui/format.js";
 import { ilgiliKesintiler, kesintiRozetiCiz } from "../app/ilgiliKesinti.js";
 import { activeClosures, closureText } from "../../shared/lineClosures.js";
 
@@ -154,17 +155,18 @@ function renderClosures(at, list) {
   return `<section class="disruption-closures" aria-labelledby="disruptionClosuresTitle" data-disruption-closures>
     <h3 id="disruptionClosuresTitle">${text("closures.title")}</h3>
     <ul class="disruption-list">${closures.map((c) => `<li class="disruption-card" data-disruption-kind="closure" data-severity="high" data-line-closure="${esc(c.hat)}">
-      <p class="disruption-meta">
-        ${lineBadge({ code: c.hat })}
+      <details><summary class="disruption-meta">
+        ${lineBadge({ code: c.hat, color: renkKod(c.hat) })}
         ${statusPill({ kind: "hata", text: t("disruption.closures.kind") })}
-      </p>
+        ${iconSvg("chevronRight", 16)}
+      </summary>
       <p>${esc(closureText(c, lang))}</p>
       <span class="disruption-time">${esc([
         c.bitis
           ? t("disruption.closures.range", { from: day(c.baslangic), to: day(c.bitis) })
           : t("disruption.closures.since", { from: day(c.baslangic) }),
         c.kaynak && t("disruption.closures.source", { source: c.kaynak }),
-      ].filter(Boolean).join(" · "))}</span>
+      ].filter(Boolean).join(" · "))}</span></details>
     </li>`).join("")}</ul>
   </section>`;
 }

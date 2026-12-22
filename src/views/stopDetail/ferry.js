@@ -12,6 +12,8 @@ import { esc } from "../../ui/html.js";
 import { emptyState } from "../../ui/components/index.js";
 import { bas, saat } from "../../ui/format.js";
 import { renderStopBoardRowHTML } from "./rows.js";
+import { tabloUclari } from "../ana/bogaz.js";
+import { yonSatiriHTML, yonSekmeleriHTML, yonUygula } from "./yonSekmeleri.js";
 
 export async function renderFerryBoard({ stop, govde, updateModalDirection, bindModalNavigation }) {
   updateModalDirection(inferFerryPierDirection(stop));
@@ -39,7 +41,7 @@ export async function renderFerryBoard({ stop, govde, updateModalDirection, bind
       if (Number.isFinite(parsed)) dk = Math.round((parsed - Date.now()) / 60000 + simdi);
     }
     const kalan = dk != null ? dk - simdi : item.kalanDk;
-    if (kalan != null && kalan >= -1 && kalan <= 240) {
+    if (kalan != null && kalan >= (item.canli ? -1 : 0) && kalan <= 240) {
       const kalanDk = Math.max(0, Math.round(kalan));
       kalkislar.push({
         hat: item.hat || t("nav.vapur"),
@@ -83,7 +85,7 @@ export async function renderFerryBoard({ stop, govde, updateModalDirection, bind
         const kalanDk = Math.max(0, Math.round(dk - simdi));
         kalkislar.push({
           hat: bas(line.ad),
-          yon: bas(tbl.baslik || line.ad),
+          yon: tabloUclari(line.ad, tbl).hedef || bas(tbl.baslik || line.ad),
           kalan: kalanDk,
           saatStr: saat(dk),
           canli: false,
@@ -110,9 +112,8 @@ export async function renderFerryBoard({ stop, govde, updateModalDirection, bind
 
   let html = "";
   if (tekil.length) {
-    html += `<div class="liste">${renderStopBoardRowHTML(tekil[0], true)}
-          ${tekil.length > 1 ? `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>` : ""}
-          ${tekil.slice(1, 12).map((dep) => renderStopBoardRowHTML(dep)).join("")}</div>`;
+    const satirlar = tekil.slice(0, 12);
+    html += `${yonSekmeleriHTML(govde, satirlar.map((d) => d.yon))}<div class="liste">${satirlar.map((d) => yonSatiriHTML(d.yon, renderStopBoardRowHTML(d))).join("")}</div>`;
   } else {
     html += `${emptyState({ message: t("modal.noDepartures") })}`;
   }
@@ -140,5 +141,6 @@ export async function renderFerryBoard({ stop, govde, updateModalDirection, bind
   }
 
   govde.innerHTML = html;
+  yonUygula(govde);
   bindModalNavigation(govde);
 }

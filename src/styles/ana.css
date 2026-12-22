@@ -125,6 +125,7 @@ body[data-page="yakin"] .kesinti-seridi:not([hidden]) {
 
 /* ---------- 1 · İskele Tabelası ---------- */
 [data-theme="iskele"] { --panel-bg: var(--color-surface); }
+[data-theme="iskele"] .kisayol-alt { word-spacing: -0.25em; }
 [data-theme="iskele"] .pano-bas { border-bottom: 1px solid var(--color-frame); }
 [data-theme="iskele"] .pano-satir { border-bottom: 1px solid var(--cizgi); }
 [data-theme="iskele"] .pano-hat { align-self: stretch; display: flex; align-items: center; margin-block: -6px; padding-right: var(--sp-3); border-right: 1px solid var(--cizgi); }

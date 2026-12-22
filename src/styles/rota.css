@@ -294,7 +294,13 @@
   .rota-adim.varis .adim-bas { font-weight: 700; }
 
   /* ---------- Rota girişi: daraltılmış özet, son aramalar, tercihler (kullanılabilirlik paketi 1) ---------- */
-  .rota-ozet { margin: 0 0 var(--sp-3); }
+  .rota-ozet { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-2); }
+  .rota-ozet > .btn { flex: none; width: 48px; min-height: 48px; border-color: transparent; background: transparent; }
+  .rota-ozet > .rota-ozet-dugme { flex: 1 1 auto; min-width: 0; }
+
+  /* "Yolculuğu Başlat" panelin altına yapışık; takip desteklenmeyen yerde açıklama akışta kalır. */
+  .rota-baslat:has([data-jp-action="start"]) { position: sticky; bottom: 0; z-index: 2; margin-inline: calc(-1 * var(--edge)); padding: var(--sp-2) var(--edge); border-top: 1px solid var(--color-frame); background: var(--panel-bg, var(--bg)); }
+  .rota-baslat:empty { display: none; }
 
   .rota-ozet-dugme {
     width: 100%;

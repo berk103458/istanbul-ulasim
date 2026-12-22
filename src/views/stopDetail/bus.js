@@ -15,6 +15,7 @@ import { withinBudget } from "../../core/budget.js";
 import { nextWidgetGpsEta, nextWidgetScheduledEta } from "../../core/favoriteWidget.js";
 import { t } from "../../i18n/index.js";
 import { esc } from "../../ui/html.js";
+import { yonSatiriHTML, yonSekmeleriHTML, yonUygula } from "./yonSekmeleri.js";
 import { iconSvg } from "../../ui/icons.js";
 import { emptyState, lineBadge, statusPill } from "../../ui/components/index.js";
 import { bas, saat, renkKod } from "../../ui/format.js";
@@ -256,12 +257,16 @@ export async function renderBusBoard({
     }
     return tekil;
   };
-  const departuresListHTML = (tekil) => `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>
-            <div class="liste">${hatBasinaGrupla(tekil).slice(0, 15).map(({ ilk, sonraki }) => renderStopBoardRowHTML(ilk, sonraki)).join("")}</div>`;
+  const departuresListHTML = (tekil) => {
+    const satirlar = hatBasinaGrupla(tekil).slice(0, 15);
+    return `<h4 class="departures-title">${esc(t("appearance.departures"))}</h4>${yonSekmeleriHTML(govde, satirlar.map((s) => s.ilk.yon))}
+            <div class="liste">${satirlar.map(({ ilk, sonraki }) => yonSatiriHTML(ilk.yon, renderStopBoardRowHTML(ilk, sonraki))).join("")}</div>`;
+  };
   const paint = (departuresHTML) => {
     if (isStale()) return;
     varisKaydet(stop, panoVarislari(tekilKalkislar()));
     govde.innerHTML = renderClosureNoticeHTML(closures) + sonSeferHTML + departuresHTML + renderStopAlertsHTML(stop, uyariHatlari) + renderPassingLinesHTML(allPassingLines) + renderAnnouncementsHTML(stopAlerts) + hataBildirHTML(t("report.stopTopic", { durak: stop.ad || stop.kod || "", kod: stop.kod || "-" }));
+    yonUygula(govde);
     bindModalNavigation(govde);
   };
 

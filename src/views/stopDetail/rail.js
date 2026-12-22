@@ -1,7 +1,7 @@
 /**
  * Raylı sistem istasyon panoları: Metro İstanbul ve Marmaray.
  */
-import { Zaman } from "../../core/time.js";
+import { Zaman, gelecekSaatler } from "../../core/time.js";
 import { Core } from "../../core/geo.js";
 import { normalizeSearchText } from "../../core/stopDiscovery.js";
 import { inferMarmarayStationDirection, inferRailStationDirection, yonHedefTemizle } from "../../core/stopDirection.js";
@@ -14,6 +14,20 @@ import { hataMesaji, kalanSonra } from "../../ui/format.js";
 import { accessibleBadgeStyle } from "../a11y.js";
 import { renderAnnouncementsHTML, renderClosureNoticeHTML } from "./announcements.js";
 import { lineClosure } from "../../../shared/lineClosures.js";
+import { yonSatiriHTML, yonSekmeleriHTML, yonUygula } from "./yonSekmeleri.js";
+
+/** Bir yönün kartı: sıradaki kalkış büyük, sonrakiler saat olarak. */
+function yonKartiHTML(hedef, saatler, { kayitli = false, hata = "" } = {}) {
+  const [ilk, ...sonra] = saatler;
+  const kalan = ilk ? Zaman.kalan(ilk) : null;
+  return yonSatiriHTML(hedef, `<div class="kart yon-kart">
+        <div class="bas">→ ${esc(t("rail.dirTo", { dest: hedef }))}</div>
+        ${hata ? `<div class="alt">${esc(hata)}</div>` : !ilk ? `<div class="alt">${esc(t("rail.noUpcoming"))}</div>` : `
+        ${kayitli ? `<div class="alt">${esc(t("rail.savedTimes"))}</div>` : ""}
+        <div class="yon-ilk"><span class="alt">${esc(t("rail.nextTrain"))}</span> <b class="sure yakin">${esc(ilk)}</b>${kalan != null ? ` <span>${esc(kalanSonra(kalan))}</span>` : ""}</div>
+        ${sonra.length ? `<div class="yon-sonra">${sonra.slice(0, 7).map((tm) => `<span class="sure tarife">${esc(tm)}</span>`).join("")}</div>` : ""}`}
+      </div>`);
+}
 
 export async function renderRailBoard({ stop, govde, updateModalDirection, bindModalNavigation }) {
   const [hatlar, istasyonlar, durum] = await Promise.all([
@@ -58,34 +72,21 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
           ${hat.ilk && hat.son ? `<span class="alt">${esc(t("rail.firstLast", { first: hat.ilk, last: hat.son }))}</span>` : ""}
         </div>`;
   html += renderClosureNoticeHTML(closure ? [closure] : []);
-  html += renderAnnouncementsHTML(lineAlerts);
 
   if (timesPerDir.length) {
-    html += `<div class="liste">`;
-    for (const { y, res, err } of timesPerDir) {
-      const dest = (res?.hedef || y.ad.split("->").pop() || y.ad).trim();
-      html += `<div class="kart"><div class="bas">→ ${esc(t("rail.dirTo", { dest: yonHedefTemizle(dest) }))}</div>`;
-      if (err) {
-        html += `<div class="alt">${esc(hataMesaji(err))}</div>`;
-      } else if (!res?.saatler?.length) {
-        html += `<div class="alt">${esc(t("rail.noUpcoming"))}</div>`;
-      } else {
-        const first = res.saatler[0];
-        const rem = Zaman.kalan(first);
-        if (res.kayitli) html += `<div class="alt">${esc(t("rail.savedTimes"))}</div>`;
-        html += `<div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(kalanSonra(rem))}` : ""}</div>`;
-        html += `<div class="u-flex u-wrap u-gap-6 u-mt-4">${res.saatler
-          .slice(0, 8)
-          .map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`)
-          .join("")}</div>`;
-      }
-      html += `</div>`;
-    }
-    html += `</div>`;
+    const kartlar = timesPerDir.map(({ y, res, err }) => ({
+      hedef: yonHedefTemizle((res?.hedef || y.ad.split("->").pop() || y.ad).trim()),
+      saatler: gelecekSaatler(res?.saatler),
+      kayitli: Boolean(res?.kayitli),
+      hata: err ? hataMesaji(err) : "",
+    }));
+    html += `${yonSekmeleriHTML(govde, kartlar.map((x) => x.hedef), { tumu: false })}<div class="liste">${kartlar.map((x) => yonKartiHTML(x.hedef, x.saatler, x)).join("")}</div>`;
   } else if (!closure) {
     // Kapalı hatta uyarı yeterli: "yaklaşan sefer yok" boş durumu kapanışı tekrar etmez.
     html += `${emptyState({ message: t("modal.noDepartures") })}`;
   }
+
+  html += renderAnnouncementsHTML(lineAlerts);
 
   if (transfers.length) {
     html += `<div class="stop-section"><h4 class="departures-title">${esc(t("rail.transfers"))}</h4><div class="stop-passing-lines">${transfers
@@ -98,6 +99,7 @@ export async function renderRailBoard({ stop, govde, updateModalDirection, bindM
 
   html += `<div class="u-mt-10"><button type="button" class="btn kucuk" data-modal-ist="${esc(station.id)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
   govde.innerHTML = html;
+  yonUygula(govde);
   bindModalNavigation(govde);
 }
 
@@ -129,22 +131,9 @@ export async function renderMarmarayBoard({ stop, govde, updateModalDirection, b
         <div class="u-mb-8 stop-passing-lines">
           <span class="rozet marmaray">${iconSvg("marmaray", 13)} MR</span>
           <span class="alt">${esc(t("rail.marmarayMeta"))}</span>
-        </div>
-        <div class="liste">`;
-  for (const dir of dirs) {
-    if (!dir.saatler?.length) continue;
-    const first = dir.saatler[0];
-    const rem = Zaman.kalan(first);
-    html += `
-          <div class="kart">
-            <div class="bas">→ ${esc(t("rail.dirTo", { dest: yonHedefTemizle(dir.hedef) }))}</div>
-            <div class="alt">${esc(t("rail.nextTrain"))} <b class="u-ink">${esc(first)}</b>${rem != null ? ` · ${esc(kalanSonra(rem))}` : ""}</div>
-            <div class="u-flex u-wrap u-gap-6 u-mt-4">
-              ${dir.saatler.slice(0, 8).map((tm, i) => `<span class="sure ${i === 0 ? "yakin" : "tarife"}">${esc(tm)}</span>`).join("")}
-            </div>
-          </div>`;
-  }
-  html += `</div>`;
+        </div>`;
+  const yonler = dirs.filter((d) => d.saatler?.length).map((d) => ({ hedef: yonHedefTemizle(d.hedef), saatler: gelecekSaatler(d.saatler) }));
+  html += `${yonSekmeleriHTML(govde, yonler.map((x) => x.hedef), { tumu: false })}<div class="liste">${yonler.map((x) => yonKartiHTML(x.hedef, x.saatler)).join("")}</div>`;
 
   if (transfers.length) {
     html += `<div class="stop-section"><h4 class="departures-title">${esc(t("rail.transfers"))}</h4><div class="stop-passing-lines">${transfers
@@ -157,5 +146,6 @@ export async function renderMarmarayBoard({ stop, govde, updateModalDirection, b
 
   html += `<div class="u-mt-10"><button type="button" class="btn kucuk" data-modal-ist="mr:${esc(station.ad)}">${esc(t("modal.fullStationSchedule"))} ›</button></div>`;
   govde.innerHTML = html;
+  yonUygula(govde);
   bindModalNavigation(govde);
 }

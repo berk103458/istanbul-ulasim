@@ -34,8 +34,7 @@
     /* Final tasarım ölçüleri (design/konseptler/_kit/FINAL.md) */
     --fs-answer: 40px;      /* ana cevap rakamı: "4 dk", "Kızıltoprak'ta in" */
     --fs-title: 22px;       /* ekran başlığı */
-    --fs-row: 16px;         /* satır başlığı */
-    --row-1: 32px;          /* tek satırlık liste satırı */
+    --fs-row: 16px;         /* satır başlığı */          /* tek satırlık liste satırı */
     --row-2: 56px;          /* iki satırlık liste satırı */
     --min-col: 56px;        /* sağdaki dakika sütunu */
     --badge-h: 24px;        /* hat rozeti */
@@ -72,14 +71,11 @@
     --sp-7: 28px;
     --sp-8: 32px;
     --edge: var(--sp-4);
-    --gutter: var(--edge);
-    --stack-gap: var(--sp-6);
 
     /* ---------- Ölçüler ---------- */
     --sekme: 60px;
     --tap: 48px;
     --float-inset: var(--edge);
-    --float-bar-h: 56px;
     --sheet-top: 10dvh;
     --side-w: 400px;
     /* Masaüstü (>= 900 px) sol gezinme menüsü genişliği; telefonda 0. */
@@ -109,7 +105,6 @@
     --z-sheet: 15;            /* alt panel (bottom sheet) */
     --z-float-locate: 16;     /* konum düğmesi */
     --z-float-search-area: 18;/* "bu alanda ara" */
-    --z-float-header: 19;
     --z-float: 20;            /* harita üstü kontroller */
     --z-mast: 21;             /* rota başlığı */
     --z-side-panel: 22;       /* masaüstü sol panel */
@@ -139,14 +134,6 @@
        açık "kâğıt" üzerinde çizilir; yalnız Tema B krem kâğıda geçer.
        --rail-map-* değerleri tema bloklarında (Tema A / Tema B — açık) tanımlıdır. */
     --rail-map-bg: #f8fafc;
-    --rail-map-ink: #0f172a;
-    --rail-map-muted: #475569;
-    --rail-map-frame: #cbd5e1;
-    --rail-map-node: #ffffff;
-    --rail-map-link: #334155;
-    --rail-map-water: #dbeafe;
-    --rail-map-water-line: #bfdbfe;
-    --offline-rail-surface: var(--rail-map-bg);
   }
 
   /* ---------- Anlamsal renkler ----------
@@ -168,7 +155,6 @@
     --hata: var(--color-danger);
     --golge: var(--shadow-md);
     --golge-hafif: var(--shadow-sm);
-    --golge-panel: var(--shadow-panel);
     --odak: var(--color-accent);
     --odak-halka: color-mix(in srgb, var(--color-accent), transparent 66%);
     --pin-yazi: var(--color-surface);
@@ -180,8 +166,6 @@
     --r-orta: var(--radius);
     --r-kucuk: var(--radius-sm);
     --status-bg: var(--color-bg);
-    --status-ink: var(--color-text);
-    --status-muted: var(--color-muted);
     --map-location-shadow: 0 1px 4px #11161c4d;
     --map-location-area: color-mix(in srgb, var(--color-accent), transparent 78%);
     /* Gölge yerine çizgi: yalnız yüzen harita öğeleri ince bir gölge taşır. */
