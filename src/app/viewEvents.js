@@ -580,9 +580,11 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   });
   // Android'in geri tuşu klavyeyi kapatır ama odağı kutuda bırakır; focusout gelmez. Görünür alan
   // aynı genişlikte belirgin büyürse klavye kapanmıştır: odak bırakılır, gezinme geri gelir.
+  // Klavye açılırken WebView yüksekliği bir an iki kat küçülüp toparlanır: yalnız yerleşen değere bakılır.
   const KLAVYE_PAYI = 120;
   let enKisa = null;
-  globalThis.visualViewport?.addEventListener("resize", () => {
+  let boyutZaman = null;
+  function klavyeKapandiMi() {
     const { width, height, scale } = globalThis.visualViewport;
     const en = Math.round(width * scale);
     const boy = height * scale;
@@ -594,8 +596,11 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     if (boy - enKisa.boy < KLAVYE_PAYI) return;
     enKisa = { en, boy };
     etkin.blur();
+  }
+  globalThis.visualViewport?.addEventListener("resize", () => {
+    clearTimeout(boyutZaman);
+    boyutZaman = setTimeout(klavyeKapandiMi, 250);
   });
-
   document.addEventListener("focusin", (e) => {
     if (yazmaAlani(e.target)) {
       // Dokunmatik olmayan cihazda ekran klavyesi yoktur: yerleşim değişmez.
