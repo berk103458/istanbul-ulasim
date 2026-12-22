@@ -786,21 +786,22 @@ export function createNearbyView(S, mc, callbacks) {
   /** Yakındaki duraklardan pano: durak (ya da aynı adlı durak grubu) başına en yakın kalkışlar. */
   function panoDuraklari(groups) {
     const now = Date.now();
-    const tekil = document.documentElement?.dataset?.theme === "harita" ? (l) => l : yakinSatirlar();
-    return [...groups].sort((a, b) => a.minM - b.minM).map((g) => {
+    const sirali = [...groups].sort((a, b) => a.minM - b.minM);
+    const hepsi = sirali.map((g) => g.members
+      .flatMap(({ stop, index }) => varisSatirlari(stop, now).map((r) => ({ ...r, stop, index })))
+      .sort((a, b) => a.kalkis[0].dk - b.kalkis[0].dk)
+      .filter((r, i, l) => l.findIndex((x) => x.hat === r.hat && x.hedef === r.hedef) === i));
+    // Durak kartlarında (Harita Öncelikli) her durak kendi satırlarını korur.
+    const secilen = document.documentElement?.dataset?.theme === "harita" ? hepsi.map((l) => l.slice(0, SATIR_SINIRI)) : yakinSatirlar(hepsi);
+    return sirali.map((g, i) => {
       const uzak = distanceWalkText(g.minM);
-      const hepsi = g.members
-        .flatMap(({ stop, index }) => varisSatirlari(stop, now).map((r) => ({ ...r, stop, index })))
-        .sort((a, b) => a.kalkis[0].dk - b.kalkis[0].dk)
-        .filter((r, i, l) => l.findIndex((x) => x.hat === r.hat && x.hedef === r.hedef) === i);
-      const satirlar = tekil(hepsi)
-        .slice(0, SATIR_SINIRI)
+      const satirlar = secilen[i]
         .map((r) => ({
           hat: r.hat, hedef: r.hedef, kalkis: r.kalkis, renk: satirRengi(r.stop, r.hat),
           durak: g.ad, uzak, attrs: `data-yakin-durak="${r.index}"`,
         }));
       // Saati bilinmeyen durak uydurma dakika almaz: tek satırda durur, dokununca panosu açılır.
-      if (!hepsi.length) {
+      if (!hepsi[i].length) {
         const { stop, index } = g.members[0];
         const hat = stop.hat || (stop.tur === "vapur" ? t("nav.vapur") : stop.hatlar?.[0]);
         if (hat && !lineClosure(hat)) satirlar.push({ hat, hedef: "", kalkis: [], renk: stop.tur === "vapur" ? "var(--mod-vapur)" : satirRengi(stop, hat), durak: g.ad, uzak, attrs: `data-yakin-durak="${index}"` });

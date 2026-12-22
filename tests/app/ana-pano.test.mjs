@@ -158,10 +158,16 @@ test("raylı saat listesinde dakikası geçmiş sefer sıradaki sayılmaz", (t) 
 });
 
 test("liste görünümü: aynı hat ve yön yalnız en yakın durakta kalır, karşı yön kalır", () => {
-  const ele = yakinSatirlar();
-  const satir = (hat, hedef, durak) => ({ hat, hedef, durak });
-  assert.equal(ele([satir("14ES", "Kadıköy", "yakın"), satir("16D", "Pendik", "yakın")]).length, 2);
-  assert.deepEqual(ele([satir("14ES", "KADIKÖY", "uzak"), satir("14ES", "Sarıgazi", "uzak")]).map((r) => r.hedef), ["Sarıgazi"]);
+  const satir = (hat, hedef) => ({ hat, hedef });
+  const ele = (...d) => yakinSatirlar(d).map((l) => l.map((r) => `${r.hat} ${r.hedef}`));
+  assert.deepEqual(
+    ele([satir("14ES", "Kadıköy"), satir("16D", "Pendik")], [satir("14ES", "KADIKÖY"), satir("14ES", "Sarıgazi")]),
+    [["14ES Kadıköy", "16D Pendik"], ["14ES Sarıgazi"]],
+  );
+  // En yakın durakta sınıra takılan hat, uzaktaki tekrarı elenince kaybolmaz: boşalan yere gelir.
+  const dort = ["1", "2", "3", "4"].map((h) => satir(h, "Kadıköy"));
+  assert.deepEqual(ele(dort, [dort[3]]), [["1 Kadıköy", "2 Kadıköy", "3 Kadıköy", "4 Kadıköy"], []]);
+  assert.equal(ele(dort)[0].length, SATIR_SINIRI, "tek durakta sınır değişmez");
 });
 
 test("uzaklık: 3 km'ye kadar yürüme süresi, üstünde yalnız uzaklık", (t) => {

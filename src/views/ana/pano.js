@@ -13,13 +13,22 @@ import { accessibleBadgeStyle, badgeColors } from "../a11y.js";
 export const SATIR_SINIRI = 3;
 
 /**
- * Liste görünümleri: duraklar yakından uzağa verildikçe aynı hat ve yönün yalnız ilk (en yakın) durağını bırakır.
+ * Liste görünümleri: aynı hat ve yönün yalnız en yakın durağını bırakır. Durak başına `SATIR_SINIRI` satır;
+ * elenen tekrarlardan boşalan yere en yakın durakların sınıra takılan satırları gelir (hat listeden düşmez).
+ * @param {Array<Array<{hat:string, hedef:string}>>} duraklar yakından uzağa, durak başına satırlar
  */
-export function yakinSatirlar() {
+export function yakinSatirlar(duraklar) {
   const gor = new Set();
-  return (satirlar) => satirlar.filter((r) => {
+  const tekil = duraklar.map((satirlar) => satirlar.filter((r) => {
     const key = `${r.hat}|${String(r.hedef || "").toLocaleLowerCase("tr")}`;
     return !gor.has(key) && gor.add(key);
+  }));
+  const toplam = (l) => l.reduce((n, s) => n + Math.min(s.length, SATIR_SINIRI), 0);
+  let bos = toplam(duraklar) - toplam(tekil);
+  return tekil.map((s) => {
+    const ek = Math.min(bos, Math.max(0, s.length - SATIR_SINIRI));
+    bos -= ek;
+    return s.slice(0, SATIR_SINIRI + ek);
   });
 }
 
