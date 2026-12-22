@@ -43,7 +43,7 @@ function timeHTML({ time, firstSeen }) {
 function noticeBody({ lineCode, title, message, kind, past, ...rest }, { meta = true } = {}) {
   const heading = title === message || title === lineCode ? "" : title;
   return `${meta ? `<p class="disruption-meta">
-      ${lineCode ? lineBadge({ code: lineCode }) : ""}
+      ${lineCode ? lineBadge({ code: lineCode, color: renkKod(lineCode) }) : ""}
       ${statusPill({ kind: KIND_PILL[kind] || "bilgi", text: t(`disruption.kind.${kind}`) })}
       ${past ? statusPill({ kind: "eski", text: t("disruption.pastTrip") }) : ""}
     </p>` : ""}
@@ -74,7 +74,7 @@ function renderGroup(group) {
     <details>
       <summary>
         <span class="disruption-meta">
-          ${group.lineCode ? lineBadge({ code: group.lineCode }) : ""}
+          ${group.lineCode ? lineBadge({ code: group.lineCode, color: renkKod(group.lineCode) }) : ""}
           ${statusPill({ kind: KIND_PILL[group.kind] || "bilgi", text: t(`disruption.kind.${group.kind}`) })}
           <span class="disruption-count">${esc(t("disruption.groupCount", { count: group.items.length, active }))}</span>
         </span>
