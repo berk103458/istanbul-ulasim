@@ -578,6 +578,23 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
   document.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && yazmaOncesi && yazmaAlani(e.target)) e.target.blur();
   });
+  // Android'in geri tuşu klavyeyi kapatır ama odağı kutuda bırakır; focusout gelmez. Görünür alan
+  // aynı genişlikte belirgin büyürse klavye kapanmıştır: odak bırakılır, gezinme geri gelir.
+  const KLAVYE_PAYI = 120;
+  let enKisa = null;
+  globalThis.visualViewport?.addEventListener("resize", () => {
+    const { width, height, scale } = globalThis.visualViewport;
+    const en = Math.round(width * scale);
+    const boy = height * scale;
+    const etkin = document.activeElement;
+    if (!yazmaOncesi || !yazmaAlani(etkin) || enKisa?.en !== en || boy < enKisa.boy) {
+      enKisa = { en, boy };
+      return;
+    }
+    if (boy - enKisa.boy < KLAVYE_PAYI) return;
+    enKisa = { en, boy };
+    etkin.blur();
+  });
 
   document.addEventListener("focusin", (e) => {
     if (yazmaAlani(e.target)) {

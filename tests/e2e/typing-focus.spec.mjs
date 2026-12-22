@@ -73,3 +73,28 @@ test("otobüs araması: yazarken gezinme gizli kalır, sonuca dokununca hat aç�
   expect(await sheet(page)).toBe(once);
   expect(errors).toEqual([]);
 });
+
+test("Android geri tuşu: klavye kapanınca odak kutuda kalsa da gezinme döner", async ({ page }) => {
+  await openApp(page);
+  await openLineTab(page, "otobus");
+  const once = await sheet(page);
+  const { width, height } = page.viewportSize();
+  const search = page.locator("#ara");
+  await search.tap();
+  await page.setViewportSize({ width, height: height - 336 }); // klavye açıldı
+  await page.waitForTimeout(250);
+  await expect(nav(page)).toBeHidden();
+  await expect(search).toBeFocused();
+  // Klavyenin öneri satırı gibi küçük değişiklikler yazmayı bitirmez.
+  await page.setViewportSize({ width, height: height - 290 });
+  await page.waitForTimeout(250);
+  await expect(nav(page)).toBeHidden();
+
+  await page.setViewportSize({ width, height }); // geri tuşu: odak olayı gelmez
+  await expect(nav(page)).toBeVisible();
+  expect(await sheet(page)).toBe(once);
+
+  // Kutuya yeniden dokununca yazma yeniden başlar.
+  await search.tap();
+  await expect(nav(page)).toBeHidden();
+});
