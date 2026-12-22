@@ -1,7 +1,7 @@
 // Findings of the first phone trial. The Android journey plugin is imitated: the rest of the app
 // still runs as a web page (no native network, no remote proxy).
 import { expect, test } from "@playwright/test";
-import { metroHandlers, openApp, openRoute, settle, trackPageErrors } from "./helpers.mjs";
+import { metroHandlers, openApp, openRoute, openTab, settle, trackPageErrors } from "./helpers.mjs";
 
 const kadikoy = { ad: "Kadıköy", lat: 40.9903, lon: 29.0275 };
 const kartal = { ad: "Kartal", lat: 40.8906, lon: 29.1897 };
@@ -82,10 +82,71 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }
       expect(guide.y).toBeGreaterThanOrEqual(panel.y);
       expect(guide.y).toBeLessThan(panel.y + panel.height);
       expect(await page.evaluate(() => window.__journey.started.map((a) => a.alertStops))).toEqual([2]);
+
+      // Cancelling returns to the first layout: top of the page, start button stuck to the bottom menu.
+      await page.locator('[data-jp-action="cancel"]').click();
+      await expect(page.locator('.rota-baslat [data-jp-action="start"]')).toBeEnabled();
+      await expect(async () => {
+        expect(await page.locator("#icerik").evaluate((el) => el.scrollTop)).toBe(0);
+        const bar = await page.locator(".rota-baslat .jp-actions").boundingBox();
+        const menu = await page.locator("#sekmeler").boundingBox();
+        expect(Math.abs(menu.y - (bar.y + bar.height))).toBeLessThanOrEqual(3);
+        const first = await steps.first().boundingBox();
+        expect(first.y).toBeGreaterThanOrEqual(panel.y);
+        expect(first.y + first.height).toBeLessThanOrEqual(bar.y);
+      }).toPass({ timeout: 10_000 });
+      await start.click();
+      await expect(page.locator('[data-journey-panel][data-status="active"]')).toBeVisible();
       expect(errors).toEqual([]);
     });
   });
 }
+
+test.describe("harita düğmeleri", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, geolocation: { latitude: kadikoy.lat, longitude: kadikoy.lon }, permissions: ["geolocation"] });
+
+  for (const [gorunum, mode] of [["iskele", "light"], ["harita", "light"], ["peron", "dark"]]) {
+    test(`konum düğmesi düğme sütunuyla çakışmaz (${gorunum})`, async ({ page }) => {
+      const clashes = [];
+      // Every size with and without a phone status bar (--safe-top is 0 in a desktop browser).
+      const check = async (name) => {
+        for (const [width, height] of [[360, 640], [360, 800], [390, 844], [406, 904]]) {
+          await page.setViewportSize({ width, height });
+          for (const safe of [0, 42]) {
+            clashes.push(...await page.evaluate(async ({ safe, label }) => {
+              document.documentElement.style.setProperty("--safe-top", `${safe}px`);
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              await Promise.all(document.querySelector(".harita-konum").getAnimations().map((a) => a.finished.catch(() => {})));
+              const k = document.querySelector("#konumBtn").getBoundingClientRect();
+              const buttons = [...document.querySelectorAll(".harita-ust-sag button")].filter((b) => b.offsetWidth);
+              if (!k.width || !buttons.length) return [`${label}: düğme yok`];
+              return buttons.map((b) => [b.id, b.getBoundingClientRect()])
+                .filter(([, b]) => b.right > k.left && b.left < k.right && b.bottom > k.top && b.top < k.bottom)
+                .map(([id, b]) => `${label}: ${id} ${Math.round(b.top)}-${Math.round(b.bottom)}, konum ${Math.round(k.top)}`);
+            }, { safe, label: `${name} ${width}x${height} +${safe}` }));
+          }
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+      };
+      await openApp(page, { gorunum, mode, handlers: metroHandlers(), storage: { savedPlaces: { ev: kartal } } });
+      await check("ana");
+      for (const tab of ["duraklar", "hatlar", "kesinti"]) {
+        await openTab(page, tab);
+        await check(tab);
+      }
+      await openTab(page, "yakin");
+      await openRoute(page);
+      await page.locator("[data-kayitli=ev][data-kayitli-alan=nereye]").click();
+      const card = page.locator("[data-rota]").first();
+      await card.waitFor({ timeout: 30_000 });
+      await check("rota");
+      await card.click();
+      await expect(page.locator('body[data-page="rdetay"] .rota-adimlar')).toBeVisible();
+      await check("rota detayı");
+      expect(clashes).toEqual([]);
+    });
+  }
+});
 
 test.describe("telefon", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

@@ -398,11 +398,19 @@ export function createRouteView(S, mc, callbacks) {
               callbacks.ciz(false);
             }
           },
-          onJourneyEnd() {
+          onJourneyEnd({ status }) {
             if (sonCanli) oturum++;
             sonCanli = null;
             callbacks.liveLocation?.follow(false);
             aktifYolculukSil();
+            // İptal: süren yolculuk düzeni (panel en üstte) yerine başlangıç düzeni çizilir, "Yolculuğu Başlat"
+            // yeniden alta yapışır. Tamamlanan ve düşen yolculuğun sonucu yerinde okunur kalır.
+            const p = callbacks.sayfa();
+            const eskiDuzen = journeyHost && !journeyHost.classList.contains("rota-baslat");
+            if (p.tur !== "rdetay" || !eskiDuzen || !["cancelled", "idle"].includes(status)) return;
+            delete p.aktifYolculuk;
+            panel.scrollTop = 0;
+            callbacks.ciz(false);
           },
           async onReroute(pos) {
             S.ben = { lat: pos.lat, lon: pos.lon, acc: pos.accuracy || 20 };
