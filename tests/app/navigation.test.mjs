@@ -27,9 +27,18 @@ test("site directory links are crawlable static anchors next to #icerik", () => 
   const start = html.indexOf('<nav id="siteDizin"');
   assert.ok(start > html.indexOf('<div id="icerik">') && start < html.indexOf("</main>"), "dizin #icerik'ten sonra, main içinde");
   const dir = html.slice(start, html.indexOf("</nav>", start));
-  assert.deepEqual([...dir.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]), ["/otobus/", "/metrobus/", "/metro/", "/metro/harita/", "/vapur/", "/ucretler/", "/hakkinda/", "/kullanim-sartlari/", "/gizlilik/", "/kaynaklar/"]);
-  assert.ok(dir.includes("resmî sitesi ya da uygulaması değildir"), "dizinde resmî olmama beyanı");
+  assert.deepEqual([...dir.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]), ["/otobus/", "/metrobus/", "/metro/", "/metro/harita/", "/vapur/", "/ucretler/", "/hakkinda/"]);
   assert.ok(!/<noscript>[\s\S]*\/otobus\//.test(html), "bağlantılar noscript içinde değil");
+});
+
+test("açıklama ve SSS tek kapalı <details> içinde; beyan ve hukuk bağlantıları dışında", () => {
+  const details = /<details id="siteDetay" class="site-detay">\s*<summary>[\s\S]*?<\/details>/.exec(html)?.[0];
+  assert.ok(details, "kapalı gelir (open yok), içerik ilk HTML'de");
+  for (const part of ['id="siteDizin"', 'id="siteHakkinda"', 'class="sss"']) assert.ok(details.includes(part), part);
+  const after = html.slice(html.indexOf(details) + details.length, html.indexOf("</main>"));
+  const beyan = /<p id="siteBeyan"[\s\S]*?<\/p>/.exec(after)?.[0];
+  assert.ok(beyan?.includes("resmî sitesi ya da uygulaması değildir"), "beyan katlanan bölümün dışında");
+  assert.deepEqual([...beyan.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]), ["/kullanim-sartlari/", "/gizlilik/", "/kaynaklar/"]);
 });
 
 test("exactly one h1 in the static shell: the site heading", () => {

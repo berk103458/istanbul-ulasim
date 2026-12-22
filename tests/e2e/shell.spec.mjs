@@ -81,3 +81,45 @@ test("Ayarlar penceresi sürümü gösterir ve dil değişir", async ({ page }) 
   await expect(modal).toBeHidden();
   await expect(page.locator('#sekmeler button[data-sekme="yakin"]')).toContainText("Home");
 });
+
+test("Ana'nın sonundaki açıklama kapalı tek satır: klavyeyle açılır, yenilemede açık ve odakta kalır", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openApp(page, { handlers: metroHandlers() });
+  const summary = page.locator("#siteDetay > summary");
+  await expect(summary).toHaveText("Hakkında ve sık sorulanlar");
+  await expect(page.locator("#siteDizin")).toBeHidden();
+  await expect(page.locator("#siteHakkinda")).toBeHidden();
+  // Resmî olmama beyanı ve hukuk bağlantıları katlanmaz.
+  await expect(page.locator("#siteBeyan")).toContainText("resmî sitesi ya da uygulaması değildir");
+  await expect(page.locator("#siteBeyan a")).toHaveText(["Kullanım şartları", "Gizlilik", "Veri kaynakları ve atıf"]);
+  for (const target of [summary, ...(await page.locator("#siteBeyan a").all())]) {
+    await expect(target).toBeVisible();
+    expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(48);
+  }
+
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#siteHakkinda")).toBeVisible();
+  await expect(page.locator("#siteDizin")).toBeVisible();
+  expect(await page.locator("#icerik").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  // Aynı sayfanın yeniden çizimi (canlı yenileme) okuyanın yerini bozmaz.
+  await page.evaluate(() => document.querySelector("#icerik").firstElementChild.setAttribute("data-eski", ""));
+  await page.clock.runFor(90_000);
+  await expect(page.locator("#icerik > [data-eski]")).toHaveCount(0);
+  await expect(page.locator("#siteDetay")).toHaveAttribute("open", "");
+  await expect(summary).toBeFocused();
+
+  // Öbür sayfalarda dizin açıktadır, açıklama yoktur; Ana'ya dönünce satır yine kapalıdır.
+  await openTab(page, "duraklar");
+  await expect(page.locator("#siteDizin")).toBeVisible();
+  await expect(page.locator("#siteDetay")).toHaveCount(0);
+  await openTab(page, "yakin");
+  await expect(summary).toBeVisible();
+  await expect(page.locator("#siteHakkinda")).toBeHidden();
+});
+
+test("İngilizce arayüzde açıklama satırının adı İngilizce", async ({ page }) => {
+  await openApp(page, { lang: "en", handlers: metroHandlers() });
+  await expect(page.locator("#siteDetay > summary")).toHaveText("About and FAQ");
+});
