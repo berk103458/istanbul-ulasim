@@ -45,24 +45,28 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }
       await openApp(page, { handlers: metroHandlers(), storage: { savedPlaces: { ev: kartal } } });
       await openRoute(page);
       await page.locator("[data-kayitli=ev][data-kayitli-alan=nereye]").click();
-      await page.locator("[data-rota]").first().click();
+      // The search runs on the whole bundled network; it is slow while other specs share the machine.
+      await page.locator("[data-rota]").first().click({ timeout: 30_000 });
       const start = page.locator('[data-jp-action="start"]');
       await expect(start).toBeVisible();
 
       const panel = await page.locator("#icerik").boundingBox();
-      const bar = await page.locator(".rota-baslat .jp-actions").boundingBox();
-      expect(bar.height).toBeLessThanOrEqual(72);
-      expect((await start.boundingBox()).height).toBeGreaterThanOrEqual(48);
-      // Nothing shows through between the bar and the bottom menu.
-      const menu = await page.locator("#sekmeler").boundingBox();
-      expect(Math.abs(menu.y - (bar.y + bar.height))).toBeLessThanOrEqual(3);
-      const visibleBottom = Math.min(viewport.height, panel.y + panel.height, bar.y);
       const steps = page.locator(".rota-adimlar .rota-adim");
-      const first = await steps.first().boundingBox();
-      expect(first.y).toBeGreaterThanOrEqual(panel.y);
-      expect(first.y + first.height).toBeLessThanOrEqual(visibleBottom);
-      if (viewport.height > 700) expect((await steps.nth(1).boundingBox()).y).toBeLessThan(visibleBottom);
-      expect(await start.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("4px");
+      // Late data may redraw the page between two measurements: measure again as one block.
+      await expect(async () => {
+        const bar = await page.locator(".rota-baslat .jp-actions").boundingBox();
+        expect(bar.height).toBeLessThanOrEqual(72);
+        expect((await start.boundingBox()).height).toBeGreaterThanOrEqual(48);
+        // Nothing shows through between the bar and the bottom menu.
+        const menu = await page.locator("#sekmeler").boundingBox();
+        expect(Math.abs(menu.y - (bar.y + bar.height))).toBeLessThanOrEqual(3);
+        const visibleBottom = Math.min(viewport.height, panel.y + panel.height, bar.y);
+        const first = await steps.first().boundingBox();
+        expect(first.y).toBeGreaterThanOrEqual(panel.y);
+        expect(first.y + first.height).toBeLessThanOrEqual(visibleBottom);
+        if (viewport.height > 700) expect((await steps.nth(1).boundingBox()).y).toBeLessThan(visibleBottom);
+      }).toPass({ timeout: 10_000 });
+      await expect(start).toHaveCSS("border-radius", "4px");
 
       // The reminder choice sits in the flow below the steps and still reaches the plugin.
       const two = page.locator('[data-jp-alert-stops="2"]');
