@@ -117,7 +117,8 @@ test.describe("harita düğmeleri", () => {
         for (const [width, height] of [[360, 640], [360, 800], [390, 844], [406, 904]]) {
           await page.setViewportSize({ width, height });
           for (const safe of [0, 42]) {
-            clashes.push(...await page.evaluate(async ({ safe, label }) => {
+            // The button slides after a resize: only a clash that stays is a clash.
+            const measure = () => page.evaluate(async ({ safe, label }) => {
               document.documentElement.style.setProperty("--safe-top", `${safe}px`);
               await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
               await Promise.all(document.querySelector(".harita-konum").getAnimations().map((a) => a.finished.catch(() => {})));
@@ -127,7 +128,13 @@ test.describe("harita düğmeleri", () => {
               return buttons.map((b) => [b.id, b.getBoundingClientRect()])
                 .filter(([, b]) => b.right > k.left && b.left < k.right && b.bottom > k.top && b.top < k.bottom)
                 .map(([id, b]) => `${label}: ${id} ${Math.round(b.top)}-${Math.round(b.bottom)}, konum ${Math.round(k.top)}`);
-            }, { safe, label: `${name} ${width}x${height} +${safe}` }));
+            }, { safe, label: `${name} ${width}x${height} +${safe}` });
+            let found = await measure();
+            for (let i = 0; found.length && i < 8; i++) {
+              await new Promise((resolve) => setTimeout(resolve, 150));
+              found = await measure();
+            }
+            clashes.push(...found);
           }
         }
         await page.setViewportSize({ width: 390, height: 844 });
