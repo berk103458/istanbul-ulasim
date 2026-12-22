@@ -50,8 +50,10 @@ test("pano satırı canlı ve tarifeyi ayırır; saati bilinmeyen durağa dakika
   assert.match(canli, /pano-sure is-canli/);
   assert.match(canli, /<b>4<\/b><small>dk<\/small>/);
   assert.match(canli, /canli-nokta"><\/i>Canlı/);
-  assert.match(canli, /· 16 tarife/, "ikinci kalkışın farklı kaynağı yazılır");
-  assert.match(canli, /aria-label="14ES, Kadıköy yönü, Mühürdar: 4 dakika \(Canlı\), sonraki 16 dakika"/);
+  // Ekran okuyucu görünen metnin tamamını okur; aria-label görünen metni ezmez.
+  const okunan = canli.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  assert.equal(okunan, "14ES yön Kadıköy Mühürdar 120 m 4 dk Canlı · sonraki 16 tarife", "ikinci kalkışın farklı kaynağı yazılır");
+  assert.doesNotMatch(canli, /aria-label/);
   const tarife = panoSatiriHTML({ hat: "16D", hedef: "Pendik", durak: "Mühürdar", attrs: "", kalkis: [{ dk: 7, kaynak: "tarife", tahmini: true }] });
   assert.doesNotMatch(tarife, /is-canli|canli-nokta/);
   assert.match(tarife, /<b>~7<\/b>/);

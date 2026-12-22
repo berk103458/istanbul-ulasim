@@ -23,8 +23,8 @@ export function evIsCiz(yerler) {
     const etiket = t(y.type === "ev" ? "route.home" : "route.work");
     const alt = !y.var ? t("ana.ekle") : y.dk != null ? t("ana.sureKisa", { dk: y.dk }) : "";
     const uzun = [etiket, y.ad, y.metin || (y.var ? "" : t("places.noAddress"))].filter(Boolean).join(", ");
-    return `<button type="button" class="kisayol${y.var ? "" : " is-empty"}" data-kayitli="${y.type}" aria-label="${esc(uzun)}" title="${esc(uzun)}">
-        ${iconSvg(y.type === "ev" ? "home" : "work", 16)}<span class="kisayol-ad">${esc(etiket)}</span>${alt ? `<span class="kisayol-alt">${esc(alt)}</span>` : ""}
+    return `<button type="button" class="kisayol${y.var ? "" : " is-empty"}" data-kayitli="${y.type}" title="${esc(uzun)}">
+        ${iconSvg(y.type === "ev" ? "home" : "work", 16)}<span class="kisayol-ad">${esc(etiket)}</span>${alt ? ` <span class="kisayol-alt">${esc(alt)}</span>` : ""}
       </button>`;
   }).join(""));
 }

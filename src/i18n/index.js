@@ -1651,6 +1651,7 @@ function syncDomLang() {
   setLabel("#homeProfile", "places.title", true);
   setLabel("#semaBtn", "ana.semaAria", true);
   setLabel("#aramaKapat", "ara.geri", true);
+  setLabel("#kisayollar", "ana.kisayolAria", false);
   setLabel("#evIs", "ana.evIsAria", false);
   setLabel("#anaSecim", "ana.secimAria", false);
 

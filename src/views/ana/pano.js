@@ -23,13 +23,8 @@ function sureHTML([ilk, sonra]) {
   const sonraKaynak = sonra && sonra.kaynak !== ilk.kaynak ? ` ${esc(kaynakAdi(sonra).toLocaleLowerCase("tr"))}` : "";
   return `<span class="pano-sure${canli ? " is-canli" : ""}">
       <span class="pano-dk">${simdi ? `<b class="pano-simdi">${esc(t("common.now"))}</b>` : `<b>${esc(dakika(ilk))}</b><small>${esc(t("unit.minShort"))}</small>`}</span>
-      <span class="pano-alt"><span class="pano-kaynak">${canli ? '<i class="canli-nokta"></i>' : iconSvg("clock", 12)}${esc(ilk.son ? t("nearby.lastService") : kaynakAdi(ilk))}</span>${sonra ? `<span class="pano-sonra">· ${esc(dakika(sonra))}${sonraKaynak}</span>` : ""}</span>
+      <span class="pano-alt"><span class="pano-kaynak">${canli ? '<i class="canli-nokta"></i>' : iconSvg("clock", 12)}${esc(ilk.son ? t("nearby.lastService") : kaynakAdi(ilk))}</span>${sonra ? `<span class="pano-sonra">· <span class="sr-only">${esc(t("ana.sonraSr"))} </span>${esc(dakika(sonra))}${sonraKaynak}</span>` : ""}</span>
     </span>`;
-}
-
-function sureMetni([ilk, sonra]) {
-  if (!ilk) return t("ana.kalkisYok");
-  return [t("ana.sureAria", { dk: ilk.dk, kaynak: kaynakAdi(ilk) }), sonra && t("ana.sonraAria", { dk: sonra.dk })].filter(Boolean).join(", ");
 }
 
 /**
@@ -37,10 +32,9 @@ function sureMetni([ilk, sonra]) {
  */
 export function panoSatiriHTML(s) {
   const renk = s.renk || renkKod(s.hat);
-  const aria = t("ana.satirAria", { hat: s.hat, hedef: s.hedef || s.durak, durak: s.durak, sure: sureMetni(s.kalkis) });
-  return `<li><button type="button" class="pano-satir" ${s.attrs} aria-label="${esc(aria)}" style="--serit:${esc(badgeColors(renk).bg)}">
+  return `<li><button type="button" class="pano-satir" ${s.attrs} style="--serit:${esc(badgeColors(renk).bg)}">
       <span class="pano-hat"><span class="rozet" style="${accessibleBadgeStyle(renk)}">${s.ikon ? iconSvg(s.ikon, 15) : ""}${esc(s.hat)}</span></span>
-      <span class="pano-yer"><span class="pano-hedef">${esc(s.hedef || s.durak)}</span><span class="pano-durak">${s.hedef ? `<span>${esc(s.durak)}</span>` : ""}${s.uzak ? `<span>${esc(s.uzak)}</span>` : ""}</span></span>
+      <span class="pano-yer"><span class="pano-hedef">${s.hedef ? `<span class="sr-only">${esc(t("ana.yonSr"))} </span>` : ""}${esc(s.hedef || s.durak)}</span><span class="pano-durak">${s.hedef ? `<span>${esc(s.durak)}</span>` : ""}${s.uzak ? `<span>${esc(s.uzak)}</span>` : ""}</span></span>
       ${sureHTML(s.kalkis)}
     </button></li>`;
 }
@@ -51,7 +45,7 @@ export function panoSatiriHTML(s) {
 export function panoHTML(duraklar) {
   const dolu = duraklar.filter((d) => d.satirlar.length);
   return `<div class="pano">${dolu.map((d, i) => `
-    <section class="pano-durakta" aria-label="${esc(d.ad)}">
+    <section class="pano-durakta" aria-label="${esc(`${d.ad}, ${t("ana.sayac", { i: i + 1, n: dolu.length })}`)}">
       <header class="pano-durak-bas">
         ${d.attrs ? `<button type="button" class="pano-durak-ad" ${d.attrs}>${esc(d.ad)}</button>` : `<span class="pano-durak-ad">${esc(d.ad)}</span>`}
         <span class="pano-durak-uzak">${esc(d.uzak || "")}</span>

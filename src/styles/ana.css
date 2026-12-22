@@ -212,7 +212,8 @@ body[data-page="yakin"] .kesinti-seridi:not([hidden]) {
   [data-theme="harita"] .ana-secim [data-ana-secim="yakin"] { display: none; }
   [data-theme="harita"] .ana-secim button { border: 1.5px solid var(--color-frame); border-radius: var(--radius); background: var(--kart); color: var(--yazi); font-size: var(--fs-sm); line-height: 1.15; }
   [data-theme="harita"] .ana-secim button:is([data-ana-secim="bogaz"], [aria-pressed="true"]) { background: var(--vurgu); border-color: var(--vurgu); color: var(--vurgu-yazi); box-shadow: none; }
-  [data-theme="harita"] .ana-secim button[aria-pressed="true"] { outline: 2px solid var(--yazi); outline-offset: 1px; }
+  /* Başka bir liste açıkken "Karşı Yaka" dolgusu kalkar: dolu düğme tek ve açık olandır. */
+  [data-theme="harita"] .ana-secim [data-ana-secim="sik"][aria-pressed="true"] ~ [data-ana-secim="bogaz"] { border-color: var(--color-frame); background: var(--kart); color: var(--yazi); }
   [data-theme="harita"] .secim-uzun { display: none; }
   [data-theme="harita"] .secim-kisa { display: inline; }
   [data-theme="harita"] body[data-page="yakin"] #icerik { padding-bottom: calc(var(--sheet-y) + var(--sekme) + 57px + var(--safe-bottom) + var(--sp-4)); }

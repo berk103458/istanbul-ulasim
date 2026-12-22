@@ -192,7 +192,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
                 ${item.alt ? `<span class="home-search-item-sub">${esc(item.alt)}</span>` : ""}
               </span>
             </button>
-            ${ikinci ? `<button type="button" class="home-search-ikinci" role="option" aria-selected="false" data-home-ikinci="${idx}" aria-label="${esc(ikinci.aria)}">${esc(ikinci.metin)}</button>` : ""}
+            ${ikinci ? `<button type="button" class="home-search-ikinci" role="option" aria-selected="false" data-home-ikinci="${idx}" aria-label="${esc(`${ikinci.metin}: ${ikinci.aria}`)}">${esc(ikinci.metin)}</button>` : ""}
           </div>`;
   }
 

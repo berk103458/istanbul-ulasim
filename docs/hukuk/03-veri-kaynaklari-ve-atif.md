@@ -39,7 +39,7 @@ Harita verisi Open Database License (ODbL) altındadır.
 - Havalimanı gözlemleri (METAR): NOAA / NWS Aviation Weather Center, https://aviationweather.gov
 
 ### Yazı tipleri (SIL Open Font License 1.1)
-Archivo Narrow, Bitter, Josefin Sans, Outfit, Public Sans, Red Hat Display, Roboto Flex, Source Serif 4. (Bitter ve Outfit, Android uygulamasının BeMu Studio açılış animasyonunda da kullanılır.) Telif satırları ve lisans metni her yazı tipinin OFL dosyasındadır.
+Archivo Narrow, Atkinson Hyperlegible, Barlow Condensed, Bitter, Bricolage Grotesque, IBM Plex Mono, IBM Plex Sans, Josefin Sans, Outfit, Public Sans, Red Hat Display, Source Sans 3. (Bitter ve Outfit, Android uygulamasının BeMu Studio açılış animasyonunda da kullanılır.) Telif satırları ve lisans metni her yazı tipinin OFL dosyasındadır.
 
 ### Açık kaynak yazılımlar
 | Bileşen | Lisans | Telif |

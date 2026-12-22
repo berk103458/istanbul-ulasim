@@ -217,7 +217,7 @@ test("Ev/İş düğmeleri: süre bilinmiyorsa uydurulmaz, kayıtsız yer \"Ekle\
   const { evIsCiz } = await import("../../src/app/kisayollar.js");
   evIsCiz([{ type: "ev", var: false, ad: "", dk: null, metin: "" }, { type: "is", var: true, ad: "Levent", dk: null, metin: "" }]);
   assert.match(kutu.innerHTML, /class="kisayol is-empty" data-kayitli="ev"[\s\S]*?kisayol-alt">Ekle</);
-  assert.match(kutu.innerHTML, /data-kayitli="is" aria-label="İş, Levent"/);
+  assert.match(kutu.innerHTML, /data-kayitli="is" title="İş, Levent"/);
   assert.doesNotMatch(kutu.innerHTML, /\d+ dk/);
   evIsCiz([{ type: "is", var: true, ad: "Levent", dk: 34, metin: "34 dk" }]);
   assert.match(kutu.innerHTML, /kisayol-alt">34 dk</);

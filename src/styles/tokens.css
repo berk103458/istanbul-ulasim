@@ -33,7 +33,6 @@
     /* ---------- Tipografi ---------- */
     /* Final tasarım ölçüleri (design/konseptler/_kit/FINAL.md) */
     --fs-answer: 40px;      /* ana cevap rakamı: "4 dk", "Kızıltoprak'ta in" */
-    --fs-title: 22px;       /* ekran başlığı */
     --fs-row: 16px;         /* satır başlığı */          /* tek satırlık liste satırı */
     --row-2: 56px;          /* iki satırlık liste satırı */
     --min-col: 56px;        /* sağdaki dakika sütunu */
@@ -52,14 +51,6 @@
     --fs-input: 16px;
     /* Akışkan başlıklar (ekran genişliğine göre ölçeklenir). */
     --fs-display: 36px;
-    --fs-fluid-sm: clamp(20px, 5.5vw, 27px);
-    --fs-fluid-md: clamp(23px, 7vw, 34px);
-    --fs-fluid-lg: clamp(26px, 8.4vw, 39px);
-    --fs-fluid-xl: clamp(29px, 10vw, 43px);
-    --fs-fluid-mast: clamp(20px, 7vw, 35px);
-    --lh-tight: 1.12;
-    --lh-heading: 1.2;
-    --lh-body: 1.45;
 
     /* ---------- Boşluk (4/8 tabanlı) ---------- */
     --sp-1: 4px;
@@ -133,7 +124,6 @@
     /* Raylı şema (SVG): hat renkleri açık zemin için seçildiğinden şema her modda
        açık "kâğıt" üzerinde çizilir; yalnız Tema B krem kâğıda geçer.
        --rail-map-* değerleri tema bloklarında (Tema A / Tema B — açık) tanımlıdır. */
-    --rail-map-bg: #f8fafc;
   }
 
   /* ---------- Anlamsal renkler ----------
@@ -171,7 +161,6 @@
     /* Gölge yerine çizgi: yalnız yüzen harita öğeleri ince bir gölge taşır. */
     --shadow-md: 0 1px 4px #11161c33;
     --shadow-sm: 0 0 0 0 transparent;
-    --shadow-panel: 0 0 0 0 transparent;
   }
 
   /* 1 — İskele Tabelası: açık, çizgi ızgarası, sabit genişlikli rakamlar. */

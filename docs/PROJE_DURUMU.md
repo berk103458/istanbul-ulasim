@@ -84,7 +84,7 @@ tests/        birim, proxy, app, browser (e2e, visual, a11y)
 ## 4. Özellikler (bugünkü hâli)
 
 ### Kabuk ve gezinme
-- **4 sekme:** Yakınımda · Rota · Hatlar · Kesinti.
+- **4 sekme:** Ana · Duraklar · Hatlar · Kesinti. Rota, Ana'nın içinden açılır.
 - **Hatlar** içinde alt sekmeler: Otobüs / Raylı / Vapur.
 - Mobilde alt sekme çubuğu + harita üstünde **alt sayfa (bottom sheet)**.
   Masaüstünde (≥900 px) **sol menü (rail)**.
@@ -121,7 +121,7 @@ tests/        birim, proxy, app, browser (e2e, visual, a11y)
 - Kayıtlı yerler (Ev/İş vb.) ve favoriler **yalnız cihazda** saklanır;
   yedekleme/dışa aktarma var. Hesap/kayıt sistemi **kaldırıldı (#41)**.
 - Android ana ekran widget'ı (favori durak).
-- Açık/koyu görünüm. Tema seçici **kaldırıldı (#41)**; yerine hava teması.
+- Görünüm seçici: Otomatik, İskele Tabelası, Harita Öncelikli, Koyu Peron (`docs/DESIGN_SYSTEM.md` §1).
 - **Hava durumuna göre tema** (§6).
 
 ## 5. Veri kaynakları ve proxy durumu (önemli)

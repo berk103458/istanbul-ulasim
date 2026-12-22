@@ -662,6 +662,7 @@ input.giris:focus-visible {
 }
 
 input.giris::placeholder {
+  text-overflow: ellipsis;
   color: var(--soluk);
 }
 
@@ -696,6 +697,11 @@ input.giris::placeholder {
 .oneri-satir:active {
   background: var(--kart-2);
 }
+
+/* Değiştir düğmesi alanların üstüne binmez: alanlar ona yer bırakır. */
+.rota-ust:has(> [data-degistir]) .yer-giris { margin-right: 56px; }
+.places-shortcuts { margin-bottom: var(--sp-2); }
+.hava-ayar-not a { color: var(--vurgu); }
 
 /* ---------------- Route Planner (.rota-ust, .yer-giris, .zincir, .bacak) ---------------- */
 .rota-ust {

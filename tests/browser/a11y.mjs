@@ -1,6 +1,6 @@
 // Faz 9 accessibility scan (axe-core) against an already served build.
 //   A11Y_URL=http://127.0.0.1:4173 node tests/browser/a11y.mjs
-// Optional: A11Y_OUT=<file.json> writes the raw findings, A11Y_THEMES=a,b A11Y_MODES=light,dark
+// Optional: A11Y_OUT=<file.json> writes the raw findings, A11Y_THEMES=iskele,harita,peron
 // A11Y_VIEWPORTS=390x844,1280x800 narrow the matrix ("none" skips axe), A11Y_REFLOW=320x568,844x390 sets the small
 // viewports of the reflow pass (empty value skips it), PLAYWRIGHT_MODULE points at a Playwright
 // installation whose browser build is available on this machine. A11Y_OFFLINE=1 aborts /api and
@@ -19,9 +19,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const require = createRequire(path.join(root, "package.json"));
 const origin = (process.env.A11Y_URL || process.env.ORIGIN || "http://127.0.0.1:4173").replace(/\/$/, "");
 const list = (name, fallback) => (process.env[name] || fallback).split(",").map((v) => v.trim()).filter((v) => v && v !== "none");
-// B teması 9da86cb ile kaldırıldı (eski seçim artık uygulanmıyor); varsayılan matris yalnız A.
-const THEMES = list("A11Y_THEMES", "a");
-const MODES = list("A11Y_MODES", "light,dark");
+// Üç görünüm; açık/koyu görünümün kendisinden gelir (Koyu Peron koyu, diğerleri açık).
+const THEMES = list("A11Y_THEMES", "iskele,harita,peron");
+const modeOf = (theme) => (theme === "peron" ? "dark" : "light");
 const size = (v) => {
   const [width, height] = v.split("x").map(Number);
   return { width, height };
@@ -88,7 +88,30 @@ async function closeModal(page) {
 // Each step prepares one screen; `scope` narrows the scan to the open dialog.
 const SCREENS = [
   { name: "yakinimda", open: async (page) => { await tab(page, "yakin"); await settle(page, 1500); } },
-  { name: "rota", open: (page) => tab(page, "rota") },
+  {
+    name: "ana-sik",
+    open: async (page) => { await tab(page, "yakin"); await page.locator('[data-ana-secim="sik"]').click(); await settle(page); },
+  },
+  {
+    name: "ana-bogaz",
+    open: async (page) => { await tab(page, "yakin"); await page.locator('[data-ana-secim="bogaz"]').click(); await settle(page, 1500); },
+    close: async (page) => { await page.locator('[data-ana-secim="yakin"]:visible, [data-theme="harita"] [data-ana-secim="bogaz"]').first().click(); await settle(page); },
+  },
+  { name: "duraklar", open: async (page) => { await tab(page, "duraklar"); await settle(page, 1500); } },
+  {
+    name: "arama",
+    open: async (page) => { await tab(page, "yakin"); await page.locator("#homeSearchInput").click(); await page.locator("#homeSearchInput").fill("Kadıköy"); await settle(page, 1500); },
+    close: async (page) => { await page.locator("#homeSearchInput").fill(""); await page.keyboard.press("Escape"); await settle(page, 300); },
+  },
+  {
+    name: "rota",
+    open: async (page) => {
+      await tab(page, "yakin");
+      await page.locator("#homeSearchInput").click();
+      await page.locator("#homeSearchResults [data-home-result]").filter({ hasText: "Rota planla" }).click();
+      await settle(page);
+    },
+  },
   { name: "hatlar-otobus", open: (page) => lineTab(page, "otobus") },
   {
     name: "hatlar-otobus-favori",
@@ -124,6 +147,8 @@ const SCREENS = [
     name: "hesap",
     scope: "#altModal",
     open: async (page) => {
+      await tab(page, "yakin");
+      await page.locator("#homeSearchInput").click();
       await page.locator("#homeProfile").click();
       await page.locator("#altModal:not([hidden])").waitFor();
       await settle(page, 600);
@@ -139,15 +164,14 @@ async function openPage(theme, mode, viewport) {
     colorScheme: mode, locale: "tr-TR", timezoneId: "Europe/Istanbul",
     geolocation: { latitude: 41.03412, longitude: 29.17487, accuracy: 8 }, permissions: ["geolocation"],
   });
-  await context.addInitScript(({ theme, mode }) => {
-    localStorage.setItem("ulasim.appearance", JSON.stringify({ t: Date.now(), d: { theme, onboarded: true } }));
-    localStorage.setItem("ulasim.theme", JSON.stringify({ t: Date.now(), d: mode }));
+  await context.addInitScript(({ theme }) => {
+    localStorage.setItem("ulasim.gorunum", JSON.stringify({ t: Date.now(), d: theme }));
     localStorage.setItem("ulasim.lang", "tr");
     // Favourite lines so that the Yakınımda and Otobüs favourite rows are rendered and scanned.
     localStorage.setItem("ulasim.favorites", JSON.stringify({
       t: Date.now(), d: { favoriler: ["34", "500T"], favoriDuraklar: [], favoriteFolders: [] },
     }));
-  }, { theme, mode });
+  }, { theme });
   if (process.env.A11Y_OFFLINE === "1") {
     await context.route(
       (url) => url.origin !== new URL(origin).origin || url.pathname.startsWith("/api/"),
@@ -244,8 +268,8 @@ const errors = [];
 const unresolved = new Map();
 // Full axe matrix, then the reflow pass (layout only, so one colour mode is enough).
 const RUNS = [
-  ...THEMES.flatMap((theme) => MODES.flatMap((mode) => VIEWPORTS.map((viewport) => ({ theme, mode, viewport, reflow: false })))),
-  ...THEMES.flatMap((theme) => REFLOW_VIEWPORTS.map((viewport) => ({ theme, mode: MODES[0], viewport, reflow: true }))),
+  ...THEMES.flatMap((theme) => VIEWPORTS.map((viewport) => ({ theme, mode: modeOf(theme), viewport, reflow: false }))),
+  ...THEMES.flatMap((theme) => REFLOW_VIEWPORTS.map((viewport) => ({ theme, mode: modeOf(theme), viewport, reflow: true }))),
 ];
 {
   {
@@ -301,8 +325,8 @@ const rules = [...byRule.entries()].sort(
 );
 
 console.log(`\naxe taraması: ${origin}`);
-console.log(`matris: tema ${THEMES.join("/")} × ${MODES.join("/")} × ${VIEWPORTS.map((v) => `${v.width}x${v.height}`).join(", ")} × ${SCREENS.length} ekran`);
-if (REFLOW_VIEWPORTS.length) console.log(`küçük görünüm: tema ${THEMES.join("/")} × ${REFLOW_VIEWPORTS.map((v) => `${v.width}x${v.height}`).join(", ")}`);
+console.log(`matris: görünüm ${THEMES.join("/")} × ${VIEWPORTS.map((v) => `${v.width}x${v.height}`).join(", ")} × ${SCREENS.length} ekran`);
+if (REFLOW_VIEWPORTS.length) console.log(`küçük ekran: görünüm ${THEMES.join("/")} × ${REFLOW_VIEWPORTS.map((v) => `${v.width}x${v.height}`).join(", ")}`);
 console.log("\nEtkiye göre (düğüm sayısı):");
 for (const impact of IMPACT_ORDER) {
   const nodes = findings.filter((f) => f.impact === impact).length;

@@ -199,8 +199,16 @@ table.tarife td {
   body[data-page="rdetay"] .harita-ust-sag button:not(#katmanBtn) { display: none; }
 }
 
-@media (max-height: 520px) and (max-width: 899px) {
-  .harita-ust-sag { display: grid; grid-template-columns: repeat(2, 48px); }
+/* Çok kısa ekranda düğmeler tek sıra olur; konum düğmesi altlarındaki boş yere döner. */
+@media (max-height: 620px) and (max-width: 899px) {
+  .harita-ust-sag { flex-direction: row; }
+  .harita-ust-sag button + button { border-top: 0; border-left: 1px solid var(--cizgi); }
+  .harita-konum { right: calc(var(--sp-3) + var(--safe-right)); }
+}
+
+/* Yatay telefonda arama çubuğunun altında tek sıralık yer kalır: konum düğmesi sıranın soluna geçer. */
+@media (max-height: 480px) and (max-width: 899px) {
+  [data-theme="harita"] body:is([data-page="yakin"], [data-page="duraklar"]) .harita-konum { right: calc(var(--sp-3) * 2 + var(--safe-right) + 146px); }
 }
 
 body.genis .harita-konum,
@@ -457,11 +465,12 @@ body:is([data-page="yakin"], [data-page="duraklar"]) .home-header { display: blo
 .home-search-empty { padding: var(--sp-5) 0; color: var(--soluk); }
 
 /* Arama açıkken panelde yalnız arama ve liste kalır. */
-.arama-acik .home-header { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.arama-acik .home-header { flex: 1 1 auto; min-height: 0; flex-direction: column; }
 .arama-acik .home-search-results { flex: 1 1 auto; min-height: 0; }
 
 @media (max-width: 899px) {
   .arama-acik #panel { top: 0; transform: none; transition: none; border-top: 0; z-index: var(--z-nav); }
+  .arama-acik :is(.harita-ust-sag, .harita-konum) { visibility: hidden; }
   .arama-acik nav#sekmeler,
   body.rota-yaziyor nav#sekmeler { display: none; }
   .arama-acik .home-search-row { padding-top: calc(var(--safe-top) + var(--sp-2)); }
@@ -633,6 +642,7 @@ nav#sekmeler button:focus-visible { outline-color: var(--nav-active); outline-of
   [data-theme="harita"] body.genis:not(.arama-acik) .home-header { display: none; }
   [data-theme="harita"] .arama-acik .home-header { inset: 0; z-index: var(--z-nav); border-bottom: 0; }
   [data-theme="harita"] .arama-acik #panel { visibility: hidden; }
+  [data-theme="harita"] .arama-acik #sayfaBaslik { visibility: visible; }
 
   [data-theme="harita"] .home-search-row .sema-btn {
     flex: none;
@@ -708,7 +718,8 @@ nav#sekmeler button:focus-visible { outline-color: var(--nav-active); outline-of
 }
 
 @layer utilities {
-/* Arama açıkken panelde yalnız arama satırı ve liste kalır. */
+/* Arama açıkken panelde yalnız arama satırı ve liste kalır; liste kendi içinde kayar. */
+.arama-acik #homeHeader { display: flex; }
 .arama-acik #panel > :not(#homeHeader, #sayfaBaslik, #disruptionStatus),
 .arama-acik :is(#evIs, #kisayollar, #homeSearchRow .sema-btn) { display: none; }
 
