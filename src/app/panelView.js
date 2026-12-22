@@ -48,15 +48,31 @@ const LINE_PAGES = ["otobus", "rayli", "vapur"];
 // index.html'deki statik dizin bağlantıları (/otobus/, /metro/ …) JS'siz taranabilsin diye
 // #icerik içinde gelir; çizimler #icerik'i yeniden yazdığı için düğüm burada tutulup ana ve
 // hat listesi sayfalarının sonuna geri eklenir. Yerel uygulamada bu sayfalar pakette yok.
-// Açıklama ve SSS bölümü (#siteHakkinda) aynı yolla yalnız Ana'nın sonuna eklenir.
+// Ana'da dizin, açıklama ve SSS (#siteHakkinda) tek kapalı satırda (#siteDetay) durur; öbür
+// sayfalarda yalnız dizin görünür. Resmî olmama beyanı ve hukuk bağlantıları (#siteBeyan) hep açıktadır.
 const DIRECTORY_PAGES = new Set(["yakin", "duraklar", ...LINE_PAGES]);
 function takeSiteDirectory() {
-  const nav = document.getElementById("siteDizin");
-  const about = document.getElementById("siteHakkinda");
-  nav?.remove();
-  about?.remove();
-  if (!nav || globalThis.Capacitor?.isNativePlatform?.()) return null;
-  return { nav, about };
+  const root = document.getElementById("siteAlt");
+  root?.remove();
+  if (!root || globalThis.Capacitor?.isNativePlatform?.()) return null;
+  const [details, label, nav, about] = ["siteDetay", "siteDetayBaslik", "siteDizin", "siteHakkinda"]
+    .map((id) => root.querySelector(`#${id}`));
+  return {
+    root,
+    show(home, pageChanged) {
+      if (pageChanged) details.open = false;
+      label.textContent = t("common.aboutFaq");
+      label.lang = getLang();
+      if (home) {
+        about.before(nav);
+        root.prepend(details);
+      } else {
+        details.remove();
+        root.prepend(nav);
+      }
+      return root;
+    },
+  };
 }
 
 /** Hatlar alt sekmeleri yalnız hat listesi sayfalarında görünür (#icerik dışında; hata durumunda da kalır). */
@@ -196,8 +212,10 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       ic.innerHTML = pwaInstall.renderBanner() + html;
       muteRepeatedLiveRegions(ic, announced);
       if (siteDirectory && DIRECTORY_PAGES.has(p.tur)) {
-        ic.append(siteDirectory.nav);
-        if (siteDirectory.about && p.tur === "yakin") ic.append(siteDirectory.about);
+        const refocus = !sayfaDegisti && siteDirectory.root.contains(aktif);
+        ic.append(siteDirectory.show(p.tur === "yakin", sayfaDegisti));
+        // Aynı sayfanın yenilenmesi düğümü söküp takar: klavye odağı satırda ya da bağlantıda kalsın.
+        if (refocus) aktif.focus({ preventScroll: true });
       }
       // Same-page redraw (live refresh, toggles): keep the reader's place.
       if (!sayfaDegisti && scrollTop && ic.scrollTop !== scrollTop) ic.scrollTop = scrollTop;

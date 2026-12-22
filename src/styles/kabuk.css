@@ -356,10 +356,10 @@ body.tam { --sheet-y: 68dvh; }
 body:not([data-page="yakin"], [data-page="duraklar"], [data-page="raysem"]) #icerik { padding-top: var(--sp-3); }
 
 /* JS'siz ilk ekran: #icerik yalnız #ilkEkran'ı taşırken içeriği kadar yer kaplar, hat dizini
-   (#siteDizin) hemen altında görünür. Uygulamanın ilk çizimi #ilkEkran'ı kaldırınca kural düşer. */
+   (#siteAlt) hemen altında görünür. Uygulamanın ilk çizimi #ilkEkran'ı kaldırınca kural düşer. */
 #icerik:has(> #ilkEkran) { flex: 0 0 auto; padding-bottom: 0; }
-#icerik:has(> #ilkEkran) ~ .site-dizin { margin-block-start: 0; }
-#icerik:has(> #ilkEkran) ~ :is(.site-dizin, .site-hakkinda) {
+#icerik:has(> #ilkEkran) ~ .site-alt {
+  margin-block-start: 0;
   padding-inline: calc(var(--edge) + var(--safe-left)) calc(var(--edge) + var(--safe-right));
 }
 

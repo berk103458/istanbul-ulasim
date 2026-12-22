@@ -1762,12 +1762,31 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   }
 }
 
-/* Statik SEO sayfalarına giden dizin bağlantıları (index.html #siteDizin). */
-.site-dizin {
+/* Sayfa sonu (index.html #siteAlt): Ana'da kapalı "Hakkında" satırı, öbür sayfalarda dizin; altında beyan. */
+.site-alt {
   margin-block: var(--sp-6) var(--sp-4);
-  padding-block-start: var(--sp-4);
   border-block-start: 1px solid var(--cizgi);
 }
+.site-detay > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+.site-detay > summary::-webkit-details-marker { display: none; }
+.site-detay > summary:focus-visible { outline-offset: -3px; }
+.site-detay > summary > svg { flex: none; color: var(--soluk); }
+.site-detay[open] > summary > svg { transform: rotate(180deg); }
+
+/* Statik SEO sayfalarına giden dizin bağlantıları (#siteDizin). */
+.site-dizin { padding-block-start: var(--sp-4); }
+.site-detay > .site-dizin { padding-block-start: var(--sp-2); }
 .site-dizin h2 {
   margin: 0 0 var(--sp-2);
   font-size: var(--fs-sm);
@@ -1781,15 +1800,23 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   flex-wrap: wrap;
   column-gap: var(--sp-4);
 }
-.site-dizin-beyan {
+.site-beyan {
   margin: var(--sp-2) 0 0;
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--soluk);
 }
-.site-dizin .site-dizin-beyan a {
-  min-height: 0;
-  font-size: inherit;
+.site-beyan-bag {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-4);
+}
+.site-beyan a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--color-text);
+  text-underline-offset: 3px;
 }
 .site-dizin a {
   display: inline-flex;
@@ -1800,7 +1827,7 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   text-underline-offset: 3px;
 }
 
-/* Ana sayfa açıklaması ve SSS (index.html #siteHakkinda): yalnız Yakınımda'nın sonunda. */
+/* Ana sayfa açıklaması ve SSS (index.html #siteHakkinda): yalnız Ana'da, #siteDetay açılınca. */
 .site-hakkinda {
   margin-block: var(--sp-4) var(--sp-6);
   font-size: var(--fs-sm);
