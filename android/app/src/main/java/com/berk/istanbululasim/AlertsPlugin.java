@@ -113,17 +113,26 @@ public class AlertsPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * JS sayısı JSON'dan Integer, Long ya da Double gelir. PluginCall.getDouble Long'u kabul etmez
+     * (null döner), epoch milisaniye ise int'e sığmadığından hep Long'dur.
+     */
+    static Long epochMs(Object value) {
+        if (!(value instanceof Number) || !Double.isFinite(((Number) value).doubleValue())) return null;
+        return ((Number) value).longValue();
+    }
+
     @PluginMethod
     public void schedule(PluginCall call) {
         int id = call.getInt("id", 0);
-        Double at = call.getDouble("at");
+        Long at = epochMs(call.getData().opt("at"));
         String title = call.getString("title", "");
         String body = call.getString("body", "");
-        if (at == null || !Double.isFinite(at)) {
+        if (at == null) {
             call.reject("at required");
             return;
         }
-        long when = at.longValue();
+        long when = at;
         Context context = getContext();
         if (when <= System.currentTimeMillis() + 1_000) {
             post(context, id, title, body);

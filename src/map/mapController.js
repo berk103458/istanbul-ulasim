@@ -1778,7 +1778,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
           .on("click", () => map.setView([item.lat, item.lon], Math.min(17, z + 2), { animate: true }))
           .addTo(filoKatmani);
       } else {
-        const v = item.vehicle || item;
+        const v = item.vehicle || item.bus || item;
         const hat = v.hat || v.hatKodu || "";
         const kapino = v.kapino || v.kapiNo || "";
         const renk = renkKod(hat || kapino);
@@ -1801,7 +1801,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     Filo.yukleniyor = true;
     try {
       const b = map.getBounds();
-      const bbox = { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
+      const bbox = { minLat: b.getSouth(), minLon: b.getWest(), maxLat: b.getNorth(), maxLon: b.getEast() };
       const res = typeof DataProvider?.fetchFleetBbox === "function" ? await DataProvider.fetchFleetBbox(bbox) : [];
       Filo.araclar = Array.isArray(res) ? res : res?.vehicles || [];
       Filo.zaman = Date.now();

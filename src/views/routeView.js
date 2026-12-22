@@ -57,6 +57,8 @@ export function createRouteView(S, mc, callbacks) {
     if (page.tur !== "rota" && page.tur !== "rdetay") return false;
     if (page.tur === "rdetay") {
       if (page.aktifYolculuk) return false;
+      // Sonraki/Önceki ile seçilen sefer kendi saatine göre hesaplandı; o an gelmeden bayatlamaz.
+      if (page.kaydirZaman && new Date(page.kaydirZaman).getTime() > Date.now()) return false;
       callbacks.geri();
     }
     S.rota.hesaplandi = null;

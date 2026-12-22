@@ -23,8 +23,8 @@ function setGlobal(t, key, value) {
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 }
 
-function render(t, { permission, places = true } = {}) {
-  setGlobal(t, "document", { documentElement: {}, querySelector: () => null, querySelectorAll: () => [] });
+function render(t, { permission, places = true, card = null } = {}) {
+  setGlobal(t, "document", { documentElement: {}, querySelector: (selector) => (selector === "#bildirimKart" ? card : null), querySelectorAll: () => [] });
   setGlobal(t, "fetch", async () => Response.json({}));
   if (permission) setGlobal(t, "Notification", { permission });
   else if ("Notification" in globalThis) setGlobal(t, "Notification", undefined);
@@ -107,4 +107,22 @@ test("bildirim bölümü izin durumunu ve aktif alarmları gösterir", async (t)
   assert.match(unsupported, /durum-rozet bilgi">Desteklenmiyor</);
   assert.doesNotMatch(unsupported, /id="bildirimIzinBtn"/);
   await settle();
+});
+
+test("Android'de izin verilmişken açılışta gerçek durum okunur, izin penceresi açılmaz", async (t) => {
+  const lang = getLang();
+  t.after(() => setLang(lang));
+  setLang("tr");
+  const calls = [];
+  const Alerts = {
+    check: async () => { calls.push("check"); return { display: "granted" }; },
+    request: async () => { calls.push("request"); return { display: "granted" }; },
+  };
+  setGlobal(t, "window", { Capacitor: { getPlatform: () => "android", Plugins: { Alerts } } });
+  const card = { innerHTML: "", querySelector: () => null };
+  render(t, { card });
+  await settle();
+  assert.match(card.innerHTML, /durum-rozet iyi">İzin verildi</);
+  assert.doesNotMatch(card.innerHTML, /id="bildirimIzinBtn"/);
+  assert.ok(calls.length && calls.every((c) => c === "check"), calls.join());
 });

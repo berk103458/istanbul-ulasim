@@ -330,7 +330,8 @@ export function createSettingsPanel({ S, mc, callbacks, resolvedStore, renderBox
     );
 
     document.querySelector("#settingsPlaces")?.addEventListener("click", () => places.list(openSettings));
-    bindNotifications();
+    // İlk çizim son bilinen durumu gösterir; gerçek izin cihazdan okunur (izin penceresi açılmaz).
+    bindNotifications({ yenile: true });
 
     // Populate live provider health asynchronously without blocking modal open
     Promise.all([
