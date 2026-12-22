@@ -211,6 +211,6 @@ test("hareket azaltma: utilities katmanında tek genel kural bütün animasyon v
 test("kısa görünümde konum düğmesi harita kontrol grubunun soluna alınır", () => {
   assert.match(
     read("src/styles/kabuk.css"),
-    /@media \(max-height: 740px\) and \(max-width: 899px\) \{\s*\.harita-konum \{ right: calc\(var\(--sp-3\) \+ var\(--safe-right\) \+ 48px \+ var\(--sp-2\)\); \}/,
+    /@media \(max-height: 790px\) and \(max-width: 899px\) \{\s*\.harita-konum \{ right: calc\(var\(--sp-3\) \+ var\(--safe-right\) \+ 48px \+ var\(--sp-2\)\); \}/,
   );
 });
