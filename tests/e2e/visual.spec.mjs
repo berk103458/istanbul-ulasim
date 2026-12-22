@@ -55,7 +55,8 @@ const metroStatus = [{ LineId: 4, LineName: "M4", IsActive: true, Description: "
 const SCREENS = [
   { name: "ana", open: async () => {} },
   { name: "duraklar", open: (page) => openTab(page, "duraklar") },
-  { name: "rota", open: openRoute },
+  // Harita Öncelikli hides the search bar while the sheet is fully open; the form is reached from it.
+  { name: "rota", sheet: "yarim", open: openRoute },
   { name: "hatlar-otobus", open: (page) => openLineTab(page, "otobus") },
   { name: "hatlar-rayli", open: (page) => openLineTab(page, "rayli") },
   { name: "hatlar-vapur", open: (page) => openLineTab(page, "vapur") },
