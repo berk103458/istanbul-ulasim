@@ -41,8 +41,9 @@ function withGlobals(t, globals) {
 
 test("fallback table mirrors tokens.css for light and dark", () => {
   const themes = {
-    "a-light": block(':where(:root, [data-theme="a"]) {'),
-    "a-dark": block(':where([data-theme="a"][data-color-mode="dark"]'),
+    "iskele-light": block(':where(:root, [data-theme="iskele"]) {'),
+    "harita-light": block(':where([data-theme="harita"]) {'),
+    "peron-dark": block(':where([data-theme="peron"], :root[data-color-mode="dark"]) {'),
   };
   for (const [key, tokens] of Object.entries(themes)) {
     const [theme, mode] = key.split("-");
@@ -53,7 +54,7 @@ test("fallback table mirrors tokens.css for light and dark", () => {
       assert.ok(isPlainColor(value), `${name} must be a plain colour`);
     }
   }
-  assert.equal(new Set(Object.keys(themes).map((k) => fallbackTokens(...k.split("-"))["--map-water"])).size, 2);
+  assert.equal(new Set(Object.keys(themes).map((k) => fallbackTokens(...k.split("-"))["--map-water"])).size, 3);
 });
 
 test("every mode token used by the map exists in tokens.css", () => {

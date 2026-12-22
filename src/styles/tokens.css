@@ -8,59 +8,37 @@
      reset, vendor, tokens, base, layout, components, theme, shell, views, utilities
    ========================================================================== */
 
-@font-face {
-  font-family: "Source Serif 4";
-  src: url("../assets/source-serif-4-latin-400-normal.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: "Source Serif 4";
-  src: url("../assets/source-serif-4-latin-ext-400-normal.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
-
-@font-face {
-  font-family: "Roboto Flex";
-  src: url("../assets/roboto-flex-latin-wght.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: "Roboto Flex";
-  src: url("../assets/roboto-flex-latin-ext-wght.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
+/* Yazı tipleri (SIL OFL 1.1, kendi sunucumuzdan). Tarayıcı yalnız etkin görünümün kullandığı aileyi indirir. */
+@font-face { font-family: "IBM Plex Sans"; src: url("../assets/ibm-plex-sans-latin-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "IBM Plex Sans"; src: url("../assets/ibm-plex-sans-latin-ext-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/ibm-plex-mono-latin-500.woff2") format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/ibm-plex-mono-latin-ext-500.woff2") format("woff2"); font-weight: 500; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/ibm-plex-mono-latin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../assets/ibm-plex-mono-latin-ext-700.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("../assets/bricolage-grotesque-latin-600-800.woff2") format("woff2"); font-weight: 600 800; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("../assets/bricolage-grotesque-latin-ext-600-800.woff2") format("woff2"); font-weight: 600 800; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Source Sans 3"; src: url("../assets/source-sans-3-latin-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Source Sans 3"; src: url("../assets/source-sans-3-latin-ext-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Barlow Condensed"; src: url("../assets/barlow-condensed-latin-600.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Barlow Condensed"; src: url("../assets/barlow-condensed-latin-ext-600.woff2") format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Barlow Condensed"; src: url("../assets/barlow-condensed-latin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Barlow Condensed"; src: url("../assets/barlow-condensed-latin-ext-700.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../assets/atkinson-hyperlegible-latin-400.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../assets/atkinson-hyperlegible-latin-ext-400.woff2") format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../assets/atkinson-hyperlegible-latin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("../assets/atkinson-hyperlegible-latin-ext-700.woff2") format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 
 @layer tokens {
   :root {
     /* ---------- Tipografi ---------- */
-    --font: "Roboto Flex", Roboto, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
     /* Final tasarım ölçüleri (design/konseptler/_kit/FINAL.md) */
     --fs-answer: 40px;      /* ana cevap rakamı: "4 dk", "Kızıltoprak'ta in" */
-    --fs-title: 22px;       /* ekran başlığı */
-    --fs-row: 16px;         /* satır başlığı */
-    --row-1: 32px;          /* tek satırlık liste satırı */
+    --fs-row: 16px;         /* satır başlığı */          /* tek satırlık liste satırı */
     --row-2: 56px;          /* iki satırlık liste satırı */
     --min-col: 56px;        /* sağdaki dakika sütunu */
     --badge-h: 24px;        /* hat rozeti */
     --chip-h: 36px;
     --btn-h: 48px;
-    --sheet-radius: 16px;
-    /* "Şimdi" ve durak hatırlatma blokları: iki modda da koyu */
-    --now-bg: #202124;
-    --now-ink: #ffffff;
-    --now-muted: #bdc1c6;
-    --now-bar: #8ab4f8;
-    --now-track: #5f6368;
     /* Skala: 12 / 13 / 15 / 17 / 20 / 24 / 30. 12 px altı yazı yok. */
     --fs-xs: 12px;
     --fs-sm: 13px;
@@ -73,14 +51,6 @@
     --fs-input: 16px;
     /* Akışkan başlıklar (ekran genişliğine göre ölçeklenir). */
     --fs-display: 36px;
-    --fs-fluid-sm: clamp(20px, 5.5vw, 27px);
-    --fs-fluid-md: clamp(23px, 7vw, 34px);
-    --fs-fluid-lg: clamp(26px, 8.4vw, 39px);
-    --fs-fluid-xl: clamp(29px, 10vw, 43px);
-    --fs-fluid-mast: clamp(20px, 7vw, 35px);
-    --lh-tight: 1.12;
-    --lh-heading: 1.2;
-    --lh-body: 1.45;
 
     /* ---------- Boşluk (4/8 tabanlı) ---------- */
     --sp-1: 4px;
@@ -91,15 +61,12 @@
     --sp-6: 24px;
     --sp-7: 28px;
     --sp-8: 32px;
-    --edge: var(--sp-5);
-    --gutter: var(--edge);
-    --stack-gap: var(--sp-6);
+    --edge: var(--sp-4);
 
     /* ---------- Ölçüler ---------- */
-    --sekme: 58px;
-    --tap: 44px;
+    --sekme: 60px;
+    --tap: 48px;
     --float-inset: var(--edge);
-    --float-bar-h: 56px;
     --sheet-top: 10dvh;
     --side-w: 400px;
     /* Masaüstü (>= 900 px) sol gezinme menüsü genişliği; telefonda 0. */
@@ -129,7 +96,6 @@
     --z-sheet: 15;            /* alt panel (bottom sheet) */
     --z-float-locate: 16;     /* konum düğmesi */
     --z-float-search-area: 18;/* "bu alanda ara" */
-    --z-float-header: 19;
     --z-float: 20;            /* harita üstü kontroller */
     --z-mast: 21;             /* rota başlığı */
     --z-side-panel: 22;       /* masaüstü sol panel */
@@ -158,17 +124,13 @@
     /* Raylı şema (SVG): hat renkleri açık zemin için seçildiğinden şema her modda
        açık "kâğıt" üzerinde çizilir; yalnız Tema B krem kâğıda geçer.
        --rail-map-* değerleri tema bloklarında (Tema A / Tema B — açık) tanımlıdır. */
-    --offline-rail-surface: var(--rail-map-bg);
   }
 
   /* ---------- Anlamsal renkler ----------
-     --color-* adları kaynaktır. Eski Türkçe adlar (--bg, --kart, --yazi …)
-     geçiş için takma addır; yeni kodda --color-* kullan.
-     Takma adlar [data-theme] olan her öğede yeniden çözülür, böylece tema
-     önizlemeleri (iç içe data-theme) doğru renk alır. */
-  :where(:root, [data-theme="a"]) {
-    color-scheme: light;
-    /* Takma adlar (eski) */
+     --color-* adları kaynaktır. Türkçe adlar (--bg, --kart, --yazi …) takma addır.
+     Takma adlar [data-theme] olan her öğede yeniden çözülür; Ayarlar'daki görünüm
+     örnekleri (iç içe data-theme) böylece kendi rengini alır. */
+  :where(:root, [data-theme]) {
     --bg: var(--color-bg);
     --kart: var(--color-surface);
     --kart-2: var(--color-surface-2);
@@ -183,97 +145,138 @@
     --hata: var(--color-danger);
     --golge: var(--shadow-md);
     --golge-hafif: var(--shadow-sm);
-    --golge-panel: var(--shadow-panel);
-    /* Türetilmiş tokenlar */
     --odak: var(--color-accent);
     --odak-halka: color-mix(in srgb, var(--color-accent), transparent 66%);
-    --pin-yazi: var(--color-accent-ink);
-    --iyi-yumusak: var(--rail-tint);
-    --uyari-yumusak: color-mix(in srgb, var(--color-warning), transparent 87%);
-    --color-warning-soft: var(--uyari-yumusak);
-    --uyari-cizgi: color-mix(in srgb, var(--color-warning), transparent 65%);
-    --hata-yumusak: color-mix(in srgb, var(--color-danger), transparent 88%);
-    --cam-bg: var(--color-surface);
-    --cam-cizgi: var(--color-border);
+    --pin-yazi: var(--color-surface);
+    --iyi-yumusak: color-mix(in srgb, var(--color-success), transparent 90%);
+    --uyari-yumusak: color-mix(in srgb, var(--color-warning), transparent 88%);
+    --uyari-cizgi: color-mix(in srgb, var(--color-warning), transparent 55%);
+    --hata-yumusak: color-mix(in srgb, var(--color-danger), transparent 92%);
     --golge-yuksek: var(--shadow-md);
     --r-orta: var(--radius);
     --r-kucuk: var(--radius-sm);
-    --map-location-shadow: 0 2px 10px color-mix(in srgb, var(--color-accent), transparent 55%);
-    --map-location-area: color-mix(in srgb, var(--color-accent), transparent 74%);
+    --status-bg: var(--color-bg);
+    --map-location-shadow: 0 1px 4px #11161c4d;
+    --map-location-area: color-mix(in srgb, var(--color-accent), transparent 78%);
+    /* Gölge yerine çizgi: yalnız yüzen harita öğeleri ince bir gölge taşır. */
+    --shadow-md: 0 1px 4px #11161c33;
+    --shadow-sm: 0 0 0 0 transparent;
   }
 
-  /* Tema A — açık */
-  :where(:root, [data-theme="a"]) {
-    --rail-map-bg: #f8fafc;
-    --rail-map-ink: #0f172a;
-    --rail-map-muted: #475569;
-    --rail-map-frame: #cbd5e1;
-    --rail-map-node: #ffffff;
-    --rail-map-link: #334155;
-    --rail-map-water: #dbeafe;
-    --rail-map-water-line: #bfdbfe;
-    --color-bg: #ffffff;
-    --color-surface: #ffffff;
-    --color-surface-2: #f1f3f4;
-    --color-text: #1f1f1f;
-    --color-muted: #5e5e5e;
-    --color-border: #e8eaed;
-    --color-accent: #1a73e8;
-    --color-accent-ink: #ffffff;
-    --color-accent-soft: #e8f0fe;
-    --color-success: #188038;
-    --color-warning: #8a5300;
-    --color-danger: #c5221f;
-    --rail-tint: #e6f4ea;
-    --water: #1a73e8;
-    --water-tint: #e8f0fe;
-    --map-water: #a9d2f3;
-    --shadow-md: 0 1px 3px #3c40434d, 0 4px 8px 3px #3c404326;
-    --shadow-sm: 0 1px 2px #3c40434d, 0 1px 3px 1px #3c404326;
-    --shadow-panel: 0 -1px 6px #3c404326;
-    --backdrop: #16263573;
-    --skeleton-glint: #ffffff59;
-    --status-bg: var(--color-bg);
-    --status-ink: var(--color-text);
-    --status-muted: var(--color-muted);
-    --radius: 16px;
-    --radius-sm: 12px;
-    --radius-lg: 24px;
-    --nav-radius: 999px;
+  /* 1 — İskele Tabelası: açık, çizgi ızgarası, sabit genişlikli rakamlar. */
+  :where(:root, [data-theme="iskele"]) {
+    color-scheme: light;
+    --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
     --heading-font: var(--font);
     --heading-weight: 700;
-    --color-warning-soft: #fef7e0;
+    --num-font: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --num-weight: 700;
+    --color-bg: #f7f6f2;
+    --color-surface: #ffffff;
+    --color-surface-2: #efeee8;
+    --color-text: #11161c;
+    --color-muted: #4e5a65;
+    --color-border: #d8dde2;
+    --color-frame: #8a96a1;
+    --color-accent: #0b3954;
+    --color-accent-ink: #ffffff;
+    --color-accent-soft: #e4ecf1;
+    --color-success: #0b7a41;
+    --color-warning: #8a4b00;
+    --color-danger: #c1121f;
+    --map-water: #c6dde6;
+    --backdrop: #11161c80;
+    --skeleton-glint: #ffffff8c;
+    --radius: 4px;
+    --radius-sm: 4px;
+    --radius-lg: 4px;
+    --nav-bg: #ffffff;
+    --nav-ink: #4e5a65;
+    --nav-active: #0b3954;
+    --nav-line: #0b3954;
+    /* "Şimdi" ve durak hatırlatma blokları her görünümde koyudur. */
+    --now-bg: #0b3954;
+    --now-ink: #ffffff;
+    --now-muted: #c6d5df;
+    --now-bar: #ffffff;
+    --now-track: #3d6379;
   }
 
-  /* Tema B — açık */
+  /* 2 — Harita Öncelikli: büyük harita, 1,5 px çerçeve, koyu alt çubuk. */
+  :where([data-theme="harita"]) {
+    color-scheme: light;
+    --font: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+    --heading-font: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --heading-weight: 700;
+    --num-font: var(--heading-font);
+    --num-weight: 700;
+    --color-bg: #faf9f6;
+    --color-surface: #ffffff;
+    --color-surface-2: #efece6;
+    --color-text: #14171a;
+    --color-muted: #525b62;
+    --color-border: #cfd3d1;
+    --color-frame: #14171a;
+    --color-accent: #0f5c5c;
+    --color-accent-ink: #ffffff;
+    --color-accent-soft: #dfeceb;
+    --color-success: #12713f;
+    --color-warning: #8a4b00;
+    --color-danger: #b8292f;
+    --map-water: #b8cfd8;
+    --backdrop: #14171a80;
+    --skeleton-glint: #ffffff8c;
+    --radius: 2px;
+    --radius-sm: 2px;
+    --radius-lg: 2px;
+    --nav-bg: #14171a;
+    --nav-ink: #b9c0c5;
+    --nav-active: #ffffff;
+    --nav-line: #3fb8a4;
+    --now-bg: #14171a;
+    --now-ink: #ffffff;
+    --now-muted: #b9c0c5;
+    --now-bar: #3fb8a4;
+    --now-track: #525b62;
+  }
 
-  /* Tema A — koyu */
-  :where([data-theme="a"][data-color-mode="dark"], [data-color-mode="dark"] [data-theme="a"]) {
+  /* 3 — Koyu Peron. Hava temasının koyu hâli de (gece, fırtına) aynı koyu renkleri kullanır. */
+  :where([data-theme="peron"], :root[data-color-mode="dark"]) {
     color-scheme: dark;
-    --color-bg: #131314;
-    --color-surface: #1e1f20;
-    --color-surface-2: #2a2b2e;
-    --color-text: #e3e3e3;
-    --color-muted: #c4c7c5;
-    --color-border: #3c4043;
-    --color-accent: #8ab4f8;
-    --color-accent-ink: #062e6f;
-    --color-accent-soft: #1f3760;
-    --color-success: #81c995;
-    --color-warning: #fdd663;
-    --color-danger: #f28b82;
-    --rail-tint: #1e3a2a;
-    --water: #8ab4f8;
-    --water-tint: #1f3760;
-    --map-water: #17263c;
-    --shadow-md: 0 8px 28px #0008;
-    --shadow-sm: 0 3px 14px #0005;
-    --shadow-panel: 0 -4px 18px #0005;
-    --backdrop: #000a;
+    --color-bg: #0e1114;
+    --color-surface: #181d22;
+    --color-surface-2: #222930;
+    --color-text: #f4f6f8;
+    --color-muted: #9ba6b2;
+    --color-border: #2a333c;
+    --color-frame: #4a5763;
+    --color-accent: #f2c94c;
+    --color-accent-ink: #14171a;
+    --color-accent-soft: #2e2b1b;
+    --color-success: #2ecc71;
+    --color-warning: #f2a93b;
+    --color-danger: #ff4d4f;
+    --map-water: #0c2233;
+    --backdrop: #000000b3;
     --skeleton-glint: #ffffff14;
-    --color-warning-soft: #3a3020;
-    --now-bg: #303134;
+    --nav-bg: #14181c;
+    --nav-ink: #9ba6b2;
+    --nav-active: #f2c94c;
+    --nav-line: #f2c94c;
+    --now-bg: #222930;
+    --now-ink: #f4f6f8;
+    --now-muted: #b3bcc6;
+    --now-bar: #f2c94c;
+    --now-track: #4a5763;
   }
-
-  /* Tema B — koyu */
+  :where([data-theme="peron"]) {
+    --font: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    --heading-font: var(--font);
+    --heading-weight: 700;
+    --num-font: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --num-weight: 700;
+    --radius: 2px;
+    --radius-sm: 2px;
+    --radius-lg: 2px;
+  }
 }

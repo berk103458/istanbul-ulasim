@@ -843,7 +843,7 @@ export class TransitMap extends Evented {
       },
     });
 
-    const arrowImageId = `${STOP_ARROW_IMAGE_PREFIX}-${this.appearance.theme || "a"}-${this.appearance.mode || "light"}`;
+    const arrowImageId = `${STOP_ARROW_IMAGE_PREFIX}-${this.appearance.theme || "iskele"}-${this.appearance.mode || "light"}`;
     if (typeof map.hasImage === "function" && typeof map.addImage === "function" && !map.hasImage(arrowImageId)) {
       map.addImage(arrowImageId, createDirectionArrowImage(tokens.highlight, tokens.surface), { pixelRatio: 2 });
     }

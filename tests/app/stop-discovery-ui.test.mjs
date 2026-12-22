@@ -282,15 +282,15 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
 
     // 1) Konum izni yok
     S.ben = null;
-    const noLocHtml = await nearbyView.render({}, false, 1);
-    assert.match(noLocHtml, /<h2>Yakınımda<\/h2>/);
+    const noLocHtml = await nearbyView.render({ tur: "duraklar" }, false, 1);
+    assert.match(noLocHtml, /<h2>Yakındaki duraklar<\/h2>/);
     assert.doesNotMatch(noLocHtml, /data-bulundugum-durak/);
     assert.doesNotMatch(noLocHtml, /data-en-yakin-durak/);
     assert.equal(S.bulundugumDurak, null);
 
     // 2) 30 m -> 'Şu an Köy İçi durağındasın'
     S.ben = { lat: 41.03407 + 30 / 111320, lon: 29.17485, acc: 10 };
-    const atStopHtml = await nearbyView.render({}, false, 1);
+    const atStopHtml = await nearbyView.render({ tur: "duraklar" }, false, 1);
     assert.match(atStopHtml, /data-bulundugum-durak/);
     assert.match(atStopHtml, /Şu an Köy İçi durağındasın/);
     assert.equal(S.bulundugumDurak?.kod, "214431");
@@ -298,19 +298,19 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
 
     // 3) 78 m histerezis -> başlık korunur
     S.ben = { lat: 41.03407 + 78 / 111320, lon: 29.17485, acc: 12 };
-    const driftHtml = await nearbyView.render({}, false, 1);
+    const driftHtml = await nearbyView.render({ tur: "duraklar" }, false, 1);
     assert.match(driftHtml, /Şu an Köy İçi durağındasın/);
 
     // 4) EN dilinde başlık
     setLang("en");
-    const enAtStopHtml = await nearbyView.render({}, false, 1);
+    const enAtStopHtml = await nearbyView.render({ tur: "duraklar" }, false, 1);
     assert.match(enAtStopHtml, /You&#39;re at Köy İçi stop|You're at Köy İçi stop/);
     setLang("tr");
 
-    // 5) 180 m -> 'Yakınımda' + en yakın durak ve mesafesi
+    // 5) 180 m -> başlık + en yakın durak ve mesafesi
     S.ben = { lat: 41.03407 + 180 / 111320, lon: 29.17485, acc: 10 };
-    const farHtml = await nearbyView.render({}, false, 1);
-    assert.match(farHtml, /<h2>Yakınımda<\/h2>/);
+    const farHtml = await nearbyView.render({ tur: "duraklar" }, false, 1);
+    assert.match(farHtml, /<h2>Yakındaki duraklar<\/h2>/);
     assert.doesNotMatch(farHtml, /data-bulundugum-durak/);
     // En yakın durak listenin ilk satırıdır; üstte ayrıca tekrarlanmaz.
     assert.doesNotMatch(farHtml, /data-en-yakin-durak/);
@@ -738,14 +738,14 @@ describe("Faz 10 — Arayüz, tek kümelendirilmiş GeoJSON katmanı, debounce, 
       ciz() {},
     });
 
-    const trHtml = await nearbyView.render({}, false, 1);
+    const trHtml = await nearbyView.render({ tur: "duraklar" }, false, 1);
     assert.match(trHtml, /Şu an Köyiçi durağındasın · Siteler yönü/);
     assert.equal(byId.get("homePlace").textContent, "Şu an Köyiçi durağındasın · Siteler yönü");
     assert.match(trHtml, /class="stop-dir".*Siteler yönü/);
     assert.match(trHtml, /class="stop-dir".*Yeşiltepe yönü/);
 
     setLang("en");
-    const enHtml = await nearbyView.render({}, false, 1);
+    const enHtml = await nearbyView.render({ tur: "duraklar" }, false, 1);
     assert.match(enHtml, /You(?:&#39;|')re at Köyiçi stop · Toward Siteler/);
     assert.match(enHtml, /Toward Siteler/);
     assert.match(enHtml, /Toward Yeşiltepe/);

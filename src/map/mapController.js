@@ -210,7 +210,7 @@ export function odakDuraklariSec(stops) {
 
 export function createMapController(S, callbacks, mapOptions = {}) {
   const root = document.documentElement;
-  let appearance = { theme: root.dataset.theme || "a", colorMode: root.dataset.colorMode || "light" };
+  let appearance = { theme: root.dataset.theme || "iskele", colorMode: root.dataset.colorMode || "light" };
   const previews = new Set();
   const map = new TransitMap("harita", {
     center: [41.014, 29.001], zoom: 13, theme: appearance.theme,
@@ -1192,7 +1192,7 @@ export function createMapController(S, callbacks, mapOptions = {}) {
     }
     if (degisti) {
       const p = callbacks.sayfa();
-      if (["yakin", "hat", "rdetay", "arac"].includes(p.tur)) callbacks.panelYenile();
+      if (["yakin", "duraklar", "hat", "rdetay", "arac"].includes(p.tur)) callbacks.panelYenile();
     }
   }
 

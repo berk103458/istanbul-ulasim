@@ -28,6 +28,7 @@ test("canlı veri kesilince otobüs son konumundan tahminle sürer; satır gri a
     storage: { favorites: { favoriler: ["9ÇN"], favoriDuraklar: [], favoriteFolders: [] } },
   });
 
+  await page.locator('[data-ana-secim="sik"]').click();
   const row = page.locator('[data-odakla="9ÇN/C-1907"]').first();
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row.locator(".nearby-st.is-live")).toHaveCount(1);

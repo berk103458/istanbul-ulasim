@@ -589,7 +589,7 @@ export function buildStopsGeoJson(stops, { slim = false } = {}) {
       // Haritaya giden kopya yalnız katmanların okuduğu alanları taşır (tür, ad, yön açısı) ve
       // seçim için kodu; tam durak bilgisi ana iş parçacığında kalır (özellik kimliği = dizi
       // sırası + 1). ~20 bin noktalı verinin worker'a kopyalanması böylece belirgin kısalır.
-      const properties = { tur: s.tur || "otobus", ad: s.ad || "" };
+      const properties = { tur: s.tur || "otobus", ad: s.etiket || s.ad || "" };
       if (s.kod) properties.kod = String(s.kod);
       if (s.stopId) properties.stopId = String(s.stopId);
       if (Number.isFinite(s.yonAci)) properties.yonAci = Math.round(((s.yonAci % 360) + 360) % 360) % 360;

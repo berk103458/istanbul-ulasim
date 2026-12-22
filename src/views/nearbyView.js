@@ -1,5 +1,6 @@
 /**
- * İstanbul Ulaşım v5.0 — Yakınımda (Non-Blocking GPS, Smart Commute, Favorite Stops, Corridors & Fleet Radar)
+ * Ana (sayfa.tur "yakin": kalkış panosu) ve Duraklar ("duraklar": çevredeki durakların tam listesi).
+ * İkisi aynı veriyi, konum ve önbellek akışını paylaşır; yalnız gövdeleri farklıdır.
  */
 import { mapGraphics } from "../map/transitMap.js";
 import { API, tarifesizIstasyon } from "../core/api.js";
@@ -11,7 +12,7 @@ import { createCurrentStopTracker } from "../core/currentStop.js";
 import { collectAreaStops, getDirectionForStop } from "../core/stopDiscovery.js";
 import { formatStopDirection } from "../core/stopDirection.js";
 import { favoriteFoldersFor, favoriteStopId } from "../core/favorites.js";
-import { placeLabel } from "../core/savedPlaces.js";
+import { KV } from "../core/storage.js";
 import { renderHomeHeader } from "../ui/appearance.js";
 import { iconSvg } from "../ui/icons.js";
 import { getLang, t } from "../i18n/index.js";
@@ -30,7 +31,11 @@ import {
   renderGpsAgeHTML,
 } from "../ui/etaIndicators.js";
 import { accessibleBadgeStyle, bindKeyboardActivators } from "./a11y.js";
-import { varisDinle, varisKaydet, varisOku } from "../core/arrivalCache.js";
+import { varisDinle, varisHatlari, varisKaydet, varisOku, varisSatirlari } from "../core/arrivalCache.js";
+import { yonHedefTemizle } from "../core/stopDirection.js";
+import { ilgiliKesintiler, kesintiRozetiCiz, kesintiSeridiCiz } from "../app/ilgiliKesinti.js";
+import { anaSecimCiz, evIsCiz } from "../app/kisayollar.js";
+import { SATIR_SINIRI, yakinSatirlar, panoBasHTML, panoHTML } from "./ana/pano.js";
 import { tarifeVarislari } from "../core/scheduledArrivals.js";
 import { veriEtiketiHTML, veriEtiketiMetni } from "../ui/dataLabel.js";
 import { locationParams } from "../app/deepLink.js";
@@ -151,9 +156,14 @@ function etaMinuteHTML(info) {
   return `<span class="${esc(info.pillClass)}"${titleAttr}>${inner}</span>`;
 }
 
+// Kaynak son durağı BÜYÜK HARFLE verirse okunur yazılır; karışık yazılmış ada dokunulmaz.
+const hedefAdi = (ad) => (ad && ad === ad.toLocaleUpperCase("tr") ? bas(ad) : ad || "");
+
 /** Kuş uçuşu mesafeden yürüme süresi: rota motoruyla aynı varsayım (80 m/dk, 1,25 sapma). */
 const WALK_M_PER_MIN = 80;
 const WALK_DETOUR = 1.25;
+/** Bundan uzağa yürünmez: yalnız uzaklık yazılır. */
+const WALK_MAX_M = 3000;
 export function walkMinutes(m) {
   return Number.isFinite(m) && m >= 0 ? Math.max(1, Math.round((m * WALK_DETOUR) / WALK_M_PER_MIN)) : null;
 }
@@ -161,10 +171,11 @@ export function walkMinutes(m) {
 // Semt/alan aramasında mesafeler kullanıcıdan değil alan merkezinden ölçülür: "0 m · 1 dk yürüme"
 // yerine "Merkeze 120 m" yazılır. Konum modunda birkaç metre "Hemen burada" olur.
 let mesafeMerkezden = false;
-function distanceWalkText(m) {
+export function distanceWalkText(m) {
   if (!Number.isFinite(m)) return "";
   if (mesafeMerkezden) return t("nearby.distFromCenter", { m: metre(m) });
   if (m < 15) return t("nearby.rightHere");
+  if (m > WALK_MAX_M) return metre(m);
   return t("nearby.distWalk", { m: metre(m), min: walkMinutes(m) });
 }
 
@@ -202,10 +213,11 @@ function closedPillsHTML(stops) {
  */
 export function nearbyEtaHTML(rows, hatSayisi = 0) {
   if (!rows?.length) return "";
-  const karisik = new Set(rows.map((r) => r.kaynak)).size > 1;
+  const karisik = new Set(rows.flatMap((r) => (r.sonra ? [r.kaynak, r.sonra.kaynak] : [r.kaynak]))).size > 1;
   const parca = rows.map((r) => {
-    const aria = t("nearby.etaAria", { hat: r.hat, dk: r.dk, kaynak: veriEtiketiMetni(r) }) + (r.son ? `, ${t("nearby.lastService")}` : "");
-    return `<span class="nearby-eta" aria-label="${esc(aria)}"><span class="rozet" style="${accessibleBadgeStyle(renkKod(r.hat))}" aria-hidden="true">${esc(r.hat)}</span><span aria-hidden="true">${r.dk > 0 ? `<b>${r.tahmini ? "~" : ""}${esc(String(r.dk))}</b> ${esc(t("unit.minShort"))}` : `<b>${esc(t("common.now"))}</b>`}</span>${r.son ? `<b class="nearby-eta-son">${esc(t("nearby.lastService"))}</b>` : ""}${karisik ? `<span aria-hidden="true">${veriEtiketiHTML(r)}</span>` : ""}</span>`;
+    const aria = t("nearby.etaAria", { hat: r.hat, dk: r.dk, kaynak: veriEtiketiMetni(r) }) + (r.son ? `, ${t("nearby.lastService")}` : "")
+      + (r.sonra ? `; ${t("nearby.etaAria", { hat: r.hat, dk: r.sonra.dk, kaynak: veriEtiketiMetni(r.sonra) })}` : "");
+    return `<span class="nearby-eta" aria-label="${esc(aria)}"><span class="rozet" style="${accessibleBadgeStyle(renkKod(r.hat))}" aria-hidden="true">${esc(r.hat)}</span><span aria-hidden="true">${r.dk > 0 ? `<b>${r.tahmini ? "~" : ""}${esc(String(r.dk))}</b> ${esc(t("unit.minShort"))}` : `<b>${esc(t("common.now"))}</b>`}</span>${r.son ? `<b class="nearby-eta-son">${esc(t("nearby.lastService"))}</b>` : ""}${karisik ? `<span aria-hidden="true">${veriEtiketiHTML(r)}</span>` : ""}${r.sonra ? `<span aria-hidden="true">· ${esc(String(r.sonra.dk))} ${esc(t("unit.minShort"))} ${veriEtiketiHTML(r.sonra)}</span>` : ""}</span>`;
   });
   const enYeni = rows.filter((r) => r.kaynak === "canli").sort((a, b) => a.yasSn - b.yasSn)[0] || rows[0];
   return `<span class="nearby-stop-eta">${parca.join("")}${hatSayisi > rows.length ? `<span class="nearby-eta-fazla">${esc(t("nearby.moreLines", { n: hatSayisi - rows.length }))}</span>` : ""}${karisik ? "" : `<span aria-hidden="true">${veriEtiketiHTML(enYeni)}</span>`}</span>`;
@@ -291,6 +303,7 @@ function nearbyStopGroupHTML(g) {
 
 export function createNearbyView(S, mc, callbacks) {
   bindKeyboardActivators();
+  const evde = () => ["yakin", "duraklar"].includes(callbacks.sayfa()?.tur);
   let gpsPending = false;
   let shortcutHandled = false;
   let corridorCache = { data: null, incidents: [], ts: 0 };
@@ -301,12 +314,9 @@ export function createNearbyView(S, mc, callbacks) {
     shortcutHandled = true;
     try {
       const tab = new URLSearchParams(window.location.search).get("tab") || new URLSearchParams(locationParams(window.location)).get("tab");
-      if (tab && ["rota", "otobus", "rayli", "vapur"].includes(tab)) {
-        const btn = document.querySelector(`#sekmeler button[data-sekme="${tab}"], #altSekmeler button[data-sekme="${tab}"]`);
-        if (btn) {
-          queueMicrotask(() => btn.click());
-          return true;
-        }
+      if (tab && ["duraklar", "rota", "hatlar", "otobus", "rayli", "vapur", "kesinti"].includes(tab) && callbacks.sekmeAc) {
+        queueMicrotask(() => callbacks.sekmeAc(tab));
+        return true;
       }
     } catch {
       // ignore URL parsing errors
@@ -320,7 +330,7 @@ export function createNearbyView(S, mc, callbacks) {
   let konumIstendi = false;
   if (typeof document !== "undefined") {
     document.addEventListener("click", (e) => {
-      if (!e.target?.closest?.('#sekmeler button[data-sekme="yakin"]')) return;
+      if (!e.target?.closest?.('#sekmeler button:is([data-sekme="yakin"], [data-sekme="duraklar"])')) return;
       konumIstendi = true;
       triggerBackgroundGps();
     });
@@ -343,7 +353,7 @@ export function createNearbyView(S, mc, callbacks) {
     }
     mc.benimKonum(false)
       .then((pos) => {
-        if (pos && !S.semt && !S.kesifBolge && callbacks.sayfa().tur === "yakin") {
+        if (pos && !S.semt && !S.kesifBolge && evde()) {
           callbacks.ciz(true);
         }
       })
@@ -351,7 +361,7 @@ export function createNearbyView(S, mc, callbacks) {
         // İzin reddi: bir kez uyarı göster, kullanıcı istemeden yeniden sorma.
         if (isPermissionDenied(err)) {
           S.konumReddedildi = true;
-          if (callbacks.sayfa().tur === "yakin") callbacks.ciz(false);
+          if (evde()) callbacks.ciz(false);
         }
       })
       .finally(() => {
@@ -398,36 +408,18 @@ export function createNearbyView(S, mc, callbacks) {
         if (!r) continue;
         const e = { ...r, ben, hedef: `${p.lat},${p.lon}`, at: Date.now() };
         yolSureleri.set(type, e);
-        const satir = document.querySelector(`.nearby-place[data-kayitli="${type}"] .nearby-place-s`);
-        if (satir) satir.textContent = yolSuresiMetni(e);
+        evIsYaz();
       }
     })().finally(() => { yolSureSirasi = null; });
   }
 
-  /** Ev/İş kısayolları: iki kısa kart. İkinci satır hesaplanınca süre ve çıkış saati, yoksa yer adıdır. */
-  function placeCardHTML(type) {
-    const place = S.savedPlaces?.[type];
-    const label = type === "ev" ? t("route.home") : t("route.work");
-    const sure = yolSuresiOku(type);
-    const sub = sure ? yolSuresiMetni(sure) : place ? place.ad || "" : t("places.noAddress");
-    return `<button type="button" class="nearby-place${place ? "" : " is-empty"}" data-kayitli="${type}"${place?.ad ? ` title="${esc(place.ad)}"` : ""}>
-        <span class="nearby-place-ic" aria-hidden="true">${iconSvg(type === "ev" ? "home" : "work", 17)}</span>
-        <span class="nearby-place-txt">
-          <span class="nearby-place-t">${esc(label)}</span>
-          ${sub ? `<span class="nearby-place-s">${esc(sub)}</span>` : ""}
-        </span>
-      </button>`;
-  }
-
-  function buildPlaceShortcutsHTML() {
-    const custom = (S.placeList || []).filter((place) => place.type === "ozel");
-    return `<div class="places-shortcuts nearby-places" role="group" aria-label="${esc(t("route.savedPlacesAria"))}">
-      ${placeCardHTML("ev")}
-      ${placeCardHTML("is")}
-      ${custom.map((place) => `
-        <button type="button" class="cip" data-kayitli="${esc(place.id)}" title="${esc(place.address)}">${iconSvg(place.icon, 16)} ${esc(placeLabel(place.type, place.name))}</button>
-      `).join("")}
-    </div>`;
+  /** Ev/İş düğmeleri (#evIs): hesaplanan yol süresi varsa dakika ve çıkış saati, yoksa yer adı. */
+  function evIsYaz() {
+    evIsCiz(["ev", "is"].map((type) => {
+      const place = S.savedPlaces?.[type];
+      const sure = yolSuresiOku(type);
+      return { type, var: Boolean(place), ad: place?.ad || "", dk: sure?.dk ?? null, metin: sure ? yolSuresiMetni(sure) : "" };
+    }));
   }
 
   function buildSmartSuggestionHTML(ti) {
@@ -604,7 +596,7 @@ export function createNearbyView(S, mc, callbacks) {
     clearTimeout(varisZaman);
     let deneme = 0;
     const dene = () => {
-      if (callbacks.sayfa()?.tur !== "yakin") return;
+      if (!evde()) return;
       if (panoAcik() && deneme++ < 300) {
         varisZaman = setTimeout(dene, 1000);
         return;
@@ -621,7 +613,7 @@ export function createNearbyView(S, mc, callbacks) {
   function haritadanVarisTuret(stops) {
     const now = Date.now();
     for (const d of stops || []) {
-      if (!d?.kod || !d.hatlar?.length || varisOku(d, now).some((r) => r.kaynak === "canli")) continue;
+      if (!d?.kod || !d.hatlar?.length || varisHatlari(d, "canli", now).size) continue;
       const rows = [];
       for (const hat of d.hatlar) {
         const v = S.hatVeri?.[hat];
@@ -629,17 +621,19 @@ export function createNearbyView(S, mc, callbacks) {
         for (const [yon, liste] of Object.entries(v.duraklar)) {
           const i = (liste || []).findIndex((x) => String(x.kod) === String(d.kod));
           if (i < 0) continue;
-          const g = mc.yaklasanOtobusler?.(hat, yon, i, v.otobusler)?.[0];
-          const dk = g?.t?.dakika;
-          if (!Number.isFinite(dk) || ["SIMULATED", "STALE", "OFF_ROUTE"].includes(g.t.durumKod) || g.t.dakikaGuvenilmez) continue;
-          const yas = Number.isFinite(g.t.sonGuncellemeSn) ? g.t.sonGuncellemeSn : Math.round((now - v.zaman) / 1000);
-          rows.push({ hat, dk: Math.round(dk), kaynak: "canli", veriMs: now - yas * 1000 });
+          const hedef = bas(liste.at(-1)?.ad || "");
+          for (const g of (mc.yaklasanOtobusler?.(hat, yon, i, v.otobusler) || []).slice(0, 2)) {
+            const dk = g?.t?.dakika;
+            if (!Number.isFinite(dk) || ["SIMULATED", "STALE", "OFF_ROUTE"].includes(g.t.durumKod) || g.t.dakikaGuvenilmez) continue;
+            const yas = Number.isFinite(g.t.sonGuncellemeSn) ? g.t.sonGuncellemeSn : Math.round((now - v.zaman) / 1000);
+            rows.push({ hat, hedef, dk: Math.round(dk), kaynak: "canli", veriMs: now - yas * 1000 });
+          }
         }
       }
       if (rows.length) {
         kendiYazim = true;
         try {
-          varisKaydet(d, rows, now);
+          varisKaydet(d, rows, now, { koru: "tarife" });
         } finally {
           kendiYazim = false;
         }
@@ -675,12 +669,12 @@ export function createNearbyView(S, mc, callbacks) {
         const at = Date.now();
         const rows = saatler
           .filter((x) => x.hat && x.mod !== "FERRY" && !lineClosure(x.hat))
-          .map((x) => ({ hat: x.hat, dk: Math.round((Date.parse(x.kalkisISO) - at) / 60_000), kaynak: "tarife" }))
+          .map((x) => ({ hat: x.hat, hedef: hedefAdi(x.yon), dk: Math.round((Date.parse(x.kalkisISO) - at) / 60_000), kaynak: "tarife" }))
           .filter((x) => x.dk >= 0 && x.dk <= 90);
-        if (!rows.length || varisOku(d, at).some((r) => r.kaynak === "canli")) return;
+        if (!rows.length) return;
         kendiYazim = true;
         try {
-          varisKaydet(d, rows, at);
+          varisKaydet(d, rows, at, { koru: "canli" });
           yazildi = true;
         } finally {
           kendiYazim = false;
@@ -691,7 +685,7 @@ export function createNearbyView(S, mc, callbacks) {
     } finally {
       yayinSuruyor = false;
     }
-    if (yazildi && callbacks.sayfa()?.tur === "yakin" && !panoAcik()) callbacks.ciz(false);
+    if (yazildi && evde() && !panoAcik()) callbacks.ciz(false);
   }
 
   /**
@@ -717,9 +711,9 @@ export function createNearbyView(S, mc, callbacks) {
         const yonler = await API.metro.yonler(d.hatId);
         const tablolar = await Promise.all(yonler.map((y) => API.metro.saatler(d.id, d.hatId, y.id).catch(() => null)));
         const simdi = Zaman.simdi();
-        const rows = tablolar.flatMap((x) => x?.saatler || []).map(Zaman.dk)
+        const rows = tablolar.flatMap((x) => (x?.saatler || []).map(Zaman.dk)
           .filter((dk) => dk != null && dk >= simdi && dk - simdi <= 90)
-          .map((dk) => ({ hat: d.hat, dk: dk - simdi, kaynak: "tarife" }));
+          .map((dk) => ({ hat: d.hat, hedef: hedefAdi(yonHedefTemizle(x.hedef)), dk: dk - simdi, kaynak: "tarife" })));
         if (!tablolar.some(Boolean)) throw new Error("metro saatleri alınamadı");
         if (!rows.length) return;
         kendiYazim = true;
@@ -735,11 +729,12 @@ export function createNearbyView(S, mc, callbacks) {
       }
     }));
     rayliSuruyor = false;
-    if (yazildi && callbacks.sayfa()?.tur === "yakin" && !panoAcik()) callbacks.ciz(false);
+    if (yazildi && evde() && !panoAcik()) callbacks.ciz(false);
   }
 
   /**
-   * Canlı varışı bilinmeyen duraklara gömülü İETT tarifesinden dakika yazar ("tarifeye göre" etiketli).
+   * Varışı bilinmeyen duraklara ve yalnız canlı aracı bilinen hatlara gömülü İETT tarifesinden dakika yazar
+   * ("tarifeye göre" etiketli): uzaktaki canlı araç daha erken tarife kalkışını gizlemesin.
    * İstek atmaz: dosyalar uygulamayla gelir ve ilk çizimin bütçesi içinde okunur (render).
    */
   let tarifeVeri = null;
@@ -754,13 +749,85 @@ export function createNearbyView(S, mc, callbacks) {
     kendiYazim = true;
     try {
       for (const d of stops || []) {
-        if (!d?.kod || varisOku(d, now).length) continue;
-        const rows = tarifeVarislari({ ...tarifeVeri, kod: d.kod, hatlar: d.hatlar, simdi: Zaman.simdi(), gunTipi: Zaman.gunTipi() });
-        if (rows.length) varisKaydet(d, rows, now);
+        if (!d?.kod) continue;
+        const canli = varisHatlari(d, "canli", now);
+        const tarife = varisHatlari(d, "tarife", now);
+        const hatlar = canli.size || tarife.size ? [...canli].filter((h) => !tarife.has(h)) : d.hatlar;
+        const rows = tarifeVarislari({ ...tarifeVeri, kod: d.kod, hatlar, simdi: Zaman.simdi(), gunTipi: Zaman.gunTipi(), yonBasina: 2 });
+        if (rows.length) varisKaydet(d, rows.map((r) => ({ ...r, hedef: bas(r.hedef) })), now, { koru: "hepsi" });
       }
     } finally {
       kendiYazim = false;
     }
+  }
+
+  /** Marmaray istasyonunun sıradaki kalkışları uygulamanın kendi tarife hesabından; istek atmaz. */
+  function marmarayVarisTuret(stops) {
+    const now = Date.now();
+    for (const d of stops || []) {
+      if (d?.tur !== "marmaray" || !Number.isInteger(d.idx) || varisOku(d, now).length || typeof API.marmaray?.saatler !== "function") continue;
+      const simdi = Zaman.simdi();
+      const rows = API.marmaray.saatler(d.idx, simdi).flatMap((y) => y.saatler.map(Zaman.dk)
+        .filter((dk) => dk != null && dk >= simdi)
+        .slice(0, 2)
+        .map((dk) => ({ hat: "MR", hedef: yonHedefTemizle(y.hedef).replace(/\s*\(.*\)$/u, ""), dk: dk - simdi, kaynak: "tarife" })));
+      kendiYazim = true;
+      try {
+        if (rows.length) varisKaydet(d, rows, now);
+      } finally {
+        kendiYazim = false;
+      }
+    }
+  }
+
+  const PANO_DURAK = 6;
+  const satirRengi = (stop, hat) => (hat === "MR" ? "var(--mod-marmaray)" : ["rayli", "tram"].includes(stop.tur) && stop.renk ? stop.renk : renkKod(hat));
+
+  /** Yakındaki duraklardan pano: durak (ya da aynı adlı durak grubu) başına en yakın kalkışlar. */
+  function panoDuraklari(groups) {
+    const now = Date.now();
+    const sirali = [...groups].sort((a, b) => a.minM - b.minM);
+    const hepsi = sirali.map((g) => g.members
+      .flatMap(({ stop, index }) => varisSatirlari(stop, now).map((r) => ({ ...r, stop, index })))
+      .sort((a, b) => a.kalkis[0].dk - b.kalkis[0].dk)
+      .filter((r, i, l) => l.findIndex((x) => x.hat === r.hat && x.hedef === r.hedef) === i));
+    // Durak kartlarında (Harita Öncelikli) her durak kendi satırlarını korur.
+    const secilen = document.documentElement?.dataset?.theme === "harita" ? hepsi.map((l) => l.slice(0, SATIR_SINIRI)) : yakinSatirlar(hepsi);
+    return sirali.map((g, i) => {
+      const uzak = distanceWalkText(g.minM);
+      const satirlar = secilen[i]
+        .map((r) => ({
+          hat: r.hat, hedef: r.hedef, kalkis: r.kalkis, renk: satirRengi(r.stop, r.hat),
+          durak: g.ad, uzak, attrs: `data-yakin-durak="${r.index}"`,
+        }));
+      // Saati bilinmeyen durak uydurma dakika almaz: tek satırda durur, dokununca panosu açılır.
+      if (!hepsi[i].length) {
+        const { stop, index } = g.members[0];
+        const hat = stop.hat || (stop.tur === "vapur" ? t("nav.vapur") : stop.hatlar?.[0]);
+        if (hat && !lineClosure(hat)) satirlar.push({ hat, hedef: "", kalkis: [], renk: stop.tur === "vapur" ? "var(--mod-vapur)" : satirRengi(stop, hat), durak: g.ad, uzak, attrs: `data-yakin-durak="${index}"` });
+      }
+      return { ad: g.ad, uzak, attrs: `data-yakin-durak="${g.members[0].index}"`, satirlar };
+    }).filter((d) => d.satirlar.length)
+      .sort((a, b) => Number(!a.satirlar[0].kalkis.length) - Number(!b.satirlar[0].kalkis.length))
+      .slice(0, PANO_DURAK);
+  }
+
+  let bogazOnbellek = null;
+  async function bogazHTML(ref) {
+    const key = `${ref.lat.toFixed(3)},${ref.lon.toFixed(3)}|${Zaman.simdi()}|${getLang()}`;
+    if (bogazOnbellek?.key !== key) {
+      const { bogazDuraklari } = await import("./ana/bogaz.js");
+      bogazOnbellek = { key, duraklar: await bogazDuraklari(ref, distanceWalkText) };
+    }
+    const { duraklar } = bogazOnbellek;
+    return panoBasHTML() + (duraklar.length ? panoHTML(duraklar) : String(emptyState({ message: t("ana.bogazYok") }))) + `<p class="pano-not alt">${esc(t("ana.bogazNot"))}</p>`;
+  }
+
+  // Son açılan hatlar kesinti rozetinde de sayılır; liste cihazda durur (busView yazar).
+  async function sonHatlariYukle() {
+    if (Array.isArray(S.sonHatlar)) return;
+    const kayit = await Promise.resolve(KV.get("sonHatlar")).catch(() => null);
+    if (!Array.isArray(S.sonHatlar)) S.sonHatlar = Array.isArray(kayit) ? kayit.filter((k) => typeof k === "string") : [];
   }
 
   async function render(p, ilk, no) {
@@ -775,6 +842,10 @@ export function createNearbyView(S, mc, callbacks) {
     // Non-blocking GPS: fire in background, render immediately with fallback hub
     triggerBackgroundGps();
 
+    const ana = p.tur !== "duraklar";
+    void sonHatlariYukle();
+    evIsYaz();
+    anaSecimCiz(S);
     const remoteArea = S.kesifBolge || S.semt || null;
     const isRemote = Boolean(remoteArea);
     const refPoint = remoteArea || S.ben || DEFAULT_HUB;
@@ -801,7 +872,7 @@ export function createNearbyView(S, mc, callbacks) {
     // İlk çizim yavaş ağ verisini (İBB/TKM 20 sn'ye kadar sürebilir) en fazla bütçe kadar bekler;
     // geç gelen veri paneli bir kez yeniden çizer.
     const geciken = () => {
-      if (no === callbacks.getCizimNo() && callbacks.sayfa().tur === "yakin") callbacks.ciz(false);
+      if (no === callbacks.getCizimNo() && evde()) callbacks.ciz(false);
     };
     const [duyurular, corridorRes, hatalarRaw] = await Promise.all([
       withinBudget(duyuruPromise, FIRST_PAINT_BUDGET_MS, [], geciken),
@@ -837,6 +908,9 @@ export function createNearbyView(S, mc, callbacks) {
 
     if (no !== callbacks.getCizimNo()) return null;
     const hatalar = hatalarRaw.filter(Boolean);
+    const ilgili = ilgiliKesintiler(S, duyurular);
+    kesintiRozetiCiz(ilgili.length);
+    kesintiSeridiCiz(ilgili);
     const duyuruSet = new Set((duyurular || []).map((d) => String(d.hat || d.HATKODU || "").trim()).filter(Boolean));
 
     if (ilk) {
@@ -889,12 +963,12 @@ export function createNearbyView(S, mc, callbacks) {
 
     // Smart Commute Suggestion
     const ti = mc.getTrafikIndeks()?.TI ?? null;
-    html += buildSmartSuggestionHTML(ti);
+    if (ana) html += buildSmartSuggestionHTML(ti);
 
     // Favorite Stops
     const hasAnyFavStops = Boolean(S.favoriDuraklar?.length);
     const favStopsResult = buildFavoriteStopsHTML(folders, activeFolder);
-    html += favStopsResult.html;
+    if (!ana) html += favStopsResult.html;
 
     // Nearby or Remote Area Stops & Stations around refPoint (all modes across Istanbul)
     const yakinDuraklar = await collectAreaStops(refPoint, {
@@ -919,7 +993,7 @@ export function createNearbyView(S, mc, callbacks) {
     S.bulundugumDurak = !isRemote && currentState.status === "at-stop" ? currentState.currentStop : null;
     S.enYakinDurak = !isRemote ? currentState.nearestStop || null : null;
     S.enYakinMesafeM = !isRemote ? currentState.nearestDistanceM ?? null : null;
-    renderHomeHeader(S, "yakin", DEFAULT_HUB);
+    renderHomeHeader(S, p.tur, DEFAULT_HUB);
 
     const gosterilen = yakinDuraklar.slice(0, isRemote ? 12 : 8);
     callbacks.setNearbyCache(gosterilen);
@@ -930,9 +1004,6 @@ export function createNearbyView(S, mc, callbacks) {
     for (const d of gosterilen) {
       noktalar.push([d.lat, d.lon]);
     }
-    mc.kesifDuraklariCiz?.(gosterilen, (st) => {
-      void callbacks.openStopBoard?.(st);
-    });
 
     let yakinHeaderHTML;
     if (isRemote) {
@@ -984,18 +1055,26 @@ export function createNearbyView(S, mc, callbacks) {
       }
     }
 
-    // Final tasarım (f-yakin): Ev/İş kartları en üstte, ardından başlık; kalkış satırları (favori
-    // hatlar) durak listesinden önce gelir. Durak listesi ve kısayollar .nearby-stops içinde kalır.
-    const yakinTopHTML = `<section class="nearby-stops">${buildPlaceShortcutsHTML()}${yakinHeaderHTML}${locationNoticeHTML}`;
+    const yakinTopHTML = `<section class="nearby-stops">${yakinHeaderHTML}${locationNoticeHTML}`;
     let yakinHTML = "";
     setTimeout(yolSureleriniHesapla, 0);
     acikGruplariOku();
     haritadanVarisTuret(gosterilen);
     tarifedenVarisTuret(gosterilen);
+    marmarayVarisTuret(gosterilen);
+    // Harita pinleri: Harita Öncelikli'de durak adının yanında sıradaki kalkışın dakikası durur.
+    const pinDakika = typeof document !== "undefined" && document.documentElement?.dataset?.theme === "harita";
+    mc.kesifDuraklariCiz?.(pinDakika
+      ? gosterilen.map((d) => {
+        const ilkVaris = varisOku(d, Date.now(), 1)[0];
+        return ilkVaris ? { ...d, etiket: `${d.ad} · ${ilkVaris.tahmini ? "~" : ""}${ilkVaris.dk} ${t("unit.minShort")}` } : d;
+      })
+      : gosterilen, (st) => {
+      void callbacks.openStopBoard?.(st);
+    });
     void yayindanVarisAl(gosterilen, refPoint);
     void rayliVarisAl(gosterilen);
     if (gosterilen.length) {
-      if (favs.length) yakinHTML += `<h3 class="nearby-list-title">${esc(t("nearby.stopsHeading"))}</h3>`;
       yakinHTML += `<div class="liste">${groups
         .map((g) => (g.members.length === 1 ? nearbyStopRowHTML(g.members[0].stop, g.members[0].index) : nearbyStopGroupHTML(g)))
         .join("")}</div>`;
@@ -1006,21 +1085,15 @@ export function createNearbyView(S, mc, callbacks) {
     yakinHTML += `</section>`;
 
     // Favorite Lines
-    const favLineFilterHTML = !hasAnyFavStops ? buildFolderFilterHTML(folders, activeFolder) : "";
-    const activeBadgeHTML =
-      activeFolder && hasAnyFavStops
-        ? `<button type="button" class="btn kucuk" data-fav-klasor="" aria-label="${esc(t("favorites.clearFilter"))}">${iconSvg("folder", 13)} ${esc(activeFolder.name)} ×</button>`
-        : "";
     let favHTML = `
       <div class="baslik-satir">
         <h2>${esc(t("nearby.favLines"))}</h2>
         <span class="u-flex u-items-center u-gap-8 u-wrap">
-          ${activeBadgeHTML}
           <span class="soluk">${esc(t("nearby.linesCount", { n: favs.length }))}</span>
           <button type="button" class="btn kucuk" data-klasor-yonet="">${iconSvg("folder", 13)} ${esc(t("favorites.folders"))}</button>
         </span>
       </div>
-      ${favLineFilterHTML}`;
+      ${buildFolderFilterHTML(folders, activeFolder)}`;
     if (!favs.length) {
       if (activeFolder) {
         const emptyText =
@@ -1165,16 +1238,28 @@ export function createNearbyView(S, mc, callbacks) {
       }
     }
 
-    const departuresFirst = favs.length > 0;
-    return (
-      yakinTopHTML +
-      (departuresFirst ? `<div class="nearby-favs">${favHTML}</div>` : "") +
-      yakinHTML +
-      html +
-      (departuresFirst ? "" : favHTML) +
-      corridorsHTML +
-      `<div class="nearby-foot">${fleetBtn}</div>`
-    );
+    const foot = `<div class="nearby-foot">${fleetBtn}</div>`;
+    if (!ana) return yakinTopHTML + yakinHTML + html + foot;
+
+    const secim = S.anaSecim || "yakin";
+    let govde;
+    if (secim === "sik") {
+      govde = favHTML || `<div class="baslik-satir"><h2>${esc(t("nearby.favLines"))}</h2></div>${emptyState({
+        message: t("nearby.noFavLines"),
+        actions: [button({ label: t("nav.hatlar"), size: "kucuk", variant: "birincil", attrs: { "data-sekme": "otobus" } })],
+      })}`;
+    } else if (secim === "bogaz") {
+      govde = await bogazHTML(refPoint);
+      if (no !== callbacks.getCizimNo()) return null;
+    } else {
+      const duraklar = panoDuraklari(groups);
+      const donus = isRemote
+        ? { bolge: t("ana.bolge", { ad: remoteArea.ad || t("nearby.thisArea") }), dugme: { attr: "data-semt-temizle", label: S.ben ? t("nearby.backToLocation") : t("common.clear") } }
+        : !S.ben && !S.konumReddedildi ? { bolge: t("ana.varsayilan", { ad: DEFAULT_HUB.ad }), dugme: { attr: "data-konum-iste", label: t("ana.konumKullan") } } : {};
+      govde = panoBasHTML(donus) + locationNoticeHTML
+        + (duraklar.length ? panoHTML(duraklar) : String(emptyState({ message: t(isRemote ? "discovery.areaEmpty" : "nearby.noStopsAround") })));
+    }
+    return `<div class="ana-govde nearby-favs" data-ana="${secim}">${govde}</div>${html}${corridorsHTML}${foot}`;
   }
 
   return { render };

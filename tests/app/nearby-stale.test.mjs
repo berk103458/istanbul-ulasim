@@ -81,6 +81,8 @@ function setup(t, { konum }) {
     arac: new Map(),
     savedPlaces: { ev: null, is: null },
     filoRadar: false,
+    // Favori hatların kartları Ana'da "Sık Hatlarım" listesindedir.
+    anaSecim: "sik",
   };
   const drawn = [];
   const mc = {
@@ -174,27 +176,14 @@ test("Yakınımda: son başarılı konumlar hata sırasında kalır ve eski veri
   assert.ok(ctx.drawn.length >= 2, "vehicles are still drawn from the kept positions");
 });
 
-test("Yakınımda (final): Ev/İş kartları, durak başlığı mesafe · yürüme, kalkışlar durak listesinden önce", async (t) => {
+test("Yakınımda (final): Sık Hatlarım'da durak başlığı mesafe · yürüme; kamera konuma oturur", async (t) => {
   const ctx = setup(t, { konum: () => [] });
-  ctx.S.savedPlaces = { ev: null, is: { ad: "Levent", lat: 41.08, lon: 29.01 } };
   const fitted = [];
   ctx.mc.odakaSigdir = (center) => fitted.push(center);
   const html = await ctx.view.render({}, true, 1);
 
-  // İş kayıtlı: kartta yer adı; süre bilinmediği için uydurulmaz. Ev kayıtsız: "Adres ekle".
-  const work = /<button type="button" class="nearby-place" data-kayitli="is"[^>]*>([\s\S]*?)<\/button>/.exec(html);
-  assert.ok(work, "İş kartı");
-  assert.match(work[1], /nearby-place-t">İş</);
-  assert.match(work[1], /nearby-place-s">Levent</);
-  assert.doesNotMatch(work[1], /\d+ dk/);
-  const home = /<button type="button" class="nearby-place is-empty" data-kayitli="ev"[^>]*>([\s\S]*?)<\/button>/.exec(html);
-  assert.ok(home, "Ev kartı");
-  assert.match(home[1], /Adres ekle/);
-  assert.ok(html.indexOf('class="places-shortcuts nearby-places"') < html.indexOf("nearby-stops-head"), "kartlar en üstte");
-
   // Favori hattın en yakın durağı grup başlığıdır: 80 m · 1 dk yürüme (80 m/dk, 1,25 sapma).
   assert.match(html, /<h3 class="nearby-stop-head" data-mode="otobus">[\s\S]*?nearby-stop-ad">Kadıköy<[\s\S]*?nearby-stop-dist">80 m · 1 dk yürüme</);
-  assert.ok(html.indexOf('class="nearby-favs"') < html.indexOf("</section>"), "kalkışlar .nearby-stops içinde, durak listesinden önce");
 
   // Kamera yalnız odak duraklarına oturur; favori durak/araçlarla sigdir çağrılmaz.
   assert.deepEqual(fitted, [ctx.S.ben]);
@@ -215,4 +204,21 @@ test("Yakınımda (final): kalkış satırı durum ve dakika sütunu", async () 
   assert.equal(walkMinutes(180), 3);
   assert.equal(walkMinutes(10), 1);
   assert.equal(walkMinutes(null), null);
+});
+
+test("Ev/İş düğmeleri: süre bilinmiyorsa uydurulmaz, kayıtsız yer \"Ekle\" der", async (t) => {
+  const prev = getLang();
+  const kutu = { innerHTML: "", children: [], setAttribute() {} };
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { documentElement: {}, querySelector: (s) => (s === "#evIs" ? kutu : null), querySelectorAll: () => [] } });
+  t.after(() => { if (original) Object.defineProperty(globalThis, "document", original); else delete globalThis.document; });
+  t.after(() => setLang(prev));
+  setLang("tr");
+  const { evIsCiz } = await import("../../src/app/kisayollar.js");
+  evIsCiz([{ type: "ev", var: false, ad: "", dk: null, metin: "" }, { type: "is", var: true, ad: "Levent", dk: null, metin: "" }]);
+  assert.match(kutu.innerHTML, /class="kisayol is-empty" data-kayitli="ev"[\s\S]*?kisayol-alt">Ekle</);
+  assert.match(kutu.innerHTML, /data-kayitli="is" title="İş, Levent"/);
+  assert.doesNotMatch(kutu.innerHTML, /\d+ dk/);
+  evIsCiz([{ type: "is", var: true, ad: "Levent", dk: 34, metin: "34 dk" }]);
+  assert.match(kutu.innerHTML, /kisayol-alt">34 dk</);
 });

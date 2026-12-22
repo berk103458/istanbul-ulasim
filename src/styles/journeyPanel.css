@@ -51,7 +51,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 14px var(--sp-4) var(--sp-4);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--now-bg);
   color: var(--now-ink);
 }
@@ -167,7 +167,7 @@
   flex-direction: column;
   gap: var(--sp-2);
   padding: 10px var(--sp-3);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--vurgu-yumusak);
 }
 
@@ -214,7 +214,7 @@
 
 .jp-step-side { flex: 0 0 auto; }
 
-.jp-board-btn { min-height: 40px; }
+.jp-board-btn { min-height: 48px; }
 
 .jp-step-state {
   display: inline-flex;
@@ -233,7 +233,7 @@
   flex-direction: column;
   gap: var(--sp-1);
   padding: 10px var(--sp-3);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--vurgu-yumusak);
 }
 
@@ -261,7 +261,7 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   border: 1px solid var(--cizgi);
   background: var(--kart);
 }
@@ -288,23 +288,6 @@
   cursor: not-allowed;
 }
 
-.jp-help {
-  padding-left: 30px;
-  font-size: var(--fs-sm);
-  color: var(--soluk);
-}
-
-/* display değiştirilmez: yerel açılır ok (disclosure marker) görünür kalmalı. */
-.jp-help > summary {
-  padding: var(--sp-1) 0;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.jp-help > .jp-hint {
-  margin: var(--sp-1) 0 0;
-}
-
 .jp-hint {
   font-size: var(--fs-sm);
   line-height: 1.4;
@@ -322,21 +305,20 @@
   align-items: flex-start;
   gap: var(--sp-2);
   padding: 10px var(--sp-3);
-  border-radius: 12px;
+  border-radius: var(--radius);
   font-size: var(--fs-sm);
   line-height: 1.4;
   background: var(--kart-2);
   color: var(--yazi);
   border: 0;
 }
-
 .jp-notice--good { background: var(--iyi-yumusak); }
-.jp-notice--warn { background: var(--color-warning-soft); }
+.jp-notice--warn { background: var(--uyari-yumusak); }
 .jp-notice--error { background: var(--hata-yumusak); }
 
 /* Tetiklenen iniş alarmı: koyu blokla aynı dil, dikkat çekmek için kalın kenar. */
 .jp-notice--alarm {
-  background: var(--color-warning-soft);
+  background: var(--uyari-yumusak);
   box-shadow: inset 0 0 0 2px var(--uyari);
   font-size: var(--fs-md);
 }
@@ -360,18 +342,17 @@
   flex-wrap: wrap;
 }
 
-/* Görünüm ortak .btn / .btn.birincil / .btn.tehlike sınıflarından gelir; FINAL.md: 48 px, 24 px yuvarlak. */
+/* Görünüm ortak .btn / .btn.birincil / .btn.tehlike sınıflarından gelir; köşe tasarımın köşesidir. */
 .jp-btn {
   flex: 1 1 160px;
   min-height: var(--btn-h);
-  border-radius: calc(var(--btn-h) / 2);
+  border-radius: var(--radius);
   font-size: var(--fs-row);
   font-weight: 700;
 }
 
 .jp-btn:focus-visible,
-.jp-segment-btn:focus-visible,
-.jp-help > summary:focus-visible {
+.jp-segment-btn:focus-visible {
   outline: 2.5px solid var(--odak);
   outline-offset: 2px;
   box-shadow: 0 0 0 4px var(--odak-halka);
@@ -406,7 +387,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 14px var(--sp-4);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--vurgu-yumusak);
   border: 1px solid var(--cizgi);
 }
@@ -441,7 +422,7 @@
   align-items: center;
   gap: var(--sp-2);
   padding: 10px var(--sp-3);
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-weight: 700;
   background: var(--uyari-yumusak, var(--vurgu-yumusak));
   color: var(--uyari, var(--vurgu));
@@ -455,7 +436,7 @@
 }
 .jp-live-row {
   padding: 8px var(--sp-3);
-  border-radius: 10px;
+  border-radius: var(--radius);
   border: 1px solid var(--cizgi);
 }
 .jp-live-row dt {
@@ -473,7 +454,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 10px var(--sp-3);
-  border-radius: 10px;
+  border-radius: var(--radius);
   border: 1px solid var(--cizgi);
 }
 .jp-transfer-head {

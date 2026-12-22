@@ -1,7 +1,7 @@
 // Hat odağı duman testi: haritadaki otobüse basınca yalnız o hattın o yönü kalır; sürükleme
 // odağı kapatmaz; Escape ve boş harita dokunuşu önceki görünüme döndürür. İETT konumları mock'tur.
 import { expect, test } from "@playwright/test";
-import { openApp, soapJson, trackPageErrors } from "./helpers.mjs";
+import { openApp, openTab, soapJson, trackPageErrors } from "./helpers.mjs";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -34,7 +34,8 @@ test("otobüse basınca hat odağı açılır; sürükleme kapatmaz, Escape ve b
   await expect(markers).toHaveCount(4);
   await expect(strip).toBeHidden();
 
-  // Yakınımda listesindeki araç (data-odakla) haritadaki işaretle aynı odak yolunu kullanır.
+  // Sık Hatlarım listesindeki araç (data-odakla) haritadaki işaretle aynı odak yolunu kullanır.
+  await page.locator('[data-ana-secim="sik"]').click();
   await page.locator('[data-odakla="9ÇN/C-1907"]').first().click();
   await expect(strip).toBeVisible();
   await expect(strip).toContainText("9ÇN · Gidiş");
@@ -69,6 +70,7 @@ test("otobüse basınca hat odağı açılır; sürükleme kapatmaz, Escape ve b
   await expect(markers).toHaveCount(4);
   await expect(page.locator("#sayfaBaslik")).toBeFocused();
 
+  await openTab(page, "duraklar");
   // Durak panosundaki araç satırı (aracOdakla) da aynı odağı açar; pano kapandıktan sonra Escape çalışır.
   await page.locator("details.durak-grup").first().locator("summary").click();
   await page.locator("details.durak-grup").first().locator("[data-yakin-durak]").filter({ hasText: "Siteler yönü" }).first().click();

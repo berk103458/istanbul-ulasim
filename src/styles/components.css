@@ -46,7 +46,6 @@
 .durak-grup > summary::-webkit-details-marker { display: none; }
 .durak-grup-ok { display: inline-flex; transition: transform var(--dur-fast) var(--ease-standard); }
 .durak-grup[open] .durak-grup-ok { transform: rotate(90deg); }
-.nearby-mode-coklu { display: inline-flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1px; }
 .durak-grup-secenekler { margin: var(--sp-1) 0 var(--sp-2) var(--sp-6); }
 /* ---------------- Interactive Press Feedback ---------------- */
 .tik {
@@ -187,6 +186,11 @@
   cursor: pointer;
 }
 
+.disruption-card > details > summary { min-height: 48px; cursor: pointer; list-style: none; }
+.disruption-card > details > summary::-webkit-details-marker { display: none; }
+.disruption-card > details > summary > svg { margin-left: auto; }
+.disruption-card > details[open] > summary > svg { transform: rotate(90deg); }
+
 .disruption-card[data-severity] {
   border-left-width: 4px;
 }
@@ -271,7 +275,7 @@
   min-height: 36px;
   padding: 6px 12px;
   font-size: var(--fs-xs);
-  border-radius: 999px;
+  border-radius: var(--radius);
 }
 
 .btn.ikon {
@@ -279,7 +283,7 @@
   height: var(--tap);
   min-width: var(--tap);
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
 }
 
 /* ---------------- Section Headers ---------------- */
@@ -394,7 +398,7 @@
   gap: 5px;
   min-width: 34px;
   padding: 3px 9px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   font-size: var(--fs-xs);
   font-weight: 800;
   letter-spacing: 0.01em;
@@ -477,7 +481,7 @@
   justify-content: center;
   gap: 4px;
   padding: 5px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-size: var(--fs-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -502,7 +506,7 @@
   align-items: center;
   gap: 5px;
   padding: 3px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--iyi-yumusak);
   color: var(--iyi);
   font-size: var(--fs-xs);
@@ -536,7 +540,7 @@
 .segment {
   display: flex;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: var(--kart-2);
   border: 1px solid var(--cizgi);
   gap: 4px;
@@ -548,7 +552,7 @@
   min-height: 38px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--soluk);
   font-size: var(--fs-sm);
@@ -589,7 +593,7 @@
   flex: 0 0 auto;
   min-height: 38px;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   border: 1px solid var(--cizgi);
   background: var(--kart);
   color: var(--yazi);
@@ -633,7 +637,7 @@ input.giris {
   width: 100%;
   min-height: var(--tap);
   padding: 10px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius);
   border: 1px solid var(--cizgi);
   background: var(--kart);
   color: var(--yazi);
@@ -658,6 +662,7 @@ input.giris:focus-visible {
 }
 
 input.giris::placeholder {
+  text-overflow: ellipsis;
   color: var(--soluk);
 }
 
@@ -693,6 +698,11 @@ input.giris::placeholder {
   background: var(--kart-2);
 }
 
+/* Değiştir düğmesi alanların üstüne binmez: alanlar ona yer bırakır. */
+.rota-ust:has(> [data-degistir]) .yer-giris { margin-right: 56px; }
+.places-shortcuts { margin-bottom: var(--sp-2); }
+.hava-ayar-not a { color: var(--vurgu); }
+
 /* ---------------- Route Planner (.rota-ust, .yer-giris, .zincir, .bacak) ---------------- */
 .rota-ust {
   background: var(--kart);
@@ -713,7 +723,7 @@ input.giris::placeholder {
   gap: 10px;
   min-height: var(--tap);
   padding: 4px 8px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--kart-2);
 }
 
@@ -758,7 +768,7 @@ input.giris::placeholder {
   min-width: 36px;
   min-height: 36px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--soluk);
   display: inline-flex;
@@ -860,7 +870,7 @@ input.giris::placeholder {
   position: relative;
   overflow: hidden;
   background: var(--kart-2);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .skeleton::after {
@@ -911,19 +921,19 @@ ol.duraklar::before {
   top: 12px;
   bottom: 12px;
   width: 3px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--hat-renk, var(--vurgu));
 }
 
 ol.duraklar li {
   position: relative;
   padding: 9px 10px 9px 18px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   font-size: var(--fs-sm);
   font-weight: 500;
 }
@@ -1010,7 +1020,7 @@ ol.duraklar li.arada::before {
   align-items: center;
   gap: 5px;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--iyi);
   color: var(--pin-yazi);
   font-size: var(--fs-xs);
@@ -1127,7 +1137,7 @@ table.tarife tr.siradaki td {
 .doluluk-bar {
   height: 8px;
   width: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--kart-2);
   overflow: hidden;
   margin-top: 6px;
@@ -1136,7 +1146,7 @@ table.tarife tr.siradaki td {
 .doluluk-bar > span {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--iyi);
   transition: width 0.3s ease;
 }
@@ -1193,7 +1203,7 @@ body:has(#altModal:not([hidden])) .toast-kutu {
 .olay-pin {
   width: 28px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--uyari);
   color: var(--pin-yazi);
   border: 2px solid var(--simge-beyaz);
@@ -1214,7 +1224,7 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   min-width: 34px;
   height: 34px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--vurgu);
   color: var(--vurgu-yazi);
   border: 2px solid var(--simge-beyaz);
@@ -1247,7 +1257,7 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1.4;
@@ -1498,7 +1508,7 @@ body:has(#altModal:not([hidden])) .toast-kutu {
 }
 
 .klasor-uye-cip {
-  min-height: 40px;
+  min-height: 48px;
   padding: 6px 12px;
   white-space: normal;
   text-align: left;
@@ -1528,7 +1538,7 @@ body:has(#altModal:not([hidden])) .toast-kutu {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--vurgu-yumusak);
   color: var(--vurgu);
   font-size: var(--fs-xs);
@@ -1784,7 +1794,7 @@ body:has(#altModal:not([hidden])) .toast-kutu {
 .site-dizin a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   font-size: var(--fs-sm);
   color: var(--color-text);
   text-underline-offset: 3px;

@@ -1133,7 +1133,8 @@ export function createJourneyPanel(options = {}) {
       }
     }
     if (target && !target.disabled && typeof target.focus === "function") {
-      target.focus();
+      // Kaydırmadan: başlatınca odak listenin sonundaki "İptal"e geçer, panel oraya kaymasın.
+      target.focus({ preventScroll: true });
     }
   }
 
@@ -1288,6 +1289,7 @@ export function createJourneyPanel(options = {}) {
     if (!validation.ok) {
       localError = validation.reason;
       render();
+      uyariyiGoster();
       return;
     }
 
@@ -1360,6 +1362,7 @@ export function createJourneyPanel(options = {}) {
         activeLegMeta = null;
       }
       applyBridgeState(next, { keepActiveLegMeta: next.status === "active" });
+      if (next.status !== "active") uyariyiGoster();
     } catch {
       if (destroyed || opSeq !== myOp) return;
       pendingAction = null;
@@ -1368,6 +1371,7 @@ export function createJourneyPanel(options = {}) {
         { ...DEFAULT_IDLE_STATE, status: "failed", reason: "tracking-unavailable" },
         { keepActiveLegMeta: false }
       );
+      uyariyiGoster();
     }
   }
 
@@ -1439,6 +1443,11 @@ export function createJourneyPanel(options = {}) {
       localError = "invalid-leg";
       render();
     }
+  }
+
+  /** Başlatma olmadıysa nedeni görünür: uyarı akışta durur, düğme panelin altına yapışıktır. */
+  function uyariyiGoster() {
+    container?.querySelector?.("[data-jp-notice]")?.scrollIntoView?.({ block: "nearest" });
   }
 
   function handleSelectAlertStops(value) {

@@ -6,8 +6,7 @@ import { syncPageTitle } from "./pageTitle.js";
 export function renderHomeHeader(state, page, defaultHub) {
   if (typeof document === "undefined") return;
   if (document.body?.dataset) document.body.dataset.page = page;
-  // #homePlace gizli söz markasıdır (kabuk katmanında display: none; h1 değil, sayfanın tek h1'i
-  // #sayfaBaslik); görünür "durak detayı" düğmesi Yakınımda başlığındaki gerçek <button>.
+  // #homePlace yalnız ekran okuyucuya bulunulan durağı/bölgeyi söyler; görünür düğme listede.
   const place = document.querySelector("#homePlace");
   if (place) {
     const remoteArea = state.kesifBolge || state.semt;
@@ -33,14 +32,14 @@ export function renderHomeHeader(state, page, defaultHub) {
   const searchInput = document.querySelector("#homeSearchInput");
   if (searchInput) {
     const label = t("appearance.search");
-    searchInput.placeholder = t("appearance.searchPlaceholder");
+    searchInput.placeholder = t(document.documentElement?.dataset?.theme === "harita" ? "ara.ornek" : "ara.nereye");
     searchInput.setAttribute?.("aria-label", label);
   }
   const clearBtn = document.querySelector("#homeSearchClear");
   if (clearBtn) clearBtn.setAttribute?.("aria-label", t("common.clear"));
   const areaBtn = document.querySelector("#haritaAlanAraBtn");
   if (areaBtn) {
-    areaBtn.hidden = !(page === "yakin" && state.haritaAlanDegisti);
+    areaBtn.hidden = !(["yakin", "duraklar"].includes(page) && state.haritaAlanDegisti);
     areaBtn.innerHTML = `${iconSvg("search", 15)} <span>${t("discovery.searchThisArea")}</span>`;
     areaBtn.setAttribute?.("aria-label", t("discovery.searchThisArea"));
   }

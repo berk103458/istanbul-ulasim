@@ -107,3 +107,9 @@ export const Zaman = {
     return z.tabanDk + (d - z.tabanMs) / 60000;
   },
 };
+
+/** Kaynak listesi dakikası geçmiş kalkışı da taşıyabilir: "sıradaki" yalnız şimdi ve sonrasıdır. */
+export const gelecekSaatler = (saatler) => (saatler || []).filter((s) => {
+  const k = Zaman.kalan(s);
+  return k == null || k >= 0;
+});

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-theme="a">
+<html lang="tr" data-theme="iskele" data-color-mode="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,6 +10,8 @@
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="google-site-verification" content="xnMM6sZuXiPVei76MFhOzVoWZNjX4rhc0cDn5uROAOI">
   <link rel="canonical" href="https://istanbululasim.org/">
+  <!-- Kayıtlı görünüm ilk boyamadan önce konur (src/app/appearance.js ile aynı kural); açılışta renk sıçramaz. -->
+  <script>try{var o=function(k){return(JSON.parse(localStorage.getItem("ulasim."+k))||{}).d},g=o("gorunum"),e=o("theme"),d=document.documentElement.dataset;if(["iskele","harita","peron"].indexOf(g)<0&&g!=="otomatik")g=e==="light"?"iskele":e==="dark"?"peron":"";if(!g||g==="otomatik")g=matchMedia("(prefers-color-scheme: dark)").matches?"peron":"iskele";d.theme=g;d.colorMode=g==="peron"?"dark":"light"}catch(e){}</script>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BeMu İstanbul Ulaşım">
   <meta property="og:locale" content="tr_TR">
@@ -25,8 +27,8 @@
   <meta name="twitter:title" content="BeMu İstanbul Ulaşım: Canlı Otobüs, Metro, Vapur ve Rota">
   <meta name="twitter:description" content="Canlı İETT otobüs/metrobüs konumları, Metro İstanbul, Marmaray, Şehir Hatları vapur, İSPARK ve akıllı rota planlayıcı.">
   <meta name="twitter:image" content="https://istanbululasim.org/og-image.png">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131314">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f6f2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1114">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="BeMu Ulaşım">
@@ -52,32 +54,33 @@
   <link rel="icon" type="image/png" href="./icons/favicon.png">
 </head>
 <body data-page="yakin">
-  <header id="homeHeader" class="home-header">
-    <div class="home-wordmark">
-      <span id="homeBrand">BeMu İstanbul Ulaşım</span>
-      <p id="homePlace">Kadıköy</p>
-    </div>
-    <div class="home-search-row">
-      <span class="home-logo" aria-hidden="true"><span class="home-logo-mark"></span></span>
-      <div id="homeSearch" class="home-search">
-        <span class="home-search-icon" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </span>
-        <input type="search" id="homeSearchInput" class="home-search-input" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="homeSearchResults" placeholder="Semt, mahalle veya durak ara" aria-label="Semt, mahalle veya durak ara">
-        <button type="button" id="homeSearchClear" class="home-search-clear" aria-label="Temizle" hidden>&times;</button>
-        <div id="homeSearchResults" class="home-search-results" role="listbox" hidden></div>
-      </div>
-      <button type="button" id="homeProfile" class="home-profile" aria-haspopup="dialog" aria-label="Kayıtlı yerler" title="Kayıtlı yerler">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1Z"/></svg>
-      </button>
-    </div>
-  </header>
   <header id="routeMast" class="route-mast"></header>
-  <div id="routeMapSummary"></div>
 
   <main id="panel" aria-label="Ulaşım paneli">
     <h1 id="sayfaBaslik" class="sr-only">BeMu İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri</h1>
     <button type="button" id="tutamak" title="Panel yüksekliğini değiştir" aria-label="Panel yüksekliğini değiştir"><span></span></button>
+    <button type="button" id="kesintiSeridi" class="kesinti-seridi" hidden></button>
+    <header id="homeHeader" class="home-header">
+      <p id="homePlace" class="sr-only">Kadıköy</p>
+      <div class="home-search-row" id="homeSearchRow">
+        <button type="button" id="aramaKapat" class="arama-kapat" aria-label="Aramayı kapat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <div id="homeSearch" class="home-search">
+          <span class="home-search-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input type="search" id="homeSearchInput" class="home-search-input" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="homeSearchResults" placeholder="Nereye? Durak, hat, iskele" aria-label="Nereye? Yer, durak, hat veya iskele ara">
+          <button type="button" id="homeSearchClear" class="home-search-clear" aria-label="Temizle" hidden>&times;</button>
+        </div>
+        <button type="button" id="homeProfile" class="home-profile" aria-haspopup="dialog" aria-label="Kayıtlı yerler" title="Kayıtlı yerler">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1Z"/></svg>
+        </button>
+      </div>
+      <div id="homeSearchResults" class="home-search-results" role="listbox" aria-label="Arama sonuçları" hidden></div>
+    </header>
+    <div id="kisayollar" class="kisayollar" role="region" aria-label="Kısayollar">
+      <div id="evIs" class="ev-is" role="group" aria-label="Ev ve İş"></div>
+      <div id="anaSecim" class="ana-secim" role="group" aria-label="Kalkış listesi"></div>
+    </div>
     <div id="altSekmeler" class="alt-sekmeler" role="group" aria-label="Hatlar" hidden>
       <button type="button" data-sekme="otobus"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2"/><path d="M21 17v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2"/><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><path d="M8 4v-1a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v1"/></svg><span>Otobüs</span></button>
       <button type="button" data-sekme="rayli"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 11h14"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><path d="M8 18l-2 3"/><path d="M16 18l2 3"/><path d="M9 6h6"/></svg><span>Raylı</span></button>
@@ -109,7 +112,7 @@
     <section id="siteHakkinda" class="site-hakkinda" aria-labelledby="siteHakkindaBaslik">
       <h2 id="siteHakkindaBaslik">İstanbul'da toplu taşıma için tek harita</h2>
       <p>BeMu İstanbul Ulaşım; otobüs, metrobüs, metro, tramvay, Marmaray, füniküler ve vapuru tek haritada bir araya getiren ücretsiz bir web uygulamasıdır. Kayıt gerekmez: telefonun tarayıcısından açılır, istersen ana ekrana eklenir.</p>
-      <h3>Yakınımdaki duraklar</h3>
+      <h3>Yakındaki duraklar</h3>
       <p>Konum izni verirsen yaklaşık 200 metre çevrendeki duraklar ve oradan sıradaki kalkışlar listelenir. Konum izni şart değildir: arama kutusuna bir semt, mahalle ya da durak adı yazarak aynı listeyi o bölge için görebilirsin.</p>
       <h3>Canlı otobüs takibi: otobüs nerede?</h3>
       <p>Arama kutusuna hat kodunu (ör. 500T, 34AS) yazdığında hattın araçları haritada görünür. Bir durağa dokununca o duraktan geçecek otobüslerin tahmini varış süreleri listelenir. Konumlar İETT'nin açık veri servislerinden gelir. Servis yanıt vermediğinde uygulama son bilinen konumdan ve tarifeden tahmin yapar ve bunu ekranda “tahmini” diye belirtir; tahmini canlı veri gibi göstermez.</p>
@@ -118,7 +121,7 @@
       <h3>Metro, Marmaray ve vapur sefer saatleri</h3>
       <p>Metro, tramvay, füniküler ve teleferik hatlarının istasyonları, aktarmaları ve ilk–son sefer saatleri <a href="/metro/">raylı sistem</a> sayfalarında; bütün hatları tek şemada görmek için <a href="/metro/harita/">raylı sistem haritası</a>. Marmaray saatleri, Gebze – Halkalı hattının istasyon listesiyle birlikte <a href="/metro/marmaray/">Marmaray</a> sayfasında. Şehir Hatları'nın Kadıköy, Karaköy, Eminönü, Beşiktaş, Üsküdar, Boğaz ve Adalar hatlarındaki vapur sefer saatleri <a href="/vapur/">vapur saatleri</a> dizininde.</p>
       <h3>Rota planlayıcı ve kesintiler</h3>
-      <p>Rota sekmesinde başlangıç ve varış noktasını seçince aktarmalı toplu taşıma seçenekleri, yürüme mesafesi ve tahmini varış saati çıkar. Kesinti sekmesi, İETT ve Metro İstanbul'un yayımladığı sefer iptali ve hat duyurularını bir arada gösterir.</p>
+      <p>“Nereye?” kutusuna varış yerini yazınca aktarmalı toplu taşıma seçenekleri, yürüme mesafesi ve tahmini varış saati çıkar. Kesinti sekmesi, İETT ve Metro İstanbul'un yayımladığı sefer iptali ve hat duyurularını bir arada gösterir.</p>
       <h3>Ücretler ve çevrimdışı kullanım</h3>
       <p>Otobüs, metro, metrobüs ve vapur için geçerli İstanbulkart ücretleri, aktarma indirimleri ve metrobüsün durak sayısına göre değişen kademeleri <a href="/ucretler/">ücretler</a> sayfasında. Bağlantı zayıfken de raylı sistem şeması ve istasyon bilgileri uygulamada açılır.</p>
       <h2 id="sss">Sık sorulan sorular</h2>
@@ -144,15 +147,15 @@
     <span class="nav-marka" aria-hidden="true"><img src="./icons/favicon.png" alt="" width="36" height="36"></span>
     <button type="button" data-sekme="yakin" class="aktif" aria-current="page">
       <span class="nav-ikon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-6h4v6"/></svg>
       </span>
-      <span>Yakınımda</span>
+      <span>Ana</span>
     </button>
-    <button type="button" data-sekme="rota">
+    <button type="button" data-sekme="duraklar">
       <span class="nav-ikon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H14a4 4 0 0 0 0-8H10a4 4 0 0 1 0-8h5.5"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="9" rx="1"/><path d="M12 12v9"/><path d="M8 21h8"/></svg>
       </span>
-      <span>Rota</span>
+      <span>Duraklar</span>
     </button>
     <button type="button" data-sekme="hatlar">
       <span class="nav-ikon">
@@ -189,6 +192,7 @@
     <button type="button" id="isparkBtn" title="İSPARK Otoparklar" aria-label="İSPARK Otoparklar">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9.5 16V8h3.5a2.5 2.5 0 0 1 0 5H9.5"/></svg>
     </button>
+    <button type="button" id="semaBtn" class="sema-btn" title="Raylı sistem şeması" aria-label="Şema: raylı sistem (çevrimdışı)"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h7l6 10h3"/><path d="M4 17h5"/><circle cx="4" cy="7" r="2"/><circle cx="20" cy="17" r="2"/><circle cx="11" cy="17" r="2"/></svg><span class="sema-yazi">Şema</span></button>
     <button type="button" id="katmanBtn" title="Harita &amp; Görünüm" aria-label="Harita &amp; Görünüm">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
     </button>

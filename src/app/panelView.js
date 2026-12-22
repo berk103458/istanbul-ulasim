@@ -34,16 +34,9 @@ function updateRouteMast(state, page) {
   const from = state.rota.nereden?.ad || route?.bacaklar?.[0]?.from?.ad;
   const to = state.rota.nereye?.ad || route?.bacaklar?.at(-1)?.to?.ad;
   const html = `
-    <div class="route-mast-tools">
-      <button type="button" class="btn ikon" data-geri aria-label="${esc(t("common.back"))}">${iconSvg("chevronLeft", 18)}</button>
-      <span>${esc(t("appearance.routeResult"))}</span>
-      <button type="button" class="btn ikon" data-rota-paylas="${esc(page.i)}" aria-label="${esc(t("common.share"))}">${iconSvg("share", 18)}</button>
-    </div>
+    <button type="button" class="btn ikon" data-geri aria-label="${esc(t("common.back"))}">${iconSvg("chevronLeft", 20)}</button>
     <h1 class="route-mast-direction">${from && to ? `${esc(from)} <span aria-hidden="true">→</span> ${esc(to)}` : esc(t("appearance.routeResult"))}</h1>
-    <div class="route-mast-destination">
-      <h1>${esc(to || t("appearance.routeResult"))}</h1>
-      ${from ? `<p>${esc(from)}</p>` : ""}
-    </div>`;
+    <button type="button" class="btn ikon" data-rota-paylas="${esc(page.i)}" aria-label="${esc(t("common.share"))}">${iconSvg("share", 20)}</button>`;
   if (mast.titleMarkup !== html) {
     mast.innerHTML = html;
     mast.titleMarkup = html;
@@ -55,8 +48,8 @@ const LINE_PAGES = ["otobus", "rayli", "vapur"];
 // index.html'deki statik dizin bağlantıları (/otobus/, /metro/ …) JS'siz taranabilsin diye
 // #icerik içinde gelir; çizimler #icerik'i yeniden yazdığı için düğüm burada tutulup ana ve
 // hat listesi sayfalarının sonuna geri eklenir. Yerel uygulamada bu sayfalar pakette yok.
-// Açıklama ve SSS bölümü (#siteHakkinda) aynı yolla yalnız Yakınımda'nın sonuna eklenir.
-const DIRECTORY_PAGES = new Set(["yakin", ...LINE_PAGES]);
+// Açıklama ve SSS bölümü (#siteHakkinda) aynı yolla yalnız Ana'nın sonuna eklenir.
+const DIRECTORY_PAGES = new Set(["yakin", "duraklar", ...LINE_PAGES]);
 function takeSiteDirectory() {
   const nav = document.getElementById("siteDizin");
   const about = document.getElementById("siteHakkinda");
@@ -130,6 +123,7 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
 
     const routes = {
       yakin: (x, i, n) => nearbyView.render(x, i, n),
+      duraklar: (x, i, n) => nearbyView.render(x, i, n),
       rota: async (x, i, n) => (await routeView.get()).render(x, i, n),
       rdetay: async (x, i, n) => (await routeView.get()).renderDetail(x, i, n),
       otobus: async (x, i, n) => (await busView.get()).renderList(x, i, n),
@@ -208,11 +202,7 @@ export function createPanelView(S, mc, views, { sayfa }, pwaInstall) {
       // Same-page redraw (live refresh, toggles): keep the reader's place.
       if (!sayfaDegisti && scrollTop && ic.scrollTop !== scrollTop) ic.scrollTop = scrollTop;
       syncPageTitle(p);
-      if (p.tur === "yakin" && ic.querySelector(".nearby-stops .liste")) perfMark("app:nearby-first-list");
-      if (p.tur === "rdetay") {
-        const summary = ic.querySelector(".route-result-summary");
-        document.querySelector("#routeMapSummary").replaceChildren(...(summary ? [summary.cloneNode(true)] : []));
-      }
+      if ((p.tur === "yakin" || p.tur === "duraklar") && ic.querySelector(".pano-satir, .nearby-stops .liste")) perfMark("app:nearby-first-list");
       const disruptionStatus = document.getElementById("disruptionStatus");
       if (disruptionStatus) {
         const status = ic.querySelector("[data-disruption-status]")?.textContent ?? "";

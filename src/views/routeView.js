@@ -393,13 +393,24 @@ export function createRouteView(S, mc, callbacks) {
             // Takip başladı: harita seni izler, panel "şimdi" bloğuyla baştan açılır.
             callbacks.panelNormal?.();
             callbacks.liveLocation?.follow(true, { zoom: 17 });
-            if (callbacks.sayfa().tur === "rdetay") callbacks.ciz(false);
+            if (callbacks.sayfa().tur === "rdetay") {
+              panel.scrollTop = 0;
+              callbacks.ciz(false);
+            }
           },
-          onJourneyEnd() {
+          onJourneyEnd({ status }) {
             if (sonCanli) oturum++;
             sonCanli = null;
             callbacks.liveLocation?.follow(false);
             aktifYolculukSil();
+            // İptal: süren yolculuk düzeni (panel en üstte) yerine başlangıç düzeni çizilir, "Yolculuğu Başlat"
+            // yeniden alta yapışır. Tamamlanan ve düşen yolculuğun sonucu yerinde okunur kalır.
+            const p = callbacks.sayfa();
+            const eskiDuzen = journeyHost && !journeyHost.classList.contains("rota-baslat");
+            if (p.tur !== "rdetay" || !eskiDuzen || !["cancelled", "idle"].includes(status)) return;
+            delete p.aktifYolculuk;
+            panel.scrollTop = 0;
+            callbacks.ciz(false);
           },
           async onReroute(pos) {
             S.ben = { lat: pos.lat, lon: pos.lon, acc: pos.accuracy || 20 };
@@ -466,9 +477,8 @@ export function createRouteView(S, mc, callbacks) {
   const { resultsHTML } = createRouteResults({
     S, mc, routeFare,
     zamanHTML: () => (S.rota.formAcik || S.rota.zaman ? "" : form.zamanHTML({ kompakt: true })),
-    sonrakiKalkislar: network.sonrakiKalkislar,
   });
-  const { renderDetail, shareRoute } = createRouteDetail({ S, mc, callbacks, routeFare });
+  const { renderDetail, shareRoute } = createRouteDetail({ S, mc, callbacks, routeFare, sonrakiKalkislar: network.sonrakiKalkislar });
 
   /**
    * İki nokta arasında şimdi çıkılırsa yolculuk süresi (Yakınımda'daki Ev/İş kartları). Yalnız kendi rota
@@ -497,11 +507,11 @@ export function createRouteView(S, mc, callbacks) {
     if (ilk && R.nereye?.lat) mc.ucIsaret([R.nereye.lat, R.nereye.lon], "varis").addTo(mc.katman);
 
     if (typeof document !== "undefined") document.body?.classList?.toggle("rota-yaziyor", Boolean(R.aktif));
-    let html = callbacks.baslikHTML(esc(t("route.title")), false);
-    html += '<div data-route-journey="planner" hidden></div>';
-
-    // İki uç seçili ve alan düzenlenmiyorsa form tek satırlık özete iner ("Konumum → Halkalı").
+    // İki uç seçili ve alan düzenlenmiyorsa form tek satırlık özete iner ("Konumum → Halkalı");
+    // geri düğmesi o satırdadır, ayrı sayfa başlığı yoktur.
     const ozet = Boolean(R.nereden && R.nereye && !R.aktif && !R.formAcik);
+    let html = ozet ? "" : callbacks.baslikHTML(esc(t("route.title")), true);
+    html += '<div data-route-journey="planner" hidden></div>';
     html += ozet ? ozetHTML() : formHTML();
 
     if (AG.indirme && AG.indirme.toplam) {

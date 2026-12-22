@@ -234,7 +234,7 @@ describe("createAppStore() varsayılanları", () => {
     assert.equal(s.ben, null);
     assert.equal(s.semt, null);
     assert.deepEqual(s.favoriler, [], "varsayılan favori hat yok");
-    assert.equal(s.theme, "system");
+    assert.equal(s.gorunum, "otomatik");
     assert.equal(s.mapStyle, "standart");
     assert.equal(s.rota.filtre, "onerilen");
 
@@ -309,7 +309,7 @@ describe("restorePreferences(store)", () => {
     assert.equal(notifications, 1);
     assert.equal(store.get().sekme, "yakin");
     assert.deepEqual(store.get().favoriler, []);
-    assert.equal(store.get().theme, "system");
+    assert.equal(store.get().gorunum, "otomatik");
     assert.equal(store.get().mapStyle, "standart");
     assert.equal(store.get().rota.filtre, "onerilen");
   });
@@ -340,7 +340,7 @@ describe("restorePreferences(store)", () => {
     assert.deepEqual(store.get().favoriDuraklar, [{ kod: "1001", ad: "Kadıköy" }]);
     assert.deepEqual(store.get().durak, { "500T": "1001" });
     assert.deepEqual(store.get().savedPlaces, { ev: { ad: "Ev", lat: 41.0, lon: 29.0 }, is: null });
-    assert.equal(store.get().theme, "dark");
+    assert.equal(store.get().gorunum, "peron", "eski koyu mod kaydı Koyu Peron'a geçer");
     assert.equal(store.get().mapStyle, "sade");
     assert.equal(store.get().proxyUrl, "https://proxy.example.test");
     assert.equal(store.get().rota.filtre, "onerilen", "sonYerler yüklenirken diğer rota alanları korunmalı");

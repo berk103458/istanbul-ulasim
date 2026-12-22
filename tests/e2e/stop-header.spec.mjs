@@ -1,7 +1,7 @@
 // Ekran geri bildirimi Madde 7: durak detayı başlığı uzun ad, uzun yön ve "Yaklaşınca bildir"
 // açıkken de çakışmaz; bildirim kutusu başlığı örtmez; bildirim düğmesi paneli yeniden çizmez.
 import { expect, test } from "@playwright/test";
-import { openApp, soapJson, settle } from "./helpers.mjs";
+import { openApp, openTab, soapJson, settle } from "./helpers.mjs";
 
 const liveBus = ({ soapMethod, body }) => {
   if (soapMethod !== "GetHatOtoKonum_json") return undefined;
@@ -25,10 +25,11 @@ async function openStop(page) {
   await expect(page.locator('#altModal [data-modal-hat-chip="9ÇN"]')).toBeVisible();
 }
 
-for (const [width, height] of [[360, 640], [390, 844]]) for (const theme of ["a"]) {
-  test(`durak başlığı ${width}x${height} tema ${theme}`, async ({ page }) => {
+for (const [width, height] of [[360, 640], [390, 844]]) for (const gorunum of ["iskele", "harita", "peron"]) {
+  test(`durak başlığı ${width}x${height} ${gorunum}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await openApp(page, { handlers: [liveBus], theme });
+    await openApp(page, { handlers: [liveBus], gorunum, mode: gorunum === "peron" ? "dark" : "light" });
+    await openTab(page, "duraklar");
     await openStop(page);
     await page.evaluate(() => {
       document.querySelector("#modalBaslik").textContent = "Mimarsinan Kiptaş Konutları - Şehit Cihan Geçit Ortaokulu Karşısı";

@@ -888,9 +888,13 @@ describe("Faz 6A — Favori klasörleri ve hesapsız JSON yedekleme arayüzü", 
       ciz() {},
     });
 
+    // Favori duraklar Duraklar sekmesinde, favori hatlar Ana'nın "Sık Hatlarım" listesindedir.
+    const favDuraklar = await nearbyView.render({ tur: "duraklar" }, false, 1);
+    assert.match(favDuraklar, /data-fav-durak="1"/, "Filtrelenen 2. durak orijinal indeksini korumalı");
+    assert.doesNotMatch(favDuraklar, /data-fav-durak="0"/);
+    assert.match(favDuraklar, /data-fav-klasor="is"/, "klasör süzgeci");
+    nearbyS.anaSecim = "sik";
     const nearbyFiltered = await nearbyView.render({}, false, 1);
-    assert.match(nearbyFiltered, /data-fav-durak="1"/, "Filtrelenen 2. durak orijinal indeksini korumalı");
-    assert.doesNotMatch(nearbyFiltered, /data-fav-durak="0"/);
     assert.match(nearbyFiltered, /data-hat="500T"/);
     assert.doesNotMatch(nearbyFiltered, /data-hat="18K"/);
     assert.match(nearbyFiltered, /class="canli">CANLI</, "Favori hat ETA güven göstergeleri korunmalı");
@@ -961,7 +965,7 @@ describe("Faz 6A — Favori klasörleri ve hesapsız JSON yedekleme arayüzü", 
       setLang(prev);
     }
 
-    const layoutCss = readFileSync(new URL("../../src/styles/layout.css", import.meta.url), "utf8");
+    const layoutCss = readFileSync(new URL("../../src/styles/kabuk.css", import.meta.url), "utf8");
     const compCss = readFileSync(new URL("../../src/styles/components.css", import.meta.url), "utf8");
     assert.match(layoutCss, /max-height:\s*84dvh/);
     assert.match(compCss, /\.klasor-form input\.giris[\s\S]*font-size:\s*var\(--fs-input\)/);

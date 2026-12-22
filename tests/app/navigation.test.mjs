@@ -9,7 +9,7 @@ test("bottom navigation has four top-level destinations", () => {
   const start = html.indexOf('<nav id="sekmeler"');
   const nav = html.slice(start, html.indexOf("</nav>", start));
   const tabs = [...nav.matchAll(/data-sekme="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(tabs, ["yakin", "rota", "hatlar", "kesinti"]);
+  assert.deepEqual(tabs, ["yakin", "duraklar", "hatlar", "kesinti"]);
 });
 
 test("line sub-tabs live in the panel, outside #icerik", () => {
@@ -35,7 +35,7 @@ test("site directory links are crawlable static anchors next to #icerik", () => 
 test("exactly one h1 in the static shell: the site heading", () => {
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
   assert.match(html, /<h1 id="sayfaBaslik" class="sr-only">BeMu İstanbul Ulaşım: Canlı Otobüs Takibi, Metro ve Vapur Saatleri<\/h1>/);
-  assert.match(html, /<p id="homePlace">/);
+  assert.match(html, /<p id="homePlace" class="sr-only">/);
 });
 
 test("ana sayfa yapılandırılmış verisi: geçerli türler, SSS görünür metinle birebir, sayılar veriden", () => {
@@ -72,23 +72,34 @@ test("'hatlar' resolves to the last used line tab and never becomes S.sekme", ()
   assert.equal(resolveTab("rota", "vapur"), "rota");
   for (const tab of LINE_TABS) assert.equal(navGroup(tab), "hatlar");
   assert.equal(navGroup("yakin"), "yakin");
+  assert.equal(navGroup("duraklar"), "duraklar");
+  assert.equal(navGroup("rota"), "yakin", "rota Ana'nın içinden açılır");
   assert.equal(navGroup("kesinti"), "kesinti");
 });
 
-test("alerts badge is a dot for a loaded, positive count", async () => {
-  const { updateAlertsBadge } = await import("../../src/views/disruptionView.js");
+test("kesinti rozeti yalnız favori ve son açılan hatlardaki duyuruları sayar", async () => {
+  const { ilgiliKesintiler, kesintiRozetiCiz } = await import("../../src/app/ilgiliKesinti.js");
+  const duyurular = [
+    { hatKod: "500T", mesaj: "Güzergâh değişikliği" },
+    { hatKod: "500T", mesaj: "İkinci duyuru aynı hatta" },
+    { hatKod: "14ES", mesaj: "Durak iptali" },
+    { hatKod: "99", mesaj: "Kullanıcıyı ilgilendirmeyen hat" },
+    { hatKod: "", mesaj: "Hatsız genel duyuru" },
+  ];
+  const S = { favoriler: ["500T"], favoriDuraklar: [], sonHatlar: ["14ES"] };
+  assert.deepEqual(ilgiliKesintiler(S, duyurular).map((x) => x.hat), ["500T", "14ES"]);
+  assert.deepEqual(ilgiliKesintiler({ favoriler: [], favoriDuraklar: [] }, duyurular), []);
+  assert.deepEqual(ilgiliKesintiler(S, null), []);
+
   const attrs = {};
   const button = { setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } };
   const badge = { hidden: true, textContent: "", closest: () => button };
   const doc = { querySelector: (sel) => (sel === "#kesintiRozet" ? badge : null) };
-  updateAlertsBadge(3, doc);
+  kesintiRozetiCiz(2, doc);
   assert.equal(badge.hidden, false);
-  assert.equal(badge.textContent, "");
-  assert.match(attrs.title, /3/);
-  updateAlertsBadge(0, doc);
+  assert.equal(badge.textContent, "2");
+  assert.match(attrs.title, /2/);
+  kesintiRozetiCiz(0, doc);
   assert.equal(badge.hidden, true);
   assert.equal(attrs.title, undefined);
-  updateAlertsBadge(250, doc);
-  assert.equal(badge.hidden, false);
-  assert.match(attrs.title, /250/);
 });

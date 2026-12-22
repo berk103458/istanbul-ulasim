@@ -7,16 +7,12 @@
    vendor     — üçüncü taraf CSS (MapLibre)
    tokens     — tasarım tokenları (tokens.css)
    base       — html/body tipografisi
-   layout     — uygulama kabuğu: harita, panel, alt menü, modal (layout.css)
+   layout     — uygulama kabuğu ve görünümlerin kabuk yerleşimi (kabuk.css)
    components — ortak bileşenler ve harita öğeleri (components.css, map.css)
-   theme      — appearance.css: A/B tema kompozisyonları, kayıtlı yerler paneli ve
-                ferah düzen bileşimi (bu sırayla; eski places.css ve spacious.css).
-                Aynı katmanda özgüllük + sıra ile yarışırlar.
-   views      — ekran/özellik stilleri (rota, canlı yolculuk, P&R, pilot, çevrimdışı raylı)
-   shell      — layout.css sonundaki kabuk geçersiz kılmaları (eskiden zorlamalı yazılan
-                bildirimler); views'tan sonra gelir.
+   theme      — ekranlar: durak panosu, rota başlığı, yerler, ayarlar (ekranlar.css)
+   views      — Ana ve Duraklar (ana.css), rota (rota.css), canlı yolculuk, P&R, pilot, raylı şema
    utilities  — erişilebilirlik ve hareket azaltma geçersiz kılmaları
    ========================================================================== */
-@layer reset, vendor, tokens, base, layout, components, theme, views, shell, utilities;
+@layer reset, vendor, tokens, base, layout, components, theme, views, utilities;
 
 @import "maplibre-gl/dist/maplibre-gl.css" layer(vendor);

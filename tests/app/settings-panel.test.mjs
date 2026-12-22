@@ -30,7 +30,7 @@ function render(t, { permission, places = true, card = null } = {}) {
   else if ("Notification" in globalThis) setGlobal(t, "Notification", undefined);
   let html = "";
   const panel = createSettingsPanel({
-    S: { theme: "dark", mapStyle: "sade", proxyUrl: 'https://proxy.example.test/"><script>', appearance: { theme: "b" }, favoriler: [], favoriDuraklar: [], favoriteFolders: [] },
+    S: { gorunum: "peron", mapStyle: "sade", proxyUrl: 'https://proxy.example.test/"><script>', favoriler: [], favoriDuraklar: [], favoriteFolders: [] },
     mc: {},
     callbacks: { savedPlaces: { hasSession: false } },
     resolvedStore: { set() {}, get: () => ({}) },
@@ -59,16 +59,18 @@ test("ayarlar bölümlere ayrılır ve mevcut kancalar korunur", async (t) => {
   assert.deepEqual(groups.map(([, , heading]) => heading),
     ["Kayıtlı yerler", "Görünüm", "Harita", "Bildirimler", "Favoriler &amp; Yedekleme", "Depolama", "Gelişmiş"]);
 
-  for (const id of ["settingsPlaces", "temaSegment", "langSegment", "haritaStilSegment", "katmanDolumBtn",
+  for (const id of ["settingsPlaces", "gorunumSecenekler", "langSegment", "haritaStilSegment", "katmanDolumBtn",
     "katmanWifiBtn", "katmanPilotBtn", "providerHealthBox", "proxyInput", "proxyKaydetBtn", "ayarKlasorYonetBtn",
     "favYedekIndirBtn", "favYedekIceAktarBtn", "favYedekDosyaInput", "favYedekDurum", "cacheTemizleBtn", "bildirimKart"]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
   assert.doesNotMatch(html, /name="settings-theme"|appearance-options/);
-  assert.match(html, /data-tema="dark" class="aktif" aria-pressed="true"/);
+  assert.deepEqual([...html.matchAll(/data-gorunum="(\w+)" aria-pressed="(\w+)"/g)].map((m) => [m[1], m[2]]),
+    [["otomatik", "false"], ["iskele", "false"], ["harita", "false"], ["peron", "true"]]);
+  assert.match(html, /<b>Koyu Peron<\/b>/);
   assert.match(html, /data-stil="sade" class="aktif" aria-pressed="true"/);
   // Segmentler görünür etiketleriyle adlandırılır.
-  for (const [segment, label] of [["temaSegment", "ayarRenkModu"], ["langSegment", "ayarDil"], ["haritaStilSegment", "ayarHaritaStil"]]) {
+  for (const [segment, label] of [["langSegment", "ayarDil"], ["haritaStilSegment", "ayarHaritaStil"]]) {
     assert.match(html, new RegExp(`<p class="ayar-etiket" id="${label}">`));
     assert.match(html, new RegExp(`id="${segment}" role="group" aria-labelledby="${label}"`));
   }

@@ -12,7 +12,7 @@ import { renderCardTypeSelectorHTML, renderFareCardLineHTML } from "./fare.js";
 import { tercihSuz } from "../../core/routePrefs.js";
 import { accessibilityHTML, cikisAni, fIkon, saatEki, yolculukDk, zincirHTML, zincirMetni } from "./shared.js";
 
-export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "", sonrakiKalkislar = () => [] }) {
+export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "" }) {
   function filtreleSirala(sonuclar, filtre) {
     const gecerli = (sonuclar || []).filter((r) => !r.gecersiz);
     const gecersiz = (sonuclar || []).filter((r) => r.gecersiz);
@@ -75,17 +75,14 @@ export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "", son
     return etiket;
   }
 
-  /** Binilecek durak ve kalkışlar: "16:43, 17:02, 17:20 · Köşk durağından". İlk saat canlıysa yeşil. */
+  /** İlk kalkış ve binilecek durak: "16:43 · Köşk durağından". Canlıysa yeşil; sonraki saatler detayda. */
   function kalkisHTML(b) {
     if (!b || !Number.isFinite(b.kalkis)) return "";
     const ilk = b.kaynak === "canlı"
       ? `<span class="f-durum canli-durum">${fIkon("canli", 14)}<b>${esc(saat(b.kalkis))}</b></span>`
       : `<span class="f-durum">${fIkon("saat", 14)}<span class="sr-only">${esc(t("eta.sourceSchedule"))} </span><b>${esc(saat(b.kalkis))}</b></span>`;
-    const sonra = sonrakiKalkislar(b).map((v) => saat(v));
     const durak = b.from?.ad ? `<span class="rota-kalkis-durak">${esc(t("route.cardBoardAt", { stop: b.from.ad }))}</span>` : "";
-    return `<div class="rota-kalkis">${ilk}${
-      sonra.length ? `<span class="rota-kalkis-sonra"><span class="sr-only">${esc(t("route.nextDepartures"))} </span>${esc(sonra.join(", "))}</span>` : ""
-    }${durak}</div>`;
+    return `<div class="rota-kalkis">${ilk}${durak}</div>`;
   }
 
   function rotaKart(r, i, etiketler = []) {
@@ -99,10 +96,6 @@ export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "", son
     const { ilkBinis, cikis, gece, yolculuk } = cikisBilgisi(r);
     const fare = routeFare(r);
     const minUnit = esc(t("unit.minShort"));
-    // Kalkış satırında yazılı saati tekrar etmeyen tarife açıklaması ayrıca gösterilir.
-    const tarifeNotu = r.canli && ilkBinis?.kaynak !== "canlı" && !r.canli.includes(saat(ilkBinis?.kalkis ?? 0))
-      ? `<div class="alt">${iconSvg("clock", 13)} ${esc(r.canli)}</div>`
-      : "";
 
     const secili = i === 0;
     const sureMetni = gece ? saat(cikis) : `${yolculukDk(r)} ${minUnit}`;
@@ -133,9 +126,8 @@ export function createRouteResults({ S, mc, routeFare, zamanHTML = () => "", son
         <div class="alt" id="rotaOzet${i}">
           ${cikisMetni}${gece ? `<b class="u-ink">${saat(cikis)}</b> · ${Math.round(yolculuk)} ${minUnit} · ` : ""}${aktarmaHTML} · ${esc(t("route.walkM", { m: metre(r.yurumeM) }))}
         </div>
+        ${yalnizYuru ? "" : accessibilityHTML(r, true)}
         ${yalnizYuru ? "" : renderFareCardLineHTML(fare, { gizli: S.ucretOzetiGizli })}
-        ${accessibilityHTML(r, true)}
-        ${tarifeNotu}
       </div>`;
   }
 

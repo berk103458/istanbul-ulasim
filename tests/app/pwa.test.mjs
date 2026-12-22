@@ -192,20 +192,22 @@ test("iOS Safari install hint banner renders in TR/EN, hides in standalone/non-i
 test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced for light/dark", () => {
   const doc = createFakeDoc();
 
-  // System mode with Theme A light: each media tag holds Theme A's corresponding color
-  const aLight = syncThemeMeta({ theme: "a", colorMode: "light", modePreference: "system", doc, getComputedStyleFn: null });
-  assert.deepEqual(aLight, THEME_CHROME.a.light);
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#ffffff");
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
+  // Otomatik: iki media etiketi sistemin açık (İskele) ve koyu (Koyu Peron) karşılığını taşır.
+  const acik = syncThemeMeta({ theme: "iskele", colorMode: "light", modePreference: "system", doc, getComputedStyleFn: null });
+  assert.deepEqual(acik, THEME_CHROME.iskele);
+  assert.equal(doc.lightThemeMeta.getAttribute("content"), THEME_CHROME.iskele.themeColor);
+  assert.equal(doc.darkThemeMeta.getAttribute("content"), THEME_CHROME.peron.themeColor);
   assert.equal(doc.statusBarMeta.getAttribute("content"), "default");
 
 
-  // Explicit dark override sets both media tags to the active dark color
-  const aDark = syncThemeMeta({ theme: "a", colorMode: "dark", modePreference: "dark", doc, getComputedStyleFn: null });
-  assert.deepEqual(aDark, THEME_CHROME.a.dark);
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#131314");
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
+  // Elle seçilen görünüm iki etiketi de kendi rengine çeker
+  const koyu = syncThemeMeta({ theme: "peron", colorMode: "dark", modePreference: "dark", doc, getComputedStyleFn: null });
+  assert.deepEqual(koyu, THEME_CHROME.peron);
+  assert.equal(doc.lightThemeMeta.getAttribute("content"), THEME_CHROME.peron.themeColor);
+  assert.equal(doc.darkThemeMeta.getAttribute("content"), THEME_CHROME.peron.themeColor);
   assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
+  syncThemeMeta({ theme: "harita", colorMode: "light", modePreference: "light", doc, getComputedStyleFn: null });
+  assert.equal(doc.darkThemeMeta.getAttribute("content"), THEME_CHROME.harita.themeColor);
 
 
   // Integration with createAppearance store changes
@@ -218,21 +220,21 @@ test("syncThemeMeta keeps theme-color media tags and iOS status bar style synced
       syncThemeMeta({
         theme: change.theme,
         colorMode: change.colorMode,
-        modePreference: store.get().theme,
+        modePreference: store.get().gorunum === "otomatik" ? "system" : change.colorMode,
         doc,
         getComputedStyleFn: null,
       });
     },
   });
 
-  // Tek sabit tasarım: eski "b" seçimi de "a" olarak uygulanır.
-  appearance.select("b");
-  assert.equal(doc.lightThemeMeta.getAttribute("content"), "#ffffff");
+  appearance.select("otomatik");
+  appearance.refresh();
+  assert.equal(doc.lightThemeMeta.getAttribute("content"), THEME_CHROME.iskele.themeColor);
   assert.equal(doc.statusBarMeta.getAttribute("content"), "default");
 
   systemDark.matches = true;
   systemDark.dispatchEvent(new Event("change"));
-  assert.equal(doc.darkThemeMeta.getAttribute("content"), "#131314");
+  assert.equal(doc.darkThemeMeta.getAttribute("content"), THEME_CHROME.peron.themeColor);
   assert.equal(doc.statusBarMeta.getAttribute("content"), "black-translucent");
 });
 

@@ -12,6 +12,14 @@ import { aktifYolculuk } from "../core/activeJourney.js";
 import { tercihFiltresi, tercihNormalize, varsayilanTercih } from "../core/routePrefs.js";
 import { yeniRotaGirisi } from "../views/route/entry.js";
 
+/** Rota planlayıcıyı açmak yeni rota girişidir; biten rota "Son aramalar"da tek dokunuşla durur. */
+export function yeniRota(S, sekme) {
+  if (sekme !== "rota" || aktifYolculuk()) return;
+  const son = yeniRotaGirisi(S.rota);
+  if (son) KV.set("sonRota", son);
+  document.body.classList.remove("rota-yaziyor");
+}
+
 /** Arama satırındaki düğme: kayıtlı yerleri (ev, iş, diğer) açar. Hesap/kayıt yok. */
 export function bindHomeProfile(button, openPlaces) {
   if (!button) return;
@@ -130,12 +138,7 @@ export function bindViewEvents(store, mc, { navigation, panelView, views, pwaIns
     const d = el.dataset;
 
     if (d.sekme) {
-      // Rota sekmesine dokunmak yeni rota girişi açar; biten rota "Son aramalar"da tek dokunuşla durur.
-      if (d.sekme === "rota" && !aktifYolculuk()) {
-        const son = yeniRotaGirisi(S.rota);
-        if (son) KV.set("sonRota", son);
-        document.body.classList.remove("rota-yaziyor");
-      }
+      yeniRota(S, d.sekme);
       selectTab(d.sekme);
       return ciz(true);
     }

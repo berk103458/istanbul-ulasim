@@ -5,7 +5,8 @@ export const LINE_TABS = Object.freeze(["otobus", "rayli", "vapur"]);
 
 /** Menüde etkin görünecek düğme: hat sekmeleri "hatlar" altında toplanır. */
 export function navGroup(sekme) {
-  return LINE_TABS.includes(sekme) ? "hatlar" : sekme;
+  // Rota ayrı bir sekme değil: Ana'nın içinden açılır.
+  return LINE_TABS.includes(sekme) ? "hatlar" : sekme === "rota" ? "yakin" : sekme;
 }
 
 /** "hatlar" seçimini gerçek sekmeye çevirir; S.sekme hiçbir zaman "hatlar" olmaz. */
@@ -53,17 +54,41 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     ciz(true);
   }
 
+  // geri() tarayıcı geçmişini de bir adım geri alır; o adımın popstate'i ikinci bir geri sayılmaz.
+  let kendiPop = false;
+
   function geri(fromPop = false) {
-    if (!S.yigin.length) return;
+    if (fromPop && kendiPop) return;
+    if (!S.yigin.length) {
+      // Rota formunun geri düğmesi Ana'ya döner.
+      if (S.sekme === "rota") {
+        selectTab("yakin");
+        ciz(true);
+      }
+      return;
+    }
     store.set({ yigin: S.yigin.slice(0, -1) });
     if (!fromPop) {
       try {
-        if (history.state?.depth > 0) history.back();
+        if (history.state?.depth > 0) {
+          kendiPop = true;
+          // platformEvents'in dinleyicisi daha önce kayıtlıdır: önce o çalışır, sonra işaret iner.
+          globalThis.addEventListener?.("popstate", () => { kendiPop = false; }, { once: true });
+          history.back();
+        }
       } catch {
         // ignore
       }
     }
     ciz(true);
+  }
+
+  /** Android geri tuşu, geçmiş boşken: başka sekmedeyse Ana'ya döner; zaten Ana'daysa false (uygulamadan çıkılır). */
+  function anayaDon() {
+    if (S.sekme === "yakin") return false;
+    selectTab("yakin");
+    ciz(true);
+    return true;
   }
 
   function aracAc(hat, kapino) {
@@ -91,5 +116,5 @@ export function createNavigation(store, mc, { panelKonum, panelAyarla }, ciz) {
     return mc.exitLineFocus();
   }
 
-  return { sayfa, syncNav, selectTab, git, geri, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0, panelKonum, panelAyarla };
+  return { sayfa, syncNav, selectTab, git, geri, anayaDon, aracAc, odakKapat, hasHistory: () => S.yigin.length > 0 || S.sekme === "rota", panelKonum, panelAyarla };
 }

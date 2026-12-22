@@ -19,9 +19,9 @@ web
 Mobil web (istanbululasim.org), PWA ve Capacitor ile Android/iOS. Masaüstünde sol gezinme ve geniş panel. Dışarıda, güneşte, yağmurda, gece kullanılır. Bazen çevrimdışı (raylı şema çevrimdışı çalışır). Türkçe birincil, İngilizce ikincil.
 
 ## Capabilities and Constraints
-- Sekmeler: Yakınımda, Rota, Hatlar (Otobüs/Raylı/Vapur), Kesinti; durak detayı, hat sayfası, araç takibi, rota detayı.
+- Sekmeler: Ana, Duraklar, Hatlar (Otobüs/Raylı/Vapur), Kesinti; rota Ana'nın içinden açılır; durak detayı, hat sayfası, araç takibi, rota detayı.
 - MapLibre GL tabanlı kendi altlık stili (OpenFreeMap karoları); hat renkleri sabit ve anlam taşır (Metro, Metrobüs, Marmaray, vapur…).
-- İki tema (A mavi/sans, B krem-tuğla/serif), her biri açık/koyu.
+- Üç seçilebilir görünüm (İskele Tabelası, Harita Öncelikli, Koyu Peron) ve Otomatik; ortak DOM ve mantık.
 - Vanilla JS + Vite, CSS @layer token sistemi; yeni secret eklenmez.
 - Canlı İETT verisi şu an İBB yetkisi bekliyor; uydurma tarife/veri gösterilmez.
 

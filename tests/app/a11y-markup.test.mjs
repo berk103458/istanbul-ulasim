@@ -188,11 +188,10 @@ test("görünümlerde role=\"button\" kalmaz; raylı şema ana haritada çizilir
 
 test("outline'ı kapatan girişlerin görünür odak halkası var", () => {
   const components = read("src/styles/components.css");
-  const appearance = read("src/styles/appearance.css");
+  const kabuk = read("src/styles/kabuk.css");
   assert.match(components, /input\.giris:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--odak\)/);
   assert.match(components, /\.yer-giris:focus-within\s*\{[^}]*outline:\s*2\.5px solid var\(--odak\)/);
-  assert.match(appearance, /\.home-search-row:has\(\.home-search-input:focus-visible\)\s*\{[^}]*outline:\s*2\.5px solid var\(--odak\)/);
-  assert.match(appearance, /\.home-search-row:focus-within\s*\{[^}]*var\(--odak-halka\)/);
+  assert.match(kabuk, /\.home-search:has\(\.home-search-input:focus-visible\)\s*\{[^}]*outline:\s*2\.5px solid var\(--odak\)/);
   assert.match(components, /\.kart-dugme:focus-visible\s*\{[^}]*outline:\s*2\.5px solid var\(--odak\)/);
 });
 
@@ -211,7 +210,7 @@ test("hareket azaltma: utilities katmanında tek genel kural bütün animasyon v
 
 test("kısa görünümde konum düğmesi harita kontrol grubunun soluna alınır", () => {
   assert.match(
-    read("src/styles/appearance.css"),
-    /@media \(max-height: 600px\) and \(max-width: 899px\) \{\s*\.harita-konum \{ right: calc\(var\(--float-inset\) \+ var\(--safe-right\) \+ 48px \+ var\(--sp-2\)\); \}/,
+    read("src/styles/kabuk.css"),
+    /@media \(max-height: 790px\) and \(max-width: 899px\) \{\s*\.harita-konum \{ right: calc\(var\(--sp-3\) \+ var\(--safe-right\) \+ 48px \+ var\(--sp-2\)\); \}/,
   );
 });

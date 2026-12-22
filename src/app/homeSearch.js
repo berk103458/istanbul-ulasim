@@ -1,6 +1,8 @@
 /**
- * Istanbul-wide home search box (all 39 districts, neighborhoods, stops) with flyTo,
- * single clustered GeoJSON stop layer bootstrap, and debounced moveend/zoomend area search.
+ * Tek "Nereye?" araması: yer, istasyon, iskele, durak, hat. Kutuya dokununca tam ekran listeye geçer
+ * (body.arama-acik); boşken kayıtlı yerler ve son aramalar durur. Yer satırı rota kurar, durak satırı
+ * panosunu, hat satırı hat sayfasını açar; satırın sağındaki düğme öbür eylemdir.
+ * Ayrıca harita durak katmanını yükler ve "Bu alanda ara"yı yönetir.
  */
 import { API } from "../core/api.js";
 import { FIRST_PAINT_BUDGET_MS, withinBudget } from "../core/budget.js";
@@ -17,6 +19,8 @@ import { t } from "../i18n/index.js";
 import { formatStopDirection } from "../core/stopDirection.js";
 import { esc } from "../ui/html.js";
 import { iconSvg } from "../ui/icons.js";
+import { placeLabel, routePlace } from "../core/savedPlaces.js";
+import { SIDE_PANEL_MIN_WIDTH } from "./bottomSheet.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";
 
 const AREA_MOVE_THRESHOLD_M = 250;
@@ -49,7 +53,18 @@ export function lineMatches(query, lines, limit = 4) {
   return out.sort((a, b) => Number(b.exact) - Number(a.exact) || a.ad.length - b.ad.length || a.ad.localeCompare(b.ad, "tr")).slice(0, limit);
 }
 
-export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, openRail, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
+const ISTASYON = new Set(["rayli", "tram", "marmaray", "vapur"]);
+const grupAdi = (item) => (item.kind === "line" ? "ara.grupHat" : item.kind === "area" ? "ara.grupYer" : ISTASYON.has(item.tur) ? "ara.grupIstasyon" : "ara.grupDurak");
+
+/** Sonuçları bölümlere dizer: yer, istasyon/iskele, durak, hat. Tam yazılmış hat kodu ("500T") en üsttedir. */
+export function aramaSirala(items) {
+  const tam = items.some((i) => i.kind === "line" && i.exact);
+  const sira = ["ara.grupYer", "ara.grupIstasyon", "ara.grupDurak", "ara.grupHat"];
+  if (tam) sira.unshift(sira.pop());
+  return [...items].sort((a, b) => sira.indexOf(grupAdi(a)) - sira.indexOf(grupAdi(b)));
+}
+
+export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, openRail, rotaKur, rotaAc, sayfa, moveDebounceMs = MAP_MOVE_DEBOUNCE_MS }) {
   let hatListesi = null;
   // Otobüs hatları + raylı hatlar (M2, T1, M11…): raylı olanlar raylı hat sayfasına açılır.
   const hatlariYukle = () =>
@@ -116,6 +131,31 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
     clr.hidden = !inp.value.trim();
   }
 
+  const tamEkran = () => Boolean(document.body?.classList?.contains("arama-acik"));
+
+  function aramaAc() {
+    document.body?.classList?.add("arama-acik");
+  }
+
+  /** Tam ekran aramayı kapatır; açık değilse false döner (donanım geri tuşu zinciri). */
+  function aramaKapat() {
+    const acikti = tamEkran();
+    document.body?.classList?.remove("arama-acik");
+    closeDropdown();
+    if (acikti) {
+      // Süren arama listeyi yeniden açmasın; yarım kalan yazı kutuda kalmasın (seçili bölgenin adı kalır).
+      searchSeq++;
+      clearTimeout(remoteTimer);
+      const inp = inputEl();
+      if (inp) {
+        inp.value = S.kesifBolge?.kaynak === "arama" ? S.kesifBolge.ad || "" : "";
+        inp.blur?.();
+      }
+      updateClearButton();
+    }
+    return acikti;
+  }
+
   function closeDropdown() {
     const list = resultsEl();
     if (list) {
@@ -126,47 +166,73 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
     activeIndex = -1;
   }
 
-  function renderDropdown(query, items) {
+  /** Yazılmadan önce: kayıtlı yerler ve son aranan yerler; dokununca doğrudan rota. */
+  function baslangicOgeleri() {
+    // Kayıtlı yer kaydı boylamı `lng` diye saklar; rota ucu biçimine (lat/lon) routePlace çevirir.
+    const kayitli = (S.placeList || [])
+      .map((p) => {
+        const ad = placeLabel(p.type, p.name);
+        return { kind: "area", grup: "ara.kayitli", ikon: p.type === "ev" ? "home" : p.type === "is" ? "work" : p.icon, ad, alt: p.address || "", lat: p.lat, lon: p.lng, yer: routePlace(p, ad) };
+      })
+      .filter((p) => Core.gecerliKonum(p));
+    const son = (S.rota?.son || [])
+      .filter((p) => Core.gecerliKonum(p))
+      .slice(0, 6)
+      .map((p) => ({ kind: "area", grup: "ara.son", ikon: "clock", ad: p.ad, alt: p.alt || "", lat: p.lat, lon: p.lon, yer: p }));
+    // Başlangıcı, saati ve Park Et ve Devam Et'i seçmek isteyen için boş rota formu.
+    const planla = rotaAc ? [{ kind: "planla", grup: "ara.planla", ikon: "rota", ad: t("ara.planlaAd"), alt: t("ara.planlaAlt") }] : [];
+    return [...kayitli, ...son, ...planla];
+  }
+
+  function ikinciEylem(item) {
+    if (item.kind === "line" || item.grup) return "";
+    const [metin, aria] = item.kind === "area" ? ["ara.cevre", "ara.cevreAria"] : ["ara.git", "ara.gitAria"];
+    return { metin: t(metin), aria: t(aria, { ad: item.ad }) };
+  }
+
+  function satirHTML(item, idx) {
+    const dirLabel = item.kind === "stop" ? formatStopDirection(item) : "";
+    const ikinci = ikinciEylem(item);
+    return `<div class="home-search-line" role="none">
+            <button type="button" class="home-search-item" role="option" id="homeSearchOpt-${idx}" data-home-result="${idx}" aria-selected="false">
+              <span class="home-search-item-icon" data-kind="${esc(item.kind)}" data-mode="${esc(item.tur || "area")}" aria-hidden="true">${item.ikon ? iconSvg(item.ikon, 18) : resultIcon(item)}</span>
+              <span class="home-search-item-body">
+                <span class="home-search-item-title">${esc(item.ad)}</span>
+                ${dirLabel ? `<span class="home-search-item-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></span>` : ""}
+                ${item.alt ? `<span class="home-search-item-sub">${esc(item.alt)}</span>` : ""}
+              </span>
+            </button>
+            ${ikinci ? `<button type="button" class="home-search-ikinci" role="option" aria-selected="false" data-home-ikinci="${idx}" aria-label="${esc(`${ikinci.metin}: ${ikinci.aria}`)}">${esc(ikinci.metin)}</button>` : ""}
+          </div>`;
+  }
+
+  function listele(items, bos) {
     const list = resultsEl();
     const inp = inputEl();
     if (!list || !inp) return;
     currentResults = items;
     activeIndex = -1;
-
-    if (!query.trim()) {
-      closeDropdown();
-      return;
-    }
-
-    if (!items.length) {
-      list.innerHTML = `<div class="home-search-empty">${esc(t("discovery.noMatches"))}</div>`;
-      list.hidden = false;
-      inp.setAttribute("aria-expanded", "true");
-      return;
-    }
-
-    list.innerHTML = items
-      .map((item, idx) => {
-        const badge =
-          item.kind === "area"
-            ? `<span class="home-search-tag">${esc(t("discovery.areaTag"))}</span>`
-            : item.kind === "line"
-            ? `<span class="home-search-tag">${esc(t("discovery.lineTag"))}</span>`
-            : "";
-        const dirLabel = item.kind === "stop" ? formatStopDirection(item) : "";
-        return `
-          <button type="button" class="home-search-item" role="option" id="homeSearchOpt-${idx}" data-home-result="${idx}" aria-selected="false">
-            <span class="home-search-item-icon" data-kind="${esc(item.kind)}" data-mode="${esc(item.tur || "area")}" aria-hidden="true">${resultIcon(item)}</span>
-            <span class="home-search-item-body">
-              <span class="home-search-item-title">${esc(item.ad)} ${badge}</span>
-              ${dirLabel ? `<span class="home-search-item-dir"><span class="stop-dir-arrow" aria-hidden="true">→</span><span>${esc(dirLabel)}</span></span>` : ""}
-              <span class="home-search-item-sub">${esc(item.alt || "")}</span>
-            </span>
-          </button>`;
-      })
-      .join("");
+    const gruplar = [];
+    items.forEach((item, idx) => {
+      const ad = item.grup || grupAdi(item);
+      if (gruplar.at(-1)?.ad !== ad) gruplar.push({ ad, html: "" });
+      gruplar.at(-1).html += satirHTML(item, idx);
+    });
+    list.innerHTML = gruplar
+      .map((g) => `<div role="group" class="home-search-group" aria-label="${esc(t(g.ad))}"><div class="home-search-group-title" aria-hidden="true">${esc(t(g.ad))}</div>${g.html}</div>`)
+      .join("") || `<div class="home-search-empty" role="option" aria-disabled="true" aria-selected="false">${esc(bos)}</div>`;
     list.hidden = false;
     inp.setAttribute("aria-expanded", "true");
+  }
+
+  function renderDropdown(query, items) {
+    if (!query.trim()) {
+      currentResults = [];
+      if (tamEkran()) listele(baslangicOgeleri(), t("ara.bosIpucu"));
+      else closeDropdown();
+      return;
+    }
+    listele(items, t("discovery.noMatches"));
   }
 
   function highlightOption(nextIndex) {
@@ -185,8 +251,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
     updateClearButton();
     clearTimeout(remoteTimer);
     if (!query) {
-      currentResults = [];
-      closeDropdown();
+      renderDropdown("", []);
       return [];
     }
 
@@ -199,7 +264,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
     ]);
     if (seq !== searchSeq) return currentResults;
     const hatSonuclari = lineMatches(query, hatlar);
-    const birlestir = (results) => hatSonuclari.concat(results);
+    const birlestir = (results) => aramaSirala(hatSonuclari.concat(results));
 
     const searchOpts = {
       iettCatalog,
@@ -245,14 +310,34 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
   function syncAreaSearchButton() {
     const btn = areaBtnEl();
     if (!btn) return;
-    const onHome = sayfa().tur === "yakin";
+    const onHome = ["yakin", "duraklar"].includes(sayfa().tur);
     const visible = Boolean(onHome && S.haritaAlanDegisti);
     btn.hidden = !visible;
     btn.innerHTML = `${iconSvg("search", 15)} <span>${esc(t("discovery.searchThisArea"))}</span>`;
     btn.setAttribute("aria-label", t("discovery.searchThisArea"));
   }
 
+  /** Satıra dokunma: yer → rota, durak → pano, hat → hat sayfası. `ikinci`: satırın sağındaki düğme. */
+  async function sonucSec(item, ikinci = false) {
+    if (!item) return;
+    if (item.kind === "planla") {
+      aramaKapat();
+      return rotaAc();
+    }
+    const rota = rotaKur && (item.kind === "area") !== ikinci && item.kind !== "line";
+    if (!rota) {
+      const sonuc = await selectResult(item);
+      return sonuc;
+    }
+    searchSeq++;
+    clearTimeout(remoteTimer);
+    aramaKapat();
+    clearSearch();
+    return rotaKur(item.yer || { ad: item.ad, alt: item.alt || "", lat: item.lat, lon: item.lon, tur: item.tur || "yer", ...(item.kod && { kod: item.kod, durak: true }) });
+  }
+
   async function selectResult(item) {
+    document.body?.classList?.remove("arama-acik");
     if (item?.kind === "line" && (openLine || openRail)) {
       searchSeq++;
       clearTimeout(remoteTimer);
@@ -355,7 +440,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
   }
 
   function evaluateMapMoveNow(userInitiated) {
-    if (sayfa().tur !== "yakin") {
+    if (!["yakin", "duraklar"].includes(sayfa().tur)) {
       if (S.haritaAlanDegisti) {
         store.set({ haritaAlanDegisti: false });
         syncAreaSearchButton();
@@ -415,7 +500,8 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
     });
 
     inp?.addEventListener("focus", () => {
-      if (inp.value.trim()) void runSearch(inp.value);
+      aramaAc();
+      void runSearch(inp.value);
     });
 
     inp?.addEventListener("keydown", async (e) => {
@@ -430,7 +516,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
         return;
       }
       if (e.key === "Escape") {
-        closeDropdown();
+        aramaKapat();
         return;
       }
       if (e.key === "Enter") {
@@ -440,7 +526,7 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
             ? currentResults
             : await runSearch(inp.value, { waitGeocode: true });
         const chosen = items[activeIndex >= 0 ? activeIndex : 0];
-        if (chosen) await selectResult(chosen);
+        if (chosen) await sonucSec(chosen);
       }
     });
 
@@ -451,14 +537,18 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
 
     list?.addEventListener("click", (e) => {
       const btn = e.target.closest?.("[data-home-result]");
-      if (!btn) return;
-      const item = currentResults[Number(btn.dataset.homeResult)];
-      if (item) void selectResult(item);
+      const ikinci = !btn && e.target.closest?.("[data-home-ikinci]");
+      const item = currentResults[Number(btn ? btn.dataset.homeResult : ikinci ? ikinci.dataset.homeIkinci : NaN)];
+      if (item) void sonucSec(item, Boolean(ikinci));
     });
 
     document.addEventListener("click", (e) => {
-      if (!e.target.closest?.("#homeSearch")) closeDropdown();
+      // Telefonda liste ekranı kaplar; geri düğmesi, Escape ya da seçimle kapanır.
+      if (e.target.closest?.("#homeHeader, #homeSearch") || (tamEkran() && globalThis.innerWidth < SIDE_PANEL_MIN_WIDTH)) return;
+      aramaKapat();
     });
+
+    document.querySelector("#aramaKapat")?.addEventListener?.("click", aramaKapat);
 
     areaBtn?.addEventListener("click", () => {
       void searchMapArea();
@@ -474,6 +564,8 @@ export function createHomeSearch(store, mc, { ciz, openStopBoard, openLine, open
     bind,
     runSearch,
     selectResult,
+    sonucSec,
+    aramaKapat,
     searchMapArea,
     loadIstanbulStopLayer,
     handleMapMove,

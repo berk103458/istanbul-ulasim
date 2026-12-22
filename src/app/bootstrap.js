@@ -13,11 +13,12 @@ import "../map/pilotLayersStyles.css";
 import { createAppStore } from "../state/store.js";
 import { DEFAULT_HUB } from "../views/nearbyView.js";
 import { createAppearance } from "./appearance.js";
+import { yarimPay, yerlesimiUygula } from "./gorunumYerlesimi.js";
+import { kisayollariBagla } from "./kisayollar.js";
 import { createBottomSheet } from "./bottomSheet.js";
 import { createFavoriteWidgetSync } from "./favoriteWidgetSync.js";
 import { hatlariIzle } from "./lineAlerts.js";
 import { createOfflineStrip } from "./offlineStrip.js";
-import { createJourneyStrip } from "./journeyStrip.js";
 import { createLiveLocation } from "./liveLocation.js";
 import { durakTarifesi, yayinTarifesi } from "../core/scheduledArrivals.js";
 import { createHomeSearch } from "./homeSearch.js";
@@ -30,7 +31,7 @@ import { locationParams, parseDeepLink } from "./deepLink.js";
 import { bindPlatformEvents } from "./platformEvents.js";
 import { createPwaInstall, syncThemeMeta } from "./pwa.js";
 import { createSettings } from "./settings.js";
-import { bindViewEvents } from "./viewEvents.js";
+import { bindViewEvents, yeniRota } from "./viewEvents.js";
 import { createViews } from "./views.js";
 
 export async function bootstrap() {
@@ -71,23 +72,30 @@ export async function bootstrap() {
     geri: (fromPop) => navigation.geri(fromPop),
     aracAc: (hat, kapino) => navigation.aracAc(hat, kapino),
     odakKapat: () => navigation.odakKapat(),
+    sekmeAc: (sekme) => {
+      yeniRota(S, sekme);
+      navigation.selectTab(sekme);
+      return ciz(true);
+    },
     openStopBoard: async (stop) => (await views.modal.get()).openStopBoard(stop),
     openFavoriteFolders: async (options) => (await views.modal.get()).openFavoriteFolders(options),
     openIspark: async (park) => (await views.modal.get()).openIspark(park),
     openSettings: async () => (await views.modal.get()).openSettings(),
     setRoutePlace: async (alan, yer) => (await views.routeView.get()).setRoutePlace(alan, yer),
     yolSuresi: async (a, b) => (await views.routeView.get()).yolSuresi(a, b),
-    applyTheme: (mode) => {
-      const result = appearance.setColorMode(mode);
-      const state = store.get();
-      syncThemeMeta({
-        theme: state.appearance.theme,
-        colorMode: document.documentElement.dataset.colorMode || (state.theme === "dark" ? "dark" : "light"),
-        modePreference: state.theme,
-      });
+    applyTheme: (gorunum) => {
+      const result = appearance.select(gorunum);
+      syncChrome();
+      // Ana panosu Harita Öncelikli'de durak durak, diğerlerinde hat + yön başına tek satırdır.
+      if (navigation.sayfa().tur === "yakin") ciz(false);
       return result;
     },
     setNearbyCache: (list) => panelView.setNearbyCache(list),
+  };
+
+  const syncChrome = () => {
+    const { theme, colorMode } = document.documentElement.dataset;
+    syncThemeMeta({ theme, colorMode, modePreference: S.gorunum === "otomatik" ? "system" : "sabit" });
   };
 
   const mc = createMapController(S, callbacks);
@@ -101,12 +109,10 @@ export async function bootstrap() {
     forceDark: () => Boolean(weather?.isDark()),
     onChange(change) {
       mc.onThemeChange(change);
-      syncThemeMeta({
-        theme: change.theme,
-        colorMode: change.colorMode,
-        modePreference: store.get().theme,
-      });
-      widgetPlugin?.setAppearance?.({ theme: change.theme, colorMode: change.colorMode })
+      yerlesimiUygula(change.theme);
+      syncChrome();
+      // Yerel eklenti yalnız "a" temasını ve açık/koyu modu bilir; renkler onun kendi kaynaklarındadır.
+      widgetPlugin?.setAppearance?.({ theme: "a", colorMode: change.colorMode })
         .catch((error) => console.warn("Favorite widget appearance could not be saved", error));
     },
   });
@@ -148,6 +154,7 @@ export async function bootstrap() {
   }
   const views = createViews(S, mc, callbacks);
   const bottomSheet = createBottomSheet(mc, {
+    getHalf: () => yarimPay(),
     getFocus: () => mc.getRailFocusPoint() || S.bulundugumDurak || S.ben || null,
   });
   const navigation = createNavigation(store, mc, bottomSheet, ciz);
@@ -161,6 +168,8 @@ export async function bootstrap() {
   const homeSearch = createHomeSearch(store, mc, {
     ciz,
     openStopBoard: callbacks.openStopBoard,
+    rotaAc: () => callbacks.sekmeAc("rota"),
+    rotaKur: (yer) => callbacks.setRoutePlace("nereye", yer),
     openLine: (hat) => navigation.git({ tur: "hat", hat }),
     openRail: (id) => navigation.git({ tur: "rhat", id }),
     sayfa: navigation.sayfa,
@@ -171,7 +180,7 @@ export async function bootstrap() {
     S, mc,
     onMoved() {
       const p = navigation.sayfa();
-      if (p.tur === "yakin" && !S.semt && !S.kesifBolge && !views.modal.peek()?.isOpen?.()) ciz(false);
+      if (["yakin", "duraklar"].includes(p.tur) && !S.semt && !S.kesifBolge && !views.modal.peek()?.isOpen?.()) ciz(false);
     },
   });
   callbacks.liveLocation = liveLocation;
@@ -180,27 +189,34 @@ export async function bootstrap() {
     if (navigation.panelKonum?.() !== "normal") navigation.panelAyarla?.("normal");
   };
   void liveLocation.start();
-  const journeyStrip = createJourneyStrip({
-    sayfa: navigation.sayfa,
-    openJourney() {
-      navigation.selectTab("rota");
-      ciz(true);
-      liveLocation.follow(true);
-    },
-    // Uygulama yolculuk sürerken yeniden açıldı: varış bilgisi ve sapma düzeltmesi sekme beklemeden sürer.
-    onActive: async () => (await views.routeView.get()).yolculukSurdur(),
-  });
-  callbacks.journeyStrip = journeyStrip;
+  // Süren yolculuk şeridi yalnız Android uygulamasında çalışır: kodu ayrı parçada, yalnız orada yüklenir.
+  if (window.Capacitor?.getPlatform?.() === "android") {
+    void import("./journeyStrip.js").then(({ createJourneyStrip }) => {
+      callbacks.journeyStrip = createJourneyStrip({
+        sayfa: navigation.sayfa,
+        openJourney() {
+          navigation.selectTab("rota");
+          ciz(true);
+          liveLocation.follow(true);
+        },
+        // Uygulama yolculuk sürerken yeniden açıldı: varış bilgisi ve sapma düzeltmesi sekme beklemeden sürer.
+        onActive: async () => (await views.routeView.get()).yolculukSurdur(),
+      });
+      return callbacks.journeyStrip.start();
+    }).catch(() => {});
+  }
   callbacks.offlineStrip = createOfflineStrip({ onChange: () => ciz(false) });
   callbacks.offlineStrip.start();
-  void journeyStrip.start().catch(() => {});
   bindViewEvents(store, mc, { navigation, panelView, views, pwaInstall, homeSearch, liveLocation });
   bottomSheet.bind();
+  kisayollariBagla(S, { ciz, sema: () => navigation.git({ tur: "raysem" }), kesinti: () => callbacks.sekmeAc("kesinti") });
   createLineFocusUi(S, mc, { odakKapat: navigation.odakKapat }).bind();
   bindPlatformEvents({
     getModalInstance: views.modal.peek,
+    aramaKapat: homeSearch.aramaKapat,
     hasHistory: navigation.hasHistory,
     geri: navigation.geri,
+    anayaDon: navigation.anayaDon,
     panelKonum: bottomSheet.panelKonum,
     panelAyarla: bottomSheet.panelAyarla,
   });

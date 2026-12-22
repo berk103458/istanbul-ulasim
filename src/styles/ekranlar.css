@@ -1,0 +1,369 @@
+/* Ekranlar: durak panosu, rota başlığı, kayıtlı yerler, ayarlar, hesap ve ortak bölüm ritmi. */
+@layer theme {
+
+.baslik-satir { margin: var(--sp-6) 0 var(--sp-3); gap: var(--sp-3); }
+.baslik-satir h2 { font-size: var(--fs-xl); line-height: 1.2; overflow-wrap: anywhere; }
+#icerik > .baslik-satir:first-child,
+#icerik > section:first-child > .baslik-satir:first-child,
+.nearby-stops .baslik-satir,
+.nearby-favs > .baslik-satir:first-child { margin-top: var(--sp-1); }
+
+.liste { gap: var(--sp-2); }
+.kart { padding: var(--sp-3); gap: var(--sp-2); }
+.kart.satir { min-height: 60px; gap: var(--sp-3); }
+.kart > button.bas { min-height: 48px; align-items: center; }
+.kart-sol { gap: var(--sp-1); }
+.kart-sag { gap: var(--sp-2); }
+.cip-satir, .hizli-yerler { gap: var(--sp-2); padding: var(--sp-1) 0 var(--sp-3); }
+.cip { min-height: 48px; padding: var(--sp-2) var(--sp-3); }
+.duyuru { margin-block: var(--sp-3); }
+
+.stop-section { margin-top: 12px; }
+.stop-passing-lines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.stop-line-chip {
+  border: 0;
+  cursor: pointer;
+  min-height: 30px;
+  padding: 4px 10px;
+}
+.stop-announcements .duyuru { margin: 0; }
+
+/* Rota sonuç kartı: bacak şeridi ve önerilen seçenek (Faz 6) */
+
+/* Durak panosu alt bilgisi ve tarife yedeği (Faz 5) */
+.durak-guncelleme { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); }
+.stop-schedule-fallback { padding: var(--sp-3) 0; }
+
+/* Uzun duyuru: 3 satır, "devamı" ile tamamı (Faz 5) */
+.duyuru-uzun > summary { list-style: none; cursor: pointer; }
+.duyuru-uzun > summary::-webkit-details-marker { display: none; }
+.duyuru-ozet { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.duyuru-uzun[open] .duyuru-ozet { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+.duyuru-devami { display: inline-block; margin-top: var(--sp-1); color: var(--vurgu); font-size: var(--fs-sm); font-weight: 650; }
+.duyuru-uzun[open] .duyuru-devami { display: none; }
+
+.modal-stop .liste { gap: 0; }
+.modal-stop .eta-satir { min-height: 64px; padding: var(--sp-2) 0; gap: var(--sp-3); border: 0; border-bottom: 1px solid var(--cizgi); border-radius: 0; background: transparent; }
+.stop-mode-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: var(--radius); background: var(--mod-vapur); color: var(--simge-beyaz); }
+
+/* Stop board and route result */
+.modal-stop .modal-baslik, .modal-settings .modal-baslik {
+  position: relative;
+  margin: -14px calc(-1 * var(--edge)) var(--sp-5);
+  padding: 13px var(--edge);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.alt-modal-kutu:is(.modal-stop, .modal-settings) { padding-inline: var(--edge); }
+.klasor-durak-serit[hidden] { display: none; }
+.stop-content { display: flex; flex-direction: column; gap: var(--sp-5); }
+#stopContextMap {
+  height: 177px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.modal-stop .modal-baslik :is(h2, h3), .modal-settings .modal-baslik :is(h2, h3) {
+  display: block;
+  font-size: var(--fs-2xl);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.modal-stop .modal-baslik :is(h2, h3) svg, .modal-settings .modal-baslik :is(h2, h3) svg { display: none; }
+.modal-stop .modal-baslik .alt { margin-top: 5px; }
+/* Uzun durak adı en çok iki satır; tamamı title ve ekran okuyucuda kalır. */
+.modal-stop .modal-baslik-metin :is(h2, h3) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+/* Kalkış satırı: dakika sağda, aynı hattın sonraki saatleri hemen altında. */
+.modal-stop .eta-satir .kart-sag { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 2px; }
+/* Rozet solda sabit sütun, son durak ve ayrıntı aynı hizada: her satır aynı yerden okunur. */
+.modal-stop .eta-satir .bas:has(> .rozet) {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--sp-2);
+}
+.modal-stop .eta-satir .bas > .rozet { justify-self: start; max-width: 100%; border-radius: 4px; }
+.modal-stop .eta-satir .bas > .rozet + span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.modal-stop .eta-satir .bas:has(> .rozet) + .alt { padding-inline-start: calc(66px + var(--sp-2)); }
+.modal-stop .eta-satir:not(.eta-tarife, .eta-eski, .eta-eksik, .eta-uyari, .eta-tahmin) .sure { color: var(--iyi); background: var(--iyi-yumusak); }
+.modal-stop #modalBaslik:focus { outline: none; }
+.eta-sonraki { color: var(--soluk); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.modal-stop .eta-satir .durum-rozet.tarife { padding: 0; border: 0; background: transparent; font-weight: 400; }
+.modal-stop #modalGovde > .departures-title:first-child { margin-top: 0; }
+.departures-title { font-size: var(--fs-xl); margin: 13px 0 0; }
+.modal-stop .eta-satir .sure { font-size: var(--fs-md); }
+
+/* Durak panosunda yön / tür sekmeleri. */
+.yon-sekmeler { display: flex; margin: 0 0 var(--sp-2); border-block: 1px solid var(--cizgi); overflow-x: auto; scrollbar-width: none; }
+.yon-sekmeler button { flex: 1 0 auto; min-height: 48px; max-width: 220px; padding: 0 var(--sp-3); border: 0; background: transparent; color: var(--soluk); font: inherit; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.yon-sekmeler button + button { border-left: 1px solid var(--cizgi); }
+.yon-sekmeler button[aria-pressed="true"] { color: var(--vurgu); font-weight: 700; box-shadow: inset 0 -3px 0 var(--vurgu); }
+.yon-sekmeler button:focus-visible { outline-offset: -3px; }
+
+.yon-satir[hidden] { display: none; }
+.yon-ilk { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.yon-ilk .sure { padding: 0; background: none; color: var(--yazi); font: var(--num-weight) 26px/1.1 var(--num-font); }
+.yon-sonra { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-1); }
+
+/* ---------------- Rota detayı başlığı ---------------- */
+.route-mast { display: none; }
+@media (max-width: 899px) { body[data-page="rdetay"] { --ust-bar: 60px; } }
+/* Telefonda başlık haritanın üstündeki çubuktur; panel tam açıkken ve masaüstünde sayfanın içindedir. */
+@media (max-width: 899px) {
+  body[data-page="rdetay"]:not(.genis) .route-mast { display: flex; }
+  body[data-page="rdetay"]:not(.genis) .route-sheet-tools { display: none; }
+}
+.route-mast {
+  position: fixed;
+  z-index: var(--z-mast);
+  inset: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: calc(60px + var(--safe-top));
+  padding: var(--safe-top) calc(var(--sp-2) + var(--safe-right)) 0 calc(var(--sp-2) + var(--safe-left));
+  border-bottom: 1px solid var(--color-frame);
+  background: var(--bg);
+}
+.route-mast h1 { flex: 1; min-width: 0; margin: 0; font: var(--heading-weight) var(--fs-lg)/1.2 var(--heading-font); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.route-mast .btn { flex: none; width: 48px; min-height: 48px; border-color: transparent; background: transparent; }
+
+.route-result-summary {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0 11px;
+  border-bottom: 1px solid var(--cizgi);
+  margin-bottom: var(--sp-5);
+  font-variant-numeric: tabular-nums;
+}
+.route-result-summary strong { display: block; font-size: var(--fs-display); letter-spacing: -.05em; line-height: 1; margin-bottom: 7px; }
+.route-result-summary small { font-size: var(--fs-lg); }
+.route-result-summary > :last-child { text-align: end; color: var(--soluk); }
+.route-result-summary > :last-child span { display: block; font-size: var(--fs-xs); }
+.route-result-summary time { font-size: var(--fs-2xl); font-weight: 700; color: var(--yazi); }
+
+.route-legs.kart { border: 0; border-radius: 0; box-shadow: none; padding: 0; background: transparent; }
+.route-legs .bacak {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  column-gap: 11px;
+  padding: 9px 0 9px 9px;
+  margin: 0;
+}
+.route-legs .bacak > :not(time) { grid-column: 2; }
+.route-legs .bacak time { align-self: center; font-size: var(--fs-xs); font-weight: 700; color: var(--soluk); }
+
+/* ---------------- Ayarlar > Görünüm ---------------- */
+.gorunum-secenekler { display: grid; gap: 0; margin: 0 0 var(--sp-3); border: 1px solid var(--cizgi); border-radius: var(--radius); overflow: hidden; }
+.gorunum-secenek { min-height: 64px; display: grid; grid-template-columns: 56px minmax(0, 1fr) 24px; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 0; background: var(--kart); color: var(--yazi); text-align: start; cursor: pointer; }
+.gorunum-secenek + .gorunum-secenek { border-top: 1px solid var(--cizgi); }
+.gorunum-secenek[aria-pressed="true"] { background: var(--vurgu-yumusak); box-shadow: inset 4px 0 0 var(--vurgu); }
+.gorunum-secenek:focus-visible { outline-offset: -3px; }
+.gorunum-secenek b { display: block; font-size: var(--fs-row); font-weight: 600; }
+.gorunum-secenek small { display: block; color: var(--soluk); font-size: var(--fs-sm); line-height: 1.3; }
+.gorunum-secenek > svg { color: var(--vurgu); visibility: hidden; }
+.gorunum-secenek[aria-pressed="true"] > svg { visibility: visible; }
+/* Örnek kare iç içe data-theme taşır: renkler o görünümün kendi tokenlarından çözülür. */
+.gorunum-ornek { position: relative; width: 56px; height: 44px; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid var(--color-frame); background: var(--map-water); overflow: hidden; }
+.gorunum-ornek > i { display: block; background: var(--color-surface); border-top: 1px solid var(--color-border); border-left: 5px solid var(--color-accent); height: 9px; }
+.gorunum-ornek[data-theme="harita"] > i { height: 6px; }
+.gorunum-ornek > i:last-child { height: 8px; background: var(--nav-bg); border-left: 0; border-top: 2px solid var(--nav-line); }
+.gorunum-ornek-cift { display: grid; grid-template-columns: 1fr 1fr; width: 56px; }
+.gorunum-ornek-cift .gorunum-ornek { width: 28px; }
+
+@media (max-width: 520px) {
+  .alt-modal:has(.modal-stop) {
+    align-items: flex-start;
+    background: transparent;
+  }
+  .alt-modal-kutu.modal-stop {
+    max-height: calc(100dvh - var(--sekme) - var(--safe-bottom));
+    height: calc(100dvh - var(--sekme) - var(--safe-bottom));
+    padding-top: 14px;
+    border: 0;
+    border-radius: 0;
+  }
+  .alt-modal-kutu.modal-settings {
+    max-height: 100dvh;
+    height: 100dvh;
+    padding-top: 14px;
+    border: 0;
+    border-radius: 0;
+  }
+  :is(.modal-stop, .modal-settings) .modal-baslik { padding-top: calc(13px + var(--safe-top)); }
+}
+
+/* ==========================================================================
+   Kayıtlı yerler paneli (eski places.css)
+   ========================================================================== */
+.alt-modal-kutu.modal-places {
+  width: min(100%, 540px);
+  background: var(--kart);
+  padding: 0 var(--edge) max(16px, var(--safe-bottom));
+}
+
+.places-heading.modal-baslik {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised-3);
+  background: var(--kart);
+  gap: 10px;
+  justify-content: flex-start;
+  padding: 14px 0 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.places-heading h3 { flex: 1; font-size: var(--fs-xl); }
+.places-body, .places-form { display: grid; gap: 12px; }
+.places-body > p, .places-form > p { margin: 0; }
+.places-body > p:not(:empty) { line-height: 1.5; }
+.places-body .giris { width: 100%; margin: 0; }
+.places-body select.giris {
+  min-height: 48px;
+  padding-inline: 12px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-kucuk);
+  color: var(--yazi);
+  background: var(--kart);
+  font: inherit;
+}
+.places-body label { display: grid; gap: 5px; font-weight: 600; }
+.places-body .btn { min-height: 48px; }
+.places-actions, .places-coordinate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.places-coordinate { margin-top: 8px; font-size: var(--fs-xs); }
+.places-caption, .place-main small { color: var(--soluk); font-size: var(--fs-sm); }
+.places-feedback:empty, .places-results:empty { display: none; }
+.places-feedback, .places-results { overflow-wrap: anywhere; }
+.places-error, .places-body .places-danger { color: var(--hata); }
+.places-body .places-danger { border-color: var(--hata); }
+.place-list { list-style: none; padding: 0; margin: 0; }
+.place-row { display: flex; align-items: center; border-bottom: 1px solid var(--cizgi); }
+.places-results { display: grid; }
+.places-results > button + button { border-top: 1px solid var(--cizgi); }
+.places-empty { display: grid; gap: 8px; padding-block: 4px; }
+.place-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 9px 4px;
+  text-align: start;
+  color: var(--yazi);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.place-main span, .place-main small { display: block; overflow-wrap: anywhere; }
+.place-main svg, .place-symbol { flex-shrink: 0; }
+.place-main .place-symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--vurgu);
+  background: var(--vurgu-yumusak);
+  border-radius: var(--r-kucuk);
+}
+.place-order { display: flex; gap: 3px; margin-inline-start: auto; }
+.place-order .btn { min-width: 48px; }
+.place-order .btn:disabled { opacity: 0.36; }
+.places-map {
+  position: relative;
+  height: clamp(160px, 23dvh, 240px);
+  background: var(--vurgu-yumusak);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--r-kucuk);
+}
+.places-map .maplibregl-marker { cursor: grab; }
+.places-map .maplibregl-marker:active { cursor: grabbing; }
+.places-map-area .places-caption { margin: 0 0 6px; }
+.places-map-coordinates { margin-top: 8px; color: var(--soluk); font-size: var(--fs-sm); }
+.places-map-coordinates summary { cursor: pointer; }
+.route-saved-choices.hizli-yerler { margin: 0 0 8px; }
+.route-saved-group { margin: 8px 0 12px; }
+.route-saved-group > .alt { margin-bottom: 4px; }
+
+.route-result-summary {
+  padding: var(--sp-2) 0 var(--sp-4);
+  margin-bottom: var(--sp-6);
+  gap: var(--sp-3);
+}
+
+/* ---------------- Modals: stop detail, account, settings ---------------- */
+
+.alt-modal-kutu { padding: var(--sp-4) var(--edge) calc(var(--sp-8) + var(--safe-bottom)); }
+
+.modal-baslik {
+  padding-bottom: var(--sp-4);
+  margin-bottom: var(--sp-6);
+  gap: var(--sp-4);
+  min-height: 48px;
+}
+
+.modal-baslik :is(h2, h3) { font-size: var(--fs-xl); line-height: 1.2; }
+
+.modal-baslik .btn.ikon { min-width: 48px; min-height: 48px; }
+
+.alt-modal-kutu .stop-section { margin-top: var(--sp-6); }
+
+.alt-modal-kutu fieldset,
+.alt-modal-kutu .ayar-grup,
+.alt-modal-kutu form > section {
+  margin-block: 0 var(--sp-6);
+}
+
+.alt-modal-kutu .ayar-satir {
+  min-height: 56px;
+  padding-block: var(--sp-3);
+  gap: var(--sp-4);
+}
+
+.alt-modal-kutu label + input,
+.alt-modal-kutu label > input {
+  margin-top: var(--sp-1);
+}
+
+.alt-modal-kutu .btn { min-height: 48px; }
+
+.alt-modal-kutu .liste { gap: var(--sp-2); }
+
+/* ---------------- Faz 7: Vapur iskele kartları ---------------- */
+.iskele-kart { border-left: 4px solid var(--mod-vapur); }
+.iskele-tarife { display: grid; gap: var(--sp-2); }
+
+/* ---------------- Faz 7: Ayarlar bölümleri ---------------- */
+.ayar-grup > .baslik-satir { margin-top: 0; }
+.ayar-grup > .baslik-satir h3 { font-size: var(--fs-lg); }
+.ayar-grup + .ayar-grup { padding-top: var(--sp-5); border-top: 1px solid var(--cizgi); }
+.ayar-etiket {
+  margin: var(--sp-4) 0 var(--sp-2);
+  color: var(--soluk);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ayar-kisayol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.ayar-kisayol .btn { margin: 0; justify-content: center; }
+.ayar-grup .ayar-satir { margin-bottom: 0; }
+
+/* ---------------- Faz 7: Hesap formu ve silme onayı ---------------- */
+.places-form > label + .giris { margin-top: calc(-1 * var(--sp-2)); }
+}

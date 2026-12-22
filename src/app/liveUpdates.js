@@ -198,7 +198,7 @@ export function createLiveUpdates(S, mc, {
     }, 120e3);
     timers.setInterval(() => {
       const p = sayfa();
-      if (!isHidden() && (p.tur === "ist" || p.tur === "yakin")) ciz(false);
+      if (!isHidden() && (p.tur === "ist" || p.tur === "yakin" || p.tur === "duraklar")) ciz(false);
     }, 60e3);
   }
 

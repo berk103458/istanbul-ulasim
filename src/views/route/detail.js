@@ -44,7 +44,7 @@ function kapiHTML(kapi, yon) {
 
 const suruyorMu = (p) => Boolean(p.aktifYolculuk || aktifYolculuk());
 
-export function createRouteDetail({ S, mc, callbacks, routeFare }) {
+export function createRouteDetail({ S, mc, callbacks, routeFare, sonrakiKalkislar = () => [] }) {
   async function renderDetail(p, ilk) {
     const r = p.route ??= S.rota.gosterilenSonuclar?.[p.i] || S.rota.sonuclar?.[p.i];
     if (!r) {
@@ -141,21 +141,8 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         <div><time>${saat(r.varis)}</time><span>${esc(t("route.arrival"))}</span></div>
       </div>`;
     html += delayBanner;
-    // Aynı güzergâhın önceki/sonraki seferi (tarifeyle yeniden arama; bulunamazsa söylenir).
-    if (!suruyorMu(p) && yerelMi() && cikisAni(r) - Zaman.simdi() >= 4) {
-      html += p.hatirlatma
-        ? `<div class="u-mb-8 alt" role="status">${iconSvg("check", 14)} ${esc(p.hatirlatma)} <button type="button" class="btn kucuk" data-cikis-vazgec>${esc(t("common.cancel"))}</button></div>`
-        : `<button type="button" class="btn u-w-full u-mb-8" data-cikis-hatirlat>${fIkon("saat", 16)} ${esc(t("route.leaveRemind"))}</button>`;
-    }
-    if (!suruyorMu(p) && !r.bacaklar.some((b) => b.araVaris) && r.bacaklar.some((b) => b.tur !== "yuru")) {
-      html += `<div class="rota-kaydir" role="group" aria-label="${esc(t("route.shiftAria"))}">
-        <button type="button" class="btn" data-sefer-kaydir="onceki">${iconSvg("chevronLeft", 16)} ${esc(t("route.shiftPrev"))}</button>
-        <button type="button" class="btn" data-sefer-kaydir="sonraki">${esc(t("route.shiftNext"))} ${iconSvg("chevronRight", 16)}</button>
-      </div>`;
-      if (p.kaydirMesaj) html += `<div class="u-mb-8 alt" role="status">${esc(p.kaydirMesaj)}</div>`;
-    }
-    html += accessibilityHTML(r);
-    // Sürmüyorsa adımlar önce okunur, "Yolculuğu Başlat" ve zil seçimi adımların altına iner.
+    // Önce adımlar okunur; sefer kaydırma, hatırlatma, erişilebilirlik ve ücret altta. Sürmüyorsa
+    // "Yolculuğu Başlat" panelin altına yapışık durur.
     html += `<ol class="route-legs rota-adimlar">`;
 
     const araHTML = (b) => (b.araVaris
@@ -166,6 +153,8 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
             <div class="adim-govde"><div class="adim-bas">${esc(t("route.viaReached", { ad: b.araVaris }))}</div></div>
           </li>`
       : "");
+    // Başlıktaki süre çıkış anından sayılır: ilk yürüyüş o saatte başlar, ilk binişte bekleme yazılmaz.
+    const ilkBinisI = r.bacaklar.findIndex((b) => b.tur !== "yuru");
     r.bacaklar.forEach((b, i) => {
       if (b.tur === "yuru") {
         const ayniDurak = (b.m || 0) < 40 && i > 0 && i < r.bacaklar.length - 1;
@@ -173,7 +162,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         const sureDk = Math.max(1, Math.round(b.varis - b.kalkis));
         html += `
           <li class="rota-adim yuruyus">
-            ${zamanHTML(b.kalkis)}
+            ${zamanHTML(i === 0 ? cikisAni(r) : b.kalkis)}
             <span class="adim-rozet adim-yuru">${iconSvg("walk", 16)}</span>
             <div class="adim-govde">
               <div class="adim-bas">${ayniDurak ? esc(t("route.sameStopTransfer")) : esc(t("route.walkTo", { to: hedef || "" }))}</div>
@@ -186,13 +175,14 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
       const canliMi = b.kaynak === "canlı";
       const yon = b.headsign || b.yonAd;
       const ara = b.araDuraklar || [];
+      const sonraki = sonrakiKalkislar(b).map((v) => saat(v));
       const acik = p.acikBacak === i;
       const durakSayisi = b.durakSayisi || (ara.length ? ara.length + 1 : 0);
       // Biniş ve iniş ayrı satırda: nerede binip nerede ineceği tek bakışta okunur.
       const altSatirlar = [
         [
           yon ? icindeHTML("route.boardAt", "stop", durakAdiHTML(b, i, "from", 0, b.from.ad)) : "",
-          b.bekleme ? esc(t("route.waitMin", { min: Math.round(b.bekleme) })) : "",
+          b.bekleme && i !== ilkBinisI ? esc(t("route.waitMin", { min: Math.round(b.bekleme) })) : "",
         ],
         [
           icindeHTML("route.alightAt", "stop", durakAdiHTML(b, i, "to", 0, b.to.ad, { strong: true })),
@@ -212,6 +202,7 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
             ${kapiHTML(kapilar[i]?.giris, "giris")}
             ${altSatirlar.map((s) => `<div class="adim-alt">${s}</div>`).join("")}
             ${b.canli && canliMi ? "" : `<div class="adim-alt">${kaynakHTML(canliMi)}</div>`}
+            ${sonraki.length ? `<div class="adim-alt">${esc(t("route.nextDepartures"))} ${esc(sonraki.join(", "))}</div>` : ""}
             ${kapiHTML(kapilar[i]?.cikis, "cikis")}
             ${b.canli ? `<div class="adim-alt${canliMi ? " canli-durum" : ""}">${esc(b.canli)}</div>` : ""}
             ${ara.length ? `<button type="button" class="u-self-start btn kucuk adim-ara" data-bacak-durak="${i}" aria-expanded="${acik ? "true" : "false"}">${esc(acik ? t("route.hideStops") : t("route.intermediateStops", { n: ara.length }))}</button>` : ""}
@@ -220,6 +211,21 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         </li>${araHTML(b)}`;
     });
 
+    let sonrasi = "";
+    // Aynı güzergâhın önceki/sonraki seferi (tarifeyle yeniden arama; bulunamazsa söylenir).
+    if (!suruyorMu(p) && yerelMi() && cikisAni(r) - Zaman.simdi() >= 4) {
+      sonrasi += p.hatirlatma
+        ? `<div class="u-mb-8 alt" role="status">${iconSvg("check", 14)} ${esc(p.hatirlatma)} <button type="button" class="btn kucuk" data-cikis-vazgec>${esc(t("common.cancel"))}</button></div>`
+        : `<button type="button" class="btn u-w-full u-mb-8" data-cikis-hatirlat>${fIkon("saat", 16)} ${esc(t("route.leaveRemind"))}</button>`;
+    }
+    if (!suruyorMu(p) && !r.bacaklar.some((b) => b.araVaris) && r.bacaklar.some((b) => b.tur !== "yuru")) {
+      sonrasi += `<div class="rota-kaydir" role="group" aria-label="${esc(t("route.shiftAria"))}">
+        <button type="button" class="btn" data-sefer-kaydir="onceki">${iconSvg("chevronLeft", 16)} ${esc(t("route.shiftPrev"))}</button>
+        <button type="button" class="btn" data-sefer-kaydir="sonraki">${esc(t("route.shiftNext"))} ${iconSvg("chevronRight", 16)}</button>
+      </div>`;
+      if (p.kaydirMesaj) sonrasi += `<div class="u-mb-8 alt" role="status">${esc(p.kaydirMesaj)}</div>`;
+    }
+    sonrasi += accessibilityHTML(r);
     html += `
       <li class="rota-adim varis">
         ${zamanHTML(r.varis)}
@@ -230,8 +236,9 @@ export function createRouteDetail({ S, mc, callbacks, routeFare }) {
         </div>
       </li>
     </ol>
-    ${suruyor ? "" : '<div data-route-journey="detail"></div>'}
-    ${S.ucretOzetiGizli ? renderFareHiddenHTML() : renderFareDetailCardHTML(fare)}`;
+    ${sonrasi}
+    ${S.ucretOzetiGizli ? renderFareHiddenHTML() : renderFareDetailCardHTML(fare)}
+    ${suruyor ? "" : '<div class="rota-baslat" data-route-journey="detail"></div>'}`;
 
     return html;
   }

@@ -1,14 +1,13 @@
 import "./styles/index.css";
 import "./styles/tokens.css";
-import "./styles/layout.css";
+import "./styles/kabuk.css";
 import "./styles/components.css";
 import "./styles/map.css";
-import "./styles/appearance.css";
+import "./styles/ekranlar.css";
 import "./styles/utilities.css";
 import "./styles/weather.css";
-import "./styles/final-nearby.css";
-import "./styles/final-route.css";
-import "./styles/final-shell.css";
+import "./styles/ana.css";
+import "./styles/rota.css";
 // Static index.html markup depends on these; keep them in the render-blocking stylesheet
 // instead of the lazily loaded application chunk.
 import "./map/pilotLayersStyles.css";

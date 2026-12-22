@@ -82,19 +82,27 @@ const SHARED_TOKENS = Object.freeze({
 });
 
 const THEME_TOKENS = Object.freeze({
-  "a-light": {
-    "--color-surface": "#ffffff", "--color-text": "#1f1f1f", "--color-muted": "#5e5e5e",
-    "--color-accent": "#1a73e8", "--color-accent-ink": "#ffffff", "--map-water": "#a9d2f3",
+  "iskele-light": {
+    "--color-surface": "#ffffff", "--color-text": "#11161c", "--color-muted": "#4e5a65",
+    "--color-accent": "#0b3954", "--color-accent-ink": "#ffffff", "--map-water": "#c6dde6",
   },
-  "a-dark": {
-    "--color-surface": "#1e1f20", "--color-text": "#e3e3e3", "--color-muted": "#c4c7c5",
-    "--color-accent": "#8ab4f8", "--color-accent-ink": "#062e6f", "--map-water": "#17263c",
+  "harita-light": {
+    "--color-surface": "#ffffff", "--color-text": "#14171a", "--color-muted": "#525b62",
+    "--color-accent": "#0f5c5c", "--color-accent-ink": "#ffffff", "--map-water": "#b8cfd8",
+  },
+  "peron-dark": {
+    "--color-surface": "#181d22", "--color-text": "#f4f6f8", "--color-muted": "#9ba6b2",
+    "--color-accent": "#f2c94c", "--color-accent-ink": "#14171a", "--map-water": "#0c2233",
   },
 });
 
+/** Görünüm × mod → palet anahtarı. Koyu mod (hava teması dâhil) her görünümde koyu peron paletidir. */
+export const paletAnahtari = (theme, mode) =>
+  mode === "dark" || theme === "peron" ? "peron-dark" : theme === "harita" ? "harita-light" : "iskele-light";
+
 /** Yedek token tablosu (tema × mod); tokens.css ile eşleşir. */
-export function fallbackTokens(theme = "a", mode = "light") {
-  return { ...SHARED_TOKENS, ...(THEME_TOKENS[`${theme}-${mode}`] || THEME_TOKENS["a-light"]) };
+export function fallbackTokens(theme = "iskele", mode = "light") {
+  return { ...SHARED_TOKENS, ...THEME_TOKENS[paletAnahtari(theme, mode)] };
 }
 
 /** MapLibre'nin ayrıştırabildiği düz renk mi? (color-mix(), var() vb. reddedilir) */
@@ -130,7 +138,7 @@ export function readCssTokens(names, { root, fallback = {} } = {}) {
  * Harita katmanlarının kullandığı çözülmüş renk seti.
  * Tema/mod değişiminde yeniden çağrılır (TransitMap.syncStopClusterLayer).
  */
-export function mapTokens(theme = "a", mode = "light", root) {
+export function mapTokens(theme = "iskele", mode = "light", root) {
   const fallback = fallbackTokens(theme, mode);
   const css = readCssTokens(Object.keys(fallback), { root, fallback });
   const modes = {};
