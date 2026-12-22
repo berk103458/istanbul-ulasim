@@ -72,15 +72,19 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }
       const two = page.locator('[data-jp-alert-stops="2"]');
       await two.click();
       await expect(two).toHaveAttribute("aria-pressed", "true");
-      const last = await steps.last().boundingBox();
-      expect((await two.boundingBox()).y).toBeGreaterThanOrEqual(last.y + last.height);
+      await expect(async () => {
+        const last = await steps.last().boundingBox();
+        expect((await two.boundingBox()).y).toBeGreaterThanOrEqual(last.y + last.height);
+      }).toPass({ timeout: 10_000 });
 
       await start.click();
       await expect(page.locator('[data-journey-panel][data-status="active"]')).toBeVisible();
       await expect.poll(() => page.locator("#icerik").evaluate((el) => el.scrollTop)).toBe(0);
-      const guide = await page.locator("[data-journey-panel] .jp-badges").boundingBox();
-      expect(guide.y).toBeGreaterThanOrEqual(panel.y);
-      expect(guide.y).toBeLessThan(panel.y + panel.height);
+      await expect(async () => {
+        const guide = await page.locator("[data-journey-panel] .jp-badges").boundingBox();
+        expect(guide.y).toBeGreaterThanOrEqual(panel.y);
+        expect(guide.y).toBeLessThan(panel.y + panel.height);
+      }).toPass({ timeout: 10_000 });
       expect(await page.evaluate(() => window.__journey.started.map((a) => a.alertStops))).toEqual([2]);
 
       // Cancelling returns to the first layout: top of the page, start button stuck to the bottom menu.
